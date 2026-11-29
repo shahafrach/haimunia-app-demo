@@ -10,6 +10,7 @@
 // CAPTCHA IS OFF here, as in scripts/e2e: the local stack has no Turnstile secret, and the widget needs
 // challenges.cloudflare.com. Production enforces it. The report says so.
 import http from "node:http";
+import zlib from "node:zlib";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -49,7 +50,13 @@ export function serveApp(dir, port, { kind, direct = false } = {}) {
     try {
       let urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
       if (urlPath === "/") urlPath = "/index.html";
-      const send = (status, type, body) => { res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-cache" }); res.end(body); };
+      // Text is gzipped when the browser asks, as Cloudflare does for the live site; Lighthouse's performance score
+      // should judge the app, not this test server.
+      const send = (status, type, body) => {
+        const gz = /gzip/.test(String(req.headers["accept-encoding"] || "")) && /^(text\/|application\/(javascript|json|manifest))|image\/svg/.test(type) && body.length > 1024;
+        res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-cache", ...(gz ? { "Content-Encoding": "gzip", Vary: "Accept-Encoding" } : {}) });
+        res.end(gz ? zlib.gzipSync(body) : body);
+      };
       if (urlPath === "/app-config.js") return send(200, MIME[".js"], config);
       const file = path.join(root, urlPath);
       if (!file.startsWith(root + path.sep)) return send(403, "text/plain", "forbidden");

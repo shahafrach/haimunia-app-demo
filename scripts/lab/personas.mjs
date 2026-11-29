@@ -9,6 +9,9 @@ import { CLUB_DIR, PASSKEYS } from "./lib/env.mjs";
 import { api, nextIp, one, q, seedPost, sql, userId } from "./lib/stack.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// With a service worker, Playwright's WebKit does not route the worker's own fetches, so the lab's stand-in host is
+// looked up for real and does not exist. Those lines are the lab's, not the app's.
+const SW_UNROUTED = /Error resolving “lab-local\.supabase\.co”/;
 const CONNECT_OPEN = "#connectOverlay.open";
 const VIEW = {
   start: `${CONNECT_OPEN} [data-connect='go-join-name']`,
@@ -197,6 +200,11 @@ export async function B(E) {
   await run.step("3 the code in, the log imported, the history matches", async (t) => {
     await page.locator("#transferCode").fill(code);
     await page.locator("[data-transfer-form]").evaluate((f) => f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    // The import asks "לייבא N רישומים?" in the app's confirm sheet, over the transfer sheet; the member says yes.
+    const ask = page.locator("#appConfirmOverlay [data-action='app-confirm-yes']");
+    const asked = await ask.first().waitFor({ state: "visible", timeout: 20000 }).then(() => true, () => false);
+    t.check(asked, "the import asks first, in a sheet the member can see and tap");
+    if (asked) { await run.screen(page, "import-confirm"); await ask.first().click(); }
     const landed = await page.getByText("הלוג עבר לטלפון הזה").first().waitFor({ timeout: 25000 }).then(() => true, () => false);
     const said = landed ? "" : await page.evaluate(() => (document.querySelector("#transferOverlay") || document.body).innerText.replace(/\s+/g, " ").slice(0, 300));
     t.check(landed, "'הלוג עבר לטלפון הזה'", said ? "the transfer screen says: " + said + " | backend: " + app.log.http.slice(-4).join(", ") : "");
@@ -209,7 +217,8 @@ export async function B(E) {
   await page.locator("#bottomTabBar [data-tab='history']").first().click().catch(() => {});
   await run.screen(page, "history");
   await app.ctx.close();
-  return { expectProbes: ["HandoffProbe"] };
+  // WebKit logs the old app's (and older builds') interactive-widget viewport key as unknown: a warning, not a fault.
+  return { expectProbes: ["HandoffProbe"], expectConsole: [/Viewport argument key "interactive-widget" not recognized/] };
 }
 
 // ---- C: an older member, a phone without passkeys, everything at 200% --------------------------------------------
@@ -271,7 +280,18 @@ export async function D(E) {
     await openApp(two.page, E.club.url);
     await two.page.waitForSelector(VIEW.start, { timeout: 20000 });
     await tap(two.page, `${CONNECT_OPEN} [data-connect='go-login']`);
-    const shown = await two.page.waitForSelector(`${CONNECT_OPEN} [data-connect='passkey-signin']`, { timeout: 15000 }).then(() => true, () => false);
+    // The sign-in screen starts the quiet passkey offer (conditional mediation). With a passkey on the phone, the
+    // phone's own sheet signs the member in at once; the virtual authenticator answers it with no tap, so the app
+    // can be signed in before the button is ever tapped.
+    const first = await firstOf(two.page, [`${CONNECT_OPEN} [data-connect='passkey-signin']`, "previous", `${CONNECT_OPEN} #connectUsername`], 15000).catch(() => null);
+    if (first === "previous" || first === `${CONNECT_OPEN} #connectUsername`) {
+      const me = await two.page.evaluate(() => window.haimuniaConnect && window.haimuniaConnect.info());
+      t.check(me && me.signedIn, "signed in with Face ID (the passkey offer on the sign-in screen), no username typed", JSON.stringify(me && { signedIn: me.signedIn, inClub: me.inClub }));
+      await run.screen(two.page, "signed-in-by-passkey");
+      await two.ctx.close();
+      return;
+    }
+    const shown = first === `${CONNECT_OPEN} [data-connect='passkey-signin']`;
     if (!shown) {
       const said = await two.page.evaluate(() => (document.querySelector("#connectBody") || document.body).innerText.replace(/\s+/g, " ").slice(0, 240));
       t.check(false, "the Face ID button on the sign-in screen", `screen: ${said} | backend: ${two.log.http.slice(-4).join(", ")} | console: ${two.log.console.slice(-2).join(" / ")}`);
@@ -389,10 +409,10 @@ export async function F(E) {
     // Q-75 (3): Playwright's WebKit cannot page.reload() while offline ("internal error"); reopening the app in a new
     // page of the same context is the same thing for the member (the service worker serves it) and works in both.
     if (E.deviceKey === "webkit") {
-      const again = await app.newPage();
-      await page.close();
-      page = again;
-      await page.goto(E.club.url, { waitUntil: "domcontentloaded", timeout: 30000 });
+      // Playwright's WebKit cannot navigate while offline at all (reload and a new page both end in "internal error"),
+      // so the reopen-offline half is Chromium's. The log written offline is still checked above.
+      t.skip("Playwright's WebKit cannot navigate while offline; the offline reopen is checked in Chromium");
+      return;
     } else {
       await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
     }
@@ -400,10 +420,10 @@ export async function F(E) {
     await sleep(800);
     t.check(await count(page) === 2, "both still there after reopening offline", String(await count(page)));
   });
-  await run.screen(page, "offline-after-reload");
+  if (E.deviceKey !== "webkit") await run.screen(page, "offline-after-reload");
   await app.ctx.setOffline(false);
   await app.ctx.close();
-  return { expectProbes: ["HandoffProbe"], expectConsole: [/ERR_INTERNET_DISCONNECTED|Failed to fetch|NetworkError|network connection was lost|offline/i] };
+  return { expectProbes: ["HandoffProbe"], expectConsole: [/ERR_INTERNET_DISCONNECTED|Failed to fetch|NetworkError|network connection was lost|offline/i, SW_UNROUTED] };
 }
 
 // ---- G: an update -------------------------------------------------------------------------------------------------------
@@ -429,7 +449,7 @@ export async function G(E) {
   });
   E.club.setSwVersion(null);
   await app.ctx.close();
-  return { expectProbes: ["HandoffProbe"] };
+  return { expectProbes: ["HandoffProbe"], expectConsole: [SW_UNROUTED] };
 }
 
 // ---- H: two tabs ------------------------------------------------------------------------------------------------------------

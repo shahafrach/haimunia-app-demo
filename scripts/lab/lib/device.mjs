@@ -36,7 +36,11 @@ export async function openContext(browser, deviceKey, opts) {
   const d = DEVICES[deviceKey];
   const base = devices[d.descriptor];
   const ctx = await browser.newContext({
-    ...base, locale: "he-IL", timezoneId: "Asia/Jerusalem", colorScheme: opts.theme === "dark" ? "dark" : "light",
+    ...base,
+    // An installed app has no browser bars: its viewport is the whole screen. The device descriptors keep Safari's
+    // and Chrome's bars out of the viewport, so without this the app's own short-viewport check (Q-69) sees a gap.
+    ...(opts.installed ? { screen: { ...base.viewport } } : {}),
+    locale: "he-IL", timezoneId: "Asia/Jerusalem", colorScheme: opts.theme === "dark" ? "dark" : "light",
     serviceWorkers: opts.sw ? "allow" : "block", acceptDownloads: true,
     permissions: deviceKey === "chromium" ? ["clipboard-read", "clipboard-write"] : [],
   });
