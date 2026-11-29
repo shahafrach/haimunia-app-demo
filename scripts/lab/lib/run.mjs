@@ -72,11 +72,28 @@ export class Run {
       rec.small = facts.small.slice(0, 8).map((s) => `${s.what} ${s.w}x${s.h}`);
       rec.smallCount = facts.small.length;
       await page.evaluate(AXE_SOURCE).catch(() => {});
-      const axe = await page.evaluate(async (tags) => {
+      const runAxe = (only) => page.evaluate(async ({ tags, only }) => {
         if (!window.axe) return { error: "axe did not load" };
-        const r = await window.axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] });
-        return { violations: r.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length, sample: (v.nodes[0] && v.nodes[0].target.join(" ")) || "", help: v.help })) };
-      }, AXE_TAGS);
+        const r = await window.axe.run(document, { runOnly: only ? { type: "rule", values: only } : { type: "tag", values: tags }, resultTypes: ["violations"] });
+        return { violations: r.violations.map((v) => {
+          const n = v.nodes[0];
+          const d = n && n.any && n.any[0] && n.any[0].data;
+          const colours = d && d.fgColor ? ` (${d.fgColor} on ${d.bgColor}, ${d.contrastRatio}:1)` : "";
+          return { id: v.id, impact: v.impact, nodes: v.nodes.length, sample: ((n && n.target.join(" ")) || "") + colours, help: v.help };
+        }) };
+      }, { tags: AXE_TAGS, only });
+      let axe = await runAxe(null);
+      // Contrast is measured once more after 1.5 s: a screen still fading or repainting (seen on a cold WebKit start)
+      // reads as low contrast for a moment. Only what is still there the second time counts; the first reading is noted.
+      if (!axe.error && axe.violations.some((v) => v.id === "color-contrast")) {
+        const first = axe.violations.find((v) => v.id === "color-contrast");
+        await page.waitForTimeout(1500);
+        const again = await runAxe(["color-contrast"]);
+        if (!again.error) {
+          axe = { violations: axe.violations.filter((v) => v.id !== "color-contrast").concat(again.violations) };
+          if (!again.violations.length) { this.note(`screen ${name}: color-contrast×${first.nodes} on the first reading only [${first.sample}]`); console.log(`  NOTE [${this.id}] screen ${name}: color-contrast×${first.nodes} on the first reading only [${first.sample}]`); }
+        }
+      }
       if (axe.error) rec.error = axe.error; else rec.axe = axe.violations;
       await page.screenshot({ path: path.join(this.outDir, file), animations: "disabled", caret: "hide" }).catch(() => { rec.file = null; });
     } catch (e) {
