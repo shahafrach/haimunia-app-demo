@@ -85,6 +85,9 @@ const md = [
   "## Every failure, with its reasons",
   "",
   ...failedRuns.flatMap((r) => [`**${r.id}** (${r.title})`, ...why(r).map((w) => "- " + w.replace(/\|/g, "/").slice(0, 400)), ""]).slice(0, 900),
+  // Lighthouse fails the lab too (target 90 in every category); say so here, not only in the score line.
+  ...(lhBad ? ["**Lighthouse (mobile)**", ...(lh && lh.scores ? lhLow.map(([k, v]) => `- ${k} ${v}, under 90`).concat((lh.failing || []).slice(0, 6).map((a) => `- audit: ${a.title} ${a.value || ""}`.trim())) : [`- did not run: ${(lh && lh.error) || "no result"}`]), ""] : []),
+  ...(!runs.length ? ["**No persona results**: no browser wrote results.json.", ""] : []),
 ].join("\n");
 fs.writeFileSync(path.join(ARTIFACTS_DIR, "summary.md"), md + "\n");
 console.log(md);
