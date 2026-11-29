@@ -1,0 +1,212 @@
+# Q-71: the lab. Every persona, in a real iPhone-class browser (WebKit) and a real Android one (Chromium), at text
+# 100% and 200%, light and dark, against a THROWAWAY local Supabase stack. Production is never touched: the stack is
+# `supabase start` on this runner (every migration applied), the apps are served from checkouts with their config
+# rewritten in memory to point at it, and scripts/lab refuses to start unless every address is loopback. Anything
+# that tries to leave the machine is aborted and fails the run.
+#
+#   scripts/lab/personas.mjs  A new member by link, B old-app transfer, C no passkeys at 200%, D new phone,
+#                             E coach, F offline, G update, H two tabs, I abuse (codes, limits, cross-circle reads)
+#   scripts/lab/lighthouse.mjs  Lighthouse mobile on the served club build (target 90)
+#   scripts/lab/merge.mjs       one HTML report (failures first, screenshots), the job summary, the exit code
+#
+# The club app is shahafrach/haimunia-club at main; the old app is haimuniya/haimunia-app at main. Both public.
+# CAPTCHA IS OFF in the lab (the local stack has no Turnstile secret). Passkeys: the lab's copy of config.toml turns
+# them on for http://localhost:4173; WebKit's passkey is mocked (no virtual authenticator there), Chromium's is real.
+#
+# A failing lab fails the workflow; on the nightly run that red run is the alert, as for the other scheduled jobs,
+# and ALERT_WEBHOOK_URL (optional, as in free-tier-health.yml) is told too.
+name: lab
+on:
+  schedule:
+    # 00:17 UTC: 02:17 in Israel in winter (03:17 in summer). GitHub's cron has no time zone.
+    - cron: "17 0 * * *"
+  # MINUTES: Docker, Supabase and two browsers. It runs when the lab or this workflow changes, nightly, and on demand.
+  pull_request:
+    paths:
+      - 'scripts/lab/**'
+      - '.github/workflows/lab.yml'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+jobs:
+  personas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium]
+    env:
+      LAB_CLUB_DIR: ${{ github.workspace }}/_apps/haimunia-club
+      LAB_OLD_DIR: ${{ github.workspace }}/_apps/haimunia-app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: shahafrach/haimunia-club
+          ref: main
+          path: _apps/haimunia-club
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: haimuniya/haimunia-app
+          ref: main
+          path: _apps/haimunia-app
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/lab/package-lock.json
+      - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
+        with:
+          # The version test.yml's migration-check job pins.
+          version: 2.116.0
+
+      - run: npm ci
+        working-directory: scripts/lab
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+        working-directory: scripts/lab
+
+      # The lab's own copy of the project, so the repository's config.toml is not changed: passkeys on for the
+      # served club app's origin, and Auth's per-IP limits raised (every request here comes from one machine).
+      # If this CLI does not take the passkey keys, the stack starts without them and the lab says so.
+      - name: start the local stack (applies every migration)
+        run: |
+          LAB="$RUNNER_TEMP/labstack"
+          mkdir -p "$LAB"
+          cp -r supabase "$LAB/supabase"
+          rm -f "$LAB"/supabase/functions/*/deno.lock
+          cp "$LAB/supabase/config.toml" "$LAB/config.base.toml"
+          cat >> "$LAB/supabase/config.toml" <<'TOML'
+
+          [auth.rate_limit]
+          anonymous_users = 1000
+          sign_in_sign_ups = 1000
+          token_refresh = 1000
+          token_verifications = 1000
+
+          [auth.passkey]
+          enabled = true
+
+          [auth.webauthn]
+          rp_display_name = "Haimunia lab"
+          rp_id = "localhost"
+          rp_origins = ["http://localhost:4173"]
+          TOML
+          if supabase --workdir "$LAB" start; then
+            echo "LAB_PASSKEYS=on" >> "$GITHUB_ENV"
+          else
+            echo "::warning::the local stack did not start with passkeys on; starting it without them"
+            supabase --workdir "$LAB" stop --no-backup || true
+            cp "$LAB/config.base.toml" "$LAB/supabase/config.toml"
+            cat >> "$LAB/supabase/config.toml" <<'TOML'
+
+          [auth.rate_limit]
+          anonymous_users = 1000
+          sign_in_sign_ups = 1000
+          token_refresh = 1000
+          token_verifications = 1000
+          TOML
+            supabase --workdir "$LAB" start
+            echo "LAB_PASSKEYS=off" >> "$GITHUB_ENV"
+          fi
+          echo "LAB_STACK=$LAB" >> "$GITHUB_ENV"
+
+      # The Edge Functions the personas reach (transfer, recovery), with a key made on this runner for this job only.
+      - name: serve the Edge Functions
+        run: |
+          set +x
+          umask 077
+          ENV_FILE="$RUNNER_TEMP/fn.env"
+          printf 'RECOVERY_CODE_HMAC_SECRET=%s\n' "$(openssl rand -hex 32)" > "$ENV_FILE"
+          nohup supabase --workdir "$LAB_STACK" functions serve --env-file "$ENV_FILE" > "$RUNNER_TEMP/functions.log" 2>&1 &
+          for i in $(seq 1 60); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS "http://127.0.0.1:54321/functions/v1/recover-password" || true)"
+            [ "$code" = "204" ] && break
+            sleep 2
+          done
+          echo "recover-password answered OPTIONS with $code"
+          [ "$code" = "204" ] || { tail -n 30 "$RUNNER_TEMP/functions.log"; exit 1; }
+
+      - name: read the local stack's address and key
+        run: |
+          supabase --workdir "$LAB_STACK" status -o env > "$RUNNER_TEMP/stack.env"
+          val() { sed -n "s/^$1=\"\(.*\)\"\$/\1/p" "$RUNNER_TEMP/stack.env" | head -n 1; }
+          ANON="$(val ANON_KEY)"
+          [ -n "$ANON" ] || ANON="$(val PUBLISHABLE_KEY)"
+          [ -n "$ANON" ] || { echo "no anon or publishable key in supabase status"; exit 1; }
+          echo "::add-mask::$ANON"
+          {
+            echo "LAB_ANON_KEY=$ANON"
+            echo "LAB_API_URL=$(val API_URL)"
+            echo "LAB_DB_URL=$(val DB_URL)"
+          } >> "$GITHUB_ENV"
+
+      - name: passkeys on the local stack
+        run: |
+          code="$(curl -s -o "$RUNNER_TEMP/pk.json" -w '%{http_code}' -X POST "$LAB_API_URL/auth/v1/passkeys/authentication/options" -H "apikey: $LAB_ANON_KEY" -H 'Content-Type: application/json' -d '{}' || true)"
+          echo "passkeys/authentication/options answered $code: $(head -c 160 "$RUNNER_TEMP/pk.json")"
+          if [ "$code" != "200" ] && [ "$LAB_PASSKEYS" = "on" ]; then echo "LAB_PASSKEYS=off" >> "$GITHUB_ENV"; echo "::warning::the stack started, but passkeys are not answering"; fi
+
+      - name: the personas
+        working-directory: scripts/lab
+        run: node run.mjs ${{ matrix.browser }}
+
+      - name: Lighthouse (mobile)
+        if: matrix.browser == 'chromium'
+        working-directory: scripts/lab
+        run: node lighthouse.mjs
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lab-${{ matrix.browser }}
+          path: scripts/lab/artifacts
+          retention-days: 14
+          if-no-files-found: warn
+
+  report:
+    needs: personas
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lab-*
+          path: scripts/lab/artifacts
+          merge-multiple: true
+      - name: the report
+        working-directory: scripts/lab
+        run: |
+          set +e
+          node merge.mjs
+          rc=$?
+          cat artifacts/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null
+          exit $rc
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lab-report
+          path: scripts/lab/artifacts
+          retention-days: 30
+          if-no-files-found: warn
+      - name: alert
+        if: failure() && github.event_name == 'schedule'
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          msg="Haimunia lab failed: $RUN_URL"
+          echo "$msg"
+          if [ -n "$ALERT_WEBHOOK_URL" ]; then
+            node -e 'fetch(process.env.ALERT_WEBHOOK_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:process.argv[1]})}).then(r=>console.log("webhook",r.status),e=>console.log("webhook failed",e.message))' "$msg"
+          fi

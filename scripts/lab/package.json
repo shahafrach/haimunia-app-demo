@@ -1,0 +1,16 @@
+{
+  "name": "haimunia-lab",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Q-71: the lab. The club app (haimunia-club at main) and the old app against a LOCAL Supabase stack, in WebKit and Chromium, persona by persona. Never production. playwright is pinned to the version scripts/e2e and scripts/browser-check use.",
+  "type": "module",
+  "scripts": {
+    "lab": "node run.mjs",
+    "report": "node merge.mjs"
+  },
+  "dependencies": {
+    "axe-core": "4.14.1",
+    "lighthouse": "12.8.2",
+    "playwright": "1.62.1"
+  }
+}

@@ -26,3 +26,7 @@ docs/owner-guide/
 # repo. The root IS the website, so nothing unreviewed belongs here even when
 # functions/_middleware.js already 404s it.
 /_*.mjs
+
+# Q-71: the lab's run output (report, screenshots) and its in-memory overrides.
+scripts/lab/artifacts/
+scripts/lab/.run/

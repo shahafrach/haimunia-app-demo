@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+// Q-71 (5): one HTML report from every browser's results and Lighthouse. Failures first, then a pass/fail table
+// per persona x device, then every screen with its screenshot. Also summary.md (the job summary) and the exit
+// code: a failing lab fails the workflow.
+import fs from "node:fs";
+import path from "node:path";
+import { ARTIFACTS_DIR } from "./lib/env.mjs";
+
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const devices = fs.existsSync(ARTIFACTS_DIR) ? fs.readdirSync(ARTIFACTS_DIR).filter((d) => fs.existsSync(path.join(ARTIFACTS_DIR, d, "results.json"))) : [];
+const all = devices.map((d) => JSON.parse(fs.readFileSync(path.join(ARTIFACTS_DIR, d, "results.json"), "utf8")));
+const runs = all.flatMap((r) => r.runs.map((x) => ({ ...x, label: r.label })));
+let lh = null;
+try { lh = JSON.parse(fs.readFileSync(path.join(ARTIFACTS_DIR, "lighthouse-summary.json"), "utf8")); } catch (e) { /* not run */ }
+
+const personas = [...new Map(runs.map((r) => [r.persona, r.title])).entries()];
+const failedRuns = runs.filter((r) => r.status !== "PASS");
+const screens = runs.flatMap((r) => r.screens.map((s) => ({ ...s, run: r })));
+const badScreens = screens.filter((s) => !s.ok);
+const steps = runs.flatMap((r) => r.steps);
+const lhLow = lh && lh.scores ? Object.entries(lh.scores).filter(([, v]) => v < 90) : [];
+const lhBad = !lh || !lh.scores || lhLow.length > 0;
+const anyFail = failedRuns.length > 0 || lhBad || runs.length === 0;
+
+const axeCount = {};
+for (const s of screens) for (const v of s.axe || []) axeCount[v.id] = (axeCount[v.id] || 0) + 1;
+const why = (r) => [
+  ...r.steps.filter((s) => !s.ok && !s.skipped).map((s) => `step "${s.name}": ${s.error || ""}${(s.checks || []).filter((c) => !c.ok).map((c) => ` ✗ ${c.what}${c.detail ? " (" + c.detail + ")" : ""}`).join("")}`),
+  ...r.screens.filter((s) => !s.ok).map((s) => `screen ${s.name}:${(s.axe || []).length ? " axe " + s.axe.map((v) => `${v.id}×${v.nodes}`).join(", ") : ""}${s.sideways ? " sideways " + (s.sidewaysDetail || "") : ""}${(s.small || []).length ? " <44px " + s.small.join("; ") : ""}${s.error ? " " + s.error : ""}`),
+  ...(r.console || []).map((c) => "console: " + c),
+  ...(r.forbidden || []).map((c) => "left the machine (blocked): " + c),
+  ...(r.unexpectedProbes || []).map((p) => `probe ${p.name} on ${p.screen}: ${p.message}`),
+];
+
+const cell = (p, d) => {
+  const rs = runs.filter((r) => r.persona === p && r.device === d);
+  if (!rs.length) return "<td>–</td>";
+  const ok = rs.filter((r) => r.status === "PASS").length;
+  return `<td class="${ok === rs.length ? "ok" : "bad"}">${ok}/${rs.length}</td>`;
+};
+const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haimunia lab</title><style>
+:root{--bg:#fff;--fg:#1a1a1a;--muted:#5c5c5c;--ok:#0a6b2f;--bad:#a3001b;--line:#ddd;--card:#f6f6f6}
+@media (prefers-color-scheme: dark){:root{--bg:#121417;--fg:#eee;--muted:#aaa;--ok:#6fd398;--bad:#ff8a9a;--line:#333;--card:#1c1f24}}
+body{font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);margin:0;padding:16px;max-width:1200px}
+h1{font-size:22px} h2{font-size:18px;margin-top:28px} table{border-collapse:collapse;margin:8px 0} td,th{border:1px solid var(--line);padding:4px 10px;text-align:center}
+.ok{color:var(--ok);font-weight:700} .bad{color:var(--bad);font-weight:700} .muted{color:var(--muted)}
+.run{background:var(--card);border-radius:10px;padding:10px 14px;margin:10px 0} .run li{margin:2px 0;overflow-wrap:anywhere}
+.shots{display:flex;flex-wrap:wrap;gap:8px} .shots figure{margin:0;width:150px} .shots img{width:150px;border:2px solid var(--line);border-radius:6px} .shots figure.bad img{border-color:var(--bad)}
+figcaption{font-size:12px;overflow-wrap:anywhere}
+</style></head><body>
+<h1>Haimunia lab — ${anyFail ? '<span class="bad">FAILED</span>' : '<span class="ok">PASSED</span>'}</h1>
+<p class="muted">Club app ${esc((all[0] || {}).clubVersion || "?")}, local Supabase stack only, CAPTCHA off. Passkeys on the stack: ${esc(all.map((a) => a.passkeys ? "on" : "off")[0] || "?")}. ${new Date().toISOString()}</p>
+<p>${runs.length} runs (${runs.length - failedRuns.length} passed, ${failedRuns.length} failed) · ${steps.length} steps (${steps.filter((s) => !s.ok && !s.skipped).length} failed, ${steps.filter((s) => s.skipped).length} not covered) · ${screens.length} screens checked (${badScreens.length} with problems)</p>
+<h2>Lighthouse (mobile)</h2>
+${lh && lh.scores ? "<table><tr>" + Object.keys(lh.scores).map((k) => `<th>${esc(k)}</th>`).join("") + "</tr><tr>" + Object.values(lh.scores).map((v) => `<td class="${v >= 90 ? "ok" : "bad"}">${v}</td>`).join("") + "</tr></table>" + (lh.failing && lh.failing.length ? "<details><summary>audits under 90</summary><ul>" + lh.failing.map((a) => `<li>${esc(a.title)} ${esc(a.value)}</li>`).join("") + "</ul></details>" : "") : `<p class="bad">did not run: ${esc(lh && lh.error)}</p>`}
+<h2>Persona × device</h2>
+<table><tr><th>persona</th>${devices.map((d) => `<th>${esc(d)}</th>`).join("")}</tr>
+${personas.map(([p, t]) => `<tr><th style="text-align:left">${esc(p)} ${esc(t)}</th>${devices.map((d) => cell(p, d)).join("")}</tr>`).join("\n")}</table>
+${Object.keys(axeCount).length ? "<h2>axe rules violated (screens)</h2><table>" + Object.entries(axeCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><th style="text-align:left">${esc(k)}</th><td>${v}</td></tr>`).join("") + "</table>" : ""}
+<h2>Failures first</h2>
+${failedRuns.length ? failedRuns.map((r) => `<div class="run"><b class="bad">${esc(r.id)}</b> <span class="muted">${esc(r.title)} · ${r.seconds}s</span><ul>${why(r).map((w) => `<li>${esc(w)}</li>`).join("")}</ul>
+<div class="shots">${r.screens.map((s) => s.file ? `<figure class="${s.ok ? "" : "bad"}"><a href="${esc(r.device + "/" + s.file)}"><img loading="lazy" src="${esc(r.device + "/" + s.file)}" alt="${esc(s.name)}"></a><figcaption>${esc(s.name)}</figcaption></figure>` : "").join("")}</div></div>`).join("\n") : "<p class=ok>none</p>"}
+<h2>Every run</h2>
+${runs.filter((r) => r.status === "PASS").map((r) => `<div class="run"><b class="ok">${esc(r.id)}</b> <span class="muted">${esc(r.title)} · ${r.seconds}s · ${r.steps.filter((s) => s.skipped).map((s) => "not covered: " + s.name).join("; ")}</span>
+<div class="shots">${r.screens.map((s) => s.file ? `<figure><a href="${esc(r.device + "/" + s.file)}"><img loading="lazy" src="${esc(r.device + "/" + s.file)}" alt="${esc(s.name)}"></a><figcaption>${esc(s.name)}</figcaption></figure>` : "").join("")}</div></div>`).join("\n")}
+</body></html>`;
+fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
+fs.writeFileSync(path.join(ARTIFACTS_DIR, "report.html"), html);
+
+const md = [
+  `# Haimunia lab: ${anyFail ? "FAILED" : "passed"}`,
+  "",
+  `${runs.length} runs, ${runs.length - failedRuns.length} passed, ${failedRuns.length} failed. ${steps.length} steps (${steps.filter((s) => !s.ok && !s.skipped).length} failed, ${steps.filter((s) => s.skipped).length} not covered). ${screens.length} screens checked, ${badScreens.length} with problems.`,
+  "",
+  lh && lh.scores ? "Lighthouse (mobile): " + Object.entries(lh.scores).map(([k, v]) => `${k} ${v}`).join(", ") : "Lighthouse: did not run",
+  "",
+  "| persona | " + devices.join(" | ") + " |", "|---|" + devices.map(() => "---").join("|") + "|",
+  ...personas.map(([p, t]) => `| ${p} ${t} | ` + devices.map((d) => { const rs = runs.filter((r) => r.persona === p && r.device === d); return rs.length ? `${rs.filter((r) => r.status === "PASS").length}/${rs.length}` : "–"; }).join(" | ") + " |"),
+  "",
+  Object.keys(axeCount).length ? "axe rules: " + Object.entries(axeCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ×${v}`).join(", ") : "axe: no violations",
+  "",
+  "The full report with screenshots is the lab-report artifact (report.html).",
+].join("\n");
+fs.writeFileSync(path.join(ARTIFACTS_DIR, "summary.md"), md + "\n");
+console.log(md);
+process.exit(anyFail ? 1 : 0);

@@ -1,0 +1,111 @@
+// One persona run (persona x device x text x theme): its steps, and a check of every screen it passes.
+//
+// Every screen: axe-core with the WCAG 2.2 AA rule set (0 violations), no sideways scroll, every visible
+// control at least 44x44 px... measured as the smaller side of its box, nothing that is not the page's own
+// error in the console, and no LayoutProbe report. A screenshot of each screen goes to the report.
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const AXE_SOURCE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+export class Run {
+  constructor({ persona, title, device, text, theme, outDir }) {
+    this.persona = persona; this.title = title; this.device = device; this.text = text; this.theme = theme;
+    this.id = `${persona}-${device}-${text}-${theme}`;
+    this.outDir = outDir;
+    fs.mkdirSync(outDir, { recursive: true });
+    this.steps = []; this.screens = []; this.notes = [];
+    this.t0 = Date.now();
+    this.status = "PASS";
+    this.ctxs = [];
+  }
+  /** Contexts whose logs (console, forbidden requests, probes) belong to this run. */
+  track(c) { this.ctxs.push(c); return c; }
+  note(s) { this.notes.push(String(s).slice(0, 400)); }
+
+  async step(name, fn) {
+    const rec = { name, ok: true, error: null, checks: [], seconds: 0, skipped: false };
+    const t0 = Date.now();
+    const api = {
+      check: (ok, what, detail = "") => { rec.checks.push({ ok: !!ok, what, detail: String(detail).slice(0, 300) }); if (!ok) rec.ok = false; return !!ok; },
+      skip: (why) => { rec.skipped = true; rec.error = "not covered: " + why; },
+    };
+    try { await fn(api); } catch (e) {
+      rec.ok = false;
+      const lines = String((e && e.message) || e).split("\n");
+      rec.error = lines.slice(0, 2).join(" | ").slice(0, 400);
+    }
+    rec.seconds = Math.round(Date.now() - t0) / 1000;
+    this.steps.push(rec);
+    console.log(`${rec.skipped ? "SKIP" : rec.ok ? "PASS" : "FAIL"}  [${this.id}] ${name}${rec.error ? " — " + rec.error : ""}${rec.checks.filter((c) => !c.ok).map((c) => " ✗ " + c.what + (c.detail ? " (" + c.detail + ")" : "")).join("")}`);
+    return rec.ok;
+  }
+
+  /** Check the screen on `page` as it is now, and photograph it. */
+  async screen(page, name, { scope } = {}) {
+    const n = this.screens.length + 1;
+    const file = `${this.id}-${String(n).padStart(2, "0")}-${name.replace(/[^a-z0-9-]+/gi, "-")}.png`;
+    const rec = { name, file, ok: true, axe: [], sideways: false, small: [], error: null };
+    try {
+      await page.waitForTimeout(450); // sheets slide in; measure what stays
+      const facts = await page.evaluate((sc) => {
+        const de = document.documentElement;
+        const open = [...document.querySelectorAll(".modal-overlay.open")].pop();
+        const root = (sc && document.querySelector(sc)) || open || document.querySelector("#app") || document.body;
+        const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && r.bottom > 0 && r.top < innerHeight; };
+        const ctrls = [...root.querySelectorAll("button, a[href], summary, input:not([type=hidden]), select, textarea, [role=button]")].filter(vis);
+        const small = ctrls.map((e) => {
+          // A checkbox or radio inside its label is the label's target.
+          const t = (e.matches("input[type=checkbox], input[type=radio]") && e.closest("label")) || e;
+          const r = t.getBoundingClientRect();
+          return { w: Math.round(r.width), h: Math.round(r.height), what: ((e.getAttribute("aria-label") || e.textContent || e.name || e.id || e.tagName) + "").trim().replace(/\s+/g, " ").slice(0, 32) };
+        }).filter((x) => Math.min(x.w, x.h) < 44 && x.w > 0);
+        return { sideways: de.scrollWidth > de.clientWidth + 1, scrollWidth: de.scrollWidth, clientWidth: de.clientWidth, small };
+      }, scope || null);
+      rec.sideways = facts.sideways;
+      if (facts.sideways) rec.sidewaysDetail = `${facts.scrollWidth}>${facts.clientWidth}`;
+      rec.small = facts.small.slice(0, 8).map((s) => `${s.what} ${s.w}x${s.h}`);
+      rec.smallCount = facts.small.length;
+      await page.evaluate(AXE_SOURCE).catch(() => {});
+      const axe = await page.evaluate(async (tags) => {
+        if (!window.axe) return { error: "axe did not load" };
+        const r = await window.axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] });
+        return { violations: r.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length, sample: (v.nodes[0] && v.nodes[0].target.join(" ")) || "", help: v.help })) };
+      }, AXE_TAGS);
+      if (axe.error) rec.error = axe.error; else rec.axe = axe.violations;
+      await page.screenshot({ path: path.join(this.outDir, file), animations: "disabled", caret: "hide" }).catch(() => { rec.file = null; });
+    } catch (e) {
+      rec.error = String(e.message || e).slice(0, 300);
+    }
+    rec.ok = !rec.error && !rec.sideways && rec.axe.length === 0 && rec.small.length === 0;
+    this.screens.push(rec);
+    console.log(`${rec.ok ? "  ok " : "  BAD"}  [${this.id}] screen ${name}${rec.axe.length ? " axe:" + rec.axe.map((v) => v.id).join(",") : ""}${rec.sideways ? " sideways " + rec.sidewaysDetail : ""}${rec.small.length ? " <44px:" + rec.smallCount : ""}${rec.error ? " " + rec.error : ""}`);
+    return rec;
+  }
+
+  /** Close the run: fold in the contexts' logs. expectProbes: report names this run may send. */
+  finish({ expectProbes = [], expectConsole = [] } = {}) {
+    const logs = this.ctxs.map((c) => c.log);
+    this.console = logs.flatMap((l) => l.console)
+      .filter((t) => !/frame-ancestors|Failed to load resource: net::ERR_BLOCKED_BY_CLIENT/.test(t))
+      .filter((t) => !expectConsole.some((re) => re.test(t))).slice(0, 12);
+    this.forbidden = [...new Set(logs.flatMap((l) => l.forbidden))].slice(0, 12);
+    this.probes = logs.flatMap((l) => l.probes).map((p) => ({ name: p.p_name, screen: p.p_screen, message: p.p_message }));
+    this.unexpectedProbes = this.probes.filter((p) => !expectProbes.includes(p.name));
+    this.http = [...new Set(logs.flatMap((l) => l.http))].slice(0, 12);
+    this.usage = [...new Set(logs.flatMap((l) => l.usage))];
+    this.seconds = Math.round((Date.now() - this.t0) / 1000);
+    const stepFail = this.steps.some((s) => !s.ok && !s.skipped);
+    const screenFail = this.screens.some((s) => !s.ok);
+    if (stepFail || screenFail || this.console.length || this.forbidden.length || this.unexpectedProbes.length) this.status = "FAIL";
+    return this.toJSON();
+  }
+  toJSON() {
+    return { id: this.id, persona: this.persona, title: this.title, device: this.device, text: this.text, theme: this.theme, status: this.status,
+      seconds: this.seconds, steps: this.steps, screens: this.screens, notes: this.notes, console: this.console, forbidden: this.forbidden,
+      probes: this.probes, unexpectedProbes: this.unexpectedProbes, http: this.http, usage: this.usage };
+  }
+}
