@@ -51,6 +51,8 @@ export class Run {
     const rec = { name, file, ok: true, axe: [], sideways: false, small: [], error: null };
     try {
       await page.waitForTimeout(450); // sheets slide in; measure what stays
+      // A sheet still fading in reads as low contrast to axe; wait (at most 2 s) for every running animation.
+      await page.evaluate(() => Promise.race([Promise.all((document.getAnimations ? document.getAnimations() : []).map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 2000))])).catch(() => {});
       const facts = await page.evaluate((sc) => {
         const de = document.documentElement;
         const open = [...document.querySelectorAll(".modal-overlay.open")].pop();

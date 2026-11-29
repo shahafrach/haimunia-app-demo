@@ -40,6 +40,10 @@ jobs:
       matrix:
         browser: [webkit, chromium]
     env:
+      # Which app commits the lab judges. main, except while a fix PR is checked against the lab: then the fix
+      # branch, and back to main before this workflow is merged.
+      LAB_CLUB_REF: claude/q74-a11y
+      LAB_OLD_REF: claude/haimunia-fixes-e7htxg
       LAB_CLUB_DIR: ${{ github.workspace }}/_apps/haimunia-club
       LAB_OLD_DIR: ${{ github.workspace }}/_apps/haimunia-app
     steps:
@@ -47,13 +51,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: shahafrach/haimunia-club
-          ref: main
+          ref: ${{ env.LAB_CLUB_REF }}
           path: _apps/haimunia-club
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: haimuniya/haimunia-app
-          ref: main
+          ref: ${{ env.LAB_OLD_REF }}
           path: _apps/haimunia-app
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
