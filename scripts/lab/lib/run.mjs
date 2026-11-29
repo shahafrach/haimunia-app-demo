@@ -101,6 +101,16 @@ export class Run {
     const stepFail = this.steps.some((s) => !s.ok && !s.skipped);
     const screenFail = this.screens.some((s) => !s.ok);
     if (stepFail || screenFail || this.console.length || this.forbidden.length || this.unexpectedProbes.length) this.status = "FAIL";
+    // Q-75 (1): every reason in the job log too; the report artifact cannot be downloaded from every place.
+    if (this.status === "FAIL") {
+      for (const c of this.console) console.log(`  WHY  [${this.id}] console: ${c}`);
+      for (const f of this.forbidden) console.log(`  WHY  [${this.id}] tried to leave the machine: ${f}`);
+      for (const p of this.unexpectedProbes) console.log(`  WHY  [${this.id}] probe ${p.name} on ${p.screen}: ${p.message}`);
+      for (const h of this.http) console.log(`  WHY  [${this.id}] backend answered ${h}`);
+      for (const s of this.screens.filter((x) => !x.ok)) {
+        console.log(`  WHY  [${this.id}] screen ${s.name}:${(s.axe || []).map((v) => ` axe ${v.id}×${v.nodes} [${v.sample}] ${v.help}`).join(";")}${s.sideways ? " sideways " + (s.sidewaysDetail || "") : ""}${(s.small || []).length ? " <44px: " + s.small.join("; ") : ""}${s.error ? " " + s.error : ""}`);
+      }
+    }
     return this.toJSON();
   }
   toJSON() {

@@ -197,7 +197,9 @@ export async function B(E) {
   await run.step("3 the code in, the log imported, the history matches", async (t) => {
     await page.locator("#transferCode").fill(code);
     await page.locator("[data-transfer-form]").evaluate((f) => f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-    t.check(await page.getByText("הלוג עבר לטלפון הזה").first().waitFor({ timeout: 25000 }).then(() => true, () => false), "'הלוג עבר לטלפון הזה'");
+    const landed = await page.getByText("הלוג עבר לטלפון הזה").first().waitFor({ timeout: 25000 }).then(() => true, () => false);
+    const said = landed ? "" : await page.evaluate(() => (document.querySelector("#transferOverlay") || document.body).innerText.replace(/\s+/g, " ").slice(0, 300));
+    t.check(landed, "'הלוג עבר לטלפון הזה'", said ? "the transfer screen says: " + said + " | backend: " + app.log.http.slice(-4).join(", ") : "");
     const after = await page.evaluate(() => ({ n: totalLoggedEntries(), rows: entries.map((e) => [e.date, e.exerciseId, e.weight, e.reps].join("|")).sort() })); // eslint-disable-line no-undef
     t.check(after.n === before.n, "the same number of entries", `${after.n} vs ${before.n}`);
     t.check(JSON.stringify(after.rows) === JSON.stringify(before.rows), "the same sets, date by date");
@@ -269,7 +271,14 @@ export async function D(E) {
     await openApp(two.page, E.club.url);
     await two.page.waitForSelector(VIEW.start, { timeout: 20000 });
     await tap(two.page, `${CONNECT_OPEN} [data-connect='go-login']`);
-    await two.page.waitForSelector(`${CONNECT_OPEN} [data-connect='passkey-signin']`, { timeout: 15000 });
+    const shown = await two.page.waitForSelector(`${CONNECT_OPEN} [data-connect='passkey-signin']`, { timeout: 15000 }).then(() => true, () => false);
+    if (!shown) {
+      const said = await two.page.evaluate(() => (document.querySelector("#connectBody") || document.body).innerText.replace(/\s+/g, " ").slice(0, 240));
+      t.check(false, "the Face ID button on the sign-in screen", `screen: ${said} | backend: ${two.log.http.slice(-4).join(", ")} | console: ${two.log.console.slice(-2).join(" / ")}`);
+      await run.screen(two.page, "sign-in-no-face-id");
+      await two.ctx.close();
+      return;
+    }
     await run.screen(two.page, "sign-in");
     await tap(two.page, `${CONNECT_OPEN} [data-connect='passkey-signin']`);
     const done = await firstOf(two.page, [`${CONNECT_OPEN} #connectUsername`, "previous", `${CONNECT_OPEN} [role=alert]`], 20000);
@@ -365,7 +374,7 @@ export async function E_(E) {
 export async function F(E) {
   const { run } = E;
   const app = run.track(await openContext(E.browser, E.deviceKey, { ...E.combo, installed: true, passkey: "none", ip: nextIp(), sw: true }));
-  const page = app.page;
+  let page = app.page;
   await run.step("1 first open, the service worker ready", async (t) => {
     await openApp(page, E.club.url);
     const ready = await page.evaluate(() => navigator.serviceWorker ? Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise((r) => setTimeout(() => r(false), 15000))]) : false);
@@ -377,10 +386,19 @@ export async function F(E) {
     await app.ctx.setOffline(true);
     await logSet(page);
     t.check(await count(page) === 2, "two entries while offline");
-    await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+    // Q-75 (3): Playwright's WebKit cannot page.reload() while offline ("internal error"); reopening the app in a new
+    // page of the same context is the same thing for the member (the service worker serves it) and works in both.
+    if (E.deviceKey === "webkit") {
+      const again = await app.newPage();
+      await page.close();
+      page = again;
+      await page.goto(E.club.url, { waitUntil: "domcontentloaded", timeout: 30000 });
+    } else {
+      await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+    }
     await page.waitForSelector("#app", { state: "visible", timeout: 20000 });
     await sleep(800);
-    t.check(await count(page) === 2, "both still there after an offline reload", String(await count(page)));
+    t.check(await count(page) === 2, "both still there after reopening offline", String(await count(page)));
   });
   await run.screen(page, "offline-after-reload");
   await app.ctx.setOffline(false);

@@ -17,10 +17,10 @@ const out = path.join(ARTIFACTS_DIR, "lighthouse.json");
 let scores = null, error = null;
 try {
   execFileSync(path.join(LAB_DIR, "node_modules/.bin/lighthouse"), [
-    served.url, "--quiet", "--output=json", `--output-path=${out}`, "--form-factor=mobile",
+    served.url, "--quiet", "--output=json", `--output-path=${out}`, "--form-factor=mobile", "--max-wait-for-load=45000",
     "--only-categories=performance,accessibility,best-practices,seo",
     `--chrome-path=${chromium.executablePath()}`, "--chrome-flags=--headless=new --no-sandbox --disable-gpu",
-  ], { stdio: "inherit", timeout: 240000 });
+  ], { stdio: "inherit", timeout: 480000 });
   const lhr = JSON.parse(fs.readFileSync(out, "utf8"));
   scores = Object.fromEntries(Object.entries(lhr.categories).map(([k, v]) => [k, Math.round((v.score || 0) * 100)]));
   const failing = Object.values(lhr.audits).filter((a) => a.score !== null && a.score < 0.9 && a.scoreDisplayMode !== "informative" && a.scoreDisplayMode !== "notApplicable")

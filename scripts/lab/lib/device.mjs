@@ -48,6 +48,18 @@ export async function openContext(browser, deviceKey, opts) {
       if (document.documentElement) add(); else document.addEventListener("DOMContentLoaded", add);
     });
   }
+  // Q-75 (2): the app sets its invite cookie with Secure, as on the live https site. WebKit refuses a Secure cookie on
+  // http://localhost (Chromium accepts it), so in the lab only, on this one origin, "; Secure" is dropped before the
+  // cookie is stored. The app's code is unchanged; on https it is Secure.
+  if (deviceKey === "webkit") {
+    await ctx.addInitScript(() => {
+      try {
+        const d = Object.getOwnPropertyDescriptor(Document.prototype, "cookie");
+        if (!d || location.protocol !== "http:" || location.hostname !== "localhost") return;
+        Object.defineProperty(document, "cookie", { configurable: true, get() { return d.get.call(document); }, set(v) { d.set.call(document, String(v).replace(/;\s*Secure/ig, "")); } });
+      } catch (e) { /* leave the cookie as it is */ }
+    });
+  }
   if (opts.installed) {
     await ctx.addInitScript(() => {
       try { Object.defineProperty(navigator, "standalone", { configurable: true, get: () => true }); } catch (e) { /* read-only here */ }
@@ -113,7 +125,13 @@ export async function openContext(browser, deviceKey, opts) {
 
   const wire = (page) => {
     page.setDefaultTimeout(15000);
-    page.on("console", (m) => { if (m.type() === "error") log.console.push(m.text().slice(0, 300)); });
+    // The resource's address, when the message is about one ("Failed to load resource" carries none in its text).
+    page.on("console", (m) => {
+      if (m.type() !== "error") return;
+      let where = "";
+      try { const l = m.location(); if (l && l.url) { const u = new URL(l.url); where = " @ " + u.host + u.pathname; } } catch (e) { /* no location */ }
+      log.console.push((m.text() + where).slice(0, 300));
+    });
     page.on("pageerror", (e) => log.console.push("pageerror: " + String(e.message).slice(0, 300)));
   };
   const page = await ctx.newPage();

@@ -81,6 +81,10 @@ const md = [
   Object.keys(axeCount).length ? "axe rules: " + Object.entries(axeCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ×${v}`).join(", ") : "axe: no violations",
   "",
   "The full report with screenshots is the lab-report artifact (report.html).",
+  "",
+  "## Every failure, with its reasons",
+  "",
+  ...failedRuns.flatMap((r) => [`**${r.id}** (${r.title})`, ...why(r).map((w) => "- " + w.replace(/\|/g, "/").slice(0, 400)), ""]).slice(0, 900),
 ].join("\n");
 fs.writeFileSync(path.join(ARTIFACTS_DIR, "summary.md"), md + "\n");
 console.log(md);
