@@ -558,6 +558,60 @@ export async function I(E) {
   return { expectProbes: ["HandoffProbe"], expectConsole: [/status of 4\d\d/] };
 }
 
+// ---- J: the installed app's tab bar and its layout report (Q-77) ---------------------------------------------------------------
+// The tab bar rose over an empty band on installed iPhones (Q-65/67/69/77) and the layout probe reported nothing. Two
+// things are proved here: (1) when the viewport is short, a LayoutProbe row lands in client_error_reports on the local
+// stack (the whole path: the probe, src/errors.js, the RPC, its checks and limits); (2) after the viewport goes 100px
+// short and back and the app resumes, the bar's bottom is the viewport's bottom on every tab.
+// The lab's browsers cannot shrink the layout viewport the way iOS does while keeping the large one, so (2) is the
+// resize-and-resume the member goes through, not the iOS fault itself.
+export async function J(E) {
+  const { run } = E;
+  const app = run.track(await openContext(E.browser, E.deviceKey, { ...E.combo, installed: true, passkey: "none", ip: nextIp() }));
+  const page = app.page;
+  const full = page.viewportSize();
+  const resume = () => page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("pageshow")); });
+  await run.step("1 first open, without the club", async () => {
+    await openApp(page, E.club.url);
+    await offlineFirstRun(page);
+  });
+  await run.step("2 the viewport goes 100px short and back, the app resumes: the bar is on the bottom edge of every tab", async (t) => {
+    await page.setViewportSize({ width: full.width, height: full.height - 100 });
+    await sleep(400);
+    await page.setViewportSize(full);
+    await resume();
+    await sleep(700);
+    const off = {};
+    for (const tab of ["add", "history", "calendar", "wod", "club"]) {
+      const b = page.locator(`#bottomTabBar [data-tab="${tab}"]`);
+      if (!(await b.count())) continue;
+      await b.first().click();
+      await sleep(350);
+      off[tab] = await page.evaluate(() => Math.round(document.getElementById("bottomTabBar").getBoundingClientRect().bottom) - innerHeight);
+    }
+    t.check(Object.keys(off).length >= 4, "the tabs are there", JSON.stringify(off));
+    t.check(Object.values(off).every((d) => d === 0), "the bar's bottom is the viewport's bottom on every tab (px off)", JSON.stringify(off));
+  });
+  await run.screen(page, "tabbar-after-resume");
+  await run.step("3 a short viewport is reported: a LayoutProbe row lands in client_error_reports", async (t) => {
+    const since = one("select now()");
+    await page.setViewportSize({ width: full.width, height: full.height - 100 });
+    await sleep(400);
+    await resume();
+    let rows = "0";
+    for (let i = 0; i < 20 && rows === "0"; i++) {
+      await sleep(500);
+      rows = one(`select count(*) from public.client_error_reports where name = 'LayoutProbe' and app = 'club' and created_at >= ${q(since)}::timestamptz`);
+    }
+    const msg = one(`select message from public.client_error_reports where name = 'LayoutProbe' and app = 'club' and created_at >= ${q(since)}::timestamptz order by id desc limit 1`) || "";
+    t.check(Number(rows) >= 1, "a LayoutProbe row is in the database", `rows ${rows}`);
+    t.check(/\bg100\b/.test(msg) && /\bwhy[a-z]*v/.test(msg), "it says the viewport is 100px short of the screen", msg.slice(0, 160));
+    await page.setViewportSize(full);
+  });
+  await app.ctx.close();
+  return { expectProbes: ["HandoffProbe", "LayoutProbe"], expectConsole: [] };
+}
+
 export const PERSONAS = [
   { key: "A", title: "New member by the club link", fn: A },
   { key: "B", title: "Member from the old app (transfer)", fn: B },
@@ -569,4 +623,5 @@ export const PERSONAS = [
   // E rotates the join link (5 a day per staff member: the seed's 1 + these 4), so it runs after the joiners.
   { key: "E", title: "Coach", fn: E_ },
   { key: "I", title: "Abuse: codes, limits, cross-circle reads", fn: I, combos: (c) => c.text === 100 && c.theme === "light" },
+  { key: "J", title: "Installed: tab bar after resume, layout report lands", fn: J, combos: (c) => c.theme === "light" },
 ];
