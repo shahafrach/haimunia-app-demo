@@ -73,7 +73,9 @@ const md = [
   "",
   `${runs.length} runs, ${runs.length - failedRuns.length} passed, ${failedRuns.length} failed. ${steps.length} steps (${steps.filter((s) => !s.ok && !s.skipped).length} failed, ${steps.filter((s) => s.skipped).length} not covered). ${screens.length} screens checked, ${badScreens.length} with problems.`,
   "",
-  lh && lh.scores ? "Lighthouse (mobile): " + Object.entries(lh.scores).map(([k, v]) => `${k} ${v}`).join(", ") : "Lighthouse: did not run",
+  lh && lh.scores ? `Lighthouse (mobile), best of ${(lh.runs || []).length || 1}: ` + Object.entries(lh.scores).map(([k, v]) => `${k} ${v}`).join(", ") +
+    (lh.median ? `. Median: ` + Object.entries(lh.median).map(([k, v]) => `${k} ${v}`).join(", ") : "") +
+    ((lh.runs || []).length > 1 ? `. Performance per run: ${lh.runs.map((r) => r.performance).join(", ")}` : "") : "Lighthouse: did not run",
   "",
   "| persona | " + devices.join(" | ") + " |", "|---|" + devices.map(() => "---").join("|") + "|",
   ...personas.map(([p, t]) => `| ${p} ${t} | ` + devices.map((d) => { const rs = runs.filter((r) => r.persona === p && r.device === d); return rs.length ? `${rs.filter((r) => r.status === "PASS").length}/${rs.length}` : "–"; }).join(" | ") + " |"),
@@ -86,7 +88,7 @@ const md = [
   "",
   ...failedRuns.flatMap((r) => [`**${r.id}** (${r.title})`, ...why(r).map((w) => "- " + w.replace(/\|/g, "/").slice(0, 400)), ""]).slice(0, 900),
   // Lighthouse fails the lab too (target 90 in every category); say so here, not only in the score line.
-  ...(lhBad ? ["**Lighthouse (mobile)**", ...(lh && lh.scores ? lhLow.map(([k, v]) => `- ${k} ${v}, under 90`).concat((lh.failing || []).slice(0, 6).map((a) => `- audit: ${a.title} ${a.value || ""}`.trim())) : [`- did not run: ${(lh && lh.error) || "no result"}`]), ""] : []),
+  ...(lhBad ? ["**Lighthouse (mobile)**", ...(lh && lh.scores ? lhLow.map(([k, v]) => `- ${k} ${v} (best run), under 90`).concat((lh.failing || []).slice(0, 6).map((a) => `- audit: ${a.title} ${a.value || ""}`.trim())) : [`- did not run: ${(lh && lh.error) || "no result"}`]), ""] : []),
   ...(!runs.length ? ["**No persona results**: no browser wrote results.json.", ""] : []),
 ].join("\n");
 fs.writeFileSync(path.join(ARTIFACTS_DIR, "summary.md"), md + "\n");
