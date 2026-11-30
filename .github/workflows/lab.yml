@@ -42,7 +42,7 @@ jobs:
     env:
       # Which app commits the lab judges. main, except while a fix PR is checked against the lab: then the fix
       # branch, and back to main before this workflow is merged.
-      LAB_CLUB_REF: claude/q77-tabbar
+      LAB_CLUB_REF: main
       LAB_OLD_REF: main
       LAB_CLUB_DIR: ${{ github.workspace }}/_apps/haimunia-club
       LAB_OLD_DIR: ${{ github.workspace }}/_apps/haimunia-app
