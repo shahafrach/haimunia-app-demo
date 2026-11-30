@@ -53,6 +53,10 @@ export class Run {
       await page.waitForTimeout(450); // sheets slide in; measure what stays
       // A sheet still fading in reads as low contrast to axe; wait (at most 2 s) for every running animation.
       await page.evaluate(() => Promise.race([Promise.all((document.getAnimations ? document.getAnimations() : []).map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 2000))])).catch(() => {});
+      // A fade still running after that is stalled (a cold headless WebKit start, the first run of a job: A-webkit-100-light
+      // read a whole sheet at 3:1, #747e8d on #203555, in 2 of ~8 runs). A member's screen always reaches the end, so the
+      // finite animations are finished and the end is measured. Infinite ones are left as they are.
+      await page.evaluate(() => { for (const a of (document.getAnimations ? document.getAnimations() : [])) { try { const t = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null; if (a.playState === "running" && t && Number.isFinite(t.endTime)) a.finish(); } catch (e) { /* leave it */ } } }).catch(() => {});
       const facts = await page.evaluate((sc) => {
         const de = document.documentElement;
         const open = [...document.querySelectorAll(".modal-overlay.open")].pop();
