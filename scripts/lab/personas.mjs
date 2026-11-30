@@ -604,7 +604,13 @@ export async function J(E) {
       rows = one(`select count(*) from public.client_error_reports where name = 'LayoutProbe' and app = 'club' and created_at >= ${q(since)}::timestamptz`);
     }
     const msg = one(`select message from public.client_error_reports where name = 'LayoutProbe' and app = 'club' and created_at >= ${q(since)}::timestamptz order by id desc limit 1`) || "";
-    t.check(Number(rows) >= 1, "a LayoutProbe row is in the database", `rows ${rows}`);
+    // Where it stopped, if it did: what the page measured, whether the app sent a LayoutProbe, what the server said.
+    const seen = await page.evaluate(() => ({ screen: (window.screen && window.screen.height) || 0, inner: innerHeight, sa: navigator.standalone === true, usage: !window.HaimuniaUsage || window.HaimuniaUsage.isOn() }));
+    const sent = app.log.probes.filter((p) => p.p_name === "LayoutProbe").map((p) => (p.p_message || "").slice(0, 60));
+    const why = `rows ${rows}; page screen ${seen.screen} inner ${seen.inner} standalone ${seen.sa} usage ${seen.usage}; sent ${sent.length} ${JSON.stringify(sent)}; server ${JSON.stringify(app.log.rpc)}`;
+    run.note("J step 3: " + why);
+    console.log(`  NOTE [${run.id}] ${why}`);
+    t.check(Number(rows) >= 1, "a LayoutProbe row is in the database", why);
     t.check(/\bg100\b/.test(msg) && /\bwhy[a-z]*v/.test(msg), "it says the viewport is 100px short of the screen", msg.slice(0, 160));
     await page.setViewportSize(full);
   });

@@ -44,7 +44,7 @@ export async function openContext(browser, deviceKey, opts) {
     serviceWorkers: opts.sw ? "allow" : "block", acceptDownloads: true,
     permissions: deviceKey === "chromium" ? ["clipboard-read", "clipboard-write"] : [],
   });
-  const log = { forbidden: [], console: [], http: [], probes: [], usage: [], requests: 0 };
+  const log = { forbidden: [], console: [], http: [], probes: [], rpc: [], usage: [], requests: 0 };
 
   if (opts.text === 200) {
     await ctx.addInitScript(() => {
@@ -118,6 +118,8 @@ export async function openContext(browser, deviceKey, opts) {
         const out = {};
         for (const [k, v] of Object.entries(resp.headers())) if (!/^(content-encoding|content-length|transfer-encoding|access-control-)/i.test(k)) out[k] = v;
         if (resp.status() >= 400) log.http.push(`${resp.status()} ${req.method()} ${u.pathname}`);
+        // Q-77: what the server said to each error/probe report (it answers 204 even when its limits drop one).
+        if (/\/rest\/v1\/rpc\/client_error_report$/.test(u.pathname)) { try { log.rpc.push(`${resp.status()} ${JSON.parse(req.postData() || "{}").p_name || "-"}`); } catch (e) { log.rpc.push(String(resp.status())); } }
         return route.fulfill({ status: resp.status(), headers: { ...out, ...cors(pageOrigin, requested) }, body: await resp.body() });
       } catch (e) {
         return route.abort("connectionfailed");
