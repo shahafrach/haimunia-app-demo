@@ -40,6 +40,9 @@ export async function openContext(browser, deviceKey, opts) {
     // An installed app has no browser bars: its viewport is the whole screen. The device descriptors keep Safari's
     // and Chrome's bars out of the viewport, so without this the app's own short-viewport check (Q-69) sees a gap.
     ...(opts.installed ? { screen: { ...base.viewport } } : {}),
+    // Q-77: an installed app whose viewport is shorter than its screen from the start (the iOS fault, as far as a lab
+    // browser can show it). A resize cannot do this: Playwright moves window.screen with the viewport.
+    ...(opts.installed && opts.shortBy ? { viewport: { ...base.viewport, height: base.viewport.height - opts.shortBy } } : {}),
     locale: "he-IL", timezoneId: "Asia/Jerusalem", colorScheme: opts.theme === "dark" ? "dark" : "light",
     serviceWorkers: opts.sw ? "allow" : "block", acceptDownloads: true,
     permissions: deviceKey === "chromium" ? ["clipboard-read", "clipboard-write"] : [],

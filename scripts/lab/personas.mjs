@@ -593,28 +593,31 @@ export async function J(E) {
     t.check(Object.values(off).every((d) => d === 0), "the bar's bottom is the viewport's bottom on every tab (px off)", JSON.stringify(off));
   });
   await run.screen(page, "tabbar-after-resume");
+  await app.ctx.close();
+  // Step 3 opens the app again with its viewport 100px shorter than its screen from the start: a resize cannot show
+  // this (Playwright moves window.screen with the viewport, so the app rightly sees no gap - run 46436442593).
+  const short = run.track(await openContext(E.browser, E.deviceKey, { ...E.combo, installed: true, passkey: "none", ip: nextIp(), shortBy: 100 }));
+  const sp = short.page;
   await run.step("3 a short viewport is reported: a LayoutProbe row lands in client_error_reports", async (t) => {
     const since = one("select now()");
-    await page.setViewportSize({ width: full.width, height: full.height - 100 });
-    await sleep(400);
-    await resume();
+    await openApp(sp, E.club.url);
+    await offlineFirstRun(sp);
+    await sp.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("pageshow")); });
+    const count = (name) => one(`select count(*) from public.client_error_reports where name = ${q(name)} and app = 'club' and created_at >= ${q(since)}::timestamptz`);
     let rows = "0";
-    for (let i = 0; i < 20 && rows === "0"; i++) {
-      await sleep(500);
-      rows = one(`select count(*) from public.client_error_reports where name = 'LayoutProbe' and app = 'club' and created_at >= ${q(since)}::timestamptz`);
-    }
+    for (let i = 0; i < 20 && rows === "0"; i++) { await sleep(500); rows = count("LayoutProbe"); }
     const msg = one(`select message from public.client_error_reports where name = 'LayoutProbe' and app = 'club' and created_at >= ${q(since)}::timestamptz order by id desc limit 1`) || "";
     // Where it stopped, if it did: what the page measured, whether the app sent a LayoutProbe, what the server said.
-    const seen = await page.evaluate(() => ({ screen: (window.screen && window.screen.height) || 0, inner: innerHeight, sa: navigator.standalone === true, usage: !window.HaimuniaUsage || window.HaimuniaUsage.isOn() }));
-    const sent = app.log.probes.filter((p) => p.p_name === "LayoutProbe").map((p) => (p.p_message || "").slice(0, 60));
-    const why = `rows ${rows}; page screen ${seen.screen} inner ${seen.inner} standalone ${seen.sa} usage ${seen.usage}; sent ${sent.length} ${JSON.stringify(sent)}; server ${JSON.stringify(app.log.rpc)}`;
+    const seen = await sp.evaluate(() => ({ screen: (window.screen && window.screen.height) || 0, inner: innerHeight, sa: navigator.standalone === true, usage: !window.HaimuniaUsage || window.HaimuniaUsage.isOn() }));
+    const sent = short.log.probes.filter((p) => p.p_name === "LayoutProbe").map((p) => (p.p_message || "").slice(0, 60));
+    const why = `rows ${rows}; page screen ${seen.screen} inner ${seen.inner} standalone ${seen.sa} usage ${seen.usage}; sent ${sent.length} ${JSON.stringify(sent)}; server ${JSON.stringify(short.log.rpc)}`;
     run.note("J step 3: " + why);
     console.log(`  NOTE [${run.id}] ${why}`);
+    t.check(Number(count("HandoffProbe")) >= 1, "the report path itself: the invite check's report (HandoffProbe) is in the database too", why);
     t.check(Number(rows) >= 1, "a LayoutProbe row is in the database", why);
     t.check(/\bg100\b/.test(msg) && /\bwhy[a-z]*v/.test(msg), "it says the viewport is 100px short of the screen", msg.slice(0, 160));
-    await page.setViewportSize(full);
   });
-  await app.ctx.close();
+  await short.ctx.close();
   return { expectProbes: ["HandoffProbe", "LayoutProbe"], expectConsole: [] };
 }
 
