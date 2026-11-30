@@ -1,0 +1,164 @@
+// One browser context per persona run: the device, the text size, the colour scheme, "installed" or not, a
+// passkey authenticator or none. Every request to FAKE_HOST is answered from the local stack, with the Origin
+// header the live site would send; anything else that tries to leave the machine is aborted and recorded.
+//
+//   webkit    iPhone 15 (Playwright's descriptor). The installed app is emulated: navigator.standalone and
+//             matchMedia("(display-mode: standalone)") are true. Playwright's WebKit has no virtual
+//             authenticator, so a passkey there is MOCKED (navigator.credentials and the verify call).
+//   chromium  Pixel 7. A passkey is a real WebAuthn ceremony against the local Auth, through the Chrome
+//             DevTools virtual authenticator (internal, resident keys, user verification).
+//
+// Text 200% is the root font size doubled (how a phone's larger text reaches rem sizes), not CSS zoom.
+import { devices } from "playwright";
+import { API_URL, FAKE_HOST, PROD_ORIGIN } from "./env.mjs";
+
+export const DEVICES = {
+  webkit: { browser: "webkit", descriptor: "iPhone 15", label: "WebKit iPhone 15" },
+  chromium: { browser: "chromium", descriptor: "Pixel 7", label: "Chromium Pixel 7" },
+};
+
+function cors(origin, requested) {
+  return {
+    "access-control-allow-origin": origin || "*",
+    "access-control-allow-headers": requested || "*",
+    "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+    "access-control-expose-headers": "*",
+    vary: "Origin",
+  };
+}
+
+/**
+ * opts: { text: 100|200, theme: "light"|"dark", installed, passkey: "real"|"mock"|"none", ip, sw: true|false,
+ *         cookie: {name, value}, permissions }
+ * Returns { ctx, page, log, newPage() }.
+ */
+export async function openContext(browser, deviceKey, opts) {
+  const d = DEVICES[deviceKey];
+  const base = devices[d.descriptor];
+  const ctx = await browser.newContext({
+    ...base,
+    // An installed app has no browser bars: its viewport is the whole screen. The device descriptors keep Safari's
+    // and Chrome's bars out of the viewport, so without this the app's own short-viewport check (Q-69) sees a gap.
+    ...(opts.installed ? { screen: { ...base.viewport } } : {}),
+    locale: "he-IL", timezoneId: "Asia/Jerusalem", colorScheme: opts.theme === "dark" ? "dark" : "light",
+    serviceWorkers: opts.sw ? "allow" : "block", acceptDownloads: true,
+    permissions: deviceKey === "chromium" ? ["clipboard-read", "clipboard-write"] : [],
+  });
+  const log = { forbidden: [], console: [], http: [], probes: [], usage: [], requests: 0 };
+
+  if (opts.text === 200) {
+    await ctx.addInitScript(() => {
+      const add = () => { const s = document.createElement("style"); s.setAttribute("data-lab", "text"); s.textContent = "html{font-size:200% !important}"; (document.head || document.documentElement).appendChild(s); };
+      if (document.documentElement) add(); else document.addEventListener("DOMContentLoaded", add);
+    });
+  }
+  // Q-75 (2): the app sets its invite cookie with Secure, as on the live https site. WebKit refuses a Secure cookie on
+  // http://localhost (Chromium accepts it), so in the lab only, on this one origin, "; Secure" is dropped before the
+  // cookie is stored. The app's code is unchanged; on https it is Secure.
+  if (deviceKey === "webkit") {
+    await ctx.addInitScript(() => {
+      try {
+        const d = Object.getOwnPropertyDescriptor(Document.prototype, "cookie");
+        if (!d || location.protocol !== "http:" || location.hostname !== "localhost") return;
+        Object.defineProperty(document, "cookie", { configurable: true, get() { return d.get.call(document); }, set(v) { d.set.call(document, String(v).replace(/;\s*Secure/ig, "")); } });
+      } catch (e) { /* leave the cookie as it is */ }
+    });
+  }
+  if (opts.installed) {
+    await ctx.addInitScript(() => {
+      try { Object.defineProperty(navigator, "standalone", { configurable: true, get: () => true }); } catch (e) { /* read-only here */ }
+      const mm = window.matchMedia.bind(window);
+      window.matchMedia = (q) => (/display-mode:\s*standalone/.test(q) ? { matches: true, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent() { return false; } } : mm(q));
+    });
+  }
+  if (opts.passkey === "none") {
+    await ctx.addInitScript(() => { try { Object.defineProperty(window, "PublicKeyCredential", { configurable: true, value: undefined }); } catch (e) { /* ignore */ } });
+  }
+  if (opts.passkey === "mock") {
+    await ctx.addInitScript(() => {
+      const cred = (kind) => ({ id: "bGFi", rawId: new Uint8Array([108, 97, 98]).buffer, type: "public-key", authenticatorAttachment: "platform",
+        response: kind === "create" ? { attestationObject: new Uint8Array([1]).buffer, clientDataJSON: new Uint8Array([2]).buffer }
+          : { authenticatorData: new Uint8Array([1]).buffer, clientDataJSON: new Uint8Array([2]).buffer, signature: new Uint8Array([3]).buffer, userHandle: null },
+        getClientExtensionResults: () => ({}) });
+      window.__labCreates = 0;
+      const c = navigator.credentials || {};
+      Object.defineProperty(navigator, "credentials", { configurable: true, value: {
+        create: () => { window.__labCreates++; return Promise.resolve(cred("create")); },
+        get: () => Promise.reject(Object.assign(new Error("no credential in the mock"), { name: "NotAllowedError" })),
+        store: c.store ? c.store.bind(c) : async () => {},
+      } });
+    });
+  }
+  if (opts.cookie) {
+    await ctx.addCookies([{ name: opts.cookie.name, value: opts.cookie.value, url: opts.cookie.url, sameSite: "Lax" }]);
+  }
+
+  await ctx.route(/.*/, async (route) => {
+    const req = route.request();
+    let u;
+    try { u = new URL(req.url()); } catch (e) { return route.abort(); }
+    if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return route.continue();
+    if (u.protocol === "data:" || u.protocol === "blob:") return route.continue();
+    if (u.host === FAKE_HOST) {
+      const requested = req.headers()["access-control-request-headers"];
+      const pageOrigin = req.headers()["origin"] || "";
+      if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(pageOrigin, requested) });
+      log.requests += 1;
+      if (/\/rest\/v1\/rpc\/client_error_report$/.test(u.pathname)) { try { log.probes.push(JSON.parse(req.postData() || "{}")); } catch (e) { /* ignore */ } }
+      if (/\/rest\/v1\/training_log_usage$/.test(u.pathname)) { try { log.usage.push(JSON.parse(req.postData() || "{}").event); } catch (e) { /* ignore */ } }
+      // The mocked WebKit passkey: its made-up credential could never verify, so the verify call is answered here.
+      if (opts.passkey === "mock" && /\/auth\/v1\/passkeys\/registration\/verify$/.test(u.pathname)) {
+        return route.fulfill({ status: 200, headers: { "content-type": "application/json", ...cors(pageOrigin, requested) }, body: JSON.stringify({ id: "lab-mock-passkey", created_at: new Date().toISOString() }) });
+      }
+      try {
+        const headers = { ...req.headers(), host: new URL(API_URL).host };
+        if (PROD_ORIGIN[pageOrigin]) headers.origin = PROD_ORIGIN[pageOrigin];
+        if (opts.ip) headers["cf-connecting-ip"] = opts.ip;
+        const resp = await route.fetch({ url: API_URL.replace(/\/$/, "") + u.pathname + u.search, headers, timeout: 40000 });
+        const out = {};
+        for (const [k, v] of Object.entries(resp.headers())) if (!/^(content-encoding|content-length|transfer-encoding|access-control-)/i.test(k)) out[k] = v;
+        if (resp.status() >= 400) log.http.push(`${resp.status()} ${req.method()} ${u.pathname}`);
+        return route.fulfill({ status: resp.status(), headers: { ...out, ...cors(pageOrigin, requested) }, body: await resp.body() });
+      } catch (e) {
+        return route.abort("connectionfailed");
+      }
+    }
+    log.forbidden.push(req.method() + " " + u.origin + u.pathname);
+    return route.abort("blockedbyclient");
+  });
+
+  const wire = (page) => {
+    page.setDefaultTimeout(15000);
+    // The resource's address, when the message is about one ("Failed to load resource" carries none in its text).
+    page.on("console", (m) => {
+      if (m.type() !== "error") return;
+      let where = "";
+      try { const l = m.location(); if (l && l.url) { const u = new URL(l.url); where = " @ " + u.host + u.pathname; } } catch (e) { /* no location */ }
+      log.console.push((m.text() + where).slice(0, 300));
+    });
+    page.on("pageerror", (e) => log.console.push("pageerror: " + String(e.message).slice(0, 300)));
+  };
+  const page = await ctx.newPage();
+  wire(page);
+  let authenticator = null;
+  if (opts.passkey === "real" && deviceKey === "chromium") {
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send("WebAuthn.enable", { enableUI: false });
+    const r = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+    authenticator = { cdp, id: r.authenticatorId };
+  }
+  return {
+    ctx, page, log, authenticator,
+    async newPage() { const p = await ctx.newPage(); wire(p); return p; },
+  };
+}
+
+/** The credentials a real (Chromium) authenticator holds, to put on a "new phone" (passkey sync). */
+export async function exportCredentials(authenticator) {
+  if (!authenticator) return [];
+  const r = await authenticator.cdp.send("WebAuthn.getCredentials", { authenticatorId: authenticator.id });
+  return r.credentials || [];
+}
+export async function importCredentials(authenticator, creds) {
+  for (const c of creds) await authenticator.cdp.send("WebAuthn.addCredential", { authenticatorId: authenticator.id, credential: c });
+}

@@ -218,3 +218,18 @@ test("e2e.yml runs only when its tests, itself or the schema change, and on dema
   const minutes = Number((e2eYml.match(/timeout-minutes: (\d+)/) || [])[1]);
   assert.ok(minutes > 0 && minutes <= 30, `e2e.yml's timeout is ${minutes} minutes; keep it at 30 or less`);
 });
+
+// Q-71: lab.yml boots Docker, a Supabase stack and two browsers. Nightly, on demand, and when the lab itself changes.
+test("lab.yml runs nightly, on demand, and only when the lab or itself changes; never on push; bounded", () => {
+  const labYml = fs.readFileSync(path.join(root, ".github/workflows/lab.yml"), "utf8");
+  assert.match(labYml, /^ {2}workflow_dispatch: \{\}$/m, "lab.yml must be runnable on demand");
+  assert.match(labYml, /^ {2}schedule:\n(?: {4}#.*\n)* {4}- cron: "17 0 \* \* \*"$/m, "nightly at 00:17 UTC");
+  assert.doesNotMatch(labYml, /^ {2}push:/m, "lab.yml must not run on push");
+  const at = labYml.indexOf("  pull_request:");
+  const paths = [...labYml.slice(at, labYml.indexOf("  workflow_dispatch:", at)).matchAll(/^ {6}- '([^']+)'$/gm)].map((m) => m[1]);
+  assert.deepEqual(paths, ["scripts/lab/**", ".github/workflows/lab.yml"], "lab.yml's pull_request paths changed");
+  const minutes = [...labYml.matchAll(/timeout-minutes: (\d+)/g)].map((m) => Number(m[1]));
+  assert.ok(minutes.length >= 2 && minutes.every((m) => m > 0 && m <= 60), `lab.yml timeouts ${minutes.join(",")}: keep each at 60 or less`);
+  assert.match(labYml, /cancel-in-progress: true/);
+  assert.doesNotMatch(labYml, /SUPABASE_ACCESS_TOKEN|SERVICE_ROLE|supabase link|db push/, "the lab never reaches the real project");
+});
