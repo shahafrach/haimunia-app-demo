@@ -40,11 +40,14 @@ export async function openContext(browser, deviceKey, opts) {
     // An installed app has no browser bars: its viewport is the whole screen. The device descriptors keep Safari's
     // and Chrome's bars out of the viewport, so without this the app's own short-viewport check (Q-69) sees a gap.
     ...(opts.installed ? { screen: { ...base.viewport } } : {}),
+    // Q-77: an installed app whose viewport is shorter than its screen from the start (the iOS fault, as far as a lab
+    // browser can show it). A resize cannot do this: Playwright moves window.screen with the viewport.
+    ...(opts.installed && opts.shortBy ? { viewport: { ...base.viewport, height: base.viewport.height - opts.shortBy } } : {}),
     locale: "he-IL", timezoneId: "Asia/Jerusalem", colorScheme: opts.theme === "dark" ? "dark" : "light",
     serviceWorkers: opts.sw ? "allow" : "block", acceptDownloads: true,
     permissions: deviceKey === "chromium" ? ["clipboard-read", "clipboard-write"] : [],
   });
-  const log = { forbidden: [], console: [], http: [], probes: [], usage: [], requests: 0 };
+  const log = { forbidden: [], console: [], http: [], probes: [], rpc: [], usage: [], requests: 0 };
 
   if (opts.text === 200) {
     await ctx.addInitScript(() => {
@@ -118,6 +121,8 @@ export async function openContext(browser, deviceKey, opts) {
         const out = {};
         for (const [k, v] of Object.entries(resp.headers())) if (!/^(content-encoding|content-length|transfer-encoding|access-control-)/i.test(k)) out[k] = v;
         if (resp.status() >= 400) log.http.push(`${resp.status()} ${req.method()} ${u.pathname}`);
+        // Q-77: what the server said to each error/probe report (it answers 204 even when its limits drop one).
+        if (/\/rest\/v1\/rpc\/client_error_report$/.test(u.pathname)) { try { log.rpc.push(`${resp.status()} ${JSON.parse(req.postData() || "{}").p_name || "-"}`); } catch (e) { log.rpc.push(String(resp.status())); } }
         return route.fulfill({ status: resp.status(), headers: { ...out, ...cors(pageOrigin, requested) }, body: await resp.body() });
       } catch (e) {
         return route.abort("connectionfailed");

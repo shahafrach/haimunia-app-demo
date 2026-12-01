@@ -283,10 +283,14 @@ export async function D(E) {
     // The sign-in screen starts the quiet passkey offer (conditional mediation). With a passkey on the phone, the
     // phone's own sheet signs the member in at once; the virtual authenticator answers it with no tap, so the app
     // can be signed in before the button is ever tapped.
-    const first = await firstOf(two.page, [`${CONNECT_OPEN} [data-connect='passkey-signin']`, "previous", `${CONNECT_OPEN} #connectUsername`], 15000).catch(() => null);
+    // 30 s, not 15: run 46453763165 reached "יש לך אימונים קודמים?" (signed in by the passkey offer) after 15 s on a slow
+    // runner in 3 of 4 Chromium runs; the same app commit passed 4/4 in the run before. The time is reported.
+    const t0 = Date.now();
+    const first = await firstOf(two.page, [`${CONNECT_OPEN} [data-connect='passkey-signin']`, "previous", `${CONNECT_OPEN} #connectUsername`], 30000).catch(() => null);
+    run.note(`D step 2: the sign-in screen settled on ${first || "nothing"} after ${Math.round((Date.now() - t0) / 100) / 10} s`);
     if (first === "previous" || first === `${CONNECT_OPEN} #connectUsername`) {
       const me = await two.page.evaluate(() => window.haimuniaConnect && window.haimuniaConnect.info());
-      t.check(me && me.signedIn, "signed in with Face ID (the passkey offer on the sign-in screen), no username typed", JSON.stringify(me && { signedIn: me.signedIn, inClub: me.inClub }));
+      t.check(me && me.signedIn, "signed in with Face ID (the passkey offer on the sign-in screen), no username typed", JSON.stringify(me && { signedIn: me.signedIn, inClub: me.inClub }) + ` after ${Math.round((Date.now() - t0) / 1000)} s`);
       await run.screen(two.page, "signed-in-by-passkey");
       await two.ctx.close();
       return;
@@ -558,6 +562,69 @@ export async function I(E) {
   return { expectProbes: ["HandoffProbe"], expectConsole: [/status of 4\d\d/] };
 }
 
+// ---- J: the installed app's tab bar and its layout report (Q-77) ---------------------------------------------------------------
+// The tab bar rose over an empty band on installed iPhones (Q-65/67/69/77) and the layout probe reported nothing. Two
+// things are proved here: (1) when the viewport is short, a LayoutProbe row lands in client_error_reports on the local
+// stack (the whole path: the probe, src/errors.js, the RPC, its checks and limits); (2) after the viewport goes 100px
+// short and back and the app resumes, the bar's bottom is the viewport's bottom on every tab.
+// The lab's browsers cannot shrink the layout viewport the way iOS does while keeping the large one, so (2) is the
+// resize-and-resume the member goes through, not the iOS fault itself.
+export async function J(E) {
+  const { run } = E;
+  const app = run.track(await openContext(E.browser, E.deviceKey, { ...E.combo, installed: true, passkey: "none", ip: nextIp() }));
+  const page = app.page;
+  const full = page.viewportSize();
+  const resume = () => page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("pageshow")); });
+  await run.step("1 first open, without the club", async () => {
+    await openApp(page, E.club.url);
+    await offlineFirstRun(page);
+  });
+  await run.step("2 the viewport goes 100px short and back, the app resumes: the bar is on the bottom edge of every tab", async (t) => {
+    await page.setViewportSize({ width: full.width, height: full.height - 100 });
+    await sleep(400);
+    await page.setViewportSize(full);
+    await resume();
+    await sleep(700);
+    const off = {};
+    for (const tab of ["add", "history", "calendar", "wod", "club"]) {
+      const b = page.locator(`#bottomTabBar [data-tab="${tab}"]`);
+      if (!(await b.count())) continue;
+      await b.first().click();
+      await sleep(350);
+      off[tab] = await page.evaluate(() => Math.round(document.getElementById("bottomTabBar").getBoundingClientRect().bottom) - innerHeight);
+    }
+    t.check(Object.keys(off).length >= 4, "the tabs are there", JSON.stringify(off));
+    t.check(Object.values(off).every((d) => d === 0), "the bar's bottom is the viewport's bottom on every tab (px off)", JSON.stringify(off));
+  });
+  await run.screen(page, "tabbar-after-resume");
+  await app.ctx.close();
+  // Step 3 opens the app again with its viewport 100px shorter than its screen from the start: a resize cannot show
+  // this (Playwright moves window.screen with the viewport, so the app rightly sees no gap - run 46436442593).
+  const short = run.track(await openContext(E.browser, E.deviceKey, { ...E.combo, installed: true, passkey: "none", ip: nextIp(), shortBy: 100 }));
+  const sp = short.page;
+  await run.step("3 a short viewport is reported: a LayoutProbe row lands in client_error_reports", async (t) => {
+    const since = one("select now()");
+    await openApp(sp, E.club.url);
+    await offlineFirstRun(sp);
+    await sp.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("pageshow")); });
+    const count = (name) => one(`select count(*) from public.client_error_reports where name = ${q(name)} and app = 'club' and created_at >= ${q(since)}::timestamptz`);
+    let rows = "0";
+    for (let i = 0; i < 20 && rows === "0"; i++) { await sleep(500); rows = count("LayoutProbe"); }
+    const msg = one(`select message from public.client_error_reports where name = 'LayoutProbe' and app = 'club' and created_at >= ${q(since)}::timestamptz order by id desc limit 1`) || "";
+    // Where it stopped, if it did: what the page measured, whether the app sent a LayoutProbe, what the server said.
+    const seen = await sp.evaluate(() => ({ screen: (window.screen && window.screen.height) || 0, inner: innerHeight, sa: navigator.standalone === true, usage: !window.HaimuniaUsage || window.HaimuniaUsage.isOn() }));
+    const sent = short.log.probes.filter((p) => p.p_name === "LayoutProbe").map((p) => (p.p_message || "").slice(0, 60));
+    const why = `rows ${rows}; page screen ${seen.screen} inner ${seen.inner} standalone ${seen.sa} usage ${seen.usage}; sent ${sent.length} ${JSON.stringify(sent)}; server ${JSON.stringify(short.log.rpc)}`;
+    run.note("J step 3: " + why);
+    console.log(`  NOTE [${run.id}] ${why}`);
+    t.check(Number(count("HandoffProbe")) >= 1, "the report path itself: the invite check's report (HandoffProbe) is in the database too", why);
+    t.check(Number(rows) >= 1, "a LayoutProbe row is in the database", why);
+    t.check(/\bg100\b/.test(msg) && /\bwhy[a-z]*v/.test(msg), "it says the viewport is 100px short of the screen", msg.slice(0, 160));
+  });
+  await short.ctx.close();
+  return { expectProbes: ["HandoffProbe", "LayoutProbe"], expectConsole: [] };
+}
+
 export const PERSONAS = [
   { key: "A", title: "New member by the club link", fn: A },
   { key: "B", title: "Member from the old app (transfer)", fn: B },
@@ -569,4 +636,5 @@ export const PERSONAS = [
   // E rotates the join link (5 a day per staff member: the seed's 1 + these 4), so it runs after the joiners.
   { key: "E", title: "Coach", fn: E_ },
   { key: "I", title: "Abuse: codes, limits, cross-circle reads", fn: I, combos: (c) => c.text === 100 && c.theme === "light" },
+  { key: "J", title: "Installed: tab bar after resume, layout report lands", fn: J, combos: (c) => c.theme === "light" },
 ];
