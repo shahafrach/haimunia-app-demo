@@ -59,9 +59,9 @@ function merge(lh) {
   let code = 0, out = "";
   try { out = execFileSync(process.execPath, [path.join(root, "scripts/lab/merge.mjs")], { env: { ...process.env, LAB_ARTIFACTS: dir }, encoding: "utf8" }); }
   catch (e) { code = e.status; out = String(e.stdout || ""); }
-  const md = fs.readFileSync(path.join(dir, "summary.md"), "utf8");
   fs.rmSync(dir, { recursive: true, force: true });
-  return { code, out, md };
+  // merge.mjs prints the job summary it writes, so the printed text is the summary.
+  return { code, out, md: out };
 }
 
 test("merge.mjs: performance 87 is a warning, the lab passes and says so", () => {
