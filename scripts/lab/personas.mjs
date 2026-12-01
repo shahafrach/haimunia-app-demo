@@ -283,10 +283,14 @@ export async function D(E) {
     // The sign-in screen starts the quiet passkey offer (conditional mediation). With a passkey on the phone, the
     // phone's own sheet signs the member in at once; the virtual authenticator answers it with no tap, so the app
     // can be signed in before the button is ever tapped.
-    const first = await firstOf(two.page, [`${CONNECT_OPEN} [data-connect='passkey-signin']`, "previous", `${CONNECT_OPEN} #connectUsername`], 15000).catch(() => null);
+    // 30 s, not 15: run 46453763165 reached "יש לך אימונים קודמים?" (signed in by the passkey offer) after 15 s on a slow
+    // runner in 3 of 4 Chromium runs; the same app commit passed 4/4 in the run before. The time is reported.
+    const t0 = Date.now();
+    const first = await firstOf(two.page, [`${CONNECT_OPEN} [data-connect='passkey-signin']`, "previous", `${CONNECT_OPEN} #connectUsername`], 30000).catch(() => null);
+    run.note(`D step 2: the sign-in screen settled on ${first || "nothing"} after ${Math.round((Date.now() - t0) / 100) / 10} s`);
     if (first === "previous" || first === `${CONNECT_OPEN} #connectUsername`) {
       const me = await two.page.evaluate(() => window.haimuniaConnect && window.haimuniaConnect.info());
-      t.check(me && me.signedIn, "signed in with Face ID (the passkey offer on the sign-in screen), no username typed", JSON.stringify(me && { signedIn: me.signedIn, inClub: me.inClub }));
+      t.check(me && me.signedIn, "signed in with Face ID (the passkey offer on the sign-in screen), no username typed", JSON.stringify(me && { signedIn: me.signedIn, inClub: me.inClub }) + ` after ${Math.round((Date.now() - t0) / 1000)} s`);
       await run.screen(two.page, "signed-in-by-passkey");
       await two.ctx.close();
       return;
