@@ -170,13 +170,18 @@ export async function B(E) {
     // The old app's own backup import, as its file picker would call it.
     // Not awaited: the import asks "replace what is here?" and waits for the answer.
     old.page.evaluate((d) => { importDataFromFile(new File([JSON.stringify(d)], "backup.json", { type: "application/json" })); }, fixture).catch(() => {}); // eslint-disable-line no-undef
-    await sleep(1200);
+    // Wait for the confirm, then for the log to fill: a fixed 1.2 s missed it once on a cold WebKit start (run
+    // 46873550568, B-webkit-100-light: 0 entries, so the transfer carried an empty log).
     const confirmYes = old.page.locator("#appConfirmOverlay [data-action='app-confirm-yes']");
-    if (await confirmYes.count()) { await confirmYes.first().click(); await sleep(800); }
+    await confirmYes.first().waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
+    if (await confirmYes.count()) await confirmYes.first().click();
+    await old.page.waitForFunction(() => typeof totalLoggedEntries === "function" && totalLoggedEntries() > 0, null, { timeout: 15000 }).catch(() => {}); // eslint-disable-line no-undef
     before = await old.page.evaluate(() => ({ n: totalLoggedEntries(), rows: entries.map((e) => [e.date, e.exerciseId, e.weight, e.reps].join("|")).sort() })); // eslint-disable-line no-undef
     t.check(before.n > 0, "the old app has a log", String(before.n));
-    await old.page.evaluate(() => { if (typeof openSettings === "function") openSettings(); }); // eslint-disable-line no-undef
-    await tap(old.page, "#settingsOverlay [data-action='open-transfer']");
+    // Q-81: from the button a member sees on the home screen, the shipped invitation's "איך עוברים".
+    const invite = old.page.locator("#newAppBanner [data-action='open-transfer']");
+    t.check(await invite.count() > 0 && await invite.first().isVisible(), "the old app's home screen invites to the new app (newApp on, as shipped)");
+    await invite.first().click(); await sleep(300);
     await tap(old.page, "[data-action='transfer-create']");
     await old.page.waitForSelector("#transferOverlay .mono", { timeout: 20000 });
     code = (await old.page.locator("#transferOverlay .mono").first().innerText()).trim();
