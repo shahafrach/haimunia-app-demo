@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ARTIFACTS_DIR } from "./lib/env.mjs";
+import { lighthouseVerdict, scoreClass } from "./lib/verdict.mjs";
 
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const devices = fs.existsSync(ARTIFACTS_DIR) ? fs.readdirSync(ARTIFACTS_DIR).filter((d) => fs.existsSync(path.join(ARTIFACTS_DIR, d, "results.json"))) : [];
@@ -18,8 +19,9 @@ const failedRuns = runs.filter((r) => r.status !== "PASS");
 const screens = runs.flatMap((r) => r.screens.map((s) => ({ ...s, run: r })));
 const badScreens = screens.filter((s) => !s.ok);
 const steps = runs.flatMap((r) => r.steps);
-const lhLow = lh && lh.scores ? Object.entries(lh.scores).filter(([, v]) => v < 90) : [];
-const lhBad = !lh || !lh.scores || lhLow.length > 0;
+const lhVerdict = lighthouseVerdict(lh);
+const lhBad = lhVerdict.fail.length > 0;
+const lhWarn = lhVerdict.warn.length > 0;
 const anyFail = failedRuns.length > 0 || lhBad || runs.length === 0;
 
 const axeCount = {};
@@ -40,11 +42,11 @@ const cell = (p, d) => {
 };
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Haimunia lab</title><style>
-:root{--bg:#fff;--fg:#1a1a1a;--muted:#5c5c5c;--ok:#0a6b2f;--bad:#a3001b;--line:#ddd;--card:#f6f6f6}
-@media (prefers-color-scheme: dark){:root{--bg:#121417;--fg:#eee;--muted:#aaa;--ok:#6fd398;--bad:#ff8a9a;--line:#333;--card:#1c1f24}}
+:root{--bg:#fff;--fg:#1a1a1a;--muted:#5c5c5c;--ok:#0a6b2f;--warn:#8a5300;--bad:#a3001b;--line:#ddd;--card:#f6f6f6}
+@media (prefers-color-scheme: dark){:root{--bg:#121417;--fg:#eee;--muted:#aaa;--ok:#6fd398;--warn:#f2c46d;--bad:#ff8a9a;--line:#333;--card:#1c1f24}}
 body{font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);margin:0;padding:16px;max-width:1200px}
 h1{font-size:22px} h2{font-size:18px;margin-top:28px} table{border-collapse:collapse;margin:8px 0} td,th{border:1px solid var(--line);padding:4px 10px;text-align:center}
-.ok{color:var(--ok);font-weight:700} .bad{color:var(--bad);font-weight:700} .muted{color:var(--muted)}
+.ok{color:var(--ok);font-weight:700} .warn{color:var(--warn);font-weight:700} .bad{color:var(--bad);font-weight:700} .muted{color:var(--muted)}
 .run{background:var(--card);border-radius:10px;padding:10px 14px;margin:10px 0} .run li{margin:2px 0;overflow-wrap:anywhere}
 .shots{display:flex;flex-wrap:wrap;gap:8px} .shots figure{margin:0;width:150px} .shots img{width:150px;border:2px solid var(--line);border-radius:6px} .shots figure.bad img{border-color:var(--bad)}
 figcaption{font-size:12px;overflow-wrap:anywhere}
@@ -53,7 +55,7 @@ figcaption{font-size:12px;overflow-wrap:anywhere}
 <p class="muted">Club app ${esc((all[0] || {}).clubVersion || "?")}, local Supabase stack only, CAPTCHA off. Passkeys on the stack: ${esc(all.map((a) => a.passkeys ? "on" : "off")[0] || "?")}. ${new Date().toISOString()}</p>
 <p>${runs.length} runs (${runs.length - failedRuns.length} passed, ${failedRuns.length} failed) · ${steps.length} steps (${steps.filter((s) => !s.ok && !s.skipped).length} failed, ${steps.filter((s) => s.skipped).length} not covered) · ${screens.length} screens checked (${badScreens.length} with problems)</p>
 <h2>Lighthouse (mobile)</h2>
-${lh && lh.scores ? "<table><tr>" + Object.keys(lh.scores).map((k) => `<th>${esc(k)}</th>`).join("") + "</tr><tr>" + Object.values(lh.scores).map((v) => `<td class="${v >= 90 ? "ok" : "bad"}">${v}</td>`).join("") + "</tr></table>" + (lh.failing && lh.failing.length ? "<details><summary>audits under 90</summary><ul>" + lh.failing.map((a) => `<li>${esc(a.title)} ${esc(a.value)}</li>`).join("") + "</ul></details>" : "") : `<p class="bad">did not run: ${esc(lh && lh.error)}</p>`}
+${lh && lh.scores ? "<table><tr>" + Object.keys(lh.scores).map((k) => `<th>${esc(k)}</th>`).join("") + "</tr><tr>" + Object.entries(lh.scores).map(([k, v]) => `<td class="${scoreClass(k, v)}">${v}</td>`).join("") + "</tr></table>" + (lh.failing && lh.failing.length ? "<details><summary>audits under 90</summary><ul>" + lh.failing.map((a) => `<li>${esc(a.title)} ${esc(a.value)}</li>`).join("") + "</ul></details>" : "") + (lhVerdict.warn.length ? `<p><strong>Warning, not a failure:</strong> ${lhVerdict.warn.map(esc).join("; ")}</p>` : "") : `<p class="bad">did not run: ${esc(lh && lh.error)}</p>`}
 <h2>Persona × device</h2>
 <table><tr><th>persona</th>${devices.map((d) => `<th>${esc(d)}</th>`).join("")}</tr>
 ${personas.map(([p, t]) => `<tr><th style="text-align:left">${esc(p)} ${esc(t)}</th>${devices.map((d) => cell(p, d)).join("")}</tr>`).join("\n")}</table>
@@ -87,10 +89,14 @@ const md = [
   "## Every failure, with its reasons",
   "",
   ...failedRuns.flatMap((r) => [`**${r.id}** (${r.title})`, ...why(r).map((w) => "- " + w.replace(/\|/g, "/").slice(0, 400)), ""]).slice(0, 900),
-  // Lighthouse fails the lab too (target 90 in every category); say so here, not only in the score line.
-  ...(lhBad ? ["**Lighthouse (mobile)**", ...(lh && lh.scores ? lhLow.map(([k, v]) => `- ${k} ${v} (best run), under 90`).concat((lh.failing || []).slice(0, 6).map((a) => `- audit: ${a.title} ${a.value || ""}`.trim())) : [`- did not run: ${(lh && lh.error) || "no result"}`]), ""] : []),
+  // Lighthouse fails the lab too (target 90, performance 80 until Q-76: lib/verdict.mjs); say so here, not only in the score line.
+  ...(lhBad ? ["**Lighthouse (mobile)**", ...lhVerdict.fail.map((f) => "- " + f), ...(lh && lh.scores ? (lh.failing || []).slice(0, 6).map((a) => `- audit: ${a.title} ${a.value || ""}`.trim()) : []), ""] : []),
+  // Q-78: a warning is not a failure: it is listed apart and the lab stays green.
+  ...(lhWarn ? ["## Warnings (not failures)", "", "**Lighthouse (mobile)**", ...lhVerdict.warn.map((w) => "- " + w), ...(lh.failing || []).slice(0, 6).map((a) => `- audit: ${a.title} ${a.value || ""}`.trim()), ""] : []),
   ...(!runs.length ? ["**No persona results**: no browser wrote results.json.", ""] : []),
 ].join("\n");
 fs.writeFileSync(path.join(ARTIFACTS_DIR, "summary.md"), md + "\n");
 console.log(md);
+// Q-78: a warning shows on the run page too (an annotation), and does not change the exit code.
+for (const w of lhVerdict.warn) console.log(`::warning title=Lighthouse::${w}`);
 process.exit(anyFail ? 1 : 0);

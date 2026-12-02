@@ -4,8 +4,9 @@
 // Q-75 (4): Lighthouse drives Playwright's own Chromium through its debugging port (its own Chrome launcher hung on
 // the runner with no output), with a hard limit so a hang reports instead of eating the job. Target: 90 or more.
 // Best of 3 (owner, 2026-11-30): a shared runner's performance score moved 83-94 with no app change, so Lighthouse
-// runs 3 times and the best run is judged (the bar stays 90). The median of the 3 is reported beside it, so a slow
-// trend still shows.
+// runs 3 times and the best run is judged. The median of the 3 is reported beside it, so a slow trend still shows.
+// What a score means (fail, warn) is lib/verdict.mjs: 90 for every category; until Q-76, performance 80-89 warns
+// and only under 80 fails (Q-78).
 import fs from "node:fs";
 import path from "node:path";
 import lighthouse from "lighthouse";

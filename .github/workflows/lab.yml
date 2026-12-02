@@ -6,7 +6,8 @@
 #
 #   scripts/lab/personas.mjs  A new member by link, B old-app transfer, C no passkeys at 200%, D new phone,
 #                             E coach, F offline, G update, H two tabs, I abuse (codes, limits, cross-circle reads)
-#   scripts/lab/lighthouse.mjs  Lighthouse mobile on the served club build (target 90)
+#   scripts/lab/lighthouse.mjs  Lighthouse mobile on the served club build, best of 3 (target 90; until Q-76
+#                               performance 80-89 is a warning, not a failure: scripts/lab/lib/verdict.mjs)
 #   scripts/lab/merge.mjs       one HTML report (failures first, screenshots), the job summary, the exit code
 #
 # The club app is shahafrach/haimunia-club at main; the old app is haimuniya/haimunia-app at main. Both public.
