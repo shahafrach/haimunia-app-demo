@@ -21,3 +21,9 @@ export function lighthouseVerdict(lh) {
   }
   return { fail, warn };
 }
+
+/** The report's cell for one category score: "ok", "warn" (performance 80-89 until Q-76) or "bad". */
+export function scoreClass(category, v) {
+  if (category === "performance") return v >= TARGET ? "ok" : v >= PERF_FAIL_BELOW ? "warn" : "bad";
+  return v >= TARGET ? "ok" : "bad";
+}

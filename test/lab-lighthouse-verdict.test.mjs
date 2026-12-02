@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { lighthouseVerdict, PERF_FAIL_BELOW, TARGET } from "../scripts/lab/lib/verdict.mjs";
+import { lighthouseVerdict, PERF_FAIL_BELOW, TARGET, scoreClass } from "../scripts/lab/lib/verdict.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const all = (perf, other = 100) => ({ scores: { performance: perf, accessibility: other, "best-practices": other, seo: other } });
@@ -43,6 +43,14 @@ test("accessibility, best practices and SEO still fail under 90", () => {
     assert.match(v.fail[0], new RegExp(`${k} 89`));
   }
   assert.deepEqual(lighthouseVerdict(all(95, 90)), { fail: [], warn: [] });
+});
+
+test("the report's score cell follows the verdict, not a literal 90", () => {
+  assert.equal(scoreClass("performance", 93), "ok");
+  assert.equal(scoreClass("performance", 87), "warn");
+  assert.equal(scoreClass("performance", 79), "bad");
+  assert.equal(scoreClass("seo", 89), "bad");
+  assert.equal(scoreClass("accessibility", 100), "ok");
 });
 
 test("no result fails", () => {
