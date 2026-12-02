@@ -175,8 +175,10 @@ export async function B(E) {
     if (await confirmYes.count()) { await confirmYes.first().click(); await sleep(800); }
     before = await old.page.evaluate(() => ({ n: totalLoggedEntries(), rows: entries.map((e) => [e.date, e.exerciseId, e.weight, e.reps].join("|")).sort() })); // eslint-disable-line no-undef
     t.check(before.n > 0, "the old app has a log", String(before.n));
-    await old.page.evaluate(() => { if (typeof openSettings === "function") openSettings(); }); // eslint-disable-line no-undef
-    await tap(old.page, "#settingsOverlay [data-action='open-transfer']");
+    // Q-81: from the button a member sees on the home screen, the shipped invitation's "איך עוברים".
+    const invite = old.page.locator("#newAppBanner [data-action='open-transfer']");
+    t.check(await invite.count() > 0 && await invite.first().isVisible(), "the old app's home screen invites to the new app (newApp on, as shipped)");
+    await invite.first().click(); await sleep(300);
     await tap(old.page, "[data-action='transfer-create']");
     await old.page.waitForSelector("#transferOverlay .mono", { timeout: 20000 });
     code = (await old.page.locator("#transferOverlay .mono").first().innerText()).trim();

@@ -3,7 +3,7 @@
 //
 //   /app-config.js  the shipped config with the Supabase URL and key replaced (FAKE_ORIGIN, answered from the
 //                   local stack by lib/device.mjs; or the local stack itself in "direct" mode, for Lighthouse,
-//                   which cannot route) and the Turnstile site key emptied. The old app's newApp switch is on.
+//                   which cannot route) and the Turnstile site key emptied. The old app's newApp switch is as shipped.
 //   /index.html     the Content-Security-Policy names the host the page is told to use instead of production's.
 //   /sw.js          SW_VERSION can be raised while the server runs (persona G, the update banner).
 //
@@ -31,8 +31,7 @@ function configOverride(dir, { direct, kind }) {
   const url = direct ? API_URL.replace(/\/$/, "") : FAKE_ORIGIN;
   if (cfg.usage) { cfg.usage.url = url; cfg.usage.key = ANON_KEY; }
   if (cfg.cloud) { cfg.cloud.supabaseUrl = url; cfg.cloud.supabasePublishableKey = ANON_KEY; cfg.cloud.captchaSiteKey = ""; }
-  // The old app shows its transfer button only with the new app's (https) address set; the link itself is not used.
-  if (kind === "old") cfg.newApp = { enabled: true, url: "https://haimunia.pages.dev/" };
+  // Q-81: the old app's newApp switch is served as shipped (on since 3.4.2), so the lab sees what members see.
   return "// Written by scripts/lab. Local stack only. CAPTCHA off.\nwindow.HAIMUNIA_CONFIG = Object.freeze(" + JSON.stringify(cfg, null, 2) + ");\n";
 }
 
