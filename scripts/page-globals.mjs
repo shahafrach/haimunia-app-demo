@@ -1,0 +1,8 @@
+// Q-85: the demo app's own page globals that browser-check and e2e scripts name inside page.evaluate callbacks.
+// test/no-undef.test.mjs fails if a name here is no longer declared in a script index.html loads, so a check
+// cannot keep calling a function the app removed. Add a name here only when a check starts using it.
+export const PAGE_GLOBALS = [
+  "applyFieldValue", "closeAchievements", "closeNotifications", "closeTermSheet", "closeWodBuilder", "dbSetSetting",
+  "entries", "loadFirstOpenDate", "loadLastSeenVersion", "openAchievements", "openHeaderNotifications",
+  "openNotifications", "render", "rerender", "state", "switchAppTab", "unseenReleaseNotes",
+];
