@@ -140,6 +140,21 @@ behind them and the four build sessions are in [`docs/club/research.md`](../club
 - **Zero routine work for the owner.** His gates: approve PRs, one Cloudflare visit, name the coach, go or no-go on the pilot. Everything recurring is a workflow (`club-admin.yml`, `auth-launch-limit.yml`, `migration-status.yml`).
 - **Timing:** launch during the owner's reserve duty, 22.11.2026 to 19.01.2027 (decided 2026-11-12, reversing "after 19.01" the same day). Every step is short and can be done from a phone. The steps are in [`docs/club/LAUNCH.md`](../club/LAUNCH.md).
 
+## BOX-LOG is the base (2026-12-06)
+
+Owner decision, recorded by the BOX-LOG fixes plan (`QUEUE.md` on branch
+`coord-boxlog`).
+
+- **BOX-LOG is the base and stays.** This reverses the club queue's "box-log
+  retiring 2026-12-15". Work goes into BOX-LOG; the club's approaches are
+  ported to it one row at a time, without the club-only rules (coach, one
+  club circle, staff roles).
+- **The club app (Haimunia) is frozen** except security fixes.
+- **Order of use:** Shahaf alone for two weeks, then one partner, then two or
+  three friends. Nothing is opened wider until the step before it is quiet.
+- What would reverse it: the two weeks alone show the app is not worth
+  keeping, or the owner decides to go back to one app for the club.
+
 ## Superseded
 
 The 2026-10-02 version of this file said "same repo and same project", "keep

@@ -7,7 +7,10 @@ project, not a product.
 **Every session reads [`docs/circles/decisions.md`](docs/circles/decisions.md)
 first.** It holds the settled product and architecture decisions; the reasoning
 and what would reverse each is in [`docs/journal.md`](docs/journal.md). The
-work plan is [`docs/circles/audit.md`](docs/circles/audit.md). This file is the
+work plan is `QUEUE.md` on branch `coord-boxlog` (the BOX-LOG fixes plan,
+Claude Doc "תוכנית עבודה: BOX-LOG לתו התקן",
+https://claude.ai/artifact/TvYiSq4a8JZwvPUgYXiCxe); the older
+[`docs/circles/audit.md`](docs/circles/audit.md) is history. This file is the
 rules; those are the decisions. Much of the code still reflects the earlier
 gym app until the strip session removes it — where code and decisions.md
 disagree, decisions.md wins.
