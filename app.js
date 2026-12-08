@@ -189,7 +189,7 @@ window.switchAppTab = function (name) {
   tab = name;
   closeNavMenu();
   render();
-  window.scrollTo(0, 0);
+  pageScrollTo(0);
 };
 function renderBottomTabBar() {
   return getNavItems().filter((item) => item.main).map((item) => {
@@ -295,7 +295,7 @@ function renderNavRows(withIds, onlyOther) {
 // push-notification or deep-link tap can fire while another tab is up).
 window.switchToCommunityTopTab = function () { tab = "community"; };
 // A tapped reminder or weekly-summary push opens a core tab (notifications.js, sw.js).
-window.haimuniaOpenTab = function (name) { if (VALID_TABS.includes(name)) { tab = name; render(); window.scrollTo(0, 0); } };
+window.haimuniaOpenTab = function (name) { if (VALID_TABS.includes(name)) { tab = name; render(); pageScrollTo(0); } };
 function renderNavSettingsRow() {
   // Fresh-eyes audit: on the desktop sidebar (renderDesktopSidebar below)
   // this section header renders in the same persistent column as
@@ -6431,7 +6431,7 @@ function startLogSameLift(id) {
   tab = "add";
   closeNavMenu();
   render();
-  window.scrollTo(0, 0);
+  pageScrollTo(0);
 }
 function renderHistoryTab() {
   const now = new Date();
@@ -8146,6 +8146,58 @@ function isStandalone() {
   return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
 }
 
+// ---- BL-01 (port of club Q-69/Q-77): the installed layout after the keyboard, a sheet or a resume ----
+// Installed, #appShell scrolls the content and the document does not (index.html, "Installed phone"). iOS can
+// still leave the document shifted, or the layout viewport short, after the keyboard closes or the app resumes,
+// and that lifted the tab bar over an empty band. So after a field loses focus, the last sheet closes, pageshow
+// and a return to the foreground, the document goes back to offset 0. The member's place is the shell's
+// scrollTop, which this does not touch. In a browser tab the document is the scroller and nothing is reset.
+function pageScroller() {
+  const shell = document.getElementById("appShell");
+  if (shell) {
+    try { const o = getComputedStyle(shell).overflowY; if (o === "auto" || o === "scroll") return shell; } catch (e) { /* the document */ }
+  }
+  return document.scrollingElement || document.documentElement;
+}
+function pageScrollTop() {
+  const s = pageScroller();
+  return s === document.scrollingElement || s === document.documentElement ? (window.scrollY || 0) : s.scrollTop;
+}
+function pageScrollTo(y) {
+  const s = pageScroller();
+  if (s === document.scrollingElement || s === document.documentElement) window.scrollTo(0, y); else s.scrollTop = y;
+}
+function keyboardLikelyOpen() {
+  const a = document.activeElement;
+  return !!a && !!a.matches && a.matches("input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]), textarea, select, [contenteditable=true]");
+}
+function resetLayoutViewport() {
+  if (!isStandalone() || pageScroller() !== document.getElementById("appShell")) return;
+  requestAnimationFrame(() => {
+    if (keyboardLikelyOpen()) return; // focus moved to another field: the keyboard is still up
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+  });
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") resetLayoutViewport(); });
+window.addEventListener("pageshow", resetLayoutViewport);
+document.addEventListener("focusout", (e) => {
+  const t = e.target;
+  if (t && t.matches && t.matches("input, textarea, select, [contenteditable=true]")) resetLayoutViewport();
+});
+// The last open sheet closing: one check a frame at most, installed only.
+(function watchSheetsClosing() {
+  if (!isStandalone() || typeof MutationObserver !== "function") return;
+  let anyOpen = false, queued = false;
+  const look = () => {
+    queued = false;
+    const now = !!document.querySelector(".modal-overlay.open, [data-cloud-dialog]");
+    if (anyOpen && !now) resetLayoutViewport();
+    anyOpen = now;
+  };
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(look); } })
+    .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+})();
+
 function installDismissed() {
   // localStorage, not sessionStorage. The old key was session-scoped, so a
   // banner the member had explicitly dismissed came back on the very next
@@ -8299,7 +8351,7 @@ document.addEventListener("click", (e) => {
   else if (action === "install-app") { installApp(); }
   else if (action === "dismiss-install-hint") { dismissInstallBanner(); }
   else if (action === "dismiss-ios-install-hint") { dismissIOSInstallBanner(); }
-  else if (action === "switch-tab") { tab = el.dataset.tab; closeNavMenu(); render(); window.scrollTo(0, 0); }
+  else if (action === "switch-tab") { tab = el.dataset.tab; closeNavMenu(); render(); pageScrollTo(0); }
   else if (action === "open-nav-menu") { openNavMenu(); }
   else if (action === "close-nav-menu") {
     if (el.id === "navMenuOverlay" && e.target !== el) return;
@@ -8777,11 +8829,12 @@ function setupSceneMotion() {
   let queued = false;
   function paint() {
     queued = false;
-    const y = Math.max(0, window.scrollY || 0);
+    const y = Math.max(0, pageScrollTop());
     root.style.setProperty("--scene-shift", Math.min(y * 0.35, 160).toFixed(1) + "px");
     root.style.setProperty("--scene-fade", Math.min(1, y / 220).toFixed(3));
   }
-  window.addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(paint); } }, { passive: true });
+  // Capture on the document: installed, the scroll is #appShell's (BL-01), and a scroll event does not bubble.
+  document.addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(paint); } }, { passive: true, capture: true });
   reduce.addEventListener("change", (e) => { if (e.matches) { root.style.removeProperty("--scene-shift"); root.style.removeProperty("--scene-fade"); } });
 }
 setupSceneMotion();
