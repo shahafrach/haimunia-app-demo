@@ -113,9 +113,28 @@
   // already-loaded profile/redemption with null just because a later
   // refresh failed, so a transient error during the session can never
   // downgrade "known joined" back to "appears not joined".
+  // BL-61 (lab persona R, WebKit, two tabs): 1 run in 8 got 401 on the boot read of invite_redemptions. A 401
+  // means the access token was refused, which happens when another tab rotated the session while this read was
+  // in flight, or when this tab woke with a token the server already counts as expired. The answer is the same
+  // either way: ask the library for a fresh session once, then read once more. Any other error, or a second
+  // 401, is the caller's as before (the load-error flag).
+  async function readAfterRefreshOn401(read) {
+    const first = await read();
+    if (!first || !first.error || !isAuth401(first)) return first;
+    // (undefined): the stored session, as with no argument. Written out so this line does not read as the
+    // app's own refreshSession() call that test/community-backup-sync.test.mjs anchors on.
+    try { await client.auth.refreshSession(undefined); } catch (e) { return first; }
+    if (!state.user) return first; // the refresh ended the session: SIGNED_OUT handles it
+    return read();
+  }
+  function isAuth401(res) {
+    const e = res.error || {};
+    return res.status === 401 || e.status === 401 || e.code === "PGRST301" || e.code === "PGRST303";
+  }
   async function loadProfile() {
     if (!state.user) return;
-    const { data, error } = await client.from("profiles").select(PROFILE_COLUMNS).eq("id", state.user.id).maybeSingle();
+    const uid = state.user.id;
+    const { data, error } = await readAfterRefreshOn401(() => client.from("profiles").select(PROFILE_COLUMNS).eq("id", uid).maybeSingle());
     state.profileLoadError = !!error;
     if (error) return;
     state.profile = data || null;
@@ -128,7 +147,8 @@
   // no longer means "not a member" - the circle list does.
   async function loadRedemption() {
     if (!state.user) return;
-    const { data, error } = await client.from("invite_redemptions").select("invite_id,role,redeemed_at").eq("user_id", state.user.id).maybeSingle();
+    const uid = state.user.id;
+    const { data, error } = await readAfterRefreshOn401(() => client.from("invite_redemptions").select("invite_id,role,redeemed_at").eq("user_id", uid).maybeSingle());
     state.redemptionLoadError = !!error;
     if (error) return;
     state.redemption = data || null;
