@@ -44,7 +44,9 @@
   async function recoveryCallIssue() {
     if (!client) return { ok: false };
     try {
-      const { data, error } = await client.functions.invoke("issue-recovery-code", { body: {} });
+      const issued = await withStepLimit(client.functions.invoke("issue-recovery-code", { body: {} }), "issue-recovery-code");
+      if (isStepTimeout(issued)) return { ok: false, timedOut: true };
+      const { data, error } = issued || {};
       if (error || !data || typeof data.recovery_code !== "string") return { ok: false };
       return { ok: true, code: data.recovery_code };
     } catch (e) { return { ok: false }; }
@@ -58,7 +60,7 @@
     const out = await recoveryCallIssue();
     if (recoveryUi().view !== "show") return;
     r.busy = false;
-    if (out.ok) { r.code = out.code; r.has = true; } else r.error = RECOVERY_ISSUE_ERROR;
+    if (out.ok) { r.code = out.code; r.has = true; } else r.error = out.timedOut ? SIGNIN_TIMEOUT_TEXT : RECOVERY_ISSUE_ERROR;
     rerender();
   }
 
@@ -92,11 +94,14 @@
     r.busy = true; r.error = "";
     setFieldErrors("communityRecover", {});
     let data = null;
+    let timedOut = false;
     try {
-      const res = await client.functions.invoke("recover-password", { body: { username, recovery_code: code, new_password: password } });
+      const res = await withStepLimit(client.functions.invoke("recover-password", { body: { username, recovery_code: code, new_password: password } }), "recover-password");
+      timedOut = isStepTimeout(res);
       data = res.error ? null : res.data;
     } catch (e) { data = null; }
     r.busy = false;
+    if (timedOut) { r.error = SIGNIN_TIMEOUT_TEXT; return rerender(); }
     if (!data || !data.ok || typeof data.recovery_code !== "string") { r.error = RECOVERY_GENERIC_ERROR; return rerender(); }
     // Every session of that account was ended by the server; this device is signed out too.
     r.view = "show"; r.source = "recover"; r.code = data.recovery_code; r.saved = false; r.copied = false; r.error = "";
@@ -113,9 +118,11 @@
     if (!password) return setFieldErrors("communityRecoveryRotate", { password: "יש להזין סיסמה" });
     if (!email) return setFieldErrors("communityRecoveryRotate", { password: "אי אפשר לאמת את הסיסמה כרגע" });
     r.busy = true;
-    const { error } = await withCaptcha((captchaToken) =>
-      client.auth.signInWithPassword(Object.assign({ email, password }, captchaToken ? { options: { captchaToken } } : {})));
+    const checked = await withCaptcha((captchaToken) =>
+      withStepLimit(client.auth.signInWithPassword(Object.assign({ email, password }, captchaToken ? { options: { captchaToken } } : {})), "reauth"));
+    const error = checked && checked.error;
     r.busy = false;
+    if (isStepTimeout(checked)) return setFieldErrors("communityRecoveryRotate", { password: SIGNIN_TIMEOUT_TEXT });
     if (error) return setFieldErrors("communityRecoveryRotate", { password: error.message === "captcha_failed" ? "אימות האבטחה נכשל, נסו שוב" : "הסיסמה שגויה" });
     setFieldErrors("communityRecoveryRotate", {});
     r.rotateOpen = false;
