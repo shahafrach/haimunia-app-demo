@@ -1,0 +1,38 @@
+# BL-41: alert when the lab has stopped running. lab.yml runs nightly (00:17 UTC) and alerts on a red run, but a lab
+# that does not run at all says nothing: a schedule GitHub disabled after 60 quiet days, a workflow file that no
+# longer parses, Actions down. This reads lab.yml's runs on main through the API, hourly, and when the newest
+# completed one (success or failure) finished more than 26 hours ago, posts to ALERT_WEBHOOK_URL. The check itself
+# is scripts/lab/stale.mjs; test/lab-stale.test.mjs drives it end to end against a fixture and a local webhook.
+#
+# Could not check (the API refused) alerts too. No ALERT_WEBHOOK_URL, or a webhook that refuses: the run is red,
+# and the red run is the alert. A `schedule` fires only from the default branch: this is live once it is on main.
+name: lab-stale
+on:
+  schedule:
+    # Hourly at :41 (lab.yml is at 00:17, scheduled-job-alert at :17): at most an hour past the 26-hour limit.
+    - cron: "41 * * * *"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/lab
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: has lab.yml completed a run in the last 26 hours
+        env:
+          # The job's own token, read-only for Actions: it lists runs, nothing more.
+          GITHUB_TOKEN: ${{ github.token }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: node scripts/lab/stale.mjs

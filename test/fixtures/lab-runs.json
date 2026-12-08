@@ -1,0 +1,10 @@
+{
+  "total_count": 5,
+  "workflow_runs": [
+    { "id": 5005, "name": "lab", "head_branch": "claude/some-branch", "event": "pull_request", "status": "completed", "conclusion": "success", "run_started_at": "2026-12-08T09:10:00Z", "updated_at": "2026-12-08T09:50:00Z", "html_url": "https://github.com/o/r/actions/runs/5005" },
+    { "id": 5004, "name": "lab", "head_branch": "main", "event": "workflow_dispatch", "status": "completed", "conclusion": "cancelled", "run_started_at": "2026-12-07T20:00:00Z", "updated_at": "2026-12-07T20:05:00Z", "html_url": "https://github.com/o/r/actions/runs/5004" },
+    { "id": 5003, "name": "lab", "head_branch": "main", "event": "schedule", "status": "completed", "conclusion": "failure", "run_started_at": "2026-12-07T00:17:00Z", "updated_at": "2026-12-07T00:58:00Z", "html_url": "https://github.com/o/r/actions/runs/5003" },
+    { "id": 5002, "name": "lab", "head_branch": "main", "event": "schedule", "status": "completed", "conclusion": "success", "run_started_at": "2026-12-06T00:17:00Z", "updated_at": "2026-12-06T00:55:00Z", "html_url": "https://github.com/o/r/actions/runs/5002" },
+    { "id": 5001, "name": "lab", "head_branch": "main", "event": "schedule", "status": "completed", "conclusion": "skipped", "run_started_at": "2026-12-05T00:17:00Z", "updated_at": "2026-12-05T00:17:30Z", "html_url": "https://github.com/o/r/actions/runs/5001" }
+  ]
+}
