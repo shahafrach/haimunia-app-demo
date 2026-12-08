@@ -45,7 +45,7 @@
    * @returns {string|null}
    */
   function circlesNormalizeJoinCode(text) {
-    const code = String(text == null ? "" : text).replace(/[\s-]/g, "").toUpperCase();
+    const code = String(text == null ? "" : text).replace(/[\s\-\u2010-\u2015\u2212]/g, "").toUpperCase(); // also the dashes a phone keyboard makes
     return CIRCLES_CODE_RE.test(code) ? code : null;
   }
 

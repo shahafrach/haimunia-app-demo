@@ -33,6 +33,7 @@ test("a pasted link yields its fragment token; a token in a query string is igno
 test("BL-12a: the 8-character code, as the server normalises it (any case, spaces and dashes ignored)", () => {
   assert.equal(C.normalizeJoinCode("abcd-2345"), "ABCD2345");
   assert.equal(C.normalizeJoinCode(" ab cd 23 45 "), "ABCD2345");
+  assert.equal(C.normalizeJoinCode("ABCD\u20132345"), "ABCD2345", "an en dash from a phone keyboard");
   assert.equal(C.normalizeJoinCode("ABCD234"), null, "seven characters");
   assert.equal(C.normalizeJoinCode("ABCD23456"), null, "nine characters");
   for (const bad of ["0", "O", "1", "I", "L"]) assert.equal(C.normalizeJoinCode("ABCD234" + bad), null, `${bad} is not in the alphabet`);
