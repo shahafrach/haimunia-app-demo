@@ -137,13 +137,14 @@ select throws_ok($$ select public.rotate_club_invite(tests.kid()) $$, 'P0001', '
 select throws_ok($$ select public.rotate_club_link(tests.kid()) $$, 'P0001', 'rate_limited', 'rotate_club_link counts against the same limit');
 
 -- =====================================================================================================
--- 5. Cross-circle: friends invites have no code, and a code never reaches them
+-- 5. Cross-circle: a friends invite has its own code since 202612080001 (BL-12a, 0167 tests it), never the club's
 -- =====================================================================================================
 select tests.set_auth(tests.uid('m1'));
 select public.create_circle_invite(tests.fid()) as ftok \gset
 select tests.clear_auth();
-select ok((select code_hash is null from public.circle_invites where club_id = tests.fid()), 'a friends invite has no code');
-select is((select count(*)::int from public.circle_invites where code_hash is not null), 1, 'only the club row carries a code');
+select isnt((select code_hash from public.circle_invites where club_id = tests.fid()),
+  (select code_hash from public.circle_invites where club_id = tests.kid()), 'a friends invite''s code is its own, not the club''s');
+select is((select count(*)::int from public.circle_invites where club_id = tests.kid() and code_hash is not null), 1, 'the club still has one code row');
 
 -- =====================================================================================================
 -- 6. Rate limit: wrong codes spend the same 10 attempts an hour, and then even the right code waits
