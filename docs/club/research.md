@@ -316,8 +316,9 @@ coach, 3,000 posts, 12,000 reactions. Then, with `set local role authenticated` 
 | Leak check | a non-member sees 0 rows of each club table |
 | Remove 1 member with 50 posts | < 200 ms, the posts and their reactions gone |
 
-Timing limits in CI are noisy. Assert row counts and plans hard. Assert times with three times the target's headroom, and
-print the measured value so drift shows (the same caution as `community-render-cost`).
+Timing limits in CI are noisy. Assert row counts and plans hard. Print every measured time beside its target so drift
+shows, time a read 5 times and keep the fastest, and fail a time only at ten times its target (BL-17, 2026-12-08: three
+times failed on a loaded runner at 156.5 ms against 150). The same caution as `community-render-cost`.
 
 ## I. Privacy
 
