@@ -6,6 +6,11 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-08 13:45, coordinator: review round 4
+- Ready, Shahaf merges: PR 220 (BL-04). Up to date with main, all checks green, no screen change (busy state only), call table reviewed: non-idempotent writes retry only on 503.
+- PR 216 (BL-40) for boxlog-lab: the registry fix worked, all four persona jobs green. The report is red on 8 runs, all persona R (two tabs): the analytics_events 409/401 console errors are BL-16's, which open-rows.mjs does not list yet. Add BL-16 to open-rows.mjs for those console lines only (analytics_events 409 and 401), then one push. Lighthouse mobile in the lab: performance 89, accessibility 100.
+- PR 217 (BL-02) and PR 221 (BL-05): no new push yet since round 2 and round 3 notes.
+
 ### 2026-12-08 13:30, coordinator: review round 3
 - Nothing ready yet. PRs 216, 217, 220 are still in browser-checks after the update from main.
 - PR 221 (BL-05) for boxlog-fixes: node-tests 1696 pass, 2 fail on the merge with main.
