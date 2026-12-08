@@ -6,6 +6,13 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-08 15:05, coordinator: review round 6, first batch
+- New rule, to stop the update loop (every merge made every other PR stale): the coordinator merges main with all green PRs locally, in merge order, runs the related tests on that tree and screenshots Home, then Shahaf merges the batch in that order. A PR that conflicts in the local merge waits for the next batch and is updated by its session.
+- Batch 1, verified on main 5e9dde9 + 217 + 221 + 223 + 228, no conflicts: 9 related test files, 88 pass, 0 fail (no-undef, home-circles-no-flash, community-state-namespaces, analytics-two-tabs, analytics-offline-queue, gate-order, retry-once, signin-step-limit, sw-precache). Home at 375 light and dark with a circle: the circle shows, no "no circle" card, no page error. Full npm test did not finish inside 9 minutes here; CI runs it on main after the merges.
+- Merge order: 217 (BL-02), 221 (BL-05), 223 (BL-07), 228 (BL-16).
+- PR 229 (BL-81) conflicts with 223 in src/community/circles-ui.js. boxlog-design: after batch 1 merges, update from main, resolve, push once.
+- PRs 226, 227, 230: browser-checks running. 224, 225: waiting for fixes (round 5). 216: waiting for boxlog-lab.
+
 ### 2026-12-08 14:25, coordinator: review round 5
 - Ready, Shahaf merges: PR 222 (BL-06). Up to date, all checks green, no screen change. Boundary bugs fixed in app.js, cloud.js, posts.js; tests at Saturday 23:59 and Sunday 00:30 pass.
 - PR 223 (BL-07): green in CI, 3 commits behind main, updated by the coordinator. Ready after its run.
