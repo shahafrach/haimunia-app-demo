@@ -66,8 +66,21 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: scripts/e2e
 
+      # One retry, after 60 s, only when the image pull hit the registry's rate limit
+      # (never on anything else). The same guard as lab.yml.
       - name: start the local stack (applies every migration)
-        run: supabase start
+        run: |
+          set +e
+          supabase start 2>&1 | tee "$RUNNER_TEMP/start.log"
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ] && grep -q "Rate exceeded" "$RUNNER_TEMP/start.log"; then
+            echo "::warning::registry rate limit while pulling the stack's images; one retry in 60 s"
+            supabase stop --no-backup || true
+            sleep 60
+            supabase start
+            rc=$?
+          fi
+          exit "$rc"
 
       # issue-recovery-code and recover-password run in the local Edge Runtime with a
       # key made on the runner for this job only (never printed, never a repo secret).

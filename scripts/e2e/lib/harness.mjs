@@ -26,6 +26,13 @@ const DEFAULT_TIMEOUT = 12000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * Answers the local stack gives by design, not failures. Passkeys are off locally
+ * (supabase/config.toml has no relying party for the test origin), so asking for
+ * passkey options returns 404 passkey_disabled. Only that exact answer is expected.
+ */
+const isExpectedHttp = (status, pathname, body) =>
+  status === 404 && /^\/auth\/v1\/passkeys\//.test(pathname) && /passkey_disabled/.test(body);
 const toRe = (p) => (p instanceof RegExp ? p : new RegExp(escapeRe(String(p))));
 
 function cors(origin, requested) {
@@ -46,6 +53,7 @@ export class Person {
     this.bodies = [];        // response bodies of the calls the privacy checks read
     this.errors = [];        // console errors and page errors
     this.failures = [];      // backend answers with status >= 400: method, path, status, body
+    this.expected = [];      // answers the local stack gives by design (EXPECTED_404), kept out of failures
     this.forbidden = [];     // requests that tried to leave the machine
     this.s = null;           // the step in progress (set by World.step)
     this.recover = null;     // set by flows: clears what covers a control
@@ -255,6 +263,9 @@ export class World {
         if (resp.status() >= 400) {
           let body = "";
           try { body = (await resp.text()).slice(0, 240); } catch (e) { /* ignore */ }
+          // Passkeys are off on the local stack (no relying party for this origin): the 404
+          // "passkey_disabled" is the expected answer, not a failure (see EXPECTED_404).
+          if (isExpectedHttp(resp.status(), u.pathname, body)) { p.expected.push(u.pathname); return; }
           p.failures.push({ t: Date.now(), method: resp.request().method(), path: u.pathname + (u.search ? "?" + u.search.slice(1, 60) : ""), status: resp.status(), body });
         }
         if (/circle_feed|circle_week|pr_share|rest\/v1\/circle_members|workout_posts/.test(u.pathname)) {
@@ -267,6 +278,9 @@ export class World {
       if (m.type() !== "error") return;
       const t = m.text();
       if (t.includes("frame-ancestors")) return;
+      // The browser's own line for the expected passkey 404 above.
+      const loc = (m.location && m.location().url) || "";
+      if (/\/auth\/v1\/passkeys\//.test(loc) && /status of 404/.test(t)) return;
       p.errors.push(t.slice(0, 300));
     });
     p.page.on("pageerror", (e) => p.errors.push("pageerror: " + String(e.message).slice(0, 300)));
