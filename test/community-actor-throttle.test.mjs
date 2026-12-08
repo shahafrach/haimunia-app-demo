@@ -51,6 +51,9 @@ test("the actor_key is identical before and after an anonymous session is replac
   const firstUser = mock.getUser().id;
   enterCode(window, "b".repeat(40));
   await waitFor(() => calls.length === 1, 3000);
+  // The first attempt has finished (its answer is on screen, the button is live again) before the next one: a
+  // submit while one is in flight is ignored on purpose (redeemingCode), and BL-03's step limit adds a tick or two.
+  await waitFor(() => window.document.querySelector('#communityInviteCode button[type="submit"]:not([disabled])') && /שגוי/.test(window.document.getElementById("content").textContent), 3000);
 
   // Discard the anonymous session and bootstrap a brand new one - the uid
   // key changes, the device key must not.

@@ -206,7 +206,9 @@
     // session replacement. The server returns the same generic answer and
     // applies the same increment whether or not this actor has been seen
     // before, so the message here must not hint at a remaining count.
-    const { data, error } = await client.rpc("redeem_invite_code", { p_code: code, p_actor_key: communityActorKey() });
+    const redeemed = await withStepLimit(client.rpc("redeem_invite_code", { p_code: code, p_actor_key: communityActorKey() }), "redeem");
+    const { data, error } = redeemed || {};
+    if (isStepTimeout(redeemed)) return setFieldErrors("communityInviteCode", { code: SIGNIN_TIMEOUT_TEXT });
     if (error || data === "rate_limited") return setFieldErrors("communityInviteCode", { code: data === "rate_limited" ? "יותר מדי ניסיונות. יש לנסות שוב מאוחר יותר" : "קוד ההזמנה שגוי או לא פעיל" });
     // COMM-380: the RPC now grants a per-person invite's own role, so a
     // successful redemption can return "coach" as well as "member"
@@ -269,7 +271,9 @@
     const code = String(token || "").trim().toLowerCase();
     if (!client || !state.user || !/^[a-f0-9]{40,128}$/.test(code)) return false;
     try {
-      const { data, error } = await client.rpc("redeem_invite_code", { p_code: code, p_actor_key: communityActorKey() });
+      const redeemed = await withStepLimit(client.rpc("redeem_invite_code", { p_code: code, p_actor_key: communityActorKey() }), "redeem");
+      const { data, error } = redeemed || {};
+      if (isStepTimeout(redeemed)) { state.circles.join.redeemTimedOut = true; return false; }
       if (data === "rate_limited") state.circles.join.redeemRateLimited = true;
       if (error || !data || data === "invalid" || data === "rate_limited") return false;
     } catch (e) { return false; }
@@ -554,6 +558,27 @@
     return fn(token);
   }
 
+  // BL-03 (port of club Q-83): no sign-in step waits on the network without a limit. After 15 s the step counts
+  // as a lost connection: it answers { data: null, error: { message: "timed_out" } } like any failed Supabase
+  // call, the screen leaves its busy state, says so in Hebrew and can be tried again. Only the network call is
+  // limited, never the captcha in front of it (withCaptcha wraps withStepLimit, not the other way round). A late
+  // answer after the limit is not undone: a sign-in that lands later still signs in through onAuthStateChange,
+  // and a join that lands later answers "already a member" on the retry.
+  // window.SIGNIN_STEP_TIMEOUT_MS shortens it for tests; nothing in the app sets it.
+  const SIGNIN_TIMEOUT_TEXT = "החיבור לוקח יותר מדי זמן. בדקו את האינטרנט ונסו שוב.";
+  function signinStepLimitMs() {
+    const ms = Number(window.SIGNIN_STEP_TIMEOUT_MS);
+    return ms > 0 ? ms : 15000;
+  }
+  function withStepLimit(call, step, ms) {
+    let timer;
+    const limit = new Promise((resolve) => {
+      timer = setTimeout(() => resolve({ data: null, error: { message: "timed_out", name: "SigninStepTimeout", step: String(step || "") } }), ms || signinStepLimitMs());
+    });
+    return Promise.race([Promise.resolve(call), limit]).finally(() => clearTimeout(timer));
+  }
+  function isStepTimeout(result) { return !!result && !!result.error && result.error.message === "timed_out"; }
+
   let anonSignInAttempted = false;
   async function ensureAnonymousSession() {
     if (!client || state.user || anonSignInAttempted) return;
@@ -569,19 +594,17 @@
     // existing retry message/screen takes over.
     // Read off window (not a bare const) so a test can shrink this to a
     // few ms instead of a real 15s wait.
-    let timedOut = false;
-    const timeout = new Promise((resolve) => setTimeout(() => { timedOut = true; resolve({ error: { message: "timed_out" } }); }, window.ANON_SIGNIN_TIMEOUT_MS || 15000));
-    const { error } = await Promise.race([
-      withCaptcha((captchaToken) =>
-        client.auth.signInAnonymously(captchaToken ? { options: { captchaToken } } : undefined)),
-      timeout,
-    ]);
+    // BL-03: the same limit as every other sign-in step (withStepLimit); ANON_SIGNIN_TIMEOUT_MS still shortens it.
+    const result = await withCaptcha((captchaToken) =>
+      withStepLimit(client.auth.signInAnonymously(captchaToken ? { options: { captchaToken } } : undefined), "anon", Number(window.ANON_SIGNIN_TIMEOUT_MS) || 0));
+    const error = result && result.error;
+    const timedOut = isStepTimeout(result);
     if (error) {
       // A failed challenge is retryable: clear the one-shot guard so the
       // member can try again rather than being stuck for the session.
       anonSignInAttempted = false;
       setMessage(error.message === "captcha_failed" ? "אימות האבטחה נכשל, נסו שוב"
-        : timedOut ? "החיבור לוקח יותר מדי זמן. בדקו את האינטרנט ונסו שוב"
+        : timedOut ? SIGNIN_TIMEOUT_TEXT
         : "לא ניתן להתחבר כרגע, נסו לרענן את הדף");
       return;
     }
@@ -674,11 +697,13 @@
     if (usernameError) errors.username = usernameError;
     if (!password) errors.password = "יש להזין סיסמה";
     if (Object.keys(errors).length) return setFieldErrors("communityLogin", errors);
-    const { error } = await withCaptcha((captchaToken) =>
-      client.auth.signInWithPassword(Object.assign(
+    const result = await withCaptcha((captchaToken) =>
+      withStepLimit(client.auth.signInWithPassword(Object.assign(
         { email: usernameToEmail(identifier), password },
         captchaToken ? { options: { captchaToken } } : {},
-      )));
+      )), "login"));
+    const error = result && result.error;
+    if (isStepTimeout(result)) return setFieldErrors("communityLogin", { password: SIGNIN_TIMEOUT_TEXT });
     if (error) {
       // A failed challenge is not a wrong password, and saying so avoids
       // sending a member off to reset a password that was fine.
@@ -719,11 +744,13 @@
     // updateUser() is the account-creation step (it turns the bootstrap
     // anonymous session into a permanent, loggable-in account), so it is
     // gated by the same challenge as the other two auth entry points.
-    const { data, error } = await withCaptcha((captchaToken) =>
-      client.auth.updateUser(
+    const upgraded = await withCaptcha((captchaToken) =>
+      withStepLimit(client.auth.updateUser(
         { email: usernameToEmail(username), password },
         captchaToken ? { captchaToken } : undefined,
-      ));
+      ), "upgrade"));
+    const { data, error } = upgraded || {};
+    if (isStepTimeout(upgraded)) return setFieldErrors(formId, { username: SIGNIN_TIMEOUT_TEXT });
     if (error) return setFieldErrors(formId, { username: /registered|exists|taken/i.test(error.message || "") ? "שם הכניסה הזה כבר תפוס. בחרו שם אחר." : "השמירה נכשלה, נסו שוב" });
     state.user = data.user;
     // updateUser() saves the new user but keeps the access token issued at the
@@ -732,7 +759,7 @@
     // link, the פנייה, anything later) sees a member who has just signed up as
     // still anonymous. The server no longer trusts the claim either (202610290003).
     // (A failed refresh is not an error here: the upgrade itself worked, and the next token refresh brings the claim up to date.)
-    const refreshed = await client.auth.refreshSession().then((r) => r, () => null);
+    const refreshed = await withStepLimit(client.auth.refreshSession(), "refresh").then((r) => r, () => null);
     if (refreshed && refreshed.data && refreshed.data.session) state.user = refreshed.data.session.user;
     setFieldErrors(formId, {});
     setMessage("החשבון נוצר, אפשר להתחבר איתו מכל מכשיר");

@@ -25,13 +25,14 @@ const configJs = fs.readFileSync(path.join(root, "cloud-config.js"), "utf8");
 const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
 test("all three auth entry points are gated by the challenge", () => {
+  // (BL-03: the call may sit inside withStepLimit(...), the 15 s limit, which stays inside the challenge.)
   // Anonymous bootstrap - the one SEC-004 is really about, because it is
   // what an attacker loops to mint identities.
-  assert.match(cloudJs, /withCaptcha\(\(captchaToken\) =>\s*\n?\s*client\.auth\.signInAnonymously\(/);
+  assert.match(cloudJs, /withCaptcha\(\(captchaToken\) =>\s*\n?\s*(withStepLimit\()?client\.auth\.signInAnonymously\(/);
   // Login, so a stolen username list cannot be credential-stuffed for free.
-  assert.match(cloudJs, /withCaptcha\(\(captchaToken\) =>\s*\n?\s*client\.auth\.signInWithPassword\(/);
+  assert.match(cloudJs, /withCaptcha\(\(captchaToken\) =>\s*\n?\s*(withStepLimit\()?client\.auth\.signInWithPassword\(/);
   // updateUser is the actual account-creation step in this app's flow.
-  assert.match(cloudJs, /withCaptcha\(\(captchaToken\) =>\s*\n?\s*client\.auth\.updateUser\(/);
+  assert.match(cloudJs, /withCaptcha\(\(captchaToken\) =>\s*\n?\s*(withStepLimit\()?client\.auth\.updateUser\(/);
   // No bare auth call is left un-wrapped.
   const bare = cloudJs.match(/(?<!withCaptcha\(\(captchaToken\) =>\s*\n?\s*)client\.auth\.signInAnonymously\(\)/g) || [];
   assert.equal(bare.length, 0, "no ungated signInAnonymously() call remains");
