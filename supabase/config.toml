@@ -45,7 +45,9 @@ enabled = false
 enabled = true
 site_url = "http://127.0.0.1:3000"
 additional_redirect_urls = []
-jwt_expiry = 3600
+# BL-14 (standard §2 Auth): access tokens live 10 minutes, so a revoked session stops fast; the app refreshes
+# silently (supabase-js autoRefreshToken). The project gets the same value from set-auth-config.yml (jwt_exp).
+jwt_expiry = 600
 enable_refresh_token_rotation = true
 refresh_token_reuse_interval = 10
 enable_signup = true

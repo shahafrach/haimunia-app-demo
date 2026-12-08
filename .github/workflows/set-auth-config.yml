@@ -100,6 +100,26 @@ jobs:
             | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const c=JSON.parse(s);process.stdout.write(JSON.stringify({passkeys:c.passkey_enabled===true,rp_id:c.webauthn_rp_id,rp_origins:c.webauthn_rp_origins}))})')
           echo "$pk" | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$pk" = '{"passkeys":true,"rp_id":"box-log.pages.dev","rp_origins":"https://box-log.pages.dev"}' ]
+      # BL-14 (2026-12-08, standard §2 Auth): access tokens live 10 minutes (was the default hour). supabase-js
+      # refreshes them silently about 1.5 minutes before they run out; a revoked refresh token (sign-out elsewhere,
+      # recovery) stops the session when the current token expires. Same value as supabase/config.toml.
+      - name: set the access token lifetime (10 minutes) and verify
+        run: |
+          set +x
+          PROJECT_REF="$(tr -d '[:space:]' < supabase/PROJECT_REF)"
+          API="https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -X PATCH "$API" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-raw '{"jwt_exp":600}')
+          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+            echo "PATCH $API answered HTTP $code. The token lifetime is not known to have changed."
+            exit 1
+          fi
+          jwt=$(curl -sS "$API" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const c=JSON.parse(s);process.stdout.write(String(c.jwt_exp))})')
+          echo "jwt_exp: $jwt" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$jwt" = '600' ]
       - name: set the anonymous sign-in limit, if asked, and verify it
         if: ${{ inputs.anon_limit != '' }}
         env:
