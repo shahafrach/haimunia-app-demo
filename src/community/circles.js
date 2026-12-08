@@ -120,12 +120,15 @@
     let status = "error";
     let clubId = null;
     try {
-      const { data, error } = await client.rpc("join_circle", { p_token: token });
-      if (!error && data && typeof data === "object") { status = String(data.status || "error"); clubId = data.club_id || null; }
+      const joined = await withStepLimit(client.rpc("join_circle", { p_token: token }), "join");
+      const { data, error } = joined || {};
+      if (isStepTimeout(joined)) status = "timeout";
+      else if (!error && data && typeof data === "object") { status = String(data.status || "error"); clubId = data.club_id || null; }
       else if (error && isOfflineError(error)) status = "offline";
     } catch (e) { status = "offline"; }
     j.busy = false;
     j.redeemRateLimited = false;
+    j.redeemTimedOut = false;
     // Not a circle invite: it may be the owner's first-circle link.
     if (status === "invalid" && typeof redeemFirstOwnerToken === "function" && await redeemFirstOwnerToken(token)) {
       j.token = "";
@@ -135,6 +138,7 @@
       return;
     }
     if (status === "invalid" && j.redeemRateLimited) status = "rate_limited";
+    if (status === "invalid" && j.redeemTimedOut) status = "timeout";
     if (status === "joined" || status === "already_member") {
       j.token = "";
       j.error = "";
@@ -151,7 +155,10 @@
       sharingAfterCircleJoined(firstCircle && status === "joined");
       return;
     }
-    if (status === "offline") {
+    if (status === "timeout") {
+      // BL-03: the token is kept, so "נסו שוב" is the same join again.
+      j.error = SIGNIN_TIMEOUT_TEXT;
+    } else if (status === "offline") {
       j.error = "אין חיבור כרגע. הקישור נשמר בדף הזה, אפשר לנסות שוב כשהחיבור חוזר.";
     } else if (status === "rate_limited") {
       // The token is kept: the attempt, not the link, was the problem.
