@@ -9011,4 +9011,50 @@ async function init() {
   if (typeof ResizeObserver === "function") new ResizeObserver(write).observe(wrap);
   window.addEventListener("resize", write);
 })();
+// ---- BL-02 (port of club Q-54 + its hotfix, club #59): the page behind an open sheet is inert ----
+// While any layer is open (a .modal-overlay.open: the body-level sheets, the app confirm, and the circles'
+// sheets and confirms that render inside #content), every sibling of that layer, and of each of its ancestors up
+// to <body>, gets `inert`: no tap, no focus, nothing read by VoiceOver or TalkBack. The screen is not locked and
+// nothing is hidden. What is never made inert: an open layer, anything that contains one (so a confirm on top of
+// a sheet, or a sheet rendered inside #content, stays tappable: the club's hotfix #59), and the closed overlays
+// (display:none already, and an overlay that opens must be focusable at once). Only attributes this function set
+// are ever removed (marked data-layer-inert), so #settingsOverlay's own closed-state inert (setSettingsInert)
+// is left alone. Closing the last layer removes every mark.
+// Every opener returns focus synchronously right after it closes its sheet, before the observer below runs, and
+// focus() on an inert element does nothing. So focus() on an element this function marked first brings the marks
+// up to date (still inert if a layer is still open, free otherwise) and then focuses.
+function syncLayerInert() {
+  const layers = [...document.querySelectorAll(".modal-overlay.open")];
+  const keep = new Set();
+  for (const l of layers) for (let n = l; n && n !== document.body; n = n.parentElement) keep.add(n);
+  const want = new Set();
+  for (const l of layers) {
+    for (let n = l; n && n !== document.body && n.parentElement; n = n.parentElement) {
+      for (const sib of n.parentElement.children) {
+        if (sib === n || keep.has(sib) || want.has(sib)) continue;
+        if (/^(SCRIPT|STYLE|TEMPLATE|LINK|META|NOSCRIPT)$/.test(sib.tagName)) continue;
+        if (sib.classList.contains("modal-overlay")) continue;
+        if (sib.hasAttribute("inert") && !sib.hasAttribute("data-layer-inert")) continue; // someone else's
+        want.add(sib);
+      }
+    }
+  }
+  for (const el of document.querySelectorAll("[data-layer-inert]")) {
+    if (!want.has(el)) { el.removeAttribute("inert"); el.removeAttribute("data-layer-inert"); }
+  }
+  for (const el of want) {
+    if (!el.hasAttribute("data-layer-inert")) { el.setAttribute("inert", ""); el.setAttribute("data-layer-inert", ""); }
+  }
+}
+window.syncLayerInert = syncLayerInert;
+(function focusThroughStaleInert() {
+  const native = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (opts) {
+    try { if (this.closest && this.closest("[data-layer-inert]")) syncLayerInert(); } catch (e) { /* focus anyway */ }
+    return native.call(this, opts);
+  };
+})();
+try {
+  new MutationObserver(syncLayerInert).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+} catch (e) { /* no observer: the Tab trap still keeps focus in the sheet */ }
 init();
