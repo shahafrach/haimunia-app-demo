@@ -162,13 +162,36 @@
       return { big: String(d), small: "היעד הושג", title: "היעד השבועי הושג", sub: `${d} מתוך ${target} אימונים`, met: true, fraction: 1, framing: "met" };
     }
     if (d === 0) {
-      return { big: "0", small: `מתוך ${target}`, title: "שבוע חדש", sub: `היעד: ${target} אימונים`, met: false, fraction: 0, framing: "fresh" };
+      // Never "0 of N" as the headline (BL-73): a new week shows what it holds.
+      return { big: String(target), small: "השבוע", title: "שבוע חדש", sub: target === 1 ? "היעד: אימון אחד" : `היעד: ${target} אימונים`, met: false, fraction: 0, framing: "fresh" };
     }
     if (d * 2 <= target) {
       return { big: String(d), small: d === 1 ? "בוצע" : "בוצעו", title: d === 1 ? "אימון אחד בוצע" : `${d} אימונים בוצעו`, sub: `מתוך ${target} אימונים`, met: false, fraction, framing: "done" };
     }
     const left = target - d;
     return { big: String(left), small: left === 1 ? "נשאר" : "נשארו", title: left === 1 ? "נשאר אימון אחד" : `נשארו ${left} אימונים`, sub: `${d} מתוך ${target} אימונים`, met: false, fraction, framing: "left" };
+  }
+
+  // ---- Kind numbers (BL-73) ----------------------------------------------------------------
+  /**
+   * What is next this week, in one line. Never "0 X", never a percent of the target. On the
+   * last day of a week that did not reach the target it says the week starts again on Sunday.
+   * @param {number} done @param {number} target @param {number} dow 0 Sunday .. 6 Saturday
+   */
+  function weekNextLine(done, target, dow) {
+    const d = Math.max(0, Math.floor(num(done)));
+    const t = Math.floor(num(target));
+    if (!(t > 0)) return d === 0 ? "כל אימון השבוע נספר" : d === 1 ? "אימון אחד השבוע" : `${d} אימונים השבוע`;
+    if (d >= t) return "היעד השבועי הושג";
+    if (dow === 6) return "השבוע מתחיל מחדש ביום ראשון";
+    const left = t - d;
+    return left === 1 ? "עוד אימון אחד השבוע" : `עוד ${left} השבוע`;
+  }
+  /** Weeks the target was met, with no zero: before the first one it says where they will be. @param {number} n */
+  function weeksMetLine(n) {
+    const k = Math.max(0, Math.floor(num(n)));
+    if (k === 0) return "כל שבוע ביעד ייספר כאן";
+    return k === 1 ? "שבוע אחד ביעד" : `${k} שבועות ביעד`;
   }
 
   // ---- The moment -----------------------------------------------------------------
@@ -291,10 +314,34 @@
     else out.push(d.target > 0 && d.workouts >= d.target ? `${d.workouts} אימונים השבוע, והיעד של ${d.target} הושג` : d.target > 0 ? `${d.workouts} מתוך ${d.target} אימונים השבוע` : d.workouts === 1 ? "אימון אחד השבוע" : `${d.workouts} אימונים השבוע`);
     if (d.prs.length === 1) out.push("שיא אישי חדש: " + d.prs[0].name);
     else if (d.prs.length > 1) out.push(`${d.prs.length} שיאים אישיים חדשים, בהם ${d.prs[0].name}`);
-    for (const e of d.e1rm.slice(0, 2)) out.push(`1RM משוער ב-\u2068${e.name}\u2069: ${e.to} ק״ג (עלייה של ${e.pct}%)`);
+    // The sentence opens in Hebrew so its base direction is right to left; the renderer
+    // (bidiText) isolates the Latin name and the numbers inside it (BL-73).
+    for (const e of d.e1rm.slice(0, 2)) out.push(`הערכת 1RM ב-\u2068${e.name}\u2069: ${e.to} ק״ג, עלייה של ${e.pct}%`);
     // Weeks met this year, not a run that a missed week resets (decisions.md; audit M3).
     if (d.weeksMet >= 2) out.push(`${d.weeksMet} שבועות ביעד השנה`);
     return out;
+  }
+
+  // ---- "הבא בתור" on Home (BL-80) ----------------------------------------------------------
+  /**
+   * The one most useful next step, or null. At most one card; a key acted on today (either
+   * button) does not come back the same day, so nothing nags twice. Order: a PR in a circle
+   * that nobody has cheered yet from me, then "did you log today?" on an afternoon with no
+   * workout, no rest day, no pause and the week not yet full.
+   * @param {{today: string, hour: number, hasData: boolean, paused?: boolean, loggedToday: boolean,
+   *   restToday: boolean, weekMet: boolean, seen?: string[],
+   *   circlePrs?: {id: string, name: string, lift: string}[]}} o
+   * @returns {null | {kind: "pr", key: string, post: {id: string, name: string, lift: string}} | {kind: "log", key: string}}
+   */
+  function pickNextUp(o) {
+    const seen = new Set(o.seen || []);
+    for (const p of o.circlePrs || []) {
+      const key = "pr:" + p.id;
+      if (!seen.has(key)) return { kind: "pr", key, post: p };
+    }
+    const key = "log:" + o.today;
+    if (o.hasData && !o.paused && !o.loggedToday && !o.restToday && !o.weekMet && num(o.hour) >= 12 && !seen.has(key)) return { kind: "log", key };
+    return null;
   }
 
   // ---- Home's living header (BL-70) -------------------------------------------------------
@@ -336,6 +383,8 @@
     weekDigest, digestLines,
     E1RM_MAX_REPS, epley, e1rmEligible, e1rmSeries, percentImprovement, repMaxPrs,
     weekStartOf, addDays, daysInWeek, weeksYear, ringCopy, topSet, compareToLast, workoutMoment, splitBenchmarkAttempts,
+    weekNextLine, weeksMetLine,
+    pickNextUp,
     greetingFor, barbellLoad,
   };
   if (typeof window !== "undefined") /** @type {any} */ (window).BoxLogProgress = Object.freeze(api);

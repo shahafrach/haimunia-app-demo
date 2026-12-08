@@ -36,7 +36,7 @@
 
   // Bumped on every behavior change to any helper below. A consumer repo
   // records the version it vendored so a drift is visible without a diff.
-  const VERSION = "1.3.0";
+  const VERSION = "2.0.0";
 
   // The only limit this module needs. Deliberately owned here rather than
   // read from src/constants.js's LIMITS: cleanId is a security boundary and
@@ -258,6 +258,15 @@
   function bidiAtomsFromText(text) {
     const atoms = [];
     for (let i = 0; i < text.length; i++) atoms.push({ out: text[i], cls: bidiClassOf(text[i]) });
+    return bidiJoinPercent(atoms);
+  }
+
+  // A percent sign belongs to the number before it (BL-73). Classed neutral, it fell outside
+  // the number's isolate, and in a Hebrew sentence "עלייה של 7.8%" painted as "%7.8".
+  function bidiJoinPercent(atoms) {
+    for (let k = 1; k < atoms.length; k++) {
+      if (atoms[k].out === "%" && atoms[k - 1].cls === "D") atoms[k].cls = "D";
+    }
     return atoms;
   }
 
@@ -287,7 +296,7 @@
       if (p % 2 === 1) { atoms.push({ out: part, cls: part.charAt(0) === "<" ? "B" : "N" }); continue; }
       for (let i = 0; i < part.length; i++) atoms.push({ out: part[i], cls: bidiClassOf(part[i]) });
     }
-    return atoms;
+    return bidiJoinPercent(atoms);
   }
 
   // HTML's first-strong rule (the one dir="auto" runs), over atoms. No strong
