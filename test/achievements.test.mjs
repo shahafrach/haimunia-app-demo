@@ -166,7 +166,8 @@ test("fresh-eyes audit: the Progress tab's this-month PR count excludes a moveme
     .find((el) => el.querySelector(".stat-label")?.textContent === "שיאים החודש");
   assert.ok(prCard, "the this-month PR stat card renders");
   const prValue = prCard.querySelector(".stat-value").textContent.trim();
-  assert.equal(prValue, "0", "three trivial first-of-movement entries in one session must read as 0 PRs, not 3");
+  // BL-73: zero reads as a quiet dash, spoken "עוד אין", never "0 X".
+  assert.equal(prValue, "—עוד אין", "three trivial first-of-movement entries in one session must read as no PRs, not 3");
 });
 
 test("fresh-eyes audit: the achievements screen shows a 'next medal' nudge naming the single closest countable badge", async () => {
