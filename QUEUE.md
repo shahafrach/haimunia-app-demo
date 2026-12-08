@@ -6,6 +6,12 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-08 15:25, coordinator: review round 7, batch 2
+- Batch 1 merged (217, 221, 223, 228). Main CI on 532720d still running at this note.
+- Batch 2, verified on main 532720d + 225 + 224, no conflicts: 10 related test files, 145 pass, 0 fail (progress, pinned-dependencies, design-tokens-guard, design-contrast, home-screen, home-circles-no-flash, no-undef, sw-precache, f008-csp-header, header-notifications-badge). Home at 375 light and dark and at 320: greeting "צהריים טובים, שחף", the barbell with one plate and "עוד 2 אימונים והמוט מלא", the photo gone, "מדליות" labelled, 0 page errors, no sideways scroll. Merge order: 225 (BL-08), then 224 (BL-70).
+- boxlog-design: PRs 226, 227, 229, 230 conflict with main and with each other (index.html, src/progress.js, src/community/circles-ui.js, sw.js, test/progress.test.mjs). After batch 2 merges: update 226 from main, then 227 from main, then 229, then 230, each resolved and pushed once, in that order. The coordinator verifies them as batch 3.
+- After batch 2, wave 1 is complete except PR 216 (lab). boxlog-fixes: next is BL-09 (wave 1 release, 5.1.0) once 225 and 224 are on main.
+
 ### 2026-12-08 15:05, coordinator: review round 6, first batch
 - New rule, to stop the update loop (every merge made every other PR stale): the coordinator merges main with all green PRs locally, in merge order, runs the related tests on that tree and screenshots Home, then Shahaf merges the batch in that order. A PR that conflicts in the local merge waits for the next batch and is updated by its session.
 - Batch 1, verified on main 5e9dde9 + 217 + 221 + 223 + 228, no conflicts: 9 related test files, 88 pass, 0 fail (no-undef, home-circles-no-flash, community-state-namespaces, analytics-two-tabs, analytics-offline-queue, gate-order, retry-once, signin-step-limit, sw-precache). Home at 375 light and dark with a circle: the circle shows, no "no circle" card, no page error. Full npm test did not finish inside 9 minutes here; CI runs it on main after the merges.
