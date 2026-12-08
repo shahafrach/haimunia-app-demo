@@ -15,7 +15,7 @@ let barWeight = 20;
 // Single source of truth for the app version. After bumping this, run
 // `npm run sync-version` to copy it into SW_VERSION in sw.js — `npm test`
 // fails if the two drift apart.
-const APP_VERSION = "5.0.3";
+const APP_VERSION = "5.1.0";
 
 // A movement typed into the WOD builder that isn't in the built-in list
 // above - persisted (see WODTAGSTORE), same "custom X" pattern as
@@ -8194,19 +8194,8 @@ document.addEventListener("focusout", (e) => {
   const t = e.target;
   if (t && t.matches && t.matches("input, textarea, select, [contenteditable=true]")) resetLayoutViewport();
 });
-// The last open sheet closing: one check a frame at most, installed only.
-(function watchSheetsClosing() {
-  if (!isStandalone() || typeof MutationObserver !== "function") return;
-  let anyOpen = false, queued = false;
-  const look = () => {
-    queued = false;
-    const now = !!document.querySelector(".modal-overlay.open, [data-cloud-dialog]");
-    if (anyOpen && !now) resetLayoutViewport();
-    anyOpen = now;
-  };
-  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(look); } })
-    .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
-})();
+// The last open sheet closing (installed only) is watched by the one layer observer
+// at the end of this file, beside BL-02's inert marks: see onLayersChanged().
 
 function installDismissed() {
   // localStorage, not sessionStorage. The old key was session-scoped, so a
@@ -9103,7 +9092,24 @@ window.syncLayerInert = syncLayerInert;
     return native.call(this, opts);
   };
 })();
+// BL-09: ONE observer for "a layer opened or closed" (it was two, BL-01's and BL-02's, each watching every class
+// change under <body>). On every change it brings the inert marks up to date, at once, so a tap never reaches the
+// page behind a sheet that has just opened. Installed, it also returns the document to offset 0 once the last
+// sheet has closed (BL-01): that check runs once a frame at most, and its own wider idea of "a sheet" includes the
+// circles' [data-cloud-dialog] sheets.
+const WATCH_LAST_SHEET = isStandalone();
+let sheetsWereOpen = false, sheetsLookQueued = false;
+function lookSheetsClosed() {
+  sheetsLookQueued = false;
+  const now = !!document.querySelector(".modal-overlay.open, [data-cloud-dialog]");
+  if (sheetsWereOpen && !now) resetLayoutViewport();
+  sheetsWereOpen = now;
+}
+function onLayersChanged() {
+  syncLayerInert();
+  if (WATCH_LAST_SHEET && !sheetsLookQueued) { sheetsLookQueued = true; requestAnimationFrame(lookSheetsClosed); }
+}
 try {
-  new MutationObserver(syncLayerInert).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(onLayersChanged).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
 } catch (e) { /* no observer: the Tab trap still keeps focus in the sheet */ }
 init();

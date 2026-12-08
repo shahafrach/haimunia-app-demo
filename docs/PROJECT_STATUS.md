@@ -6,8 +6,7 @@ This file holds the state, and it is the one a session should distrust first: if
 a number here disagrees with the repository, the repository is right and this
 file is stale. Say so in your PR.
 
-**Last reconciled: 2026-10-29, against `main` after Pilot readiness (#134), in the
-5.0.0 consolidation; version bumped to 5.0.1 on 2026-10-30 after #136 to #138, to 5.0.2 on 2026-11-01 after #141 and #142, and to 5.0.3 on 2026-11-07 after #145.** Everything before 2026-10-25 (the gym app, project
+**Last reconciled: 2026-12-08, against `main` after wave 1 of the BOX-LOG plan (#209 to #228), in the 5.1.0 release (BL-09).** Earlier: 2026-10-29 in the 5.0.0 consolidation, then 5.0.1 (2026-10-30), 5.0.2 (2026-11-01) and 5.0.3 (2026-11-07). The work plan is `QUEUE.md` on branch `coord-boxlog`, copied to `docs/boxlog/QUEUE.md` at this release. Everything before 2026-10-25 (the gym app, project
 `jajmlyrjlkhclgphbfbb`, 70 tables) is history; git keeps the old version of this file.
 
 ---
@@ -16,12 +15,12 @@ file is stale. Say so in your PR.
 
 | | |
 |---|---|
-| App version | **5.0.3** (`APP_VERSION` in app.js, mirrored to `SW_VERSION` in sw.js) |
-| Migrations | **210** files in `supabase/migrations/`, latest `202611070001_per_circle_targets`. Applied to production by the Supabase GitHub integration on each merge to `main`; `check:drift` not run at this consolidation (no linked project here) |
-| pgTAP suites | **48** files in `supabase/tests/`, run by CI in `migration-check` on every PR (green on #145) |
-| JS tests | **1512 tests, 1512 pass, 0 fail** (`npm test`, 2026-11-07, on #145 before merge) |
-| Browser scenarios | **44** scenarios in `scripts/browser-check/`; 44 of 44 passed (2026-11-07), run one by one on a different Chromium build than the pinned one, so pixel numbers are approximate; green in CI on #145 |
-| Community layer | `cloud.js` **2,775** lines plus **13** files in `src/community/`; `app.js` **8,938** lines |
+| App version | **5.1.0** (`APP_VERSION` in app.js, mirrored to `SW_VERSION` in sw.js) |
+| Migrations | **231** files in `supabase/migrations/`, latest `202611290001_q70_first_run_events`. None added in wave 1. Applied to production by the Supabase GitHub integration on each merge to `main`; `check:drift` not run at this release (no linked project here) |
+| pgTAP suites | **67** files in `supabase/tests/`, run by CI in `migration-check`; not run in this session (no Docker) |
+| JS tests | **1738 tests, 1738 pass, 0 fail** (`npm test`, 2026-12-08, on the BL-09 branch) |
+| Browser scenarios | **51** checks in `scripts/browser-check/`; for this release the four that read the sheet observers were run in Chrome: sheets-inert 18, tabbar-bottom 10, scene-dialog-stacking 6, update-flow 8, all PASS. Green in CI on each wave 1 PR |
+| Community layer | `cloud.js` **2,893** lines plus **16** files in `src/community/`; `app.js` **9,115** lines |
 | Schema | Not re-measured here. After Circles schema: 24 tables before the circle tables were added, every one with RLS (guarded by `0136`); every SECURITY DEFINER function reviewed in `tests.definer_reviewed` (guarded by `0135`) |
 
 ---
@@ -65,8 +64,9 @@ file is stale. Say so in your PR.
 - **First circle:** the owner runs `select public.bootstrap_owner_invite();` in the
   Supabase SQL editor (`docs/ops/FIRST_CIRCLE.md`), then walks
   `docs/ops/PILOT_CHECKLIST.md` with two phones.
-- **Friend conversations** (the validation gate in `docs/circles/audit.md`) have not
-  happened.
+- **Friend conversations** have not happened. The gate is the BOX-LOG work plan
+  (`QUEUE.md` on branch `coord-boxlog`, copied to `docs/boxlog/QUEUE.md`), not
+  `docs/circles/audit.md`, which is history.
 - **Scheduled jobs failing on production.** `scheduled-job-alert` has failed on every run since at least 2026-11-06 (#169 to #172): "2 scheduled job(s) are failing". Which two is unknown from the repository; the owner runs `select * from public.scheduled_job_health() where not healthy;`. `ALERT_WEBHOOK_URL` is not set, so the alert only prints in the run log (`docs/ops/MONITORING.md`).
 - **Dependabot:** Playwright 1.64 (#107) stays out on purpose (the pinned Chromium build is
   what the layout numbers were measured on); the claude-code-action bump (#143) was asked to rebase.
