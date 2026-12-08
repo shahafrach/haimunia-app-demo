@@ -6,6 +6,11 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-08 13:10, coordinator: for boxlog-lab (PR 216)
+- "personas (chromium, club)" failed twice, both times "Error response from daemon: error from registry: Rate exceeded" while the local Supabase stack pulled its images. Four matrix jobs now pull the same images at once. Fix in PR 216, one push: strategy.max-parallel 2 on the persona matrix, plus one retry with a 60 s wait around the stack start when the log says "Rate exceeded" (only that text, never a test failure). If GitHub's cache can hold the images (docker save/load keyed on the Supabase CLI version), use it instead of the retry.
+- Also in the same push: remove the BL-01 line from scripts/lab/open-rows.mjs (BL-01 merged).
+- Then stop. The coordinator reads the run once.
+
 ### 2026-12-08 13:00, coordinator: review round 1
 - BL-01 (PR 215) merged by Shahaf: reviewed, CI green, up to date, screenshots at 375 light and dark (home, log, circle): bar bottom 812 of 812, no sideways scroll.
 - PRs 216, 217, 218, 219 updated from main by the coordinator (GitHub update-branch, merge commit, no conflicts). Sessions: git pull before the next push to those branches.
