@@ -138,8 +138,30 @@ test("Rx and scaled are separate lists; Rx+ rides with Rx", () => {
 
 test("digest lines: a Latin lift name after a Hebrew prefix is joined with a hyphen and isolated (audit L2)", () => {
   const lines = P.digestLines({ workouts: 2, target: 3, prs: [], e1rm: [{ name: "Back Squat", to: 120, pct: 5 }], run: 0, weeksMet: 0 });
-  const line = lines.find((l) => l.startsWith("1RM"));
-  assert.equal(line, "1RM משוער ב-⁨Back Squat⁩: 120 ק״ג (עלייה של 5%)");
+  const line = lines.find((l) => l.includes("1RM"));
+  // BL-73: the line opens in Hebrew, so its base direction is right to left.
+  assert.equal(line, "הערכת 1RM ב-\u2068Back Squat\u2069: 120 ק״ג, עלייה של 5%");
+});
+
+// BL-73: kind numbers.
+test("ringCopy: a new week's headline is the week's plan, never 0", () => {
+  const c = P.ringCopy(0, 4);
+  assert.equal(c.big, "4");
+  assert.doesNotMatch(c.big + c.small + c.title + c.sub, /(^|\s)0(\s|$)/);
+});
+test("weekNextLine: what is next, never '0 X' and never a percent", () => {
+  assert.equal(P.weekNextLine(1, 3, 2), "עוד 2 השבוע");
+  assert.equal(P.weekNextLine(2, 3, 3), "עוד אימון אחד השבוע");
+  assert.equal(P.weekNextLine(0, 3, 0), "עוד 3 השבוע");
+  assert.equal(P.weekNextLine(3, 3, 6), "היעד השבועי הושג");
+  assert.equal(P.weekNextLine(1, 3, 6), "השבוע מתחיל מחדש ביום ראשון");
+  assert.equal(P.weekNextLine(0, 0, 1), "כל אימון השבוע נספר");
+  for (let d = 0; d <= 5; d++) for (let t = 0; t <= 5; t++) for (let w = 0; w <= 6; w++) assert.doesNotMatch(P.weekNextLine(d, t, w), /(^|\s)0\s|%/);
+});
+test("weeksMetLine: no '0 שבועות ביעד'", () => {
+  assert.equal(P.weeksMetLine(0), "כל שבוע ביעד ייספר כאן");
+  assert.equal(P.weeksMetLine(1), "שבוע אחד ביעד");
+  assert.equal(P.weeksMetLine(4), "4 שבועות ביעד");
 });
 
 // BL-70: Home's living header.

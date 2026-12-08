@@ -6307,7 +6307,8 @@ function renderWeeksSection() {
     const cls = w.before ? "before" : w.met ? "met" : w.count > 0 ? "partial" : "";
     return `<i class="week-sq ${cls}"${cls === "partial" ? ` style="--fill:${Math.round(w.fraction * 100)}%"` : ""}></i>`;
   }).join("");
-  const metLabel = year.metCount === 1 ? "שבוע אחד ביעד" : `${year.metCount} שבועות ביעד`;
+  // Kind numbers (BL-73): no "0 שבועות ביעד" headline before the first week met.
+  const metLabel = BoxLogProgress.weeksMetLine(year.metCount);
   return `<section class="progress-section" aria-labelledby="progWeeks">
     <div class="progress-head"><h2 class="progress-title" id="progWeeks">שבועות ביעד</h2><span class="progress-note">52 השבועות האחרונים</span></div>
     <div class="chart-card">
@@ -6316,7 +6317,7 @@ function renderWeeksSection() {
           <div style="margin-top:10px;font-weight:800;"><bdi class="num">${esc(metLabel)}</bdi></div>
           <div class="moment-week-sub">${year.bestRun > 0 ? `הרצף הארוך ביותר: <bdi class="num">${year.bestRun}</bdi>` : "כל שבוע ביעד נספר, ושום דבר לא מתאפס"}</div></div>
       </div>
-      <div class="weeks-grid" role="img" aria-label="${esc(`${metLabel} מתוך 52 השבועות האחרונים. מימין לשמאל: מהישן לחדש.`)}" style="margin-top:14px;">${squares}</div>
+      <div class="weeks-grid" role="img" aria-label="${esc(`${year.metCount > 0 ? metLabel + " מתוך 52 השבועות האחרונים" : "52 השבועות האחרונים"}. מימין לשמאל: מהישן לחדש.`)}" style="margin-top:14px;">${squares}</div>
       <div class="chart-legend"><span><i class="lg-line"></i>שבוע ביעד</span><span><i class="lg-neutral" style="opacity:.55"></i>חלקי</span><span><i style="border:1.5px solid var(--color-border-strong);border-radius:2px;"></i>שבוע ריק</span></div>
     </div></section>`;
 }
@@ -6443,6 +6444,12 @@ function startLogSameLift(id) {
   render();
   pageScrollTo(0);
 }
+// Kind numbers (BL-73): a count of nothing is a quiet dash, never "0 X" as a headline.
+// Screen readers hear "עוד אין" in its place.
+function kindStat(n) {
+  const k = Number(n) || 0;
+  return k > 0 ? `<bdi>${k}</bdi>` : `<span aria-hidden="true">—</span><span class="sr-only"><bdi dir="rtl">עוד אין</bdi></span>`;
+}
 function renderHistoryTab() {
   const now = new Date();
   const monthPrefix = localISODate(now).slice(0, 7);
@@ -6461,9 +6468,9 @@ function renderHistoryTab() {
 
     ${!storageOK ? `<div class="footer-note" style="color:var(--color-danger); background:color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); border:1px solid var(--color-danger); border-radius:12px; padding:10px 14px; margin-bottom:12px;" role="alert">${esc(storageErrMsg)}</div>` : ""}
     <div class="stat-row">
-      <div class="stat-card stat-hero" style="text-align:center;"><div class="stat-value mono" style="color:var(--color-accent); font-size:20px;">${prCountThisMonth}</div><div class="stat-label">שיאים החודש</div></div>
-      <div class="stat-card" style="text-align:center;"><div class="stat-value mono" style="font-size:20px;">${sessionsThisWeek}</div><div class="stat-label">אימונים השבוע</div></div>
-      <div class="stat-card" style="text-align:center;"><div class="stat-value mono" style="font-size:20px;">${totalSetsLogged}</div><div class="stat-label">סטים שנרשמו</div></div>
+      <div class="stat-card stat-hero" style="text-align:center;"><div class="stat-value mono" style="color:var(--color-accent); font-size:20px;">${kindStat(prCountThisMonth)}</div><div class="stat-label">שיאים החודש</div></div>
+      <div class="stat-card" style="text-align:center;"><div class="stat-value mono" style="font-size:20px;">${kindStat(sessionsThisWeek)}</div><div class="stat-label">אימונים השבוע</div></div>
+      <div class="stat-card" style="text-align:center;"><div class="stat-value mono" style="font-size:20px;">${kindStat(totalSetsLogged)}</div><div class="stat-label">סטים שנרשמו</div></div>
     </div>
 
     ${renderProgressOverview()}

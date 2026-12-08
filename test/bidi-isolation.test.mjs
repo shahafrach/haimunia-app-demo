@@ -297,7 +297,8 @@ test("VERSION was bumped for the added helpers, as the module's contract require
   // additive, so a consumer repo still on the previous version does not go
   // out of contract by staying there.
   const [major, minor] = declared.split(".").map(Number);
-  assert.ok(major === 1 && minor >= 1, `expected at least 1.1.x for the added bidi helpers, got ${declared}`);
+  // 2.0.0 (BL-73) is a major: bidiText now keeps a percent sign inside its number's isolate.
+  assert.ok(major > 1 || (major === 1 && minor >= 1), `expected at least 1.1.x for the added bidi helpers, got ${declared}`);
 });
 
 // ---------------------------------------------------------------------------

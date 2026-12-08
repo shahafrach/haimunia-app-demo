@@ -259,24 +259,24 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // late in it, and "target met" once it is. Same wording as the screen after a workout.
     const target = sum.target;
     const own = window.communityWeeklyTarget() > 0;
-    const pct = Math.round((100 * done) / target);
+    // Kind numbers (BL-73): what is next, never "0 X" and never a percent of the target.
     const copy = window.BoxLogProgress.ringCopy(done, target);
+    const next = window.BoxLogProgress.weekNextLine(done, target, new Date().getDay());
     const C = 326.73;
-    const weeks = sum.weeksMet === 1 ? "שבוע אחד ביעד" : sum.weeksMet + " שבועות ביעד";
+    const weeks = window.BoxLogProgress.weeksMetLine(sum.weeksMet);
     const setTarget = signedIn
       ? (own ? "" : `<button class="chip-btn" data-community-action="c-open-me" style="margin-top:8px;">קביעת יעד</button>`)
       : "";
     const note = own ? "" : `<div style="color:var(--color-text-muted);font-size:12px;margin-top:4px;">יעד ברירת מחדל: ${target} בשבוע.</div>`;
     return homeCard(`<div class="week-card">
-      <div class="week-ring" role="img" aria-label="${esc(copy.title + ", " + copy.sub + ", " + pct + "% מהיעד")}">
+      <div class="week-ring" role="img" aria-label="${esc(copy.title + ", " + next)}">
         <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="52" stroke-width="12"/><circle class="ring-fill" cx="60" cy="60" r="52" stroke-width="12" stroke-dasharray="${C}" stroke-dashoffset="${(C * (1 - copy.fraction)).toFixed(2)}"/></svg>
         <div class="week-ring-label"><span class="big num">${esc(copy.big)}</span><span class="small">${esc(copy.small)}</span></div>
       </div>
       <div style="min-width:0;"><div style="font-weight:800;font-size:15px;">השבוע שלי</div>
         <div style="font-weight:800;margin-top:4px;">${esc(copy.title)}</div>
-        <div style="color:var(--color-text-muted);font-size:12.5px;margin-top:2px;">${esc(done + " מתוך " + target + " אימונים השבוע")}</div>
-        <div class="mono" style="color:var(--color-accent);font-weight:800;margin-top:6px;"><bdi>${pct}%</bdi> <span style="font-weight:600;color:var(--color-text-muted);">מהיעד</span></div>
-        <div data-weeks-met="${sum.weeksMet}" style="color:var(--color-text-muted);font-size:12.5px;margin-top:4px;">${esc(weeks)}</div>${note}${setTarget}</div>
+        <div class="home-week-next" data-week-next="1">${bidiText(next)}</div>
+        <div class="home-week-met" data-weeks-met="${sum.weeksMet}">${bidiText(weeks)}</div>${note}${setTarget}</div>
     </div>`, `data-week-ring="${esc(copy.framing)}"`);
   }
 
