@@ -21,12 +21,12 @@
     "smoke-test-multi-role": "node scripts/smoke-test-multi-role.mjs"
   },
   "devDependencies": {
-    "eslint": "9.39.0",
-    "fake-indexeddb": "^6.2.8",
+    "eslint": "10.16.0",
+    "fake-indexeddb": "6.2.8",
     "globals": "15.15.0",
-    "jsdom": "^31.0.1"
+    "jsdom": "31.0.1"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.118.0"
+    "@supabase/supabase-js": "2.118.0"
   }
 }
