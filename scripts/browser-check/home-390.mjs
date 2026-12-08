@@ -78,7 +78,7 @@ async function common(label, page, errors) {
   check(`${label}: no sideways scroll at 390px`, l.sw <= l.cw + 1, `${l.sw} vs ${l.cw}`);
   const ring = await box(page, "[data-week-ring] .week-ring");
   check(`${label}: the ring is there and inside the screen`, ring && ring.w > 60 && fits(ring), JSON.stringify(ring));
-  check(`${label}: "N done / N left" wording and weeks met are there`, await page.evaluate(() => /מתוך 3 אימונים השבוע/.test(document.body.innerText) && !!document.querySelector("[data-weeks-met]")));
+  check(`${label}: what is next this week and weeks met are there, no percent of the target (BL-73)`, await page.evaluate(() => /עוד 2 השבוע|השבוע מתחיל מחדש ביום ראשון/.test(document.body.innerText) && !/מהיעד/.test(document.body.innerText) && !!document.querySelector("[data-weeks-met]")));
   const same = await box(page, '[data-action="log-same-lift"]');
   check(`${label}: log-the-same-lift is a 44px tap target inside the screen`, same && same.h >= 44 && fits(same), JSON.stringify(same));
   const cta = await box(page, ".home-log-cta");

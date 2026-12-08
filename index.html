@@ -203,6 +203,9 @@
   .bb-plate--new{ transform-box:fill-box; transform-origin:center; animation:bb-load var(--motion-slow) var(--ease-enter) both; }
   @keyframes bb-load{ from{ opacity:0; transform:scaleY(.4); } to{ opacity:1; transform:none; } }
   @media (prefers-reduced-motion: reduce){ .bb-plate--new{ animation:none; } }
+  /* Kind numbers on Home's week card (BL-73): what is next, then the weeks met. rem type, tokens only. */
+  .home-week-next{ margin-top:var(--space-xs); font-size:0.9375rem; font-weight:700; color:var(--color-progress); }
+  .home-week-met{ margin-top:var(--space-xs); font-size:0.8125rem; color:var(--color-text-muted); }
 
 /* ---- Cards ---------------------------------------------------------------- */
   .card, .chart-card, .stat-card, .log-row, .exercise-select, .exercise-row, .movement-btn, .report-row, .settings-block, .cal-panel, .who, .wodbuild-card-details, .wodbuild-card-moves, .movecheck-row, .post-menu{ background:var(--card-bg); border:1px solid var(--card-border); box-shadow:var(--card-shadow); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); }
