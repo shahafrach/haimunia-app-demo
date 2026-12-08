@@ -297,10 +297,33 @@
     return out;
   }
 
+  // ---- "הבא בתור" on Home (BL-80) ----------------------------------------------------------
+  /**
+   * The one most useful next step, or null. At most one card; a key acted on today (either
+   * button) does not come back the same day, so nothing nags twice. Order: a PR in a circle
+   * that nobody has cheered yet from me, then "did you log today?" on an afternoon with no
+   * workout, no rest day, no pause and the week not yet full.
+   * @param {{today: string, hour: number, hasData: boolean, paused?: boolean, loggedToday: boolean,
+   *   restToday: boolean, weekMet: boolean, seen?: string[],
+   *   circlePrs?: {id: string, name: string, lift: string}[]}} o
+   * @returns {null | {kind: "pr", key: string, post: {id: string, name: string, lift: string}} | {kind: "log", key: string}}
+   */
+  function pickNextUp(o) {
+    const seen = new Set(o.seen || []);
+    for (const p of o.circlePrs || []) {
+      const key = "pr:" + p.id;
+      if (!seen.has(key)) return { kind: "pr", key, post: p };
+    }
+    const key = "log:" + o.today;
+    if (o.hasData && !o.paused && !o.loggedToday && !o.restToday && !o.weekMet && num(o.hour) >= 12 && !seen.has(key)) return { kind: "log", key };
+    return null;
+  }
+
   const api = {
     weekDigest, digestLines,
     E1RM_MAX_REPS, epley, e1rmEligible, e1rmSeries, percentImprovement, repMaxPrs,
     weekStartOf, addDays, daysInWeek, weeksYear, ringCopy, topSet, compareToLast, workoutMoment, splitBenchmarkAttempts,
+    pickNextUp,
   };
   if (typeof window !== "undefined") /** @type {any} */ (window).BoxLogProgress = Object.freeze(api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;

@@ -141,3 +141,18 @@ test("digest lines: a Latin lift name after a Hebrew prefix is joined with a hyp
   const line = lines.find((l) => l.startsWith("1RM"));
   assert.equal(line, "1RM משוער ב-⁨Back Squat⁩: 120 ק״ג (עלייה של 5%)");
 });
+
+// BL-80: "הבא בתור", one card at a time, never twice the same day.
+test("pickNextUp: a circle PR first, then the afternoon log question, never a nag twice", () => {
+  const base = { today: "2026-12-08", hour: 15, hasData: true, loggedToday: false, restToday: false, weekMet: false };
+  const pr = { id: "p1", name: "דנה", lift: "Back Squat" };
+  assert.deepEqual(P.pickNextUp({ ...base, circlePrs: [pr] }), { kind: "pr", key: "pr:p1", post: pr });
+  assert.deepEqual(P.pickNextUp({ ...base, circlePrs: [pr], seen: ["pr:p1"] }), { kind: "log", key: "log:2026-12-08" });
+  assert.equal(P.pickNextUp({ ...base, seen: ["log:2026-12-08"] }), null, "acted on today: not again");
+  assert.equal(P.pickNextUp({ ...base, hour: 9 }), null, "not in the morning");
+  assert.equal(P.pickNextUp({ ...base, loggedToday: true }), null);
+  assert.equal(P.pickNextUp({ ...base, restToday: true }), null, "a rest day is calm");
+  assert.equal(P.pickNextUp({ ...base, weekMet: true }), null, "a full week is calm");
+  assert.equal(P.pickNextUp({ ...base, paused: true }), null);
+  assert.equal(P.pickNextUp({ ...base, hasData: false }), null, "first run has its own card");
+});
