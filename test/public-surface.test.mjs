@@ -64,7 +64,7 @@ test("an encoded, doubled or folded spelling of a blocked path is still blocked 
     assert.equal(status, 404, `${p} must be blocked`);
     assert.ok(!passedThrough, `${p} must not reach the asset`);
   }
-  for (const p of ["/src/format.js", "/assets/scenes/welcome.webp", "/index.html?tab=add"]) {
+  for (const p of ["/src/format.js", "/assets/photos/floor-dark.webp", "/index.html?tab=add"]) {
     assert.equal((await serve(p)).status, 200, `${p} must still be served`);
   }
 });

@@ -546,7 +546,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const avatar = signedIn
       ? `<button class="avatar-badge home-intro__avatar" data-community-action="c-open-me" aria-label="הפרופיל וההגדרות שלי">${esc(p.emoji || "🙂")}</button>`
       : "";
-    return `<header class="home-intro"${signedIn ? ' id="communityHead"' : ' data-home-head="1"'}>
+    return `<header class="home-intro photo-floor"${signedIn ? ' id="communityHead"' : ' data-home-head="1"'}>
       <div class="home-intro__top"><p class="home-intro__date">${bidiText(date)} · <bdi>${esc(time)}</bdi></p>
         <div class="home-intro__actions">${signedIn ? renderNotificationBell() : ""}${avatar}</div></div>
       <h1 id="pageTitle-home" class="home-intro__greeting">${esc(hello)}${name ? `, <bdi>${esc(name)}</bdi>` : ""}</h1>

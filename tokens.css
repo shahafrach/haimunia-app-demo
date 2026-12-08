@@ -138,9 +138,6 @@
   --color-board-ink-2:var(--color-text-muted);
   --color-chalk-dust:color-mix(in srgb, var(--color-text) 70%, transparent);
   --color-scrim:color-mix(in srgb, var(--p-black) 60%, transparent);
-  /* The scene: iron in both themes, chalk type over it (BL-91 lays the treated photo on it). */
-  --color-scene:var(--p-iron-900);
-  --color-on-scene:var(--p-chalk-50);
   --color-celebrate:color-mix(in srgb, var(--color-pr-fill) 34%, var(--color-surface));
   --color-glass-card:color-mix(in srgb, var(--color-surface) 72%, transparent);
   --color-glass-bar:color-mix(in srgb, var(--color-surface) 82%, transparent);
@@ -186,14 +183,6 @@
   --tab-active:var(--color-accent);
   --tab-inactive:var(--color-text-muted);
   --avatar-bg:var(--color-surface-sunken);
-  /* Scene art: until BL-91 brings the treated photos, the header scene is drawn from the
-     tokens (a hot-iron glow, fine diagonal lines, iron). A photo goes in --scene-photo. */
-  --scene-photo-height:clamp(280px, 40svh, 380px);
-  --scene-photo:none;
-  --scene-glow-x:85%; --scene-glow-y:8%;
-  --scene-art:radial-gradient(120% 70% at var(--scene-glow-x) var(--scene-glow-y), color-mix(in srgb, var(--color-accent-fill) 30%, transparent), transparent 62%), repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-on-scene) 4.5%, transparent) 0 2px, transparent 2px 22px), linear-gradient(160deg, color-mix(in srgb, var(--color-scene) 86%, var(--color-accent-fill)), var(--color-scene));
-  --scene-scrim:linear-gradient(180deg, color-mix(in srgb, var(--color-scene) 34%, transparent) 0, color-mix(in srgb, var(--color-scene) 8%, transparent) 25%, color-mix(in srgb, var(--color-scene) 70%, transparent) 62%, var(--color-scene) 100%);
-  --header-glass:color-mix(in srgb, var(--color-scene) 72%, transparent);
   /* Medal metals do not follow the theme: bronze, silver and gold mean the same thing in both. */
   --bronze-lo:#8A6A1E; --bronze-mid:#C9A227; --bronze-hi:#F0DD9C;
   --silver-lo:#8A94A0; --silver-mid:#D8DEE4; --silver-hi:#FFFFFF;
@@ -221,12 +210,45 @@
   }
 }
 
+/* Treated photos (BL-91, brand/iron-ledger "photo rules"). A photo is a floor, never a
+   banner: tight crops of iron, chalk and rubber floor, no faces. Dark is a tritone whose
+   brightest pixel keeps chalk text at 4.6:1 or more; light is a concrete duotone whose
+   darkest pixel keeps ink text at 4.6:1 or more (scripts/browser-check/photos-contrast.mjs
+   measures every file at its worst pixel). Text on a photo is --color-on-photo only, never
+   the accent. These are images, not colors: light-dark() takes colors only, so the pair is
+   picked by the same three conditions that set color-scheme, and this is the one OS-dark
+   block tokens.css has (the guard test allows it to hold url() photo tokens and nothing else).
+   --photo-share is always dark: the share card is drawn in the dark theme in both. */
+:root{
+  --photo-floor:url("./assets/photos/floor-light.webp");
+  --photo-grip:url("./assets/photos/grip-light.webp");
+  --photo-plate:url("./assets/photos/plate-light.webp");
+  --photo-pair:url("./assets/photos/pair-light.webp");
+  --photo-share:url("./assets/photos/plate-dark.webp");
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --photo-floor:url("./assets/photos/floor-dark.webp");
+    --photo-grip:url("./assets/photos/grip-dark.webp");
+    --photo-plate:url("./assets/photos/plate-dark.webp");
+    --photo-pair:url("./assets/photos/pair-dark.webp");
+  }
+}
+:root[data-theme="dark"]{
+  --photo-floor:url("./assets/photos/floor-dark.webp");
+  --photo-grip:url("./assets/photos/grip-dark.webp");
+  --photo-plate:url("./assets/photos/plate-dark.webp");
+  --photo-pair:url("./assets/photos/pair-dark.webp");
+}
+
 /* No light-dark() (iOS Safari below 17.5, Chrome below 123): the light theme only.
    Every light-dark() above has its light half here, and the guard test keeps the
    two equal. color-scheme is pinned so form controls do not go dark under a
    light page. */
 @supports not (color:light-dark(#000, #fff)){
   :root, :root[data-theme]{ color-scheme:light; }
+  /* the light photos with the light colors */
+  :root:not([data-theme="light"]), :root[data-theme]{ --photo-floor:url("./assets/photos/floor-light.webp"); --photo-grip:url("./assets/photos/grip-light.webp"); --photo-plate:url("./assets/photos/plate-light.webp"); --photo-pair:url("./assets/photos/pair-light.webp"); }
   :root{ --color-bg:var(--p-concrete-200); --color-surface:var(--p-concrete-100); --color-surface-raised:var(--p-concrete-50); --color-surface-2:var(--p-concrete-300); --color-raise:var(--p-concrete-400); --color-text:var(--p-ink); --color-text-muted:var(--p-concrete-700); --color-line:var(--p-concrete-500); --color-hair:var(--p-concrete-350); --color-accent:var(--p-hot-700); --color-accent-fill:var(--p-hot-600); --color-on-accent:var(--p-ink); --color-progress:var(--p-steel-dark); --color-plate:var(--p-hot-650); --color-plate-edge:var(--p-hot-900); --color-steel:var(--p-steel-dark); --color-steel-2:var(--p-steel-mid-light); --color-board:var(--p-paper); --color-board-rule:var(--p-concrete-320); --color-on-photo:var(--p-ink); --color-photo-base:var(--p-concrete-600); --color-danger:var(--p-red-700); --color-on-danger:var(--p-white); --color-success:var(--p-green-700); --color-warning:var(--p-amber-700); --color-info:var(--p-blue-700); --color-violet:var(--p-violet-700); --color-shadow:color-mix(in srgb, var(--p-ink) 16%, transparent); }
 }
 

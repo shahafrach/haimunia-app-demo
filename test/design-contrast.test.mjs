@@ -70,16 +70,9 @@ test("one brand: the five old palettes are gone from the token block (BL-90)", (
       assert.deepEqual(failures, []);
     });
 
-    test(`${palette} ${mode}: type over the scene and the celebration card reads`, () => {
+    test(`${palette} ${mode}: the celebration card reads (the drawn scene left in BL-91; photos are measured in photos-contrast.mjs)`, () => {
       const { solid, tok } = resolver(mode);
-      const white = tok("--color-on-scene");
       const failures = [];
-      // The title sits on the scene art at its worst: the deep tone with the accent glow mixed in.
-      const worst = solid("color-mix(in srgb, var(--color-scene) 75%, var(--color-accent-fill))");
-      for (const [name, bg] of [["scene", tok("--color-scene")], ["scene with glow", worst]]) {
-        const r = contrast(white, bg);
-        if (r < 7) failures.push(`on-scene on ${name}: ${r.toFixed(2)}`);
-      }
       // The PR card is a bright wash of the PR color: all its type is the page text color.
       const celebrate = tok("--color-celebrate");
       const celebrate2 = solid("color-mix(in srgb, var(--color-accent-fill) 26%, var(--color-surface))");

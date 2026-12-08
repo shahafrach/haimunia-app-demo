@@ -81,6 +81,22 @@ test("optional assets still include every font and icon — nothing lost in the 
   }
 });
 
+test("every treated photo is referenced by tokens.css and precached; the old scene photos are gone (BL-91)", () => {
+  const all = [...sw.matchAll(/"(\.\/[^"]+)"/g)].map((m) => m[1]);
+  const tokensCss = fs.readFileSync(new URL("../tokens.css", import.meta.url), "utf8");
+  const used = new Set([...tokensCss.matchAll(/url\("(\.\/assets\/photos\/[^"]+)"/g)].map((m) => m[1]));
+  const onDisk = fs.readdirSync(new URL("../assets/photos/", import.meta.url)).filter((f) => f.endsWith(".webp")).map((f) => "./assets/photos/" + f);
+  assert.ok(onDisk.length >= 8, "four photos, each in a dark and a light treatment");
+  for (const f of onDisk) {
+    assert.ok(used.has(f), `${f} is in assets/photos but tokens.css never uses it`);
+    assert.ok(all.includes(f), `${f} is missing from the sw.js precache`);
+    assert.ok(fs.statSync(new URL("../" + f.slice(2), import.meta.url)).size <= 60 * 1024, `${f} is over 60 KB`);
+  }
+  for (const u of used) assert.ok(onDisk.includes(u), `${u} is used by tokens.css but not on disk`);
+  assert.ok(!fs.existsSync(new URL("../assets/scenes/", import.meta.url)) || fs.readdirSync(new URL("../assets/scenes/", import.meta.url)).length === 0, "assets/scenes is gone");
+  assert.ok(!/assets\/scenes\//.test(sw), "sw.js precaches no old scene photo");
+});
+
 test("every stylesheet, font and script index.html loads is precached", () => {
   const all = [...sw.matchAll(/"(\.\/[^"]+)"/g)].map((m) => m[1]);
   const wanted = [

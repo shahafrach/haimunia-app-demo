@@ -1,70 +1,81 @@
-# Scene photos
+# Photos
 
-Status: **four photos are in the repository** (2026-10-29), one per tab. The Design session could not fetch them; they were added from a session whose network policy allowed `images.unsplash.com`.
+Status (2026-12-08, BL-91): the Iron Ledger treated photos replace the scene photos.
+Four photos, each in a dark and a light treatment, in `assets/photos/`. The last scene
+photo (`assets/scenes/welcome.webp`; BL-70 removed the other five) is gone, and so are the
+scene tokens (`--scene-photo`, `--scene-art`, `--scene-scrim`, `--color-scene`) and the welcome rule.
 
-## Why
+## The rule
 
-The owner asked for scene photos from Unsplash or Pexels under their free licenses,
-downloaded into the repo. The cloud environment that ran the session answers `403` to
-`CONNECT` for `unsplash.com`, `images.unsplash.com`, `www.pexels.com` and
-`images.pexels.com` (network policy, not a fault of the sites). Nothing was hotlinked, no
-third-party request was added to the app, and no photo was drawn or faked to fill the gap.
+A photo is the floor under the top of a screen, never a banner and never under a card
+(brand/iron-ledger/board.html on coord-boxlog, "photo rules").
 
-To unblock it: in the cloud environment's settings (Network access) allow those four hosts,
-then ask a session to do step 1 below. Or supply the photos yourself.
+- Tight crops only: iron, chalk, grip, hands on a bar, rubber floor. Never a face, never a wide shot.
+- Text on a photo is `--color-on-photo` only: chalk in dark, ink in light. Never the accent, never a muted gray.
+- The photo fades hard into the page (`.photo-floor::after`).
+- The share card is always dark: `--photo-share` is the dark plate photo in both themes (used from BL-96).
 
-## What is ready
+## Where each photo is used
 
-Classic draws its header scene from the palette (accent glow, fine diagonal lines, a deep
-tone) and lays a photo over it when one is set. Each tab has its own slot:
+| Token | Files | Used on |
+|-------|-------|---------|
+| `--photo-floor` | `floor-dark.webp`, `floor-light.webp` | Home, under the greeting and the bar (`.home-intro.photo-floor`) |
+| `--photo-grip` | `grip-dark.webp`, `grip-light.webp` | the welcome sheet (`.photo-floor--grip`); the log screen from BL-94 |
+| `--photo-plate` | `plate-dark.webp`, `plate-light.webp` | the PR moment from BL-94 |
+| `--photo-pair` | `pair-dark.webp`, `pair-light.webp` | the partner moment and the circle header from BL-94 and BL-95 |
+| `--photo-share` | `plate-dark.webp` | the WhatsApp share card from BL-96 |
 
-| Tab      | Scene class            | Photo file (to add)           | Subject to look for                                   |
-|----------|------------------------|-------------------------------|--------------------------------------------------------|
-| Home     | `.scene-page--home`    | `assets/scenes/home.webp`     | morning light, a path or track at sunrise              |
-| Circle   | `.scene-page--community` | `assets/scenes/circle.webp` | chalk, hands only, a rack of barbells                  |
-| Log      | `.scene-page--add`     | `assets/scenes/log.webp`      | a loaded barbell on the floor, plates close up          |
-| Progress | `.scene-page--progress` | `assets/scenes/progress.webp` | a rower, an outdoor run on a long road, from behind    |
+The tokens are in `tokens.css`. `light-dark()` takes colors, not images, so the pair is
+picked by the same three conditions that set `color-scheme`: the system's dark, a forced
+dark, and the light default. That OS-dark block holds photo urls only
+(`test/design-tokens-guard.test.mjs` enforces it).
 
-## Steps to add one
+## Treatment
 
-1. Download the photo into `assets/scenes/<name>.webp`, compressed to **under 120 KB**
-   (about 1200 px wide, WebP quality 70 to 80). Pick photos with **no faces** and **no gym
-   name or logo** visible.
-2. Record it in the table below: source page URL, author, license, date downloaded.
-3. In `index.html`, set `--scene-photo: url("./assets/scenes/<name>.webp")` on that tab's
-   `.scene-page--…` rule. The scrim and the sheet already sit over it, and the parallax and
-   fade already move it (both are off under `prefers-reduced-motion`).
-4. Add the file to `OPTIONAL_ASSETS` in `sw.js`. `test/sw-precache.test.mjs` fails if a
-   file referenced from the stylesheet is not precached.
+Made from the app's own licensed photos (the table below) by the studio's script,
+brand/iron-ledger/source/photos.py, with three changes for the app:
 
-If the owner supplies his own photos they replace these files under the same names.
+1. Width: up to 860 px (2x at 430 px), where the crop is that wide. floor is 860, pair 760, plate 640, grip 520 (its crop is 520 px wide in the source; it is not upscaled).
+2. Lossy WebP, quality 82, so each file is 13 to 54 KB (lossless at 860 px was 100 to 180 KB). All eight are about 256 KB.
+3. A contrast margin per file: lossy encoding moves single pixels, so each file was clamped with a tighter target (chalk at 4.8:1 to 5.8:1 before encoding) and the brightest treatment that still measures 4.6:1 or more after encoding was kept.
 
-## Welcome screen and Calendar scene (added 2026-10-29, consolidation)
+The steps: tight crop, a contrast curve (3% blacks crushed, 1% whites clipped, an S curve),
+the dark tritone `#040404 → #24201D → #5A4A40 → #A8461E` or the light duotone
+`#8A857E → #C4BFB6 → #F3F0EA`, Gaussian grain at 0.34 baked in, 28 colors with dither, then
+the luminance clamp (dark: a ceiling for chalk, light: a floor for ink).
 
-The Pilot readiness session could not fetch them (network policy). The consolidation
-session added both under the same rules: free Unsplash photos, no faces, no gym name or
-logo, WebP under 120 KB, `--scene-photo` on `.scene-page--history` and on
-`#welcomeOverlay .welcome-scene` (the welcome sheet also carries `scene-page--history`, so
-its own rule overrides the Calendar photo), both in `OPTIONAL_ASSETS`.
+## Measured (scripts/browser-check/photos-contrast.mjs, Chromium decodes the files)
 
-| Slot | Scene class | File | Subject |
-|------|-------------|------|---------|
-| Welcome | `#welcomeOverlay .welcome-scene` | `assets/scenes/welcome.webp` | a runner in silhouette on a wet road at dusk |
-| Calendar | `.scene-page--history` | `assets/scenes/calendar.webp` | dumbbells and a band on a wooden floor, no people |
+Text color against the worst pixel of each file, after encoding:
 
-## Licenses
+| File | Size | Worst pixel |
+|------|------|-------------|
+| floor-dark.webp | 860x443 | 4.79:1 (chalk) |
+| floor-light.webp | 860x443 | 4.61:1 (ink) |
+| grip-dark.webp | 520x650 | 4.65:1 (chalk) |
+| grip-light.webp | 520x650 | 4.74:1 (ink) |
+| plate-dark.webp | 640x380 | 4.81:1 (chalk) |
+| plate-light.webp | 640x380 | 4.67:1 (ink) |
+| pair-dark.webp | 760x520 | 5.02:1 (chalk) |
+| pair-light.webp | 760x520 | 4.67:1 (ink) |
 
-Unsplash License and Pexels License both allow free use, including commercial use, with no
-attribution required, but not reselling the photo unaltered and not implying endorsement.
-Attribution is still recorded here.
+Where the photo fades into the page, the mix stays on the safe side: in dark the page is
+darker than the photo's ceiling in every channel, in light it is lighter than the photo's floor.
 
-| File | Source URL | Author | License | Downloaded |
-|------|------------|--------|---------|------------|
-| `assets/scenes/home.webp` | https://images.unsplash.com/photo-1476480862126-209bfaa8edc8 | not recorded (unsplash.com page lookup was blocked) | Unsplash License | 2026-10-29 |
-| `assets/scenes/circle.webp` | https://images.unsplash.com/photo-1583454110551-21f2fa2afe61 | not recorded | Unsplash License | 2026-10-29 |
-| `assets/scenes/log.webp` | https://images.unsplash.com/photo-1517963879433-6ad2b056d712 | not recorded | Unsplash License | 2026-10-29 |
-| `assets/scenes/progress.webp` | https://images.unsplash.com/photo-1552674605-db6ffd4facb5 | not recorded | Unsplash License | 2026-10-29 |
+Known gap, from the brand README: plates drawn over the brightest photo pixel fall below
+3:1. The words next to the bar carry the same information. BL-99 closes or accepts it in writing.
 
-All four are free Unsplash photos (served from images.unsplash.com, not plus.unsplash.com). Checked by eye: no faces (the runners are backlit silhouettes), no gym name or logo. Home: running up stone stairs. Circle: hands on a dumbbell rack. Log: a deadlift from above. Progress: three runners at sunrise. Sizes: 114, 38, 101 and 34 KB.
-| `assets/scenes/welcome.webp` | https://images.unsplash.com/photo-1502224562085-639556652f33 | not recorded | Unsplash License | 2026-10-29 |
-| `assets/scenes/calendar.webp` | https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2 | not recorded | Unsplash License | 2026-10-29 |
+## Source licenses
+
+All free Unsplash photos (Unsplash License: free use, including commercial, no attribution
+required; not resold unaltered, no implied endorsement). Attribution is still recorded.
+
+| Treated photo | Source file (retired) | Source URL | License | Downloaded |
+|---------------|-----------------------|------------|---------|------------|
+| floor, plate | `assets/scenes/log.webp` | https://images.unsplash.com/photo-1517963879433-6ad2b056d712 | Unsplash License | 2026-10-29 |
+| grip | `assets/scenes/circle.webp` | https://images.unsplash.com/photo-1583454110551-21f2fa2afe61 | Unsplash License | 2026-10-29 |
+| pair | `assets/scenes/calendar.webp` | https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2 | Unsplash License | 2026-10-29 |
+
+Authors were not recorded (the unsplash.com page lookup was blocked in 2026-10). Checked by
+eye: no faces, no gym name or logo. The other scene photos (home, progress, welcome) are not
+used any more.

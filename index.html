@@ -144,7 +144,7 @@
   #app{ max-width:480px; margin:0 auto; padding:calc(max(env(safe-area-inset-top,0px), 28px) + 12px) var(--page-inline) calc(env(safe-area-inset-bottom,0px) + var(--bottom-nav-reserve)); overflow-x:hidden; position:relative; }
   body::before{ content:""; position:fixed; top:0; left:0; right:0; height:env(safe-area-inset-top,0px); background:var(--bar-bg); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); z-index:40; pointer-events:none; }
   @media (display-mode: standalone){ body::before { height:max(env(safe-area-inset-top,0px), 28px); } }
-  .header{ display:grid; grid-template-columns:44px 1fr auto var(--space-sm) 44px; align-items:center; min-height:56px; margin-bottom:var(--space-md); }
+  .header{ position:relative; z-index:1; display:grid; grid-template-columns:44px 1fr auto var(--space-sm) 44px; align-items:center; min-height:56px; margin-bottom:var(--space-md); }
   .header > div:first-child{ display:contents; }
   .header > div:last-child{ display:none; }
   .header #navMenuBtn{ grid-column:1; }
@@ -179,7 +179,22 @@
   #welcomeOverlay .scene-page__title, #achievementsList .scene-page__title{ color:var(--color-text); font-size:var(--text-display); }
   #welcomeOverlay .scene-sheet, #achievementsList .scene-sheet{ margin-block-start:0; min-height:0; padding:0; border-radius:0; box-shadow:none; background:none; }
   #achievementsOverlay .scene-page > .scene-sheet{ background:var(--color-surface); backdrop-filter:none; -webkit-backdrop-filter:none; padding:var(--space-md); border-radius:var(--radius-sheet); }
-  #welcomeOverlay .welcome-scene{ --scene-photo:url("./assets/scenes/welcome.webp"); --scene-position:center 65%; }
+  /* The photo floor (BL-91): a treated photo under the top of a screen, full bleed, fading
+     hard into the page. Never a banner, never under a card. Type on it is --color-on-photo
+     (chalk in dark, ink in light), never the accent or a muted gray: only those two are
+     measured against the photo's worst pixel (photos-contrast.mjs). --floor-reach is how far
+     above the block the photo starts, so it runs under the header to the top of the screen. */
+  .photo-floor{ --floor-photo:var(--photo-floor); --floor-reach:0px; position:relative; isolation:isolate; color:var(--color-on-photo); }
+  .photo-floor--grip{ --floor-photo:var(--photo-grip); }
+  .photo-floor--plate{ --floor-photo:var(--photo-plate); }
+  .photo-floor--pair{ --floor-photo:var(--photo-pair); }
+  .photo-floor::before, .photo-floor::after{ content:""; position:absolute; z-index:-1; inset-block-start:calc(-1 * var(--floor-reach)); inset-block-end:0; inset-inline:calc(-1 * var(--page-inline)); pointer-events:none; }
+  .photo-floor::before{ background:var(--color-photo-base) var(--floor-photo) center 30% / cover no-repeat; }
+  .photo-floor::after{ background:linear-gradient(to bottom, transparent 55%, var(--color-bg) 100%); }
+  .photo-floor .home-intro__date, .photo-floor .home-intro__greeting, .photo-floor .home-intro__promise, .photo-floor .home-barbell__line{ color:var(--color-on-photo); }
+  .home-intro.photo-floor{ --floor-reach:calc(max(env(safe-area-inset-top, 0px), 28px) + 12px + 56px + var(--space-md)); padding-block-end:var(--space-md); }
+  #welcomeOverlay .scene-page__intro.photo-floor{ position:relative; --floor-reach:max(var(--space-lg), calc(env(safe-area-inset-top, 0px) + var(--space-md))); padding-block:clamp(6rem, 24svh, 12rem) var(--space-lg); }
+  #welcomeOverlay .scene-page__intro.photo-floor .scene-page__subtitle{ color:var(--color-on-photo); }
   /* "הבא בתור" on Home (BL-80): one card, the next step, two buttons. A soft accent edge on the
      inline-start side; rem type and tokens only. */
   .next-up{ margin:0 0 var(--space-md); padding:var(--space-md); border-radius:var(--radius-sheet); background:var(--card-bg); border:1px solid var(--card-border); border-inline-start:4px solid var(--color-accent-fill); box-shadow:var(--card-shadow); }
@@ -1255,7 +1270,7 @@
 
 <div class="modal-overlay" id="welcomeOverlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" style="align-items:stretch; padding:0;">
   <div class="modal-sheet scene-page scene-page--history welcome-scene">
-    <div class="scene-page__intro">
+    <div class="scene-page__intro photo-floor photo-floor--grip">
       <h2 id="welcomeTitle" class="scene-page__title">ברוכים הבאים!</h2>
       <p class="scene-page__subtitle">מתעדים אימונים שהושלמו, רואים התקדמות ונשארים מחוברים.</p>
     </div>
