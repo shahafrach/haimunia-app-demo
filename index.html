@@ -653,6 +653,40 @@
   .week-ring-label .small{ font-size:var(--text-caption); font-weight:700; color:var(--color-text-muted); margin-top:2px; }
   .week-card{ display:flex; align-items:center; gap:var(--space-md); }
 
+/* ---- The circle in Iron Ledger (BL-95) ------------------------------------------------------
+   The header on the pair photo (the circle's name is the page's h1), "השבוע, ביחד" as seven boxes
+   with a tally per person who came, the journal as lines (not cards), the reactions drawn in one
+   hand with their words, and the circle's sheets on 4px corners with a Karantina title. */
+  .circle-head{ --floor-reach:calc(max(env(safe-area-inset-top, 0px), 28px) + 12px + 56px + var(--space-md)); margin:0 0 var(--space-md); padding-block:var(--space-xl) var(--space-sm); }
+  .circle-head__emoji{ margin:0; font-size:1.75rem; line-height:1; }
+  .circle-head__name{ margin:0.5rem 0 0; font-family:var(--font-display); font-weight:700; font-size:clamp(3rem, 16vw, 4rem); line-height:.9; color:var(--color-on-photo); overflow-wrap:anywhere; }
+  .circle-head__sub, .circle-head__welcome{ margin:0.375rem 0 0; font-size:0.9375rem; font-weight:500; color:var(--color-on-photo); }
+  .circle-head__actions{ display:flex; flex-wrap:wrap; gap:var(--space-sm); margin-top:0.875rem; }
+  .chip-btn.circle-leave{ color:var(--color-on-photo); text-decoration:underline; text-underline-offset:4px; }
+  .together{ margin:0 0 1.25rem; }
+  .together__grid{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:0.375rem; margin:0; padding:0; list-style:none; }
+  .together__c{ position:relative; display:grid; place-items:center; height:4rem; border:2px solid var(--color-line); border-radius:3px; color:var(--color-text); }
+  .together__c svg{ width:1.875rem; height:1.875rem; fill:none; stroke:currentColor; stroke-width:3; stroke-linecap:round; }
+  .together__c.is-all{ background:var(--color-accent-fill); border-color:var(--color-accent-fill); color:var(--color-on-accent); }
+  .together__c.is-today{ outline:2px solid var(--color-text); outline-offset:2px; }
+  .together__d{ position:absolute; bottom:-1.375rem; font-size:0.8125rem; font-weight:500; color:var(--color-text-muted); }
+  .together__legend{ display:flex; flex-wrap:wrap; gap:1rem; margin-top:1.75rem; font-size:0.8125rem; font-weight:500; color:var(--color-text-muted); }
+  .together__legend i{ display:inline-block; width:0.875rem; height:0.875rem; vertical-align:-2px; margin-inline-end:0.375rem; border:2px solid var(--color-line); }
+  .together__legend i.is-all{ background:var(--color-accent-fill); border-color:var(--color-accent-fill); }
+  .together__stat{ display:flex; align-items:baseline; gap:0.625rem; margin-top:1rem; padding:1rem 0; border-block:1.5px solid var(--color-hair); }
+  .together__n{ font-family:var(--font-display); font-weight:700; font-size:4rem; line-height:.82; }
+  .together__stat p{ margin:0; font-size:0.9375rem; line-height:1.35; }
+  #circlePanel .ach-section-title{ font-family:var(--font-display); font-weight:700; font-size:1.875rem; line-height:1; }
+  #communityHeldPosts{ gap:0; }
+  #communityHeldPosts .post-card{ background:none; border:0; border-top:1.5px solid var(--color-hair); border-radius:0; box-shadow:none; padding:0.875rem 0; margin:0; }
+  #communityHeldPosts .post-card .avatar-badge{ border-radius:3px; border:2.5px solid var(--color-text); background:none; }
+  .chip-btn.reaction-pill{ gap:0.375rem; min-height:44px; padding-inline:0.625rem; background:transparent; border:2px solid var(--color-line); color:var(--color-text); font-weight:500; }
+  .chip-btn.reaction-pill.is-mine{ background:var(--color-accent-fill); border-color:var(--color-accent-fill); color:var(--color-on-accent); }
+  .reaction-word{ font-size:0.875rem; }
+  .circle-sheet{ border-radius:4px 4px 0 0; max-height:88vh; overflow:auto; width:100%; }
+  .circle-sheet__body{ padding:1.125rem 1.125rem calc(env(safe-area-inset-bottom, 0px) + 1rem); }
+  .circle-sheet__head{ display:flex; justify-content:space-between; align-items:center; gap:var(--space-sm); margin-bottom:0.75rem; }
+  .circle-sheet__title{ margin-top:0; margin-bottom:0; font-family:var(--font-display); font-weight:700; font-size:1.875rem; line-height:1; }
 /* ---- Post-workout moment -------------------------------------------------------- */
   .moment-overlay{ align-items:stretch; }
   .moment-sheet{ max-height:100%; height:100%; max-width:512px; border-radius:0; border:0; }

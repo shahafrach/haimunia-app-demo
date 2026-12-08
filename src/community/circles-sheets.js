@@ -16,10 +16,10 @@
 
   function sheetFrame(titleId, title, inner) {
     return `<div class="modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="${titleId}" data-cloud-dialog="circleSheet" style="align-items:flex-end;padding:0;">
-      <div class="modal-sheet" style="border-radius:20px 20px 0 0;max-height:88vh;overflow:auto;width:100%;">
-        <div style="padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 16px);">
-          <div class="flex" style="justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h2 id="${titleId}" style="margin-top:0;font-weight:800;font-size:17px;margin-bottom:0;">${esc(title)}</h2>
+      <div class="modal-sheet circle-sheet">
+        <div class="circle-sheet__body">
+          <div class="circle-sheet__head">
+            <h2 id="${titleId}" class="circle-sheet__title">${esc(title)}</h2>
             ${sheetCloseBtnHtml("c-sheet-close")}
           </div>
           ${inner}

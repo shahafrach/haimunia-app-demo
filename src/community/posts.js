@@ -222,7 +222,9 @@
       const meta = CirclesCore.REACTION_META[kind];
       const n = Number(rs.counts[kind] || 0);
       const mine = rs.mine.indexOf(kind) >= 0;
-      return `<button class="chip-btn reaction-pill${mine ? " is-mine" : ""}" data-community-action="react" data-kind="${kind}" data-id="${id}" aria-pressed="${mine ? "true" : "false"}" aria-label="${esc(meta.label)}${n ? ", " + n : ""}"><span aria-hidden="true">${meta.emoji}</span>${n ? ` <span class="mono">${n}</span>` : ""}</button>`;
+      // Drawn in one hand (BoxLogArt.reaction), with its word; the emoji only if the drawings did not load.
+      const icon = window.BoxLogArt && typeof window.BoxLogArt.reaction === "function" ? window.BoxLogArt.reaction(meta.art) : `<span aria-hidden="true">${meta.emoji}</span>`;
+      return `<button class="chip-btn reaction-pill${mine ? " is-mine" : ""}" data-community-action="react" data-kind="${kind}" data-id="${id}" aria-pressed="${mine ? "true" : "false"}" aria-label="${esc(meta.label)}${n ? ", " + n : ""}">${icon}<span class="reaction-word" aria-hidden="true">${esc(meta.label)}</span>${n ? ` <span class="mono reaction-count" aria-hidden="true">${n}</span>` : ""}</button>`;
     }).join("");
     const total = CirclesCore.REACTION_KINDS.reduce((n, k) => n + Number(rs.counts[k] || 0), 0);
     const who = total ? `<button class="link-btn reaction-summary" data-community-action="reactors" data-id="${id}" aria-haspopup="dialog" aria-label="מי הגיב, ${total}">מי הגיב</button>` : "";

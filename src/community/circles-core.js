@@ -22,10 +22,14 @@
 
   // ---- Reactions: exactly three kinds (decisions.md, Sharing) ----------------
   const CIRCLES_REACTION_KINDS = Object.freeze(["fist_bump", "fire", "clap"]);
+  // Iron Ledger (BL-95): the three reactions are drawn in one hand and named in the gym's words.
+  // The stored kinds do not change (fist_bump, fire, clap); only what a member sees does:
+  // כבוד (chalk), כבד (a plate), חזק (a kettlebell). `art` names the drawing in src/art.js;
+  // the emoji stays for plain-text places (notifications).
   const CIRCLES_REACTION_META = Object.freeze({
-    fist_bump: Object.freeze({ emoji: "🤜", label: "פיסט באמפ" }),
-    fire: Object.freeze({ emoji: "🔥", label: "אש" }),
-    clap: Object.freeze({ emoji: "👏", label: "מחיאות כפיים" }),
+    fist_bump: Object.freeze({ emoji: "🤜", label: "כבוד", art: "chalk" }),
+    fire: Object.freeze({ emoji: "🔥", label: "כבד", art: "plate" }),
+    clap: Object.freeze({ emoji: "👏", label: "חזק", art: "kettlebell" }),
   });
 
   // ---- The invite token ------------------------------------------------------

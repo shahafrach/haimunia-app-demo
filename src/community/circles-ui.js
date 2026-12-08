@@ -582,17 +582,76 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const add = `<button class="subtabbtn" style="flex:0 0 auto;min-width:44px;padding:8px 12px;" data-community-action="c-create-open" aria-label="מעגל חדש">+</button>`;
     return `<div class="subtabbar" role="group" aria-label="המעגלים שלי" style="overflow-x:auto;gap:4px;">${chips}${add}</div>`;
   }
+  // ---- The circle in Iron Ledger (BL-95) ------------------------------------------------------
+  // The header stands on the pair photo: the circle's name huge, what kind of circle and since
+  // when, the owner's settings and the invite. Under it, "השבוע, ביחד": who came, day by day, a
+  // tally per person and the box filled when everyone came. No score, no ranking, no weights.
   function circleHeaderHtml(c) {
     const count = circleMemberCount(c.id);
+    const mine = state.circles.list.find((x) => x.id === c.id);
+    const since = mine && mine.joined_at ? new Date(mine.joined_at).toLocaleDateString("he-IL", { month: "long", year: "numeric" }) : "";
+    const kind = c.type === "couple" ? "מעגל זוגי · מעגל של שניים" : `מעגל חברים${count ? " · " + (count === 1 ? "חבר/ה אחד" : count + " חברים") : ""}`;
+    const sub = kind + (c.mode === "weekly_competition" ? " · תחרות שבועית" : "") + (since ? " · מאז " + since : "");
     const actions = [
       canInvite(c) ? `<button class="chip-btn primary" data-community-action="c-invite-open" data-id="${esc(c.id)}">הזמנה</button>` : "",
       circleIsOwner(c) ? `<button class="chip-btn" data-community-action="c-settings-open" data-id="${esc(c.id)}">הגדרות המעגל</button>` : "",
-      `<button class="chip-btn danger" data-community-action="c-leave-ask" data-id="${esc(c.id)}">עזיבת המעגל</button>`,
+      `<button class="chip-btn ghost circle-leave" data-community-action="c-leave-ask" data-id="${esc(c.id)}">עזיבת המעגל</button>`,
     ].join("");
-    return `<div class="chart-card" id="communityHead" style="margin-bottom:12px;">
-      <div class="flex" style="align-items:center;gap:12px;"><span aria-hidden="true" style="font-size:30px;">${esc(c.emoji)}</span><div style="min-width:0;"><div style="font-weight:800;font-size:18px;">${bidiText(c.name)}</div><div style="color:var(--color-text-muted);font-size:12.5px;">${esc((c.type === "couple" ? "מעגל זוגי" : "מעגל חברים") + (c.mode === "weekly_competition" ? " · תחרות שבועית" : "") + (count ? " · " + (count === 1 ? "חבר/ה אחד" : count + " חברים") : ""))}</div></div></div>
-      ${c.welcome_line ? `<div style="margin-top:10px;font-size:14px;line-height:1.6;" data-welcome-line="1">${bidiText(c.welcome_line)}</div>` : ""}
-      <div class="chip-row" style="margin-top:10px;">${actions}</div></div>`;
+    return `<header class="circle-head photo-floor photo-floor--pair" id="communityHead">
+      <p class="circle-head__emoji" aria-hidden="true">${esc(c.emoji)}</p>
+      <h1 id="pageTitle-community" class="circle-head__name">${bidiText(c.name)}</h1>
+      <p class="circle-head__sub">${bidiText(sub)}</p>
+      ${c.welcome_line ? `<p class="circle-head__welcome" data-welcome-line="1">${bidiText(c.welcome_line)}</p>` : ""}
+      <div class="circle-head__actions">${actions}</div></header>`;
+  }
+  // Days of this week (Sunday to Saturday) each member came, from what this device knows: my own
+  // log, and the workouts and PRs others shared into this circle's feed.
+  function circleWeekTogether(c) {
+    const today = CirclesCore.jerusalemDay(new Date());
+    const t = new Date(today + "T12:00:00Z");
+    const start = new Date(t.getTime() - t.getUTCDay() * 86400000);
+    const days = [];
+    for (let i = 0; i < 7; i++) days.push(new Date(start.getTime() + i * 86400000).toISOString().slice(0, 10));
+    const came = days.map(() => new Set());
+    const mineDays = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
+    days.forEach((d, i) => { if (mineDays.includes(d)) came[i].add(state.user.id); });
+    for (const r of (state.circles.feed[c.id] && state.circles.feed[c.id].rows) || []) {
+      if (r.author_id === state.user.id || (r.post_type !== "POST_WORKOUT" && r.post_type !== "POST_PR")) continue;
+      const d = String((r.metadata && r.metadata.workout_date) || r.occurred_on || "").slice(0, 10);
+      const i = days.indexOf(d);
+      if (i >= 0) came[i].add(r.author_id);
+    }
+    const size = Math.max(c.type === "couple" ? 2 : 1, circleMemberCount(c.id) || 0);
+    return { days, today, came: came.map((set) => set.size), size };
+  }
+  function circleTogetherHtml(c) {
+    const w = circleWeekTogether(c);
+    const couple = c.type === "couple";
+    const names = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+    const letters = ["א", "ב", "ג", "ד", "ה", "ו", "ש"];
+    const tally = (n) => {
+      const k = Math.min(5, n);
+      let lines = "";
+      for (let i = 0; i < Math.min(4, k); i++) lines += `<path d="M${6 + i * 6} 6v20"/>`;
+      if (k >= 5) lines += '<path d="M3 22L29 10"/>';
+      return k ? `<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">${lines}</svg>` : "";
+    };
+    const cells = w.days.map((d, i) => {
+      const n = w.came[i];
+      const all = n > 0 && n >= w.size;
+      const who = n === 0 ? (d > w.today ? "עוד לא" : "אף אחד") : couple ? (all ? "שניכם" : "אחד מכם") : (all ? "כולם" : n === 1 ? "אחד" : `${n}`);
+      return `<li class="together__c${all ? " is-all" : n ? " is-some" : ""}${d === w.today ? " is-today" : ""}" aria-label="${esc(`יום ${names[i]}: ${who}`)}">${tally(n)}<span class="together__d" aria-hidden="true">${letters[i]}</span></li>`;
+    }).join("");
+    const total = w.came.reduce((a, b) => a + b, 0);
+    const both = w.came.filter((n) => n > 0 && n >= w.size).length;
+    const stat = total
+      ? `<div class="together__stat" data-together-total="${total}"><span class="together__n num">${total}</span><p>${couple ? (both ? `אימונים השבוע, של שניכם.<br>${both === 1 ? "יום אחד ביחד." : both + " ימים ביחד."}` : "אימונים השבוע, של שניכם.") : "אימונים השבוע במעגל."}</p></div>`
+      : "";
+    return `<section class="together" data-together="1" aria-labelledby="togetherTitle">
+      <div class="home-sh"><h2 id="togetherTitle" class="home-sh__title">השבוע, ביחד</h2><span class="home-sh__small">בלי ניקוד. רק מי הגיע.</span></div>
+      <ol class="together__grid">${cells}</ol>
+      <div class="together__legend" aria-hidden="true"><span><i></i>${couple ? "אחד מכם" : "חלק מהמעגל"}</span><span><i class="is-all"></i>${couple ? "שניכם" : "כולם"}</span></div>
+      ${stat}</section>`;
   }
   function circleSectionTabsHtml(c) {
     const secs = [["feed", "הפיד"], ["week", "השבוע"]];
@@ -705,9 +764,10 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     else body = feedSectionHtml(c);
     const titles = { feed: "הפיד", week: "השבוע", benchmark: "בנצ'מרק החודש", members: "חברים" };
     const shown = sec === "benchmark" && !c.benchmark_enabled ? "feed" : (titles[sec] ? sec : "feed");
-    const inner = circleSwitcherHtml(c) + circleHeaderHtml(c) + pendingTagsHtml() + circleSectionTabsHtml(c)
+    // The circle's header is the page's title block (its name is the h1), standing on the photo.
+    const inner = circleSwitcherHtml(c) + circleTogetherHtml(c) + pendingTagsHtml() + circleSectionTabsHtml(c)
       + `<div role="tabpanel" id="circlePanel" aria-labelledby="circleTab-${shown}"><div class="ach-section">${sectionHead("var(--color-accent)", esc(titles[shown]))}</div>${body}</div>`;
-    return circleScene("community", "מעגל", inner);
+    return circleScene("community", "מעגל", inner, circleHeaderHtml(c));
   }
 
   // ---- Me ---------------------------------------------------------------------------------
