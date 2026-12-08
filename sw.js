@@ -52,6 +52,7 @@ const REQUIRED_ASSETS = [
 // wrap `bus.emit(...)` in a try/catch), so a failed fetch of any of these
 // must not take down offline support for the training log too.
 const OPTIONAL_ASSETS = [
+  "./src/art.js",
   "./assets/scenes/welcome.webp",
   "./src/community/circles-core.js",
   "./src/community/sharing-core.js",

@@ -217,6 +217,27 @@
   /* Kind numbers on Home's week card (BL-73): what is next, then the weeks met. rem type, tokens only. */
   .home-week-next{ margin-top:var(--space-xs); font-size:0.9375rem; font-weight:700; color:var(--color-progress); }
   .home-week-met{ margin-top:var(--space-xs); font-size:0.8125rem; color:var(--color-text-muted); }
+  /* Depth on surfaces (BL-82). Home's cards: a warm layer over the card surface and a soft mark
+     in the inline-end top corner in the card's domain color. Tokens only, logical properties. */
+  .mark-card{ position:relative; isolation:isolate; overflow:hidden; }
+  .mark-card::before{ content:""; position:absolute; z-index:-1; inset-block-start:-1.75rem; inset-inline-end:-1.75rem; width:5.5rem; height:5.5rem; border-radius:var(--radius-pill); background:var(--mark, var(--color-accent-fill)); opacity:.14; pointer-events:none; }
+  .mark--accent{ --mark:var(--color-accent-fill); } .mark--progress{ --mark:var(--color-progress); } .mark--pr{ --mark:var(--color-pr); } .mark--violet{ --mark:var(--color-violet); }
+  .chart-card.home-card{ background:linear-gradient(170deg, var(--color-surface-warm), var(--card-bg) 70%); }
+  .num-tiles{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--space-sm); margin:0 0 var(--space-md); }
+  .num-tiles--two{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .num-tile{ display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:0.75rem; border-radius:var(--radius-card); background:linear-gradient(170deg, var(--color-surface-warm), var(--card-bg) 75%); border:1px solid var(--card-border); box-shadow:var(--card-shadow); min-width:0; }
+  .num-tile__n{ font-size:2.25rem; line-height:1.05; font-weight:800; font-variant-numeric:tabular-nums; }
+  .num-tile__n--progress{ color:var(--color-progress); } .num-tile__n--pr{ color:var(--color-pr); } .num-tile__n--violet{ color:var(--color-violet); }
+  .num-tile__label{ font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); overflow-wrap:break-word; max-width:100%; }
+  @media (max-width: 22rem){ .num-tiles{ grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  .home-art{ display:flex; justify-content:flex-start; margin-bottom:var(--space-xs); }
+  /* The illustration set (src/art.js): ink in the text color, fills in the domain tokens. */
+  .art{ display:block; flex-shrink:0; overflow:visible; }
+  .art--sm{ width:1.75rem; height:1.75rem; } .art--md{ width:3rem; height:3rem; } .art--lg{ width:4.5rem; height:4.5rem; }
+  .art-ink{ fill:none; stroke:var(--color-text); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+  .art-fill--progress{ fill:var(--color-progress); } .art-fill--pr{ fill:var(--color-pr); } .art-fill--violet{ fill:var(--color-violet); } .art-fill--accent{ fill:var(--color-accent-fill); }
+  .art-dot{ fill:var(--color-border-strong); }
+  .art-shine{ fill:none; stroke:var(--color-surface); stroke-width:2; stroke-linecap:round; opacity:.7; }
 
 /* ---- Cards ---------------------------------------------------------------- */
   .card, .chart-card, .stat-card, .log-row, .exercise-select, .exercise-row, .movement-btn, .report-row, .settings-block, .cal-panel, .who, .wodbuild-card-details, .wodbuild-card-moves, .movecheck-row, .post-menu{ background:var(--card-bg); border:1px solid var(--card-border); box-shadow:var(--card-shadow); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); }
@@ -1278,6 +1299,7 @@
 <script defer src="./src/shared/safe-helpers.js"></script>
 <script defer src="./src/theme.js"></script>
 <script defer src="./src/progress.js"></script>
+<script defer src="./src/art.js"></script>
 <script defer src="./vendor/supabase.js"></script>
 <script defer src="./cloud-config.js"></script>
 <!-- Shared platform modules (COMM-012 to COMM-015). Loaded before

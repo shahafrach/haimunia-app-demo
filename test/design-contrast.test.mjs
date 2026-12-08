@@ -23,7 +23,7 @@ function resolver(palette, mode) {
   return { scope, solid, tok: (name, backdrop) => solid(`var(${name})`, backdrop) };
 }
 
-const SURFACES = ["--color-bg", "--color-surface", "--color-surface-raised", "--color-surface-sunken"];
+const SURFACES = ["--color-bg", "--color-surface", "--color-surface-raised", "--color-surface-sunken", "--color-surface-warm"];
 const TEXTS = ["--color-text", "--color-text-muted", "--color-accent", "--color-pr", "--color-progress", "--color-danger", "--color-success", "--color-warning", "--color-info", "--color-violet"];
 
 test("the token block defines five palettes", () => {
