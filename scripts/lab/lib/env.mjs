@@ -1,8 +1,8 @@
 // Q-71: where the lab runs, and the guards that keep it off production.
 //
-// The lab drives the club app (a checkout of shahafrach/haimunia-club) and the old app (a checkout of
-// haimuniya/haimunia-app) against a LOCAL Supabase stack started on the runner. It never reaches the
-// production project or either live site:
+// The lab drives the club app (a checkout of shahafrach/haimunia-club), the old app (a checkout of
+// haimuniya/haimunia-app) and BOX-LOG (this repository at main, BL-40) against a LOCAL Supabase stack started
+// on the runner. It never reaches the production project or any live site:
 //   * every backend address must be loopback (assertLocalOnly, before anything starts);
 //   * the served copies of both apps get a config whose Supabase URL is FAKE_ORIGIN, a made-up host the
 //     browser contexts answer from the local stack (lib/device.mjs); the files on disk are not touched;
@@ -21,15 +21,25 @@ export const RUN_DIR = path.join(LAB_DIR, ".run");
 export const CLUB_DIR = path.resolve(process.env.LAB_CLUB_DIR || path.join(REPO_ROOT, "..", "haimunia-club"));
 export const OLD_DIR = path.resolve(process.env.LAB_OLD_DIR || path.join(REPO_ROOT, "..", "haimunia-app"));
 
+// BL-40: BOX-LOG is this repository. lab.yml checks main out next to it; run locally, the working tree is served.
+export const BOXLOG_DIR = path.resolve(process.env.LAB_BOXLOG_DIR || REPO_ROOT);
+
 // Fixed ports on "localhost": WebAuthn needs a domain for its relying party (an IP address is not one), and
 // the local stack's [auth.webauthn] lists exactly these origins (lab.yml writes it).
 export const CLUB_PORT = 4173;
 export const OLD_PORT = 4174;
+export const BOXLOG_PORT = 4175;
 export const CLUB_ORIGIN = `http://localhost:${CLUB_PORT}`;
 export const OLD_ORIGIN = `http://localhost:${OLD_PORT}`;
+export const BOXLOG_ORIGIN = `http://localhost:${BOXLOG_PORT}`;
 // What the backend is told the caller is: the production origins, so the Edge Functions' origin rules and
 // training_log_usage's app column see what they would see live.
-export const PROD_ORIGIN = { [CLUB_ORIGIN]: "https://haimunia.pages.dev", [OLD_ORIGIN]: "https://haimuniya.github.io" };
+export const PROD_ORIGIN = { [CLUB_ORIGIN]: "https://haimunia.pages.dev", [OLD_ORIGIN]: "https://haimuniya.github.io", [BOXLOG_ORIGIN]: "https://box-log.pages.dev" };
+// Chromium: Playwright's own download, or LAB_CHROMIUM_PATH (a machine where that download is blocked, e.g. /usr/bin/google-chrome).
+export const CHROMIUM_PATH = process.env.LAB_CHROMIUM_PATH || "";
+
+/** The config file each app ships, the one the lab serves rewritten. */
+export const APP_CONFIG = { club: [CLUB_DIR, "app-config.js"], old: [OLD_DIR, "app-config.js"], boxlog: [BOXLOG_DIR, "cloud-config.js"] };
 
 export const FAKE_HOST = "lab-local.supabase.co";
 export const FAKE_ORIGIN = "https://" + FAKE_HOST;
@@ -42,8 +52,8 @@ export const PASSKEYS = process.env.LAB_PASSKEYS === "on";
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
-/** Exit unless every address is this machine. Called before anything starts. */
-export function assertLocalOnly() {
+/** Exit unless every address is this machine. Called before anything starts. apps: the apps this run serves. */
+export function assertLocalOnly(apps = ["club", "old", "boxlog"]) {
   const problems = [];
   if (!ANON_KEY) problems.push("LAB_ANON_KEY is not set (supabase status -o env: ANON_KEY)");
   for (const [name, value] of [["LAB_API_URL", API_URL], ["LAB_DB_URL", DB_URL]]) {
@@ -52,7 +62,7 @@ export function assertLocalOnly() {
     if (!LOOPBACK.has(host)) problems.push(`${name} points at ${host}, not at this machine`);
   }
   // The shipped key and project ref are production's: seeing either here means something is wired wrong.
-  for (const file of [path.join(CLUB_DIR, "app-config.js"), path.join(OLD_DIR, "app-config.js")]) {
+  for (const file of apps.map((a) => path.join(...APP_CONFIG[a]))) {
     let shipped = "";
     try { shipped = fs.readFileSync(file, "utf8"); } catch (e) { problems.push(`missing ${file}`); continue; }
     for (const key of shipped.match(/sb_publishable_[A-Za-z0-9_-]+/g) || []) if (key === ANON_KEY) problems.push("LAB_ANON_KEY is the shipped production key");

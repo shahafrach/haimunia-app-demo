@@ -6,11 +6,18 @@
 #
 #   scripts/lab/personas.mjs  A new member by link, B old-app transfer, C no passkeys at 200%, D new phone,
 #                             E coach, F offline, G update, H two tabs, I abuse (codes, limits, cross-circle reads)
+#   scripts/lab/personas-boxlog.mjs  BL-40, BOX-LOG (this repository at main, its own port): K solo, L couple,
+#                             M friends, N new phone (SKIP until BL-11), O older user at 200%, P offline, Q update,
+#                             R two tabs, S another circle's data. Every screen also: the tab bar on the bottom edge
+#                             after resize, keyboard close and resume. A failure owned by an open queue row is OPEN
+#                             (red, named with the row; scripts/lab/open-rows.mjs), not the workflow's failure.
 #   scripts/lab/lighthouse.mjs  Lighthouse mobile on the served club build, best of 3 (target 90; until Q-76
 #                               performance 80-89 is a warning, not a failure: scripts/lab/lib/verdict.mjs)
 #   scripts/lab/merge.mjs       one HTML report (failures first, screenshots), the job summary, the exit code
 #
 # The club app is shahafrach/haimunia-club at main; the old app is haimuniya/haimunia-app at main. Both public.
+# BOX-LOG is this repository at main (LAB_BOXLOG_REF). Club and BOX-LOG are separate jobs (matrix.app), each with its
+# own local stack, so each stays inside its time limit; one report job merges all four.
 # CAPTCHA IS OFF in the lab (the local stack has no Turnstile secret). Passkeys: the lab's copy of config.toml turns
 # them on for http://localhost:4173; WebKit's passkey is mocked (no virtual authenticator there), Chromium's is real.
 #
@@ -40,26 +47,39 @@ jobs:
       fail-fast: false
       matrix:
         browser: [webkit, chromium]
+        app: [club, boxlog]
     env:
       # Which app commits the lab judges. main, except while a fix PR is checked against the lab: then the fix
       # branch, and back to main before this workflow is merged.
       LAB_CLUB_REF: main
       LAB_OLD_REF: main
+      LAB_BOXLOG_REF: main
       LAB_CLUB_DIR: ${{ github.workspace }}/_apps/haimunia-club
       LAB_OLD_DIR: ${{ github.workspace }}/_apps/haimunia-app
+      LAB_BOXLOG_DIR: ${{ github.workspace }}/_apps/box-log
+      LAB_OUT: ${{ matrix.browser }}-${{ matrix.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.app == 'club'
         with:
           repository: shahafrach/haimunia-club
           ref: ${{ env.LAB_CLUB_REF }}
           path: _apps/haimunia-club
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.app == 'club'
         with:
           repository: haimuniya/haimunia-app
           ref: ${{ env.LAB_OLD_REF }}
           path: _apps/haimunia-app
+          persist-credentials: false
+      # BL-40: BOX-LOG as it is on main, served beside (not instead of) this branch's lab.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.app == 'boxlog'
+        with:
+          ref: ${{ env.LAB_BOXLOG_REF }}
+          path: _apps/box-log
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -122,7 +142,9 @@ jobs:
           echo "LAB_STACK=$LAB" >> "$GITHUB_ENV"
 
       # The Edge Functions the personas reach (transfer, recovery), with a key made on this runner for this job only.
+      # The BOX-LOG personas reach none yet.
       - name: serve the Edge Functions
+        if: matrix.app == 'club'
         run: |
           set +x
           umask 077
@@ -159,17 +181,17 @@ jobs:
 
       - name: the personas
         working-directory: scripts/lab
-        run: node run.mjs ${{ matrix.browser }}
+        run: node run.mjs ${{ matrix.browser }} ${{ matrix.app }}
 
       - name: Lighthouse (mobile)
-        if: matrix.browser == 'chromium'
+        if: matrix.browser == 'chromium' && matrix.app == 'club'
         working-directory: scripts/lab
         run: node lighthouse.mjs
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: lab-${{ matrix.browser }}
+          name: lab-${{ matrix.browser }}-${{ matrix.app }}
           path: scripts/lab/artifacts
           retention-days: 14
           if-no-files-found: warn

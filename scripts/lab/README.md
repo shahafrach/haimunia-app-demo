@@ -1,4 +1,4 @@
-# The lab (Q-71)
+# The lab (Q-71, BOX-LOG since BL-40)
 
 Every persona, in WebKit (iPhone 15) and Chromium (Pixel 7), at text 100% and 200%, light and dark, against a
 throwaway local Supabase stack. Production is never touched. `.github/workflows/lab.yml` runs it nightly, on
@@ -17,7 +17,37 @@ screenshot) and the job summary has the counts.
 | H | Two tabs: delete in one, edit in the other, no resurrection |
 | I | Abuse: wrong codes until rate-limited, an expired code, another circle's posts through RLS |
 
-Every screen: axe-core WCAG 2.2 AA (0 violations), no sideways scroll, every control at least 44x44 px, no
+## BOX-LOG (BL-40)
+
+This repository at main, served at `http://localhost:4175` beside the club app (`lib/server.mjs` rewrites
+`cloud-config.js` in memory: the local stack, CAPTCHA off). `personas-boxlog.mjs`, members and circles made through
+the real RPCs (`lib/boxlog.mjs`):
+
+| Persona | What it does |
+|---|---|
+| K | Solo, no circle: the name sheet, Home, a set, the Circle tab offers sign-in, Progress; nothing of the log sent |
+| L | Couple: two owners, the week side by side, a set of 87.5 kg shared without the weight (Avi's feed holds no 87.5) |
+| M | Friends: owner and member, together mode, the owner's post in the member's feed, "no ranking", the members |
+| N | New phone, Face ID sign-in: **SKIP (BL-11)** until BOX-LOG's client asks for a passkey; then it fails until written |
+| O | Older user, text 200% only: sign in, a set, Home, Progress, Me |
+| P | Offline: a set offline, reopened offline (Chromium; Playwright's WebKit cannot navigate offline), both kept |
+| Q | Version update: a new SW version, the banner, the new version's cache |
+| R | Two tabs: delete in one, edit in the other, no resurrection |
+| S | Another circle's data must fail: posts, members, circle, profile, private records, circle_feed, circle_week |
+
+Every BOX-LOG screen also checks the tab bar's bottom against the viewport's bottom after a resize (100px short and
+back), a keyboard close (300px short and back, focusout) and a resume (visibilitychange, pageshow). Every BOX-LOG run
+checks that no request carried body weight.
+
+**OPEN and SKIP.** A BOX-LOG run whose every failure is a screen check owned by an open queue row
+(`open-rows.mjs`: tab bar BL-01; axe, 44 px, sideways scroll BL-21) is **OPEN**: red in every count and named with
+the row, but not the workflow's failure, so the nightly alert stays about regressions. **Delete a row's line in
+`open-rows.mjs` when the row merges.** A persona that needs an unmerged row is **SKIP** with the row's ID. Any other
+failure is FAIL.
+
+## Every screen
+
+axe-core WCAG 2.2 AA (0 violations), no sideways scroll, every control at least 44x44 px, no
 console errors, no unexpected LayoutProbe/HandoffProbe report, and nothing leaving the machine.
 
 ## Run it yourself
@@ -30,9 +60,14 @@ config additions (passkeys on for `http://localhost:4173`), serve the Edge Funct
 ```sh
 cd scripts/lab && npm ci && npx playwright install webkit chromium
 node run.mjs chromium      # or webkit; add persona letters to run some: node run.mjs chromium AH
+node run.mjs chromium boxlog   # BOX-LOG only (needs no club checkout); "club", letters and commas: boxlog,A
 node lighthouse.mjs
 node merge.mjs             # artifacts/report.html
 ```
+
+Where Playwright's browser download is blocked, `LAB_CHROMIUM_PATH=/usr/bin/google-chrome` launches an installed
+Chrome; WebKit then runs only on GitHub Actions. `LAB_COMBO=100-light` runs one text size and theme (a working
+session's shortcut; lab.yml never sets it).
 
 Known limits, said in the report too: CAPTCHA is off (no Turnstile secret locally); WebKit's passkey is mocked
 (Playwright has no virtual authenticator there), so D's Face ID sign-in runs in Chromium only; "installed" is

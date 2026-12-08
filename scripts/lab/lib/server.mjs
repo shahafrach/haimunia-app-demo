@@ -1,7 +1,7 @@
 // Serves the two app checkouts exactly as their sites would, with differences that exist only in what this
 // server sends, never on disk:
 //
-//   /app-config.js  the shipped config with the Supabase URL and key replaced (FAKE_ORIGIN, answered from the
+//   /app-config.js  (club, old app) or /cloud-config.js (BOX-LOG, BL-40): the shipped config with the Supabase URL and key replaced (FAKE_ORIGIN, answered from the
 //                   local stack by lib/device.mjs; or the local stack itself in "direct" mode, for Lighthouse,
 //                   which cannot route) and the Turnstile site key emptied. The old app's newApp switch is as shipped.
 //   /index.html     the Content-Security-Policy names the host the page is told to use instead of production's.
@@ -23,20 +23,24 @@ const MIME = {
   ".webmanifest": "application/manifest+json", ".txt": "text/plain; charset=utf-8",
 };
 
-function configOverride(dir, { direct, kind }) {
-  const source = fs.readFileSync(path.join(dir, "app-config.js"), "utf8");
+export const CONFIG_FILE = { club: "app-config.js", old: "app-config.js", boxlog: "cloud-config.js" };
+
+export function configOverride(dir, { direct, kind }) {
+  const source = fs.readFileSync(path.join(dir, CONFIG_FILE[kind] || "app-config.js"), "utf8");
   const sandbox = { window: {} };
   vm.runInNewContext(source, sandbox, { filename: "app-config.js" });
   const cfg = JSON.parse(JSON.stringify(sandbox.window.HAIMUNIA_CONFIG || {}));
   const url = direct ? API_URL.replace(/\/$/, "") : FAKE_ORIGIN;
   if (cfg.usage) { cfg.usage.url = url; cfg.usage.key = ANON_KEY; }
   if (cfg.cloud) { cfg.cloud.supabaseUrl = url; cfg.cloud.supabasePublishableKey = ANON_KEY; cfg.cloud.captchaSiteKey = ""; }
+  // BOX-LOG's config is flat (cloud-config.js): the same three fields at the top level.
+  if (kind === "boxlog") { cfg.supabaseUrl = url; cfg.supabasePublishableKey = ANON_KEY; cfg.captchaProvider = ""; cfg.captchaSiteKey = ""; }
   // Q-81: the old app's newApp switch is served as shipped (on since 3.4.2), so the lab sees what members see.
   return "// Written by scripts/lab. Local stack only. CAPTCHA off.\nwindow.HAIMUNIA_CONFIG = Object.freeze(" + JSON.stringify(cfg, null, 2) + ");\n";
 }
 
 /**
- * Serve `dir` on localhost:`port`. kind: "club" | "old". direct: the page talks to the local stack itself.
+ * Serve `dir` on localhost:`port`. kind: "club" | "old" | "boxlog". direct: the page talks to the local stack itself.
  * Returns { url, origin, setSwVersion(v), close() }.
  */
 export function serveApp(dir, port, { kind, direct = false } = {}) {
@@ -56,10 +60,12 @@ export function serveApp(dir, port, { kind, direct = false } = {}) {
         res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-cache", ...(gz ? { "Content-Encoding": "gzip", Vary: "Accept-Encoding" } : {}) });
         res.end(gz ? zlib.gzipSync(body) : body);
       };
-      if (urlPath === "/app-config.js") return send(200, MIME[".js"], config);
+      if (urlPath === "/" + (CONFIG_FILE[kind] || "app-config.js")) return send(200, MIME[".js"], config);
       const file = path.join(root, urlPath);
       if (!file.startsWith(root + path.sep)) return send(403, "text/plain", "forbidden");
       if (/^\/(\.git|\.github|node_modules|test|scripts|docs)(\/|$)/.test(urlPath)) return send(404, "text/plain", "not found");
+      // BOX-LOG's functions/_middleware.js keeps these off the live site too.
+      if (kind === "boxlog" && /^\/(supabase|functions|workers)(\/|$)/.test(urlPath)) return send(404, "text/plain", "not found");
       if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return send(404, "text/plain", "not found");
       let body = fs.readFileSync(file);
       if (urlPath === "/index.html" || urlPath.endsWith(".html")) {

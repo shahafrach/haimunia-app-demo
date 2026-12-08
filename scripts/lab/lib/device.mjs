@@ -47,7 +47,7 @@ export async function openContext(browser, deviceKey, opts) {
     serviceWorkers: opts.sw ? "allow" : "block", acceptDownloads: true,
     permissions: deviceKey === "chromium" ? ["clipboard-read", "clipboard-write"] : [],
   });
-  const log = { forbidden: [], console: [], http: [], probes: [], rpc: [], usage: [], requests: 0 };
+  const log = { forbidden: [], console: [], http: [], probes: [], rpc: [], usage: [], requests: 0, bodies: [] };
 
   if (opts.text === 200) {
     await ctx.addInitScript(() => {
@@ -107,6 +107,9 @@ export async function openContext(browser, deviceKey, opts) {
       const pageOrigin = req.headers()["origin"] || "";
       if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(pageOrigin, requested) });
       log.requests += 1;
+      // BL-40: what each request carried to the backend, so a persona can prove what did NOT leave the phone
+      // (absolute weights in a couple, body weight anywhere).
+      if (log.bodies.length < 600) log.bodies.push({ method: req.method(), path: u.pathname + u.search, body: String(req.postData() || "").slice(0, 4000) });
       if (/\/rest\/v1\/rpc\/client_error_report$/.test(u.pathname)) { try { log.probes.push(JSON.parse(req.postData() || "{}")); } catch (e) { /* ignore */ } }
       if (/\/rest\/v1\/training_log_usage$/.test(u.pathname)) { try { log.usage.push(JSON.parse(req.postData() || "{}").event); } catch (e) { /* ignore */ } }
       // The mocked WebKit passkey: its made-up credential could never verify, so the verify call is answered here.

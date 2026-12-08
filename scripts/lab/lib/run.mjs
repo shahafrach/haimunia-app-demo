@@ -3,17 +3,24 @@
 // Every screen: axe-core with the WCAG 2.2 AA rule set (0 violations), no sideways scroll, every visible
 // control at least 44x44 px... measured as the smaller side of its box, nothing that is not the page's own
 // error in the console, and no LayoutProbe report. A screenshot of each screen goes to the report.
+//
+// BL-40, BOX-LOG runs (app "boxlog") also check, on every screen that shows the tab bar, that the bar's bottom is
+// the viewport's bottom after a resize (100px short and back), a keyboard close (300px short, then focusout) and a
+// resume (visibilitychange and pageshow). A failure that belongs to a queue row still open (open-rows.mjs) makes the
+// run OPEN, not PASS: red in every count, named with its row, and not the workflow's failure until the row merges.
+// A persona that needs an unmerged row is SKIP with the row's ID.
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { openRowsOf } from "./open.mjs";
 
 const require = createRequire(import.meta.url);
 const AXE_SOURCE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 export class Run {
-  constructor({ persona, title, device, text, theme, outDir }) {
-    this.persona = persona; this.title = title; this.device = device; this.text = text; this.theme = theme;
+  constructor({ persona, title, device, text, theme, outDir, app = "club" }) {
+    this.persona = persona; this.title = title; this.device = device; this.text = text; this.theme = theme; this.app = app;
     this.id = `${persona}-${device}-${text}-${theme}`;
     this.outDir = outDir;
     fs.mkdirSync(outDir, { recursive: true });
@@ -21,7 +28,11 @@ export class Run {
     this.t0 = Date.now();
     this.status = "PASS";
     this.ctxs = [];
+    this.skipped = null;
+    this.extraConsole = [];
   }
+  /** The whole run is not run: needs `row` (a queue row ID) merged first. */
+  skipAll(row, why) { this.skipped = { row, why }; console.log(`SKIP  [${this.id}] needs ${row}: ${why}`); }
   /** Contexts whose logs (console, forbidden requests, probes) belong to this run. */
   track(c) { this.ctxs.push(c); return c; }
   note(s) { this.notes.push(String(s).slice(0, 400)); }
@@ -45,10 +56,10 @@ export class Run {
   }
 
   /** Check the screen on `page` as it is now, and photograph it. */
-  async screen(page, name, { scope } = {}) {
+  async screen(page, name, { scope, tabbar = this.app === "boxlog" } = {}) {
     const n = this.screens.length + 1;
     const file = `${this.id}-${String(n).padStart(2, "0")}-${name.replace(/[^a-z0-9-]+/gi, "-")}.png`;
-    const rec = { name, file, ok: true, axe: [], sideways: false, small: [], error: null };
+    const rec = { name, file, ok: true, axe: [], sideways: false, small: [], error: null, tabbar: null };
     try {
       await page.waitForTimeout(450); // sheets slide in; measure what stays
       // A sheet still fading in reads as low contrast to axe; wait (at most 2 s) for every running animation.
@@ -100,12 +111,14 @@ export class Run {
       }
       if (axe.error) rec.error = axe.error; else rec.axe = axe.violations;
       await page.screenshot({ path: path.join(this.outDir, file), animations: "disabled", caret: "hide" }).catch(() => { rec.file = null; });
+      if (tabbar) rec.tabbar = await tabbarAfterResize(page);
     } catch (e) {
       rec.error = String(e.message || e).slice(0, 300);
     }
-    rec.ok = !rec.error && !rec.sideways && rec.axe.length === 0 && rec.small.length === 0;
+    rec.tabbarBad = !!(rec.tabbar && rec.tabbar.shown && rec.tabbar.off.some((d) => d !== 0));
+    rec.ok = !rec.error && !rec.sideways && rec.axe.length === 0 && rec.small.length === 0 && !rec.tabbarBad;
     this.screens.push(rec);
-    console.log(`${rec.ok ? "  ok " : "  BAD"}  [${this.id}] screen ${name}${rec.axe.length ? " axe:" + rec.axe.map((v) => v.id).join(",") : ""}${rec.sideways ? " sideways " + rec.sidewaysDetail : ""}${rec.small.length ? " <44px:" + rec.smallCount : ""}${rec.error ? " " + rec.error : ""}`);
+    console.log(`${rec.ok ? "  ok " : "  BAD"}  [${this.id}] screen ${name}${rec.axe.length ? " axe:" + rec.axe.map((v) => v.id).join(",") : ""}${rec.sideways ? " sideways " + rec.sidewaysDetail : ""}${rec.small.length ? " <44px:" + rec.smallCount : ""}${rec.tabbarBad ? " tabbar-off:" + rec.tabbar.off.join("/") : ""}${rec.error ? " " + rec.error : ""}`);
     return rec;
   }
 
@@ -121,24 +134,66 @@ export class Run {
     this.http = [...new Set(logs.flatMap((l) => l.http))].slice(0, 12);
     this.usage = [...new Set(logs.flatMap((l) => l.usage))];
     this.seconds = Math.round((Date.now() - this.t0) / 1000);
+    this.console = this.console.concat(this.extraConsole).slice(0, 12);
     const stepFail = this.steps.some((s) => !s.ok && !s.skipped);
     const screenFail = this.screens.some((s) => !s.ok);
     if (stepFail || screenFail || this.console.length || this.forbidden.length || this.unexpectedProbes.length) this.status = "FAIL";
+    // BL-40: a BOX-LOG run whose every failure is a screen check owned by an open queue row is OPEN (red, with the rows).
+    this.openRows = [];
+    if (this.status === "FAIL" && this.app === "boxlog") {
+      const rows = openRowsOf(this);
+      if (rows) { this.status = "OPEN"; this.openRows = rows; }
+    }
+    if (this.skipped) { this.status = "SKIP"; this.openRows = [this.skipped.row]; }
     // Q-75 (1): every reason in the job log too; the report artifact cannot be downloaded from every place.
-    if (this.status === "FAIL") {
+    if (this.status === "FAIL" || this.status === "OPEN") {
+      if (this.status === "OPEN") console.log(`  OPEN [${this.id}] every failure belongs to an open row: ${this.openRows.join(", ")}`);
       for (const c of this.console) console.log(`  WHY  [${this.id}] console: ${c}`);
       for (const f of this.forbidden) console.log(`  WHY  [${this.id}] tried to leave the machine: ${f}`);
       for (const p of this.unexpectedProbes) console.log(`  WHY  [${this.id}] probe ${p.name} on ${p.screen}: ${p.message}`);
       for (const h of this.http) console.log(`  WHY  [${this.id}] backend answered ${h}`);
       for (const s of this.screens.filter((x) => !x.ok)) {
-        console.log(`  WHY  [${this.id}] screen ${s.name}:${(s.axe || []).map((v) => ` axe ${v.id}×${v.nodes} [${v.sample}] ${v.help}`).join(";")}${s.sideways ? " sideways " + (s.sidewaysDetail || "") : ""}${(s.small || []).length ? " <44px: " + s.small.join("; ") : ""}${s.error ? " " + s.error : ""}`);
+        console.log(`  WHY  [${this.id}] screen ${s.name}:${(s.axe || []).map((v) => ` axe ${v.id}×${v.nodes} [${v.sample}] ${v.help}`).join(";")}${s.sideways ? " sideways " + (s.sidewaysDetail || "") : ""}${(s.small || []).length ? " <44px: " + s.small.join("; ") : ""}${s.tabbarBad ? " tab bar off the bottom (px; resize/keyboard/resume): " + s.tabbar.off.join("/") : ""}${s.error ? " " + s.error : ""}`);
       }
     }
     return this.toJSON();
   }
   toJSON() {
-    return { id: this.id, persona: this.persona, title: this.title, device: this.device, text: this.text, theme: this.theme, status: this.status,
+    return { id: this.id, persona: this.persona, title: this.title, app: this.app, device: this.device, text: this.text, theme: this.theme, status: this.status,
+      openRows: this.openRows || [], skipped: this.skipped,
       seconds: this.seconds, steps: this.steps, screens: this.screens, notes: this.notes, console: this.console, forbidden: this.forbidden,
       probes: this.probes, unexpectedProbes: this.unexpectedProbes, http: this.http, usage: this.usage };
   }
+}
+
+/**
+ * BL-40: the tab bar against the viewport's bottom edge, three times: after the viewport goes 100px short and back
+ * (a resize), after it goes 300px short and back with a focusout (the keyboard closing), and after visibilitychange
+ * and pageshow (a resume). Returns { shown, off: [px, px, px] } (bottom minus innerHeight; 0 is right), or
+ * { shown: false } when this screen has no visible tab bar.
+ */
+export async function tabbarAfterResize(page) {
+  const measure = () => page.evaluate(() => {
+    const b = document.getElementById("bottomTabBar");
+    if (!b) return null;
+    const r = b.getBoundingClientRect(); const s = getComputedStyle(b);
+    if (!r.height || s.display === "none" || s.visibility === "hidden") return null;
+    return Math.round(r.bottom) - innerHeight;
+  });
+  if ((await measure()) === null) return { shown: false, off: [] };
+  const full = page.viewportSize();
+  const settle = () => new Promise((r) => setTimeout(r, 350));
+  const off = [];
+  await page.setViewportSize({ width: full.width, height: full.height - 100 }); await settle();
+  await page.setViewportSize(full); await settle();
+  off.push(await measure());
+  await page.setViewportSize({ width: full.width, height: full.height - 300 }); await settle();
+  await page.setViewportSize(full);
+  await page.evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); document.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); window.dispatchEvent(new FocusEvent("focusout")); });
+  await settle();
+  off.push(await measure());
+  await page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
+  await settle();
+  off.push(await measure());
+  return { shown: true, off: off.map((d) => (d === null ? 9999 : d)) };
 }
