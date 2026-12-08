@@ -583,8 +583,15 @@ function entrySummaryFromParts(weight, reps, sets) {
   const core = weight > 0 ? `${weight} ק״ג × ${reps}` : `${reps} חזרות`;
   return sets > 1 ? `${core} × ${sets}` : core;
 }
+// BL-06: N local calendar days ago, by setDate() like daysSinceISODate(). Subtracting N x 24 h lands a day early for the
+// hour after the spring DST change (a 23-hour day).
+function localISODateDaysAgo(days) {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return localISODate(d);
+}
 function recentEntriesFor(id, days = 14, cap = 5) {
-  const cutoff = localISODate(new Date(Date.now() - days * 86400000));
+  const cutoff = localISODateDaysAgo(days);
   return entriesFor(id).filter((e) => e.date >= cutoff).slice(0, cap);
 }
 // PERCENTAGE WORK OFF THE ESTIMATE.
@@ -829,7 +836,10 @@ function categoryPRCounts() {
   return counts;
 }
 function loggedDates() { return [...entries.map((e) => e.date), ...wodEntries.map((e) => e.date)]; }
-function weekBucket(iso) { return Math.floor(new Date(iso + "T00:00:00").getTime() / 86400000 / 7); }
+// BL-06: Sunday-first weeks (decisions.md), the same weeks as the ring and "weeks met". The old bucket divided local
+// midnight by 7 days from the epoch (a Thursday), so in Israel the streak's weeks ran Friday to Thursday. Counted on
+// calendar days (UTC dates), so neither the device's offset nor DST can move a boundary. 1970-01-04 was a Sunday.
+function weekBucket(iso) { return Math.round((Date.parse(BoxLogProgress.weekStartOf(iso) + "T00:00:00Z") / 86400000 - 3) / 7); }
 function longestWeekStreak() {
   const buckets = [...new Set(loggedDates().map(weekBucket))].sort((a, b) => a - b);
   let longest = 0, current = 0, prev = null;
@@ -1186,7 +1196,7 @@ function communityMilestoneCodes() {
   for (const n of [1, 10, 25, 50, 100, 250]) {
     if (sessions >= n) codes.push(n === 1 ? "first_workout" : `sessions_${n}`);
   }
-  // longestWeekStreak() counts consecutive ISO weeks that carry any logged
+  // longestWeekStreak() counts consecutive Sunday-first weeks that carry any logged
   // training, so a member who trains three times a week clears the same bar
   // as one who trains daily - the 3x-per-week tolerance the ticket asks for
   // is a property of this number, nothing here re-checks a daily cadence.
@@ -3981,7 +3991,7 @@ function allWods() {
 function wodById(id) { return allWods().find((w) => w.id === id); }
 function wodEntriesFor(id, excludeId) { return wodEntries.filter((e) => e.wodId === id && e.id !== excludeId); }
 function recentWodEntriesFor(id, days = 14, cap = 5) {
-  const cutoff = localISODate(new Date(Date.now() - days * 86400000));
+  const cutoff = localISODateDaysAgo(days);
   return wodEntriesFor(id).filter((e) => e.date >= cutoff).slice(0, cap);
 }
 function activeWods() {
