@@ -211,61 +211,30 @@ check(
 await page.evaluate(() => { delete window.communityUnreadCount; delete window.openCommunityNotifCenter; });
 
 // ---------------------------------------------------------------------------
-console.log("\n---- 7: the scene photo on Library, Progress and Calendar ----");
-const PRE_FIX_PHOTO = {
-  "scene-page--library": "calc(42svh + 16px)",
-  "scene-page--history": "calc(40svh + 16px)",
-  "scene-page--progress": "calc(38svh + 16px)",
-};
+console.log("\n---- 7: Library, Progress and Calendar open on content, not a photo (BL-70) ----");
+// The photo hero left every tab (BL-70). The rule it leaves behind: a short typographic
+// header and the first real content within the top 200px. The control re-creates the
+// last photo height as top padding and requires the same measurement to fail.
 const sceneTabs = [
-  { tab: "tabWodBtn", cls: "scene-page--library", name: "Library" },
-  { tab: "tabHistoryBtn", cls: "scene-page--progress", name: "Progress" },
-  { tab: "tabCalendarBtn", cls: "scene-page--history", name: "Calendar" },
+  { tab: "tabWodBtn", name: "Library" },
+  { tab: "tabHistoryBtn", name: "Progress" },
+  { tab: "tabCalendarBtn", name: "Calendar" },
 ];
-const photoHeight = (page) =>
+const firstContentTop = (page) =>
   page.evaluate(() => {
-    const el = document.querySelector(".scene-page");
-    if (!el) return null;
-    const h = getComputedStyle(el).getPropertyValue("--scene-photo-height");
-    // Resolved through a real element so svh and calc() are real numbers.
-    const probe = document.createElement("div");
-    probe.style.height = h;
-    probe.style.position = "absolute";
-    probe.style.visibility = "hidden";
-    el.appendChild(probe);
-    const px = probe.getBoundingClientRect().height;
-    probe.remove();
-    return { px: Math.round(px * 10) / 10, pct: Math.round((px / window.innerHeight) * 1000) / 10 };
+    const i = document.querySelector(".scene-page__intro"), sheet = document.querySelector(".scene-sheet");
+    const first = sheet && Array.from(sheet.children).find((c) => c.getBoundingClientRect().height > 0);
+    if (!i || !first) return null;
+    return { header: Math.round(i.getBoundingClientRect().height), top: Math.round(first.getBoundingClientRect().top) };
   });
 for (const s of sceneTabs) {
   await switchTab(page, s.tab);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(350);
-  const now = await photoHeight(page);
-  check(
-    `${s.name}: the photo is no longer about half the screen`,
-    now && now.pct <= 36,
-    now ? `${now.px}px = ${now.pct}% of the viewport` : "no .scene-page",
-  );
-  const before = await withPatchedCss(page, `.${s.cls}{ --scene-photo-height:${PRE_FIX_PHOTO[s.cls]} !important; }`, () =>
-    photoHeight(page));
-  check(
-    `${s.name}: CONTROL — the pre-fix value really was that tall`,
-    before && before.pct >= 39,
-    before ? `${before.px}px = ${before.pct}%` : "no .scene-page",
-  );
-  // The composition has to survive the reduction: the title block still sits
-  // on the photo, above the sheet, not behind the header.
-  const intro = await page.evaluate(() => {
-    const i = document.querySelector(".scene-page__intro"), sheet = document.querySelector(".scene-sheet");
-    if (!i || !sheet) return null;
-    const ir = i.getBoundingClientRect(), sr = sheet.getBoundingClientRect();
-    return { top: Math.round(ir.top), bottom: Math.round(ir.bottom), sheetTop: Math.round(sr.top) };
-  });
-  check(
-    `${s.name}: the title still sits on the photo, clear of the header and the sheet`,
-    intro && intro.top > 64 && intro.bottom <= intro.sheetTop + 8,
-    JSON.stringify(intro),
-  );
+  const now = await firstContentTop(page);
+  check(`${s.name}: a short header (at most 120px) and content within the top 200px`, now && now.header <= 120 && now.top <= 200, JSON.stringify(now));
+  const before = await withPatchedCss(page, ".scene-page{ padding-block-start:clamp(240px, 33svh, 320px) !important; }", () => firstContentTop(page));
+  check(`${s.name}: CONTROL — the old photo height DOES push content below 200px`, before && before.top > 200, JSON.stringify(before));
 }
 
 // ---------------------------------------------------------------------------
@@ -732,12 +701,9 @@ await page.waitForTimeout(250);
 for (const s of sceneTabs) {
   await switchTab(page, s.tab);
   await page.waitForTimeout(350);
-  const now = await photoHeight(page);
-  check(
-    `dark theme: ${s.name}'s photo keeps the reduced height`,
-    now && now.pct <= 36,
-    now ? `${now.px}px = ${now.pct}%` : "no .scene-page",
-  );
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const now = await firstContentTop(page);
+  check(`dark theme: ${s.name} opens on content within the top 200px`, now && now.header <= 120 && now.top <= 200, JSON.stringify(now));
 }
 
 // 8, dark. Back to the progress card, which still has three points on it.

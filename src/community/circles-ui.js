@@ -32,11 +32,13 @@
       : "";
   }
   // One page frame for Home, Circle and Me.
-  function circleScene(tabKey, title, inner) {
+  // `intro`, when given, is the page's own header markup in place of the plain title, and
+  // carries the h1 with id pageTitle-<tabKey> itself (Home's greeting, BL-70).
+  function circleScene(tabKey, title, inner, intro) {
     return `<section class="scene-page ${(window.PAGE_SCENES[tabKey] || window.PAGE_SCENES.community).className}" aria-labelledby="pageTitle-${tabKey}">
-      <div class="scene-page__intro">
+      ${intro || `<div class="scene-page__intro">
         <h1 id="pageTitle-${tabKey}" class="scene-page__title">${esc(title)}</h1>
-      </div>
+      </div>`}
       <div class="scene-sheet">
 ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
@@ -93,6 +95,11 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     if (inApp && !state.circles.list.length) return inApp;
     const j = state.circles.join;
     const inAny = state.circles.list.length > 0;
+    // BL-07 (club Q-79): until the stored session is read, the device does not know who is here. A member must not
+    // see the sign-up pitch ("יש לי קישור הזמנה") flash on Circle or Me while their session loads.
+    if (client && !state.sessionChecked) {
+      return gateCard(`<div data-gate-pending="1" style="font-weight:800;font-size:18px;margin-bottom:6px;">טוענים את המעגלים…</div><div style="color:var(--color-text-muted);font-size:13px;">שנייה אחת.</div>`);
+    }
     if (!state.user || (state.user.is_anonymous && !state.signupStarted && !state.redemption && !inAny)) {
       // An invite link opened by someone with no session: say what they were
       // invited to and give both doors (join, or "I already have an account").
@@ -320,45 +327,106 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
 
   // Circles on Home: one compact card. The full gate, feed, week and invites are on the
   // Circle tab.
+  // BL-07 (club Q-79): what Home knows about the member's circles. "list" and "none" come from this session's own
+  // load (the profile loads before it); "signed-out" once the session check says no member is here, or the member has
+  // not finished signing up; otherwise "unknown" (the session, the profile or the list is still loading, a two-step
+  // code is owed, or the load failed). Create and join show only for "none" and "signed-out".
+  const HOME_NO_CIRCLE_LINE = "עוד אין לך מעגל. אפשר ליצור אחד או להצטרף עם קישור.";
+  function homeCirclesState() {
+    if (!state.sessionChecked) return "unknown";
+    if (!state.user || state.user.is_anonymous) return "signed-out";
+    if (!state.circles.loaded) return "unknown";
+    if (!homeSignedIn()) return "signed-out";
+    return state.circles.list.length ? "list" : "none";
+  }
   function homeCirclesCardHtml() {
     if (!configured) return "";
-    const list = state.circles.list;
+    const known = homeCirclesState();
+    // Unknown: the last list this device saw, or the card's place kept empty (the height of the "no circle" card, so
+    // nothing jumps when the answer comes). Never the create/join doors.
+    const hinted = known === "unknown" ? readHomeCirclesHint() : null;
+    const list = known === "list" ? state.circles.list : (hinted || []);
     const head = sectionHead("var(--color-accent)", "המעגלים שלי");
-    if (homeSignedIn() && list.length) {
-      const rows = list.map((c) => `<button class="log-row" data-community-action="c-open-circle" data-id="${esc(c.id)}" style="width:100%;text-align:inherit;">
+    if (known === "unknown" && !list.length) {
+      return `<div class="ach-section" data-home-circles="pending" aria-busy="true" style="margin-top:6px;">${head}<div aria-hidden="true"><div class="home-circles-reserve" data-text="${esc(HOME_NO_CIRCLE_LINE)}" style="font-size:13.5px;line-height:1.6;"></div>
+      <div class="chip-row" style="margin-top:10px;"><span class="chip-btn home-circles-reserve" data-text="יצירת מעגל" style="visibility:hidden;"></span><span class="chip-btn home-circles-reserve" data-text="הצטרפות עם קישור" style="visibility:hidden;"></span></div></div></div>`;
+    }
+    if (list.length) {
+      // A hinted row opens the Circle tab, which waits for the real list; nothing acts on a circle not loaded yet.
+      const live = known === "list";
+      const open = (c) => (live ? `data-community-action="c-open-circle" data-id="${esc(c.id)}"` : `data-action="switch-tab" data-tab="community"`);
+      const rows = list.map((c) => `<button class="log-row" ${open(c)} style="width:100%;text-align:inherit;">
         <span style="display:flex;gap:10px;align-items:center;min-width:0;"><span aria-hidden="true" style="font-size:22px;">${esc(c.emoji)}</span><span style="min-width:0;"><span style="font-weight:700;">${bidiText(c.name)}</span><span style="display:block;color:var(--color-text-muted);font-size:12px;">${esc(c.type === "couple" ? "זוג" : "חברים")}${c.role === "owner" && c.type !== "couple" ? " · בעלות" : ""}</span></span></span>
         <span style="color:var(--color-text-muted);transform:scaleX(-1);display:inline-flex;" aria-hidden="true">${ICONS_CHEVRON()}</span></button>`).join("");
-      return `<div class="ach-section" data-home-circles="list" style="margin-top:6px;">${head}<div class="log-list">${rows}</div>${homeRecentPostsHtml()}
-        <div class="chip-row" style="margin-top:10px;"><button class="chip-btn" data-community-action="c-create-open">יצירת מעגל</button><button class="chip-btn" data-community-action="c-join-open">הצטרפות עם קישור</button></div></div>`;
+      const wait = live ? "" : " disabled";
+      return `<div class="ach-section" data-home-circles="${live ? "list" : "hint"}" style="margin-top:6px;">${head}<div class="log-list">${rows}</div>${live ? homeRecentPostsHtml() : ""}
+        <div class="chip-row" style="margin-top:10px;"><button class="chip-btn" data-community-action="c-create-open"${wait}>יצירת מעגל</button><button class="chip-btn" data-community-action="c-join-open"${wait}>הצטרפות עם קישור</button></div></div>`;
     }
     // No account, or no circle yet: one line and the two doors. Signed out, both go to
     // the Circle tab, which has the sign-up and login screens; signed in, they open the
     // create and join sheets right here.
-    const here = homeSignedIn();
+    const here = known === "none";
     const create = here ? `data-community-action="c-create-open"` : `data-action="switch-tab" data-tab="community"`;
     const join = here ? `data-community-action="c-join-open"` : `data-action="switch-tab" data-tab="community"`;
-    const line = here ? "עוד אין לך מעגל. אפשר ליצור אחד או להצטרף עם קישור." : "מעגל הוא קבוצה קטנה של חברים שרואים זה את האימונים של זה.";
+    const line = here ? HOME_NO_CIRCLE_LINE : "מעגל הוא קבוצה קטנה של חברים שרואים זה את האימונים של זה.";
     return `<div class="ach-section" data-home-circles="none" style="margin-top:6px;">${head}<div style="color:var(--color-text-muted);font-size:13.5px;line-height:1.6;">${bidiText(line)}</div>
       <div class="chip-row" style="margin-top:10px;"><button class="chip-btn" ${create}>יצירת מעגל</button><button class="chip-btn" ${join}>הצטרפות עם קישור</button></div></div>`;
+  }
+
+  // ---- Home's living header (BL-70) --------------------------------------------------
+  // Date and time, a greeting for the hour with the member's name, one promise line, and a
+  // drawn barbell that takes one plate per workout this week, up to the target. An empty bar
+  // on Sunday is calm. Colors are classes over tokens (index.html, .bb-*), never literals.
+  let lastBarbellPlates = null;
+  function barbellSvg(load) {
+    const sleeve = 52, slot = Math.min(11, sleeve / load.slots), w = Math.max(2, slot - 2);
+    const grow = lastBarbellPlates != null && load.plates > lastBarbellPlates;
+    let plates = "";
+    for (let i = 0; i < load.slots; i++) {
+      const on = i < load.plates;
+      const cls = on ? `bb-plate bb-plate--${i % 4}${grow && i === load.plates - 1 ? " bb-plate--new" : ""}` : "bb-slot";
+      const xl = (58 - (i + 1) * slot + 1).toFixed(2), xr = (182 + i * slot + 1).toFixed(2);
+      plates += `<rect class="${cls}" x="${xl}" y="8" width="${w.toFixed(2)}" height="56" rx="2"/><rect class="${cls}" x="${xr}" y="8" width="${w.toFixed(2)}" height="56" rx="2"/>`;
+    }
+    lastBarbellPlates = load.plates;
+    return `<svg class="home-barbell__art" viewBox="0 0 240 72" role="img" aria-label="${esc(load.label)}">
+      <rect class="bb-sleeve" x="2" y="32" width="56" height="8" rx="2"/><rect class="bb-sleeve" x="182" y="32" width="56" height="8" rx="2"/>
+      <rect class="bb-shaft" x="64" y="34" width="112" height="4" rx="2"/>
+      <rect class="bb-collar" x="58" y="24" width="6" height="24" rx="1.5"/><rect class="bb-collar" x="176" y="24" width="6" height="24" rx="1.5"/>
+      ${plates}</svg>`;
+  }
+  function homeIntroHtml(sum) {
+    const signedIn = homeSignedIn();
+    const p = state.profile || {};
+    const localName = typeof userName !== "undefined" && userName ? String(userName) : "";
+    const name = String((signedIn ? p.display_name : localName) || "").trim();
+    const now = new Date();
+    const date = now.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" });
+    const time = now.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit", hour12: false });
+    const hello = window.BoxLogProgress.greetingFor(now.getHours());
+    const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
+    const done = CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(now));
+    const load = window.BoxLogProgress.barbellLoad(done, sum ? sum.target : 3, signedIn && isPausedNow());
+    const avatar = signedIn
+      ? `<button class="avatar-badge home-intro__avatar" data-community-action="c-open-me" aria-label="הפרופיל וההגדרות שלי">${esc(p.emoji || "🙂")}</button>`
+      : "";
+    return `<header class="home-intro"${signedIn ? ' id="communityHead"' : ' data-home-head="1"'}>
+      <div class="home-intro__top"><p class="home-intro__date">${bidiText(date)} · <bdi>${esc(time)}</bdi></p>
+        <div class="home-intro__actions">${signedIn ? renderNotificationBell() : ""}${avatar}</div></div>
+      <h1 id="pageTitle-home" class="home-intro__greeting">${esc(hello)}${name ? `, <bdi>${esc(name)}</bdi>` : ""}</h1>
+      <p class="home-intro__promise">אימון אחד בכל פעם, השאר רשום</p>
+      <div class="home-barbell" data-barbell-plates="${load.plates}" data-barbell-slots="${load.slots}">${barbellSvg(load)}
+        <p class="home-barbell__line">${esc(load.line)}</p></div>
+    </header>`;
   }
 
   function renderHomeScreen() {
     const sum = typeof window.homeSummary === "function" ? window.homeSummary() : null;
     const signedIn = homeSignedIn();
-    const p = state.profile || {};
-    const who = signedIn ? bidiText(p.display_name || "") : "";
-    const avatar = signedIn
-      ? `<button class="avatar-badge" data-community-action="c-open-me" aria-label="הפרופיל וההגדרות שלי" style="width:44px;height:44px;font-size:22px;background:var(--color-surface);border:1px solid var(--color-border);">${esc(p.emoji || "🙂")}</button>`
-      : `<span class="avatar-badge" aria-hidden="true" style="width:44px;height:44px;font-size:22px;background:var(--color-surface);border:1px solid var(--color-border);">🙂</span>`;
-    const header = `<div class="chart-card"${signedIn ? ' id="communityHead"' : ' data-home-head="1"'} style="margin-bottom:12px;"><div class="flex" style="justify-content:space-between;align-items:center;gap:10px;">
-      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-        ${avatar}
-        <div style="min-width:0;"><div style="color:var(--color-text-muted);font-size:12px;">שלום</div><div style="font-weight:800;font-size:16px;">${who || "וברוכים הבאים"}</div></div>
-      </div>${signedIn ? renderNotificationBell() : ""}</div></div>`;
     const own = !sum ? `<div class="empty">טוען…</div>`
       : !sum.hasData ? homeFirstRunHtml() + myTargetCardHtml(sum) + homeLogCtaHtml(sum)
       : myTargetCardHtml(sum) + homeLastSessionHtml(sum) + homeLogCtaHtml(sum) + homePrsHtml(sum);
-    return circleScene("home", "בית", header + (signedIn ? pendingTagsHtml() : "") + own + homeCirclesCardHtml());
+    return circleScene("home", "בית", (signedIn ? pendingTagsHtml() : "") + own + homeCirclesCardHtml(), homeIntroHtml(sum));
   }
   function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }
 
