@@ -250,10 +250,11 @@
   .card, .chart-card, .stat-card, .log-row, .exercise-select, .exercise-row, .movement-btn, .report-row, .settings-block, .cal-panel, .who, .wodbuild-card-details, .wodbuild-card-moves, .movecheck-row, .post-menu{ background:var(--card-bg); border:1px solid var(--card-border); box-shadow:var(--card-shadow); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); }
   .card{ border-radius:var(--card-radius); padding:12px 14px; }
   .chart-card{ border-radius:var(--radius-sheet); padding:var(--space-md); margin-bottom:var(--space-md); }
-  .stat-card{ flex:1; border-radius:var(--radius-control); padding:10px 12px; }
+  .stat-card{ flex:1 1 5.5rem; min-width:0; border-radius:var(--radius-control); padding:10px 12px; }
   .settings-block{ border-radius:var(--card-radius); padding:14px var(--space-md); }
   .report-row{ display:flex; align-items:center; justify-content:space-between; border-radius:var(--radius-control); padding:10px 12px; margin-bottom:var(--space-sm); }
-  .stat-row{ display:flex; gap:var(--space-sm); margin-bottom:var(--space-md); }
+  /* The cards wrap rather than clip once the member's text size outgrows a third of the row (BL-90: type is rem). */
+  .stat-row{ display:flex; flex-wrap:wrap; gap:var(--space-sm); margin-bottom:var(--space-md); }
   .stat-hero{ border-color:var(--color-pr); background:var(--pr-card-bg); }
   .stat-hero .stat-value{ font-size:var(--text-title); }
   .stat-label{ color:var(--color-text-muted); font-size:var(--text-caption); font-weight:600; }
