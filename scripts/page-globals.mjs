@@ -3,6 +3,6 @@
 // cannot keep calling a function the app removed. Add a name here only when a check starts using it.
 export const PAGE_GLOBALS = [
   "applyFieldValue", "closeAchievements", "closeNotifications", "closeTermSheet", "closeWodBuilder", "dbSetSetting",
-  "entries", "loadFirstOpenDate", "loadLastSeenVersion", "openAchievements", "openHeaderNotifications",
-  "openNotifications", "render", "rerender", "state", "switchAppTab", "unseenReleaseNotes",
+  "entries", "loadFirstOpenDate", "loadLastSeenVersion", "markFreshSignIn", "openAchievements", "openHeaderNotifications",
+  "openNotifications", "passkeyEnroll", "render", "rerender", "state", "switchAppTab", "unseenReleaseNotes",
 ];

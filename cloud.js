@@ -63,7 +63,8 @@
     // in the URL fragment on every load - a one-click session-fixation
     // vector against a link-shareable, installable PWA. Launch-readiness
     // audit, SEC-013.
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    // BL-11: Supabase's native passkeys (Face ID), experimental: src/community/passkey.js.
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, experimental: { passkey: true } },
   }) : null;
   if (client) installRetryOnce(client);
   // ---- BL-04 (port of club Q-82): one retry, about 1.5 s later, when the server did not answer ----
@@ -2511,6 +2512,7 @@
   window.afterRenderCommunity = function () {
     ensureCommunityDataLoaded();
     restoreRecoveryDrafts();
+    passkeyAfterRender();
     // The Circle tab loads what its section needs, once per circle.
     if (window.haimuniaActiveTab === "community" && state.circles.loaded && state.profile && state.profile.recovery_verified_at) {
       const c = currentCircle();
@@ -2657,6 +2659,7 @@
     else if (action === "term-glossary-back") { state.ui.termGlossaryOpen = false; rerender(); }
     else if (action && action.indexOf("recovery-") === 0 && recoveryAction(action, el)) { /* handled in src/community/recovery.js */ }
     else if (action && action.indexOf("mfa-") === 0 && mfaAction(action)) { /* handled in src/community/mfa.js */ }
+    else if (action && action.indexOf("passkey-") === 0 && passkeyAction(action)) { /* handled in src/community/passkey.js */ }
     else if (action && action.indexOf("reminder-") === 0 && reminderAction(action, el)) { /* handled in src/community/reminders.js */ }
     else if (action === "start-signup") startSignup();
     // Design spec 7.1. The choice screen's secondary door.
@@ -2761,6 +2764,7 @@
     if (event.target.id === "communityProfile") { event.preventDefault(); saveProfile(event.target); }
     else if (event.target.id === "communityInviteCode") { event.preventDefault(); redeemCode(event.target); }
     else if (event.target.id === "communityLogin") { event.preventDefault(); login(event.target); }
+    else if (event.target.id === "communityPasskeyReauth") { event.preventDefault(); passkeyReauth(event.target); }
     else if (event.target.id === "communityCredentials") { event.preventDefault(); setCredentials(event.target); }
     else if (event.target.id === "backupCredentials") { event.preventDefault(); setCredentials(event.target); }
   });
@@ -2801,6 +2805,7 @@
         state.communityDataLoaded = false; state.communityDataLoading = false;
         state.profile = null; state.redemption = null; state.signupStarted = false;
         state.profileLoadError = false; state.redemptionLoadError = false;
+        passkeyReset();
         try { if (window.HaimuniaAnalytics && window.HaimuniaAnalytics.discardHeld) window.HaimuniaAnalytics.discardHeld(); } catch (e) {}
         state.ui.fieldErrors = {}; state.ui.confirmDialog = null;
         state.ui.gateView = ""; state.ui.termSheet = null; state.ui.termGlossaryOpen = false;

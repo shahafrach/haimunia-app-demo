@@ -1,0 +1,212 @@
+// BL-11: sign-in with Face ID (a passkey), port of club Q-38c/e/f and Q-83, client side.
+// jsdom has no WebAuthn, so each test gives the window a PublicKeyCredential and a navigator.credentials that
+// record what the app asks for, and gives the mock client Supabase's split passkey calls. The verify step signs
+// the mock in the way a password does (SIGNED_IN), so the app's own auth handler runs.
+import { test } from "node:test";
+import assert from "node:assert";
+import { bootCommunity, waitFor, openCommunityLogin } from "./helpers/boot.mjs";
+import { createMockSupabase } from "./helpers/mockSupabase.mjs";
+import { createCirclesMock, ME, CIRCLE_A, membership, club } from "./helpers/circles.mjs";
+
+const VERIFIED = "2026-09-01T00:00:00Z";
+const EMAIL = "dana@members.haimuniya.invalid";
+
+function webauthn(window, mock, opts = {}) {
+  const log = [];
+  window.PublicKeyCredential = function PublicKeyCredential() {};
+  window.PublicKeyCredential.isConditionalMediationAvailable = async () => opts.conditional !== false;
+  Object.defineProperty(window.navigator, "credentials", {
+    configurable: true,
+    value: {
+      get(o) {
+        if (o.mediation === "conditional") {
+          const entry = { kind: "conditional", signal: o.signal, aborted: false };
+          log.push(entry);
+          return new Promise((resolve, reject) => o.signal.addEventListener("abort", () => { entry.aborted = true; log.push({ kind: "abort" }); reject(new window.DOMException("aborted", "AbortError")); }));
+        }
+        log.push({ kind: "get", hasSignal: !!o.signal });
+        if (opts.cancel) return Promise.reject(new window.DOMException("The operation either timed out or was not allowed.", "NotAllowedError"));
+        return Promise.resolve({ id: "cred-1", toJSON: () => ({ id: "cred-1", type: "public-key" }) });
+      },
+      create(o) {
+        log.push({ kind: "create", name: o.publicKey.user.name });
+        return Promise.resolve({ id: "new-1", toJSON: () => ({ id: "new-1", type: "public-key" }) });
+      },
+    },
+  });
+  const auth = mock.client.auth;
+  auth._startPasskeyAuthentication = async () => { log.push({ kind: "auth-options" }); return { data: { challenge_id: "ch-" + log.length, options: { challenge: "AAAA" } }, error: null }; };
+  auth._verifyPasskeyAuthentication = async ({ challengeId, credential }) => {
+    log.push({ kind: "auth-verify", challengeId, credential: credential.id });
+    await auth.signInWithPassword({ email: EMAIL, password: "Abcdefgh12" });
+    return { data: { session: {} }, error: null };
+  };
+  auth._startPasskeyRegistration = async () => { log.push({ kind: "reg-options" }); return { data: { challenge_id: "reg-" + log.length, options: { challenge: "BBBB", user: { id: "AAAA", name: EMAIL, displayName: EMAIL } } }, error: null }; };
+  auth._verifyPasskeyRegistration = async ({ challengeId, credential }) => { log.push({ kind: "reg-verify", challengeId, credential: credential.id }); return { data: {}, error: null }; };
+  return log;
+}
+
+function member() {
+  const mock = createMockSupabase({
+    profiles: [{ id: "u1", handle: "dana", display_name: "דנה", emoji: "🦁", recovery_verified_at: VERIFIED }],
+    invite_redemptions: [{ user_id: "u1", invite_id: "inv-1", role: "member", redeemed_at: VERIFIED }],
+    __credentials: [{ userId: "u1", email: EMAIL, password: "Abcdefgh12" }],
+    analytics_events: [], notifications: [], notification_preferences: [],
+  });
+  return mock;
+}
+
+const kinds = (log) => log.map((e) => e.kind);
+
+test("login: Face ID is the first button, the username field offers the passkey quietly, and the tap aborts that offer first", async () => {
+  const mock = member();
+  const window = await bootCommunity(mock, { syncEnabled: false });
+  const log = webauthn(window, mock);
+  window.document.getElementById("tabCommunityBtn").click();
+  await openCommunityLogin(window);
+  await waitFor(() => !!window.document.querySelector('[data-passkey-signin="ready"]'), 4000);
+  await waitFor(() => log.some((e) => e.kind === "conditional"), 4000);
+
+  const card = window.document.getElementById("content");
+  const btn = card.querySelector('[data-passkey-signin="ready"]');
+  const form = window.document.getElementById("communityLogin");
+  assert.ok(btn.compareDocumentPosition(form) & window.Node.DOCUMENT_POSITION_FOLLOWING, "the Face ID button comes before the password form");
+  assert.match(btn.textContent, /^כניסה עם /);
+  assert.equal(form.elements.username.getAttribute("autocomplete"), "username webauthn");
+  const cond = log.find((e) => e.kind === "conditional");
+  assert.ok(cond.signal, "the quiet offer carries an AbortController signal");
+
+  btn.click();
+  await waitFor(() => log.some((e) => e.kind === "auth-verify"), 4000);
+  const order = kinds(log);
+  assert.ok(cond.aborted, "the quiet offer was aborted (club Q-83)");
+  assert.ok(order.indexOf("abort") < order.indexOf("get"), "and aborted BEFORE the button's own ceremony started: " + order.join(","));
+  assert.equal(log.find((e) => e.kind === "get").hasSignal, false);
+  await waitFor(() => mock.getUser() && mock.getUser().id === "u1", 4000);
+  await waitFor(() => !window.document.getElementById("communityLogin"), 4000);
+});
+
+test("login: a cancelled Face ID says so, keeps the password form, and prepares a new challenge", async () => {
+  const mock = member();
+  const window = await bootCommunity(mock, { syncEnabled: false });
+  const log = webauthn(window, mock, { cancel: true, conditional: false });
+  window.document.getElementById("tabCommunityBtn").click();
+  await openCommunityLogin(window);
+  await waitFor(() => !!window.document.querySelector('[data-passkey-signin="ready"]'), 4000);
+  window.document.querySelector('[data-passkey-signin="ready"]').click();
+  await waitFor(() => !!window.document.querySelector("[data-passkey-error]"), 4000);
+  assert.match(window.document.querySelector("[data-passkey-error]").textContent, /בוטלה/);
+  assert.ok(window.document.getElementById("communityLogin"), "the password stays the way in");
+  await waitFor(() => kinds(log).filter((k) => k === "auth-options").length >= 2, 4000);
+  assert.ok(!kinds(log).includes("auth-verify"));
+  assert.match(window.document.querySelector('[data-passkey-signin="ready"]').textContent, /^נסו שוב עם /);
+});
+
+test("no WebAuthn in this browser: no Face ID button, nothing asked of the server", async () => {
+  const mock = member();
+  let asked = 0;
+  mock.client.auth._startPasskeyAuthentication = async () => { asked++; return { data: null, error: null }; };
+  const window = await bootCommunity(mock, { syncEnabled: false });
+  window.document.getElementById("tabCommunityBtn").click();
+  await openCommunityLogin(window);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(window.document.querySelector("[data-passkey-signin]"), null);
+  assert.equal(asked, 0);
+});
+
+test("recovery: one sentence names the three ways back, and Face ID is offered first", async () => {
+  const mock = member();
+  const window = await bootCommunity(mock, { syncEnabled: false });
+  webauthn(window, mock);
+  window.document.getElementById("tabCommunityBtn").click();
+  await openCommunityLogin(window);
+  window.document.querySelector('[data-community-action="recovery-open"]').click();
+  await waitFor(() => !!window.document.getElementById("communityRecover"), 4000);
+  const ways = window.document.querySelector("[data-recovery-ways]").textContent;
+  assert.match(ways, /עם קוד השחזור/);
+  assert.match(ways, /חשבון חדש עם קישור הזמנה/);
+  await waitFor(() => !!window.document.querySelector('[data-passkey-signin="ready"]'), 4000);
+  const btn = window.document.querySelector('[data-passkey-signin="ready"]');
+  assert.ok(btn.compareDocumentPosition(window.document.getElementById("communityRecover")) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.match(window.document.getElementById("content").textContent, /או עם קוד השחזור:/);
+});
+
+test("Me: a session restored from storage is not fresh, so the password is asked once; then one tap turns Face ID on", async () => {
+  const mock = member();
+  mock.setUser({ id: "u1", is_anonymous: false, email: EMAIL });
+  const window = await bootCommunity(mock, { syncEnabled: false });
+  const log = webauthn(window, mock);
+  window.switchAppTab("me");
+  window.render();
+  await waitFor(() => !!window.document.getElementById("passkeyPanel"), 4000);
+  const panel = () => window.document.getElementById("passkeyPanel");
+  assert.match(panel().textContent, /ניסיוני/, "marked experimental");
+  assert.ok(!panel().querySelector('[data-passkey-enroll="ready"]'), "no enrolment from a session that was not just signed in");
+  assert.ok(!kinds(log).includes("reg-options"), "and no registration challenge is fetched for it");
+
+  panel().querySelector('[data-community-action="passkey-reauth-open"]').click();
+  await waitFor(() => !!window.document.getElementById("communityPasskeyReauth"), 2000);
+  const form = window.document.getElementById("communityPasskeyReauth");
+  form.elements.password.value = "Abcdefgh12";
+  form.dispatchEvent(new window.Event("submit", { cancelable: true, bubbles: true }));
+  await waitFor(() => !!window.document.querySelector('[data-passkey-enroll="ready"]'), 4000);
+  window.document.querySelector('[data-passkey-enroll="ready"]').click();
+  await waitFor(() => !!window.document.querySelector("[data-passkey-enrolled]"), 4000);
+  const created = log.find((e) => e.kind === "create");
+  assert.equal(created.name, "דנה · BOX-LOG", "the phone's list shows the member's name, not the synthetic address");
+  assert.ok(kinds(log).includes("reg-verify"));
+});
+
+test("Me: a wrong password does not open enrolment", async () => {
+  const mock = member();
+  mock.setUser({ id: "u1", is_anonymous: false, email: EMAIL });
+  const window = await bootCommunity(mock, { syncEnabled: false });
+  const log = webauthn(window, mock);
+  window.switchAppTab("me");
+  window.render();
+  await waitFor(() => !!window.document.getElementById("passkeyPanel"), 4000);
+  window.document.querySelector('[data-community-action="passkey-reauth-open"]').click();
+  await waitFor(() => !!window.document.getElementById("communityPasskeyReauth"), 2000);
+  const form = window.document.getElementById("communityPasskeyReauth");
+  form.elements.password.value = "wrong-password";
+  form.dispatchEvent(new window.Event("submit", { cancelable: true, bubbles: true }));
+  await waitFor(() => /הסיסמה שגויה/.test(window.document.getElementById("passkeyPanel").textContent), 4000);
+  assert.ok(!kinds(log).includes("reg-options"));
+});
+
+test("sign-up: one Face ID button right after the recovery code, live only once the code is saved", async () => {
+  const mock = createCirclesMock({ circles: [], signedIn: false });
+  mock.db.profiles = [];
+  mock.onRpc("join_circle", (args, ctx) => {
+    const uid = ctx.currentUser.id;
+    mock.db.profiles.push({ id: uid, handle: "u" + uid.replace(/[^a-z0-9]/g, ""), display_name: null, emoji: "🙂", recovery_verified_at: null });
+    mock.db.circle_members.push(membership(club({ id: CIRCLE_A, name: "החבר'ה" }), { user_id: uid, role: "member" }));
+    return { data: { status: "joined", club_id: CIRCLE_A }, error: null };
+  });
+  mock.onRpc("redeem_invite_code", () => ({ data: "invalid", error: null }));
+  mock.onFunction("issue-recovery-code", () => ({ data: { ok: true, recovery_code: "ABCD-EFGH-JKLM-NPQR" }, error: null }));
+  const window = await bootCommunity(mock, { url: "https://box.example/app/#invite=" + "ab".repeat(32), syncEnabled: false });
+  const log = webauthn(window, mock);
+  await waitFor(() => !!window.document.querySelector('[data-community-action="start-signup"]'), 4000);
+  window.document.querySelector('[data-community-action="start-signup"]').click();
+  await waitFor(() => !!window.document.getElementById("communityCredentials"), 4000);
+  const form = window.document.getElementById("communityCredentials");
+  form.elements.username.value = "dana_k";
+  form.elements.password.value = "Abcdefgh12";
+  form.elements.passwordConfirm.value = "Abcdefgh12";
+  form.dispatchEvent(new window.Event("submit", { cancelable: true, bubbles: true }));
+  await waitFor(() => !!window.document.querySelector("[data-recovery-code]"), 4000);
+  await waitFor(() => !!window.document.querySelector('[data-passkey-enroll="ready"]'), 4000);
+  const btn = () => window.document.querySelector('[data-passkey-enroll="ready"]');
+  assert.equal(btn().disabled, true, "the code is saved first");
+  assert.ok(window.document.querySelector("[data-recovery-code]").compareDocumentPosition(btn()) & window.Node.DOCUMENT_POSITION_FOLLOWING, "the button comes right after the code");
+  const box = window.document.querySelector("[data-recovery-saved]");
+  box.checked = true;
+  box.dispatchEvent(new window.Event("change", { bubbles: true }));
+  await waitFor(() => btn() && !btn().disabled, 2000);
+  btn().click();
+  await waitFor(() => !!window.document.querySelector("[data-passkey-enrolled]"), 4000);
+  assert.ok(kinds(log).includes("reg-verify"));
+  assert.ok(window.document.querySelector('[data-community-action="recovery-continue"]'), "and the member continues from the same screen");
+  void ME;
+});
