@@ -115,8 +115,10 @@ update public.circle_invites set expires_at = now() + interval '1 day' where cod
 -- =====================================================================================================
 select tests.set_auth(tests.uid('owner'));
 select is(public.join_circle('ZZZZ2345') ->> 'status', 'invalid', 'a well-formed wrong code: invalid');
+select tests.clear_auth(); -- transfer_attempts has no client grants: read it as the test owner
 select ok((select attempt_count from public.transfer_attempts where ip_hash = repeat('0', 64) and action = 'join_code_wrong') >= 1,
   'and counted against the global ceiling');
+select tests.set_auth(tests.uid('owner'));
 select is(public.join_circle('ABCD2340') ->> 'status', 'invalid', 'a 0 (not in the alphabet): invalid');
 -- Per account: 10 attempts an hour, a wrong code counts; then even a right code waits.
 select is((select count(*)::int from (select public.join_circle('ZZZZ2345') ->> 'status' s from generate_series(1, 12)) x where s = 'rate_limited') > 0,
