@@ -53,12 +53,7 @@ const REQUIRED_ASSETS = [
 // must not take down offline support for the training log too.
 const OPTIONAL_ASSETS = [
   "./src/art.js",
-  "./assets/scenes/home.webp",
-  "./assets/scenes/circle.webp",
-  "./assets/scenes/log.webp",
-  "./assets/scenes/progress.webp",
   "./assets/scenes/welcome.webp",
-  "./assets/scenes/calendar.webp",
   "./src/community/circles-core.js",
   "./src/community/sharing-core.js",
   "./src/community/achievements.js",

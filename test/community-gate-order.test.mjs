@@ -266,6 +266,9 @@ test("MEASURED: the duplicate input[name=username] - what the split fixed, and t
   const window = await bootCommunity(mock, { syncEnabled: true });
   const d = window.document;
   const creds = () => [...d.querySelectorAll('input[name="username"][autocomplete="username"]')];
+  // This boot has no saved name, so the first-run welcome sheet is open, and since BL-02 an open sheet makes the
+  // page behind it inert. A member reaching the login form has passed it: close it as they would have.
+  d.getElementById("welcomeOverlay").classList.remove("open");
 
   d.getElementById("tabCommunityBtn").click();
   await waitForCommunityGate(window);

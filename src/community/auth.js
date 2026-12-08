@@ -29,7 +29,8 @@
 
   async function refreshSession() {
     if (!client) return;
-    const { data } = await client.auth.getSession();
+    let data;
+    try { ({ data } = await client.auth.getSession()); } finally { state.sessionChecked = true; }
     state.user = data.session ? data.session.user : null;
     // A password-only session of a member with two-step login loads nothing until the code is proven
     // (the database refuses it anyway); the auth handler in cloud.js loads the account after the code.
@@ -118,6 +119,8 @@
     state.profileLoadError = !!error;
     if (error) return;
     state.profile = data || null;
+    // BL-16: analytics may stamp this user's id now (or knows it must not).
+    analyticsProfileKnown();
   }
   // The bootstrap redemption: the one row redeem_invite_code leaves for the
   // first owner of a first circle. A member who joined by invite link has none
@@ -918,7 +921,7 @@
     // the local log has no name yet, so this can never overwrite a name
     // someone deliberately chose for their private log.
     if (typeof window.adoptCommunityDisplayName === "function") {
-      window.adoptCommunityDisplayName(payload.display_name || handle || "");
+      window.adoptCommunityDisplayName(payload.display_name || payload.handle || "");
     }
     if (recoveryVerified) setMessage("הפרופיל נשמר");
   }

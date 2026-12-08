@@ -37,6 +37,9 @@ const BLOCKED_PREFIXES = [
   "/supabase/",
   "/test/",
   "/scripts/",
+  // BL-05: dev dependencies (ESLint and the test tools), never part of the app. Not committed, but a Pages build that
+  // installs package.json would put them in the published root.
+  "/node_modules/",
   "/.github/",
   "/.githooks/",
   // Launch-readiness S11: agent definitions and local tool settings, and the

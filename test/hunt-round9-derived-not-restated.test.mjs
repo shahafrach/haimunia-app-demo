@@ -64,7 +64,8 @@ test("the local welcome sheet does not cover an invitation", () => {
 test("a member who joins by invite is not asked their name twice", () => {
   // The question is answered, not merely postponed: community signup collects
   // a display name and it is handed to the local log.
-  assert.match(cloudJs, /window\.adoptCommunityDisplayName\(payload\.display_name \|\| handle \|\| ""\)/,
+  // BL-05: the fallback reads payload.handle (a bare `handle` was undefined there; no-undef found it).
+  assert.match(cloudJs, /window\.adoptCommunityDisplayName\(payload\.display_name \|\| payload\.handle \|\| ""\)/,
     "cloud.js hands the name over when the profile saves");
   const at = appJs.indexOf("window.adoptCommunityDisplayName = function (name)");
   assert.ok(at > -1, "app.js accepts it");

@@ -167,3 +167,17 @@ test("there are exactly three reaction kinds, in the order the decisions give", 
   assert.deepEqual([...C.REACTION_KINDS], ["fist_bump", "fire", "clap"]);
   assert.deepEqual(Object.keys(C.REACTION_META), ["fist_bump", "fire", "clap"]);
 });
+
+// BL-81: "מה קרה במעגל" on Home.
+test("happenings: others' events across circles, newest first, three at most, neutral wording", () => {
+  const row = (id, at, extra) => ({ post_id: id, author_id: "u2", author_name: "דנה", author_emoji: "🦁", post_type: "POST_WORKOUT", title: "Fran", published_at: at, ...extra });
+  const feeds = [
+    { circleId: "A", rows: [row("w1", "2026-12-08T09:00:00Z"), row("mine", "2026-12-08T12:00:00Z", { author_id: "me" }), row("count", "2026-12-08T11:00:00Z", { title: "" })] },
+    { circleId: "B", rows: [row("pr1", "2026-12-08T10:00:00Z", { post_type: "POST_PR", title: "Back Squat" }), row("t1", "2026-12-07T10:00:00Z"), row("old", "2026-12-01T10:00:00Z"), row("txt", "2026-12-08T13:00:00Z", { post_type: "POST_TEXT" })] },
+  ];
+  const out = C.happenings(feeds, { me: "me", partners: { t1: [{ display_name: "יואב" }] } });
+  assert.deepEqual(out.map((e) => [e.id, e.kind, e.circleId]), [["pr1", "pr", "B"], ["w1", "workout", "A"], ["t1", "together", "B"]]);
+  assert.equal(out[0].text, "שיא חדש ב-Back Squat");
+  assert.equal(out[2].text, "התאמנו יחד עם יואב");
+  assert.equal(C.happenings([], { me: "me" }).length, 0);
+});

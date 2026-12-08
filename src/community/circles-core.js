@@ -259,6 +259,37 @@
     return !!row && row.post_type === "POST_WORKOUT" && !String(row.title || "").trim();
   }
   /**
+   * "מה קרה במעגל" on Home (BL-81): the latest events across my circles, one line each,
+   * newest first. Others' posts only (Home's own cards are about me). A workout with
+   * confirmed partners reads as trained together. Count-only workouts are not events.
+   * Wording is gender-neutral: the line names the event, not a verb in someone's gender.
+   * @param {{circleId: string, rows: any[]}[]} feeds
+   * @param {{me: string, partners?: Record<string, {display_name?: string}[]>, limit?: number, liftName?: (row: any) => string}} opts
+   * @returns {{id: string, circleId: string, kind: "pr"|"together"|"workout"|"post", who: string, emoji: string, text: string, at: string}[]}
+   */
+  function circlesHappenings(feeds, opts) {
+    const out = [];
+    const seen = new Set();
+    for (const f of feeds || []) {
+      for (const r of (f && f.rows) || []) {
+        if (!r || !r.post_id || seen.has(r.post_id) || r.author_id === opts.me || circlesIsCountOnlyWorkout(r)) continue;
+        seen.add(r.post_id);
+        const who = String(r.author_name || "").trim() || "חבר/ה";
+        const partners = ((opts.partners || {})[r.post_id] || []).map((p) => String((p && p.display_name) || "").trim()).filter(Boolean);
+        const lift = String((opts.liftName ? opts.liftName(r) : "") || r.title || "").trim();
+        let kind, text;
+        if (r.post_type === "POST_PR") { kind = "pr"; text = lift ? "שיא חדש ב-" + lift : "שיא חדש"; }
+        else if (r.post_type === "POST_WORKOUT" && partners.length) { kind = "together"; text = "התאמנו יחד עם " + partners.join(", "); }
+        else if (r.post_type === "POST_WORKOUT") { kind = "workout"; text = lift ? "אימון: " + lift : "אימון חדש"; }
+        else if (r.post_type === "POST_ACHIEVEMENT") { kind = "post"; text = "מדליה חדשה"; }
+        else continue;
+        out.push({ id: String(r.post_id), circleId: f.circleId, kind, who, emoji: String(r.author_emoji || ""), text, at: String(r.published_at || "") });
+      }
+    }
+    out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+    return out.slice(0, opts.limit || 3);
+  }
+  /**
    * The feed a circle shows: count-only workouts dropped, and PRs the circle
    * has not reacted to for a day lifted to the top, in the order they came.
    * @param {any[]} rows
@@ -386,6 +417,7 @@
     feedPost: circlesFeedPost,
     isCountOnlyWorkout: circlesIsCountOnlyWorkout,
     feedOrder: circlesFeedOrder,
+    happenings: circlesHappenings,
     workoutPostRow: circlesWorkoutPostRow,
     defaultWorkoutCircles: circlesDefaultWorkoutCircles,
     prShareArgs: circlesPrShareArgs,
