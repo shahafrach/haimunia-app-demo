@@ -6,6 +6,11 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-08 19:35, coordinator: batch 4
+- Verified on main + 236 + 238 + 239 + 240 + 216 + 241 + 242 + 237, in that order, no conflicts: the 16 changed test files plus no-undef, sw-precache, tokens guard and contrast: 144 pass, 0 fail. Every PR's own CI is green except 237's user-tests, which fails on the e2e wording that 236 fixes.
+- Merge order: 236 (BL-90), 238 (BL-17), 239 (BL-91), 240 (BL-92), 216 (BL-40), 241 (BL-60), 242 (BL-61), 237 (BL-12a).
+- After: design agent continues at BL-93, fixes agent at BL-15; BL-61's PR or a follow-up deletes the BL-61 line in scripts/lab/open-rows.mjs.
+
 ### 2026-12-08 18:05, coordinator: lab findings
 - Lab agent: PR 216 merged with main, rate-limit fix added (it was not in lab.yml before), persona N runs real Face ID steps. Last full run: club green; BOX-LOG red only on rows already open (BL-21) plus two findings, now rows BL-60 and BL-61. Waiting for the Chromium BOX-LOG job of run 48096052251.
 
