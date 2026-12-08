@@ -6,6 +6,10 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-08 22:35, coordinator: batch 4 merged
+- Shahaf merged 236, 238, 239, 240, 216, 241, 242, 237. Main e738665. Migration 202612080001 (BL-12a) reaches the project through the Supabase integration; migration-status confirms it, read at the morning check-in.
+- The lab now judges BOX-LOG nightly. design agent continues at BL-93, fixes agent at BL-15 plus removing the BL-61 open-rows line.
+
 ### 2026-12-08 19:35, coordinator: batch 4
 - Verified on main + 236 + 238 + 239 + 240 + 216 + 241 + 242 + 237, in that order, no conflicts: the 16 changed test files plus no-undef, sw-precache, tokens guard and contrast: 144 pass, 0 fail. Every PR's own CI is green except 237's user-tests, which fails on the e2e wording that 236 fixes.
 - Merge order: 236 (BL-90), 238 (BL-17), 239 (BL-91), 240 (BL-92), 216 (BL-40), 241 (BL-60), 242 (BL-61), 237 (BL-12a).
