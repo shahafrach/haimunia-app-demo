@@ -1,120 +1,51 @@
-// BL-05: names one app script uses from another (classic scripts share one global scope), by the file that declares
-// them at its top level. Same guard as haimunia-club Q-84. test/no-undef.test.mjs fails if a name here is no longer
-// declared at the top level of that file, so deleting a declaration cannot hide behind this list. Add a name here
-// only when you add it to the file that declares it. Six names are declared in two files (bidiText, bidiUnit,
-// bidiUnitHtml in app.js and cloud.js; esc, cssSel, cleanStr in cloud.js and src/constants.js); each is listed once.
-export const SHARED = {
-  "app.js": [
-    "APP_VERSION", "ICONS", "formatWodBest", "movementById", "queueSyncRecord", "wodById",
-  ],
-  "cloud.js": [
-    "A", "LOGIN_RECOVERY_NOTE", "askConfirm", "avatarHtml", "bidiText", "client", "communityRpc", "configured",
-    "deferCommunityDelete", "effortHtml", "ensureAnalyticsConfigured", "failText", "field", "flushCommunityOutbox",
-    "flushOutbox", "isOfflineError", "pullPrivateRecords", "refreshOutboxState", "relativeTime", "renderOutboxBanner",
-    "rerender", "resetTermMarkBudget", "scoreTypeHtml", "sectionHead", "selfExportButtonHtml", "setFieldErrors",
-    "setMessage", "sheetCloseBtnHtml", "shortHebDate", "state", "termMark", "termMarksSwitchOn", "termMarksVisible",
-    "track", "trackWriteFailure",
-  ],
-  "src/constants.js": [
-    "BAR_OPTIONS", "CATEGORY_COLORS", "CATEGORY_LABELS", "FIELD_MAX", "LIMITS", "MOVEMENTS", "MOVEMENT_CATEGORIES",
-    "PLATE_DEFS", "SAFE", "STANDARD_REPS", "WOD_LIBRARY", "WOD_MOVEMENT_TAGS", "WOD_MOVE_CATEGORIES",
-    "WOD_MOVE_CATEGORIES_WITH_WEIGHT", "WOD_SCORE_TYPES", "bag", "catColor", "catLabel", "cleanISODate", "cleanId",
-    "cleanMultilineStr", "cleanNum", "cleanStr", "cleanTs", "cssSel", "esc", "isBackupRecordType", "uid",
-  ],
-  "src/db.js": [
-    "dbAddCustomWod", "dbAddMeasureType", "dbAddMovement", "dbAddWodMovementTag", "dbClear", "dbClearBodyweight",
-    "dbClearCustomWods", "dbClearMeasureTypes", "dbClearMeasurements", "dbClearMovements", "dbClearSettings",
-    "dbClearSyncOutbox", "dbClearWodEntries", "dbClearWodMovementTags", "dbDelete", "dbDeleteBodyweight",
-    "dbDeleteCustomWod", "dbDeleteMeasureType", "dbDeleteMeasurement", "dbDeleteMovementRecord", "dbDeleteWodEntry",
-    "dbGetAllSettings", "dbGetSetting", "dbLoadAll", "dbLoadBodyweight", "dbLoadCustomWods", "dbLoadMeasureTypes",
-    "dbLoadMeasurements", "dbLoadMovements", "dbLoadWodEntries", "dbLoadWodMovementTags", "dbPut", "dbPutBodyweight",
-    "dbPutMeasurement", "dbPutSyncOutboxRow", "dbPutWodEntry", "dbSetSetting",
-  ],
-  "src/format.js": [
-    "estimate1RM", "fmtDate", "formatDuration", "localISODate", "parseLocaleNumber", "todayISO",
-  ],
-  "src/sanitize.js": [
-    "sanitizeBodyweight", "sanitizeCustomWod", "sanitizeEntry", "sanitizeList", "sanitizeMeasureType",
-    "sanitizeMeasurement", "sanitizeMovement", "sanitizeWodEntry", "sanitizeWodMovementTag",
-  ],
-  "src/community/achievements.js": [
-    "dismissAchievementUnlock", "loadMyAchievements", "onAchievementUnlocked", "publishAchievement",
-    "renderAchievementUnlockCelebration", "renderMyAchievements", "shareAchievementUnlock", "shareEarnedAchievement",
-  ],
-  "src/community/auth.js": [
-    "BACKUP_OPTOUT_KEY", "CLUB_NAME_HINT_TEXT", "CLUB_NAME_LABEL", "CREDENTIALS_INTRO_TEXT", "LOGIN_IDENTIFIER_LABEL",
-    "LOGIN_NAME_LABEL", "PASSWORD_RULE_TEXT", "USERNAME_RULE_TEXT", "anonSignInAttempted", "backupOptedOut",
-    "enableSyncIfAllowed", "ensureAnonymousSession", "liveValidateCredentialField", "loadProfile", "loadRedemption",
-    "login", "maybeAutoStartBackup", "migrateLocalData", "passwordRuleError", "recoveryVerifyAttempted", "redeemCode",
-    "redeemFirstOwnerToken", "refreshSession", "renderJoinProgress", "retryJoinFunnelLoad", "saveProfile",
-    "setCredentials", "startSignup", "usernameRuleError", "verifyRecovery", "withCaptcha",
-  ],
-  "src/community/circles-sheets.js": [
-    "handleCirclesAction", "openCircleSheetFor", "openMedalShareSheet", "renderCircleShareBar", "renderCircleSheet",
-  ],
-  "src/community/circles-ui.js": [
-    "EMOJI_CHOICES", "FOUNDER_EXPLAIN_TEXT", "circlePickListHtml", "gateCard", "uiDraft", "uiMessageHtml",
-  ],
-  "src/community/circles.js": [
-    "applySharePick", "benchmarkIsCurrent", "canInvite", "captureInviteFromUrl", "circleById", "circleIsOwner",
-    "circleMemberCount", "circlesAfterSession", "closeSheet", "confirmTag", "copyFounderLink", "copyInvite",
-    "createCircle", "createFounderLink", "createInvite", "currentCircle", "declineTag", "dismissShareBar",
-    "ensureSectionLoaded", "feedState", "inviteFlowPending", "isPausedNow", "joinFromForm", "leaveCircle", "loadFeed",
-    "loadMyCircles", "loadWeek", "logBenchmark", "openFounderSheet", "openShareSheet", "pickBenchmark",
-    "postTextToCircles", "reactToPost", "reactionStateFor", "removeMember", "resetCirclesState", "saveCircleSettings",
-    "savePause", "saveWeeklyTarget", "setCurrentCircle", "setSection", "setShareSetting", "shareAchievementToCircles",
-    "shareFounderLink", "shareInvite", "sharePrToCircles", "toggleSharePick",
-  ],
-  "src/community/mfa.js": [
-    "loadMfaStatus", "mfaAction", "mfaChallengeHtml", "mfaChallengeShowing", "mfaCheck", "mfaPanelHtml", "mfaResetUi",
-  ],
-  "src/community/notifications.js": [
-    "closeNotifCenter", "communityDisplayMode", "communityHandlePushDeepLink", "communityPlatformBucket",
-    "disableNotifPush", "endSessionAndForgetPush", "fetchNotifPage", "forgetDevicePushLocally", "loadMoreNotifs",
-    "loadNotifPrefs", "loadNotifPushStatus", "loadNotifUnread", "markAllNotifsRead", "notifPushEnabled",
-    "notifShowOlder", "openNotif", "openNotifCenter", "removeDevicePushSubscription", "renderNotifPrefsPanel",
-    "renderNotificationBell", "renderNotificationCenter", "runPushSelfTest", "setNotifPref",
-  ],
-  "src/community/posts.js": [
-    "POST_BODY_MAX", "WORKOUT_SHARE_OUTBOX_ACTION", "cleanPostBody", "closeTrainingPartners", "dismissPrPrompt",
-    "findFeedPost", "loadTrainingPartners", "onPrCreated", "openTrainingPartners", "postAuthorName",
-    "postDeleteViaMenu", "postMenuKeydown", "postSaveCaption", "postStartCaptionEdit", "removeOwnTrainingPartnerTag",
-    "renderPostCard", "renderPostCardSkeleton", "renderPrSharePrompt", "saveTrainingPartners", "sharePrPrompt",
-    "togglePostMenu", "togglePrCircle", "toggleTrainingPartnerPick", "workoutShareOutboxHandler",
-    "writeWorkoutSharePost",
-  ],
-  "src/community/privacy.js": [
-    "block", "isBlockedUser", "loadBlockedIds", "renderBlockedMembersPanel", "unblock",
-  ],
-  "src/community/reactions.js": [
-    "closeReactors", "openReactors", "renderReactorsSheet",
-  ],
-  "src/community/recovery.js": [
-    "RECOVERY_CODE_RE", "loadRecoveryStatus", "normalizeRecoveryCode", "recoveryAction", "recoveryFormHtml",
-    "recoveryIssueAndShow", "recoveryPanelHtml", "recoveryShowHtml", "recoveryShowing", "restoreRecoveryDrafts",
-  ],
-  "src/community/reminders.js": [
-    "reminderAction",
-  ],
-  "src/community/share-prompt.js": [
-    "offerSharePrompt", "renderSharePromptPrefPanel", "resetSharePromptQueue", "setSharePromptsEnabled",
-    "sharePromptClosed",
-  ],
-  "src/community/sharing.js": [
-    "SHARE_ICONS", "closeSharingSheet", "handleSharingAction", "renderSharingSheet", "sharingAfterCircleJoined",
-    "sharingAfterWeekLoaded", "sharingHoldInviteForInApp", "sharingInAppGateHtml", "sharingInAppHeld",
-    "sharingInviteText", "sharingMaybeOfferLastWeek", "sharingPrCardButtonHtml", "sharingPreparePrCard",
-    "sharingReset", "sharingWeekButtonHtml",
-  ],
-};
+// BL-05: the names the app's page scripts share. index.html loads them as classic scripts, which share one global
+// scope, so a top-level declaration in one is a name every other can use. The set is DERIVED from the scripts
+// themselves, in index.html load order (as test/helpers/community-src.mjs reads it), never kept by hand: a helper
+// added at the top level of one file is shared the moment it exists, and a deleted one stops being shared, so a use
+// left behind is an undefined name that eslint.config.mjs (no-undef) reports. Two kinds of shared name:
+//   - top-level declarations (function, const, let, var, class), from ESLint's own scope analysis;
+//   - properties an IIFE publishes on the global object: window.X = ..., or through the aliases the scripts use for
+//     it (global, globalThis, self, circlesRoot, sharingRoot).
+// sw.js is not a page script: it runs in the service worker's own scope and shares nothing with the page.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { Linter } from "eslint";
 
-// Names a file publishes as a property of the global object (window.X = ..., or through an alias such as
-// global.X = ... or circlesRoot.X = ... inside an IIFE). The test checks that the file still assigns each one.
-export const PUBLISHED = {
-  "src/shared/safe-helpers.js": ["brandChampionTitle", "brandName"],
-  "src/progress.js": ["BoxLogProgress"],
-  "src/theme.js": ["BoxLogTheme"],
-  "src/community/circles-core.js": ["CirclesCore"],
-  "src/community/circles-ui.js": ["renderCommunityApp", "renderHomeApp", "renderMeApp"],
-  "cloud.js": ["afterRenderCommunity", "cloudStorageStatusText", "handleCommunityClick"],
-};
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const GLOBAL_ALIASES = ["window", "global", "globalThis", "self", "circlesRoot", "sharingRoot"];
+
+/** The page's own scripts (vendor/ left out), in index.html load order. Repo-relative. */
+export function pageScripts(root = ROOT) {
+  const html = readFileSync(path.join(root, "index.html"), "utf8");
+  return [...html.matchAll(/<script\b[^>]*\bsrc="\.\/([^"]+\.js)"/g)].map((m) => m[1]).filter((f) => !f.startsWith("vendor/"));
+}
+
+/** Names declared at the top level of one classic script. */
+export function topLevelNames(file, root = ROOT) {
+  const names = [];
+  const collect = { rules: { top: { create: (ctx) => ({ "Program:exit": (n) => { for (const v of ctx.sourceCode.getScope(n).variables) if (v.defs.length) names.push(v.name); } }) } } };
+  const msgs = new Linter().verify(readFileSync(path.join(root, file), "utf8"), [{ files: ["**/*.js"], languageOptions: { ecmaVersion: 2024, sourceType: "script" }, plugins: { collect }, rules: { "collect/top": "error" } }], { filename: file });
+  const fatal = msgs.filter((m) => m.fatal);
+  if (fatal.length) throw new Error(`${file}: ${fatal[0].message}`);
+  return names;
+}
+
+/** Names one script publishes as a property of the global object. */
+export function publishedNames(file, root = ROOT) {
+  const src = readFileSync(path.join(root, file), "utf8");
+  const re = new RegExp(`(?:^|[^\\w$.])(?:${GLOBAL_ALIASES.join("|")})\\)?\\.([A-Za-z_$][\\w$]*)\\s*=(?!=)`, "gm");
+  return [...src.matchAll(re)].map((m) => m[1]);
+}
+
+/** Every shared name, with the files that declare it: { name: [file, ...] }. */
+export function sharedNames(root = ROOT) {
+  const out = {};
+  for (const f of pageScripts(root)) for (const n of [...topLevelNames(f, root), ...publishedNames(f, root)]) (out[n] ||= new Set()).add(f);
+  return Object.fromEntries(Object.entries(out).map(([n, s]) => [n, [...s]]));
+}
+
+/** The same set as ESLint globals: { name: "readonly" }. */
+export function sharedGlobals(root = ROOT) {
+  return Object.fromEntries(Object.keys(sharedNames(root)).map((n) => [n, "readonly"]));
+}

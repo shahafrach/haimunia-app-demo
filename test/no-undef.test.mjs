@@ -5,16 +5,17 @@
 // error (eslint.config.mjs). The Edge Functions' .ts files are not covered: no deno check runs in CI.
 // BL-05 (club Q-84): the same rule over the app itself, every script index.html loads plus sw.js and src/**/*.js. It
 // found openPrivacySettings() called from cloud.js with no definition anywhere, and saveProfile reading a `handle`
-// that does not exist. Names one script takes from another are in scripts/shared-globals.mjs, each checked against a
-// real top-level declaration (ESLint's own scope analysis, not a regex). Inline disables are ignored in app scripts.
+// that does not exist. The names the page scripts share are derived from their own top-level declarations and
+// window.X assignments in index.html load order (scripts/shared-globals.mjs), so a new helper is shared the moment it
+// exists and a deleted one leaves its callers undefined. Inline disables are ignored in app scripts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ESLint, Linter } from "eslint";
+import { ESLint } from "eslint";
 import { PAGE_GLOBALS } from "../scripts/page-globals.mjs";
-import { SHARED, PUBLISHED } from "../scripts/shared-globals.mjs";
+import { sharedNames, topLevelNames, pageScripts } from "../scripts/shared-globals.mjs";
 import { APP_SCRIPTS } from "../eslint.config.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -43,15 +44,6 @@ test("the guard catches an undefined name in a script", async () => {
   assert.ok(r.messages.some((m) => m.ruleId === "no-undef" && /NOT_DEFINED_ANYWHERE/.test(m.message)), JSON.stringify(r.messages));
 });
 
-// Names declared at the top level of a classic script, from ESLint's scope manager.
-function topLevelNames(file) {
-  const names = [];
-  const collect = { rules: { top: { create: (ctx) => ({ "Program:exit": (n) => { for (const v of ctx.sourceCode.getScope(n).variables) if (v.defs.length) names.push(v.name); } }) } } };
-  const msgs = new Linter().verify(readFileSync(path.join(root, file), "utf8"), [{ files: ["**/*.js"], languageOptions: { ecmaVersion: 2024, sourceType: "script" }, plugins: { collect }, rules: { "collect/top": "error" } }], { filename: file });
-  assert.deepEqual(msgs.filter((m) => m.fatal), [], file);
-  return new Set(names);
-}
-
 test("BL-05: every app script (index.html's, sw.js, src/**/*.js) has no undefined name", async () => {
   const html = readFileSync(path.join(root, "index.html"), "utf8");
   const loaded = [...html.matchAll(/<script\b[^>]*\bsrc="\.\/([^"]+\.js)"/g)].map((m) => m[1]).filter((f) => !f.startsWith("vendor/"));
@@ -64,17 +56,17 @@ test("BL-05: every app script (index.html's, sw.js, src/**/*.js) has no undefine
   assert.deepEqual(errors, [], errors.join("\n"));
 });
 
-test("BL-05: each shared name is still declared at the top level of the file scripts/shared-globals.mjs names", () => {
-  const missing = [];
-  for (const [file, names] of Object.entries(SHARED)) {
-    const top = topLevelNames(file);
-    for (const n of names) if (!top.has(n)) missing.push(`${n} (${file})`);
-  }
-  for (const [file, names] of Object.entries(PUBLISHED)) {
-    const src = readFileSync(path.join(root, file), "utf8");
-    for (const n of names) if (!new RegExp(`[\\w)]\\.${n.replace(/[$]/g, "\\$")}\\s*=[^=]`).test(src)) missing.push(`${n} (${file}, published)`);
-  }
-  assert.deepEqual(missing, [], "listed as shared but no longer declared: " + missing.join(", "));
+test("BL-05: the shared names come from the scripts themselves, in load order", () => {
+  const names = sharedNames();
+  assert.deepEqual(pageScripts().slice(0, 2), ["frame-guard.js", "theme-init.js"], "index.html order");
+  assert.ok(!pageScripts().includes("sw.js"), "the service worker is not a page script");
+  // A top-level helper in one file (BL-03's, in auth.js) is shared with no list to update.
+  for (const n of ["withStepLimit", "isStepTimeout", "SIGNIN_TIMEOUT_TEXT", "state", "client", "esc"]) assert.ok(names[n], n);
+  assert.deepEqual(names.withStepLimit, ["src/community/auth.js"]);
+  // Published by an IIFE on the global object, directly or through an alias.
+  for (const [n, f] of [["CirclesCore", "src/community/circles-core.js"], ["BoxLogTheme", "src/theme.js"], ["brandName", "src/shared/safe-helpers.js"], ["renderHomeApp", "src/community/circles-ui.js"]]) assert.ok((names[n] || []).includes(f), `${n} from ${f}`);
+  // A local inside a function is not shared.
+  assert.ok(topLevelNames("cloud.js").includes("state") && !topLevelNames("cloud.js").includes("form"));
 });
 
 test("BL-05: the guard catches a deleted shared name in app code, and an inline disable cannot mute it", async () => {
@@ -82,7 +74,9 @@ test("BL-05: the guard catches a deleted shared name in app code, and an inline 
   const [r] = await eslint.lintText('function f(e) { return e ? NET_FAIL_GONE : ""; } // eslint-disable-line no-undef\nf();\n', { filePath: path.join(root, "src/community/auth.js") });
   assert.ok(r.messages.some((m) => m.ruleId === "no-undef" && /NET_FAIL_GONE/.test(m.message)), JSON.stringify(r.messages));
   // A name only a function declares locally is not a top-level declaration.
-  assert.ok(topLevelNames("cloud.js").has("state") && !topLevelNames("cloud.js").has("form"));
+  // The service worker gets none of the page's names.
+  const [w] = await eslint.lintText("state.user;\n", { filePath: path.join(root, "sw.js") });
+  assert.ok(w.messages.some((m) => m.ruleId === "no-undef" && /'state'/.test(m.message)), JSON.stringify(w.messages));
 });
 
 test("BL-05: the deploy does not publish the lint config or the dev dependencies", async () => {
