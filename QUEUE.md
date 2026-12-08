@@ -6,6 +6,10 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-08 17:55, coordinator: review round 10
+- Ready, Shahaf merges: PR 236 (BL-90, Iron Ledger foundation). Up to date with main, all checks green including user-tests. Chrome at 375: Home light and dark, Log dark, Circle light: iron, chalk and hot-iron tokens, Karantina titles, square buttons, 0 page errors, no sideways scroll. The scenes (2/3, photo floor, whiteboard) come in BL-91 to BL-93.
+- In progress: PR 237 (BL-12a, migration-check red, fixes agent on it), PR 238 (BL-17, CI running), PR 216 (lab agent, CI running).
+
 ### 2026-12-08 17:30, coordinator: the coordinator runs the work agents
 - Shahaf asked the coordinator to talk to the workers and run the project itself. The cloud sessions could only be resumed by him typing "continue", and the coordinator heard of their results only from him.
 - From now on the coordinator runs the work as its own agents, which report back to it directly: "fixes" (BL-12a, then BL-17) and "lab" (finish PR 216) started at 17:30. "design" takes over wave B after boxlog-design opens the BL-90 PR.
