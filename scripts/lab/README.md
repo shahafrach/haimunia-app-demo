@@ -74,3 +74,10 @@ Known limits, said in the report too: CAPTCHA is off (no Turnstile secret locall
 (Playwright has no virtual authenticator there), so D's Face ID sign-in runs in Chromium only; "installed" is
 emulated (navigator.standalone and matchMedia), not a real Home Screen app, so CSS `display-mode: standalone`
 rules do not apply; and the iOS cookie copy at install is modelled by copying the cookie into a fresh context.
+
+## When the lab stops running (BL-41)
+
+`.github/workflows/lab-stale.yml` runs `stale.mjs` hourly: if lab.yml's newest completed run on main (success or
+failure; cancelled and skipped do not count) finished more than 26 hours ago, it posts to `ALERT_WEBHOOK_URL`. Could
+not check alerts too. No webhook, or one that refuses, makes the run red. `test/lab-stale.test.mjs` runs the script
+against a fixture (`test/fixtures/lab-runs.json`) and a local webhook, and checks the alert arrives.

@@ -164,6 +164,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       <div style="font-weight:800;font-size:18px;margin:0 0 6px;">${waiting ? "מצטרפים למעגל…" : "קישור הזמנה"}</div>
       <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:14px;">${bidiText("הדביקו את קישור ההזמנה שקיבלתם מחבר/ה במעגל. הקישור לא נוגע ליומן האימונים הפרטי שלכם.")}</div>
       ${j.error ? `<div class="field-error" role="alert" data-join-error="1" style="margin-bottom:10px;">${esc(j.error)}</div>` : ""}
+      ${j.error && j.token && !j.busy ? `<button class="save-btn" data-community-action="c-join-retry" style="margin-bottom:12px;">נסו שוב</button>` : ""}
       <form id="circleJoin">${field("circleJoin", "link", "קישור הזמנה", `<input class="text-input" name="link" dir="ltr" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://…#invite=…" value="${esc(j.draft || "")}" data-circle-join-draft required/>`)}<button class="save-btn" type="submit"${j.busy ? " disabled" : ""} style="margin-top:12px;">${j.busy ? "מצטרפים…" : "הצטרפות"}</button></form>
       <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:16px;">
         <button class="gate-alt" data-community-action="back-to-login">כבר יש לכם חשבון? התחברות</button>
