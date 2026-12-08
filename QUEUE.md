@@ -6,6 +6,10 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-08 17:20, coordinator: set-auth-config waits
+- 234 and 235 merged (235's re-run was green). Shahaf runs set-auth-config later this week, not today.
+- Until then production still has the club's relying party and 1-hour tokens. BL-9R (release 5.2.0) gate: the coordinator reads the project's auth config before the release; if set-auth-config has not run, the release waits or the Face ID button stays hidden, so no member sees a button that cannot work.
+
 ### 2026-12-08 17:15, coordinator: review round 9
 - Main 435e753 green (batch 3 merged).
 - Ready: PR 234 (BL-10 docs follow-up) then PR 235 (BL-14). Local merge of main + 234 + 235: no conflicts, set-auth-config-workflow and token-lifetime 12 pass, 0 fail.
