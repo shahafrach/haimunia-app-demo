@@ -2,7 +2,7 @@
 // Version is the single source of truth for the cache name — bumping
 // APP_VERSION in app.js is what ships an update. Don't edit SW_VERSION by
 // hand: run `npm run sync-version` (see app.js) to copy it here.
-const SW_VERSION = "5.0.3";
+const SW_VERSION = "5.1.0";
 // "haimunia-demo-v..." — deliberately distinct from the production app's
 // own "haimunia-v..." cache prefix. Both service workers were once scoped
 // to one origin (a shared GitHub Pages host, before the move to Cloudflare Pages
@@ -52,12 +52,8 @@ const REQUIRED_ASSETS = [
 // wrap `bus.emit(...)` in a try/catch), so a failed fetch of any of these
 // must not take down offline support for the training log too.
 const OPTIONAL_ASSETS = [
-  "./assets/scenes/home.webp",
-  "./assets/scenes/circle.webp",
-  "./assets/scenes/log.webp",
-  "./assets/scenes/progress.webp",
+  "./src/art.js",
   "./assets/scenes/welcome.webp",
-  "./assets/scenes/calendar.webp",
   "./src/community/circles-core.js",
   "./src/community/sharing-core.js",
   "./src/community/achievements.js",
@@ -73,6 +69,7 @@ const OPTIONAL_ASSETS = [
   "./src/share-cards.js",
   "./src/community/auth.js",
   "./src/community/recovery.js",
+  "./src/community/passkey.js",
   "./src/community/mfa.js",
   "./src/community/reminders.js",
   "./cloud.js",

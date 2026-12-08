@@ -63,7 +63,8 @@
     // in the URL fragment on every load - a one-click session-fixation
     // vector against a link-shareable, installable PWA. Launch-readiness
     // audit, SEC-013.
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    // BL-11: Supabase's native passkeys (Face ID), experimental: src/community/passkey.js.
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, experimental: { passkey: true } },
   }) : null;
   if (client) installRetryOnce(client);
   // ---- BL-04 (port of club Q-82): one retry, about 1.5 s later, when the server did not answer ----
@@ -171,6 +172,9 @@
     configured, client, user: null, profile: null, redemption: null,
     // Launch-readiness audit, CQ-006 - see loadProfile()/loadRedemption().
     profileLoadError: false, redemptionLoadError: false,
+    // BL-07: false until the first getSession() has answered. Before that the device does not know whether a member
+    // is signed in, and nothing may tell them they have no circle (Home, Circle, Me).
+    sessionChecked: false,
     syncEnabled: localStorage.getItem("haimunia-demo:cloudSyncEnabled") === "1",
     signupStarted: false,
     // COMM-331. Guards ensureCommunityDataLoaded()'s feed/streaks/
@@ -407,13 +411,33 @@
   // configure covers every later sign-out and sign-in without a second
   // call - and a second call would only replace the bus bridge anyway,
   // never stack it.
+  // BL-16. analytics_events.user_id references profiles(id). A guest's first
+  // saved set creates an ANONYMOUS session with no profile row, so stamping
+  // its id is a foreign-key refusal (PostgREST: 409 Conflict), and the old
+  // code then queued the refused row, so every tab's outbox flush asked
+  // again. The id is stamped only once loadProfile() has found the row.
+  // Keyed on the user id, so a later sign-in never inherits the answer.
+  let analyticsProfileCheckedFor = null;
+  function analyticsUserId() {
+    if (!state.user) return false;
+    if (analyticsProfileCheckedFor !== state.user.id) return undefined;
+    return state.profile && state.profile.id === state.user.id ? state.user.id : null;
+  }
+  function analyticsProfileKnown() {
+    if (!state.user) return;
+    analyticsProfileCheckedFor = state.user.id;
+    try { if (window.HaimuniaAnalytics && window.HaimuniaAnalytics.release) window.HaimuniaAnalytics.release(); } catch (e) {}
+  }
   let analyticsConfigured = false;
   function ensureAnalyticsConfigured() {
     if (analyticsConfigured || !client || !window.HaimuniaAnalytics) return false;
     analyticsConfigured = true;
     window.HaimuniaAnalytics.configure({
       client,
-      getUserId: () => (state.user ? state.user.id : null),
+      // BL-16: false (no session), undefined (profile not known yet, the
+      // row is held), null (no profile row) or the member's id. See
+      // analyticsUserId() below.
+      getUserId: analyticsUserId,
       // OFFLINE. An event recorded with no connection used to be dropped
       // outright. It now rides the community outbox as a SILENT row, which
       // means it is persisted in IndexedDB, drained on the same reconnect
@@ -1421,14 +1445,24 @@
     window.HaimuniaOutbox.registerHandler(ANALYTICS_OUTBOX_ACTION, async (args, row) => {
       if (!client || !state.user) throw new Error("session expired");
       if (row && row.userId && row.userId !== state.user.id) throw new Error("session mismatch, queued for a different member");
+      // BL-16. Not before the profile is known (the "session" wording makes
+      // the queue wait without spending an attempt).
+      const userId = analyticsUserId();
+      if (userId === undefined || userId === false) throw new Error("session not ready for analytics");
       const payload = Object.assign({}, args && args.row);
       // The row was built when the member was offline and carries the user
       // id from that moment. flush() and the check above already refuse a
-      // row belonging to somebody else, so this only re-stamps a row queued
+      // row belonging to somebody else, so this re-stamps a row queued
       // before the session resolved - an event recorded on a cold offline
-      // boot, which is precisely the case worth keeping.
-      if (!payload.user_id) payload.user_id = state.user.id;
+      // boot, which is precisely the case worth keeping - and clears the id
+      // of a row queued by a session that has no profile row (BL-16).
+      payload.user_id = userId;
       const { error } = await client.from("analytics_events").insert(payload);
+      // BL-16. The same client id again: another tab, or a send whose answer
+      // was lost, already wrote it. Done, silently.
+      if (error && error.code === "23505") return;
+      // An integrity or permission refusal will not change on a retry.
+      if (error && /^(23|42)/.test(String(error.code || ""))) throw new Error("invalid analytics row: " + error.code);
       if (error) throw new Error(error.message || "analytics insert failed");
     });
     // The share prompt's workout write (src/community/posts.js). Registered
@@ -1612,7 +1646,7 @@
     let ok = false;
     try {
       const payload = await buildSelfExport();
-      ok = !!payload && typeof window.downloadBackup === "function" && window.downloadBackup(payload, `box-log-my-data-${new Date().toISOString().slice(0, 10)}.json`);
+      ok = !!payload && typeof window.downloadBackup === "function" && window.downloadBackup(payload, `box-log-my-data-${CirclesCore.jerusalemDay(new Date())}.json`);
     } catch (e) { ok = false; }
     state.ui.selfExportBusy = false;
     if (typeof window.showToast === "function") window.showToast(ok ? "ההורדה התחילה: כל מה שנשמר עליכם בשרת, בקובץ אחד." : "הורדת הנתונים נכשלה. נסו שוב כשיש חיבור.");
@@ -2478,17 +2512,19 @@
   window.afterRenderCommunity = function () {
     ensureCommunityDataLoaded();
     restoreRecoveryDrafts();
+    passkeyAfterRender();
     // The Circle tab loads what its section needs, once per circle.
     if (window.haimuniaActiveTab === "community" && state.circles.loaded && state.profile && state.profile.recovery_verified_at) {
       const c = currentCircle();
       if (c) ensureSectionLoaded(c.id);
     }
     if (state.user && !state.user.is_anonymous) { loadRecoveryStatus(); loadMfaStatus(); window.haimuniaReminders.load(); }
-    // Home shows the latest few posts of the circle the Circle tab opens on.
+    // Home's "מה קרה במעגל" (BL-81) reads the first feed page of each of my circles, once.
     if (window.haimuniaActiveTab === "home" && state.circles.loaded && state.profile && state.profile.recovery_verified_at) {
-      const c = currentCircle();
-      const f = c && state.circles.feed[c.id];
-      if (c && !(f && (f.loaded || f.loading || f.error))) loadFeed(c.id);
+      for (const c of state.circles.list) {
+        const f = state.circles.feed[c.id];
+        if (!(f && (f.loaded || f.loading || f.error))) loadFeed(c.id);
+      }
     }
     if (state.user && notifPushEnabled() && !state.notif.pushChecked) loadNotifPushStatus();
     document.querySelectorAll("[data-share-prompt-pref]").forEach((el) => {
@@ -2603,8 +2639,6 @@
     else if (action === "delete-account") askConfirm({ title: "מחיקת חשבון", message: "הפרופיל והשיתופים יוסרו מיד, והגיבוי האוטומטי לענן ייכבה במכשיר הזה. המחיקה הסופית, כולל הגיבוי שבענן, תתבצע לאחר 30 יום. להמשיך?", confirmLabel: "מחיקה", destructive: true, action: "delete-account" });
     else if (action === "share-achievement") publishAchievement(el.dataset.id, el.dataset.title, el.dataset.rule);
     else if (action === "verify-recovery") verifyRecovery({ force: true });
-    // A LINK, not a toggle. See rule 3 at the head of the club WOD section.
-    else if (action === "open-privacy-settings") openPrivacySettings();
     else if (action === "confirm-yes") runConfirm();
     else if (action === "confirm-no") closeConfirm();
     // Design spec section 3, tiers 2 and 3.
@@ -2625,6 +2659,7 @@
     else if (action === "term-glossary-back") { state.ui.termGlossaryOpen = false; rerender(); }
     else if (action && action.indexOf("recovery-") === 0 && recoveryAction(action, el)) { /* handled in src/community/recovery.js */ }
     else if (action && action.indexOf("mfa-") === 0 && mfaAction(action)) { /* handled in src/community/mfa.js */ }
+    else if (action && action.indexOf("passkey-") === 0 && passkeyAction(action)) { /* handled in src/community/passkey.js */ }
     else if (action && action.indexOf("reminder-") === 0 && reminderAction(action, el)) { /* handled in src/community/reminders.js */ }
     else if (action === "start-signup") startSignup();
     // Design spec 7.1. The choice screen's secondary door.
@@ -2729,6 +2764,7 @@
     if (event.target.id === "communityProfile") { event.preventDefault(); saveProfile(event.target); }
     else if (event.target.id === "communityInviteCode") { event.preventDefault(); redeemCode(event.target); }
     else if (event.target.id === "communityLogin") { event.preventDefault(); login(event.target); }
+    else if (event.target.id === "communityPasskeyReauth") { event.preventDefault(); passkeyReauth(event.target); }
     else if (event.target.id === "communityCredentials") { event.preventDefault(); setCredentials(event.target); }
     else if (event.target.id === "backupCredentials") { event.preventDefault(); setCredentials(event.target); }
   });
@@ -2769,6 +2805,8 @@
         state.communityDataLoaded = false; state.communityDataLoading = false;
         state.profile = null; state.redemption = null; state.signupStarted = false;
         state.profileLoadError = false; state.redemptionLoadError = false;
+        passkeyReset();
+        try { if (window.HaimuniaAnalytics && window.HaimuniaAnalytics.discardHeld) window.HaimuniaAnalytics.discardHeld(); } catch (e) {}
         state.ui.fieldErrors = {}; state.ui.confirmDialog = null;
         state.ui.gateView = ""; state.ui.termSheet = null; state.ui.termGlossaryOpen = false;
         state.ui.recovery.has = null; state.ui.recovery.statusTried = false;
@@ -2776,7 +2814,7 @@
         state.posts.held = [];
         state.posts.openMenu = null;
         state.posts.captionEdit = null; state.posts.prPrompt = null;
-        resetSharePromptQueue(); resetCirclesState();
+        resetSharePromptQueue(); resetCirclesState(); clearHomeCirclesHint();
         state.posts.partners = {}; state.posts.partnersPanel = null;
         sharingReset();
         state.engagement.reactions = {};

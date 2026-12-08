@@ -107,6 +107,10 @@ test("the BOX-LOG personas: K to S, N waits for BL-11, S is the cross-circle rea
   const keys = [...src.matchAll(/\{ key: "([A-Z])", title: "BOX-LOG: /g)].map((m) => m[1]);
   assert.deepEqual(keys, "KLMNOPQRS".split(""));
   assert.match(src, /run\.skipAll\("BL-11"/);
+  // BL-11 merged: N has steps (enrol in Me, then a second phone signs in with the moved passkey), not a placeholder.
+  assert.doesNotMatch(src, /this persona needs its steps/);
+  assert.match(src, /data-passkey-enroll="ready"/);
+  assert.match(src, /importCredentials\(two\.authenticator, creds\)/);
   assert.match(src, /key: "O"[^\n]*combos: \(c\) => c\.text === 200/);
   for (const k of keys) assert.match(src, new RegExp(`export async function ${k}\\(E\\)`));
   // Club and BOX-LOG persona letters do not collide.
@@ -137,4 +141,14 @@ test("BOX-LOG screens: sideways scroll at 320, 375 and 390 px, and the tab bar a
   const fn = src.slice(src.indexOf("export async function tabbarAfterResize"));
   const at = ["full.height - 100", "full.height - 300", "focusout", "visibilitychange", "pageshow"].map((s) => fn.indexOf(s));
   assert.ok(at.every((i) => i > 0) && at.every((i, k) => k === 0 || i > at[k - 1]), at.join(","));
+});
+
+test("lab.yml: the persona jobs pull the stack's images two at a time, and retry once only on the registry's rate limit", () => {
+  const wf = fs.readFileSync(path.join(LAB, "..", "..", ".github", "workflows", "lab.yml"), "utf8");
+  assert.match(wf, /max-parallel: 2/);
+  const step = wf.slice(wf.indexOf("start the local stack"), wf.indexOf("serve the Edge Functions"));
+  assert.match(step, /grep -q "Rate exceeded"/, "the retry is gated on that text alone");
+  assert.match(step, /sleep 60/);
+  assert.equal((step.match(/supabase --workdir "\$LAB" start\b/g) || []).length, 2, "one start, one retry, inside start_stack");
+  assert.doesNotMatch(step.replace(/start_stack\(\) \{[\s\S]*?\n {10}\}/, ""), /supabase --workdir "\$LAB" start\b/, "every other start goes through start_stack");
 });

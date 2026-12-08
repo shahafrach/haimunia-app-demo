@@ -46,7 +46,7 @@ test("Home shows my week, my circles and the avatar that opens Me", async () => 
   const mock = createCirclesMock({ circles: [membership(), membership({ id: CIRCLE_B, name: "הזוג", type: "couple", emoji: "💞" })], targets: [{ user_id: ME, weekly_target: 3, paused_until: null }] });
   const window = await bootHome(mock);
   assert.match(text(window), /השבוע שלי/);
-  await waitFor(() => has(window, "מתוך 3 אימונים השבוע"), 4000);
+  await waitFor(() => !!window.document.querySelector("[data-week-next]"), 4000); // the week card, in kind numbers (BL-73)
   assert.equal(window.document.querySelectorAll('[data-community-action="c-open-circle"]').length, 2);
   assert.match(window.document.querySelector('[data-community-action="c-open-me"]').textContent, /💪/, "the avatar is the member's emoji");
   click(window, `[data-community-action="c-open-circle"][data-id="${CIRCLE_B}"]`);

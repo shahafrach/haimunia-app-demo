@@ -528,52 +528,112 @@
       }
       const fitted = fitProps(projectHandProps(eventName, props));
       let userId = null;
-      try { userId = getUserId() || null; } catch (err) { userId = null; }
+      try { userId = getUserId(); } catch (err) { userId = null; }
 
       // The dev switch is checked before the client, so it works on an
       // unconfigured helper too - watching the stream is exactly what a
       // developer wants before the session is ready.
       if (isDebug()) {
-        console.log("[analytics] " + eventName, { props: fitted.props, user_id: userId, schema_version: SCHEMA_VERSION });
+        console.log("[analytics] " + eventName, { props: fitted.props, user_id: userId || null, schema_version: SCHEMA_VERSION });
         return Promise.resolve(true);
       }
       const client = getClient();
       if (!client || typeof client.from !== "function") return Promise.resolve(false);
 
+      // BL-16. What getUserId() answers decides whether the row can be
+      // written at all, not only what it carries:
+      //   a string   - a member with a profile row: stamp it;
+      //   null       - a session whose user has NO profile row yet (the
+      //                anonymous guest a first saved set creates): send null.
+      //                user_id references profiles(id), so stamping that id
+      //                is a foreign-key refusal, which PostgREST answers 409;
+      //   undefined  - a session whose profile is not known yet: hold the
+      //                row in memory until release() says it is;
+      //   false      - no session: drop. anon holds no insert grant on the
+      //                table, so the request could only be a 401.
+      if (userId === false) return Promise.resolve(false);
       const row = {
+        // A client id, so a row the outbox replays (two tabs, a send whose
+        // answer was lost) is the same row and never a second one.
+        id: newEventId(),
         event_name: eventName,
         props: fitted.props,
         schema_version: SCHEMA_VERSION,
         // Null is a legal value under the insert policy, which is what
         // makes a pre-profile event (an invite screen, a failed
         // redemption) recordable at all.
-        user_id: userId,
+        user_id: userId || null,
       };
-
-      // Known-offline: queue without spending a round trip on a request
-      // that cannot succeed. Same shape communityRpc() already uses for a
-      // member's writes, and the same reason - navigator.onLine is a
-      // reliable NO and an unreliable yes, so it is only ever read as the
-      // negative.
-      if (typeof navigator !== "undefined" && navigator.onLine === false && enqueueRow(row)) {
-        return Promise.resolve(true);
-      }
-      return Promise.resolve(client.from("analytics_events").insert(row))
-        .then((result) => {
-          if (!result || !result.error) return true;
-          // A rejected write is not automatically an offline one. The queue
-          // itself decides nothing about that: it retries with backoff and
-          // drops the row rather than ever showing a member a failed
-          // measurement (see src/outbox.js's silent-row rules).
-          return enqueueRow(row);
-        })
-        // The rejection branch is the offline one in practice: supabase-js
-        // rejects rather than resolving with an error when the fetch itself
-        // never left the device.
-        .catch(() => enqueueRow(row));
+      if (!row.id) delete row.id;
+      if (userId === undefined) return Promise.resolve(holdRow(row));
+      return sendRow(client, row);
     } catch (err) {
       return Promise.resolve(false);
     }
+  }
+
+  function sendRow(client, row) {
+    // Known-offline: queue without spending a round trip on a request
+    // that cannot succeed. Same shape communityRpc() already uses for a
+    // member's writes, and the same reason - navigator.onLine is a
+    // reliable NO and an unreliable yes, so it is only ever read as the
+    // negative.
+    if (typeof navigator !== "undefined" && navigator.onLine === false && enqueueRow(row)) {
+      return Promise.resolve(true);
+    }
+    return Promise.resolve(client.from("analytics_events").insert(row))
+      .then((result) => {
+        if (!result || !result.error) return true;
+        const code = String(result.error.code || "");
+        // BL-16. The same id again: the row is already there. Silent.
+        if (code === "23505") return true;
+        // An integrity or permission refusal is the server's final answer
+        // about this row; queueing it would only ask the same question
+        // again from every tab. Dropped, as a measurement may be.
+        if (/^(23|42)/.test(code)) return false;
+        // A rejected write is not automatically an offline one. The queue
+        // itself decides nothing about that: it retries with backoff and
+        // drops the row rather than ever showing a member a failed
+        // measurement (see src/outbox.js's silent-row rules).
+        return enqueueRow(row);
+      })
+      // The rejection branch is the offline one in practice: supabase-js
+      // rejects rather than resolving with an error when the fetch itself
+      // never left the device.
+      .catch(() => enqueueRow(row));
+  }
+
+  // BL-16. Rows recorded while the session's profile is not known yet.
+  // Memory only and capped: a measurement may be lost, never mis-stamped.
+  const HELD_CAP = 20;
+  let held = [];
+  function holdRow(row) {
+    if (held.length >= HELD_CAP) return false;
+    held.push(row);
+    return true;
+  }
+  // Called once the profile is known (cloud.js, after loadProfile()). Each
+  // held row takes the user id as it is NOW; a row still unknown stays held.
+  function release() {
+    const client = getClient();
+    if (!held.length || !client || typeof client.from !== "function") return 0;
+    let userId;
+    try { userId = getUserId(); } catch (err) { userId = null; }
+    if (userId === undefined) return 0;
+    const rows = held;
+    held = [];
+    if (userId === false) return 0;
+    for (const row of rows) { row.user_id = userId || null; sendRow(client, row); }
+    return rows.length;
+  }
+  // Sign-out: held rows belonged to the session that just ended.
+  function discardHeld() { const n = held.length; held = []; return n; }
+
+  function newEventId() {
+    try {
+      if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+    } catch (err) { /* not a secure context */ }
+    return null;
   }
 
   // Hands one built row to the injected queue. Never throws: a queue that
@@ -758,6 +818,7 @@
     errorsSent = 0;
     errorSeen.clear();
     errorPending = [];
+    held = [];
   }
 
   function isActiveMemberEvent(eventName) { return ACTIVE_MEMBER_EVENT_SET.has(eventName); }
@@ -773,6 +834,8 @@
     PROPS_BUDGET_BYTES,
     track: analyticsTrack,
     configure,
+    release,
+    discardHeld,
     attachToBus,
     detachFromBus,
     reset,

@@ -24,7 +24,7 @@ test("a week with a PR and a better estimate reports both, counts days, and neve
   const text = P.digestLines(d).join(" | ");
   assert.match(text, /2 מתוך 3 אימונים השבוע/);
   assert.match(text, /שיא אישי חדש: סקוואט/);
-  assert.match(text, /1RM משוער/);
+  assert.match(text, /הערכת 1RM/);
   assert.doesNotMatch(text, /פספס|החמצ|ירידה|נכשל|רק /, "positive wording only");
 });
 

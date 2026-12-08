@@ -26,7 +26,8 @@ function check(label, ok, detail = "") {
 const ME = "11111111-1111-4111-8111-111111111111", A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", V = new Date().toISOString();
 const club = { id: A, name: "החבר'ה", type: "friends", emoji: "🔥", mode: "together", benchmark_enabled: false, invite_policy: "owner", welcome_line: "", benchmark: null, benchmark_month: null, created_by: ME };
 const seed = { profiles: [{ id: ME, handle: "m", display_name: "אני", emoji: "💪", recovery_verified_at: V }], circle_members: [{ club_id: A, user_id: ME, role: "owner", joined_at: "2026-10-01T00:00:00Z", share_defaults: {}, clubs: club }], member_targets: [], circle_targets: [], post_training_partners: [], workout_posts: [], benchmark_results: [], blocks: [], reactions: [], notifications: [], notification_preferences: [], analytics_events: [] };
-const TABS = [["tabHomeBtn", "בית"], ["tabCommunityBtn", "מעגל"], ["tabAddBtn", "סיכום אימון"], ["tabHistoryBtn", "התקדמות"]];
+// Home's h1 is the greeting for the hour (BL-70), so it is matched by its shape.
+const TABS = [["tabHomeBtn", /^(בוקר טוב|צהריים טובים|ערב טוב|לילה טוב)/], ["tabCommunityBtn", "מעגל"], ["tabAddBtn", "סיכום אימון"], ["tabHistoryBtn", "התקדמות"]];
 
 const target = await resolveLocalOnlyTarget();
 const browser = await chromium.launch();
@@ -47,9 +48,9 @@ await dismissWelcomeModal(page);
 
 const screenNow = () => page.evaluate(() => ({ h1: (document.querySelector("#content h1") || {}).textContent, active: (document.querySelector("#bottomTabBar .tabbtn.active") || {}).id }));
 async function expectScreen(label, id, h1) {
-  await page.waitForFunction(([i, t]) => (document.querySelector("#bottomTabBar .tabbtn.active") || {}).id === i && ((document.querySelector("#content h1") || {}).textContent || "").includes(t), [id, h1], { timeout: 3000 }).catch(() => {});
+  await page.waitForFunction(([i, t]) => (document.querySelector("#bottomTabBar .tabbtn.active") || {}).id === i && ((x, r) => typeof r === "string" ? x.includes(r) : new RegExp(r.src).test(x))(((document.querySelector("#content h1") || {}).textContent || ""), t), [id, h1 instanceof RegExp ? { src: h1.source } : h1], { timeout: 3000 }).catch(() => {});
   const s = await screenNow();
-  return check(label, s.active === id && (s.h1 || "").includes(h1), `active=${s.active} screen="${s.h1}"`);
+  return check(label, s.active === id && (h1 instanceof RegExp ? h1.test(s.h1 || "") : (s.h1 || "").includes(h1)), `active=${s.active} screen="${s.h1}"`);
 }
 let n = 0;
 for (const [from, ] of TABS) for (const [to, h1] of TABS) {

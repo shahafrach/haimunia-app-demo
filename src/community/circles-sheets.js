@@ -190,6 +190,7 @@
   }
   function handleCirclesAction(action, el) {
     const id = el.dataset.id;
+    if (action.indexOf("c-next-") === 0) return handleNextUpAction(action, el);
     switch (action) {
       case "c-sheet-close": closeSheet(); return true;
       case "c-open-me": goToTab("me"); return true;

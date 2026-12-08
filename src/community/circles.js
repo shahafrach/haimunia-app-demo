@@ -69,6 +69,27 @@
   }
   function circlesBusy(key, on) { if (on) state.circles.busy[key] = true; else delete state.circles.busy[key]; }
 
+  // ---- The last circle list this device saw (BL-07, club Q-79) ------------------
+  // Home shows it while the session and the list are still loading, so a member opens the app to their circles,
+  // never to "no circle yet". A hint only: this session's own load replaces it, and it belongs to one member
+  // (cleared at sign-out, ignored for anyone else). Names and emoji of the member's own circles, nothing more.
+  const HOME_CIRCLES_HINT_KEY = "haimunia-demo:homeCirclesHint";
+  function saveHomeCirclesHint() {
+    if (!state.user) return;
+    const list = state.circles.list.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji, type: c.type, role: c.role }));
+    try { localStorage.setItem(HOME_CIRCLES_HINT_KEY, JSON.stringify({ u: state.user.id, list })); } catch (e) { /* a hint only */ }
+  }
+  function readHomeCirclesHint() {
+    let hint = null;
+    try { hint = JSON.parse(localStorage.getItem(HOME_CIRCLES_HINT_KEY) || "null"); } catch (e) { hint = null; }
+    if (!hint || !Array.isArray(hint.list) || typeof hint.u !== "string") return null;
+    if (state.user && state.user.id !== hint.u) return null;
+    return hint.list.filter((c) => c && typeof c.id === "string");
+  }
+  function clearHomeCirclesHint() {
+    try { localStorage.removeItem(HOME_CIRCLES_HINT_KEY); } catch (e) { /* nothing stored */ }
+  }
+
   // ---- My circles ------------------------------------------------------------
   const CLUB_COLUMNS = "id,name,type,emoji,mode,benchmark_enabled,invite_policy,welcome_line,benchmark,benchmark_month,created_by";
   async function loadMyCircles() {
@@ -93,6 +114,7 @@
       benchmark_month: r.clubs.benchmark_month || null, created_by: r.clubs.created_by,
     }));
     state.circles.loaded = true;
+    saveHomeCirclesHint();
     let stored = "";
     try { stored = localStorage.getItem(CIRCLE_CURRENT_KEY) || ""; } catch (e) { stored = ""; }
     if (!circleById(state.circles.currentId)) state.circles.currentId = circleById(stored) ? stored : (state.circles.list[0] ? state.circles.list[0].id : "");
@@ -444,7 +466,14 @@
     f.done = page.length < CIRCLE_FEED_PAGE;
     f.loaded = true;
     seedReactionsFromRows(page);
-    syncHeldPosts(clubId);
+    // Home loads every circle's first page (BL-81); only the circle on screen owns the cards.
+    const onScreen = currentCircle();
+    if (!onScreen || onScreen.id === clubId) syncHeldPosts(clubId);
+    else {
+      // Its "trained together" lines on Home need the partners of its workouts too.
+      const ids = page.filter((r) => r.post_type === "POST_WORKOUT").map((r) => r.post_id);
+      if (ids.length && typeof loadTrainingPartners === "function") loadTrainingPartners(ids).then(() => rerender());
+    }
     rerender();
   }
   // The cards read state.posts.held (findFeedPost); it always holds the posts

@@ -219,8 +219,33 @@
   // weaken the FIFO ordering guarantee above - that guarantee is about one
   // member's own writes never overtaking each other, and a foreign row
   // never participates in that member's own causal chain.
+  //
+  // BL-16. One drain at a time ACROSS TABS. The queue lives in IndexedDB,
+  // which every tab of the app shares, and `flushing` is per tab: two tabs
+  // coming back online both listed the same rows and both sent them. An RPC
+  // row carries an idempotency key and survived that; a table insert did
+  // not. The Web Locks API serialises the drain per origin; a tab that finds
+  // the lock taken skips this round, because the holder is draining the
+  // same rows. Without the API (old engines, jsdom) it is per tab, as before.
+  var FLUSH_LOCK = "haimunia-community-outbox-flush";
   async function flush(context) {
     if (flushing || !storeReady()) return { sent: 0, failed: 0, stopped: null };
+    var locks = (typeof navigator !== "undefined" && navigator.locks && typeof navigator.locks.request === "function") ? navigator.locks : null;
+    if (!locks) return flushHere(context);
+    var entered = false;
+    try {
+      return await locks.request(FLUSH_LOCK, { ifAvailable: true }, function (lock) {
+        entered = true;
+        return lock ? flushHere(context) : { sent: 0, failed: 0, stopped: "busy" };
+      });
+    } catch (err) {
+      if (entered) throw err;
+      return flushHere(context);   // the lock manager itself refused
+    }
+  }
+
+  async function flushHere(context) {
+    if (flushing) return { sent: 0, failed: 0, stopped: null };
     flushing = true;
     var sent = 0, failed = 0, stopped = null, skipped = 0, dropped = 0;
     var ctxUserId = context && context.userId;

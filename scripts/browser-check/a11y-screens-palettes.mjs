@@ -33,6 +33,23 @@ const SEED = {
   community_feed: [], notification_preferences: [], reminder_prefs: [],
 };
 
+// BL-11: Face ID (a passkey) on the login, forgot-password, sign-up code and Me screens. Chrome's own WebAuthn is
+// replaced by a stub (no ceremony runs here) and the mock client gets Supabase's split passkey calls, so the
+// buttons render as a member with a phone that has Face ID would see them.
+async function withPasskeys(page) {
+  await page.addInitScript(() => {
+    const no = () => Promise.reject(new DOMException("not here", "NotAllowedError"));
+    const creds = { get: (o) => (o && o.mediation === "conditional") ? new Promise((res, rej) => o.signal && o.signal.addEventListener("abort", () => rej(new DOMException("aborted", "AbortError")))) : no(), create: no };
+    Object.defineProperty(navigator, "credentials", { configurable: true, get: () => creds });
+    const a = window.__mock && window.__mock.client.auth;
+    if (!a) return;
+    a._startPasskeyAuthentication = async () => ({ data: { challenge_id: "c1", options: { challenge: "AAAA" } }, error: null });
+    a._verifyPasskeyAuthentication = async () => ({ data: null, error: { message: "not here" } });
+    a._startPasskeyRegistration = async () => ({ data: { challenge_id: "r1", options: { challenge: "BBBB", user: { id: "AAAA", name: "x", displayName: "x" } } }, error: null });
+    a._verifyPasskeyRegistration = async () => ({ data: null, error: { message: "not here" } });
+  });
+}
+
 async function setLook(page, palette, mode) {
   await page.evaluate(([p, m]) => { const r = document.documentElement; r.setAttribute("data-palette", p); r.setAttribute("data-theme", m); }, [palette, mode]);
   await page.waitForTimeout(40);
@@ -120,6 +137,7 @@ for (const [width, name] of [[320, "320px"]]) {
   const out = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: "reduce" });
   const errs = await consoleErrorCollector(out);
   await installMockCloud(out, SEED, { user: null });
+  await withPasskeys(out);
   await out.goto(target.url, { waitUntil: "networkidle" });
   await out.waitForSelector("#app", { state: "visible", timeout: 30000 });
   // The welcome sheet, first thing a new member sees (audit M1, M2): measured before it is dismissed.
@@ -141,10 +159,14 @@ for (const [width, name] of [[320, "320px"]]) {
   await auditScreen(out, `gate ${name}`);
   await out.click('[data-community-action="show-login"]');
   await out.waitForSelector("#communityLogin");
+  await out.waitForSelector('[data-passkey-signin="ready"]', { timeout: 8000 });
+  check(`login ${name}: Face ID is the first button, before the password form`, await out.evaluate(() => !!(document.querySelector('[data-passkey-signin="ready"]').compareDocumentPosition(document.getElementById("communityLogin")) & Node.DOCUMENT_POSITION_FOLLOWING)));
   await auditScreen(out, `login ${name}`);
   await out.click('[data-community-action="gate-back"]').catch(() => {});
   await out.evaluate(() => { state.ui.recovery.view = "form"; state.ui.gateView = "login"; rerender(); });
   await out.waitForSelector("#communityRecover");
+  await out.waitForSelector('[data-passkey-signin="ready"]', { timeout: 8000 });
+  check(`forgot password ${name}: the three ways back, Face ID first`, (await out.locator("[data-recovery-ways]").count()) === 1);
   await auditScreen(out, `forgot password ${name}`);
   check("no console errors (signed out)", errs.length === 0, errs.slice(0, 2).join(" | "));
   await out.close();
@@ -153,6 +175,7 @@ for (const [width, name] of [[320, "320px"]]) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
   const errors = await consoleErrorCollector(page);
   await installMockCloud(page, SEED, { user: { id: "u1", is_anonymous: false, email: "dana@members.haimuniya.invalid" } });
+  await withPasskeys(page);
   await page.goto(target.url, { waitUntil: "networkidle" });
   await page.waitForSelector("#app", { state: "visible", timeout: 30000 });
   await dismissWelcomeModal(page);
@@ -167,6 +190,21 @@ for (const [width, name] of [[320, "320px"]]) {
   });
   check("Me shows the security panel and both schedules", (await page.locator("#mfaPanel").count()) === 1 && (await page.locator("[data-reminder-schedule]").count()) === 2);
   await auditScreen(page, `Me: security off + schedules ${name}`);
+  // A press that gives the window focus first re-renders (focus -> loadNotifUnread -> rerender) and swallows the
+  // click, an older quirk this row leaves alone; a first tap on the heading gives the window focus.
+  await page.click("#passkeyPanel h2");
+  await page.waitForTimeout(200);
+  await page.click('[data-community-action="passkey-reauth-open"]');
+  await page.waitForSelector("#communityPasskeyReauth");
+  await auditScreen(page, `Me: Face ID, password asked once ${name}`);
+  await page.evaluate(() => { markFreshSignIn(); passkeyEnroll.reauthOpen = false; rerender(); });
+  await page.waitForSelector('[data-passkey-enroll="ready"]', { timeout: 8000 });
+  await auditScreen(page, `Me: Face ID ready to turn on ${name}`);
+  await page.evaluate(() => { const r = state.ui.recovery; r.view = "show"; r.source = "signup"; r.code = "ABCD-EFGH-JKLM-NPQR"; r.saved = false; rerender(); });
+  await page.waitForSelector('[data-passkey-enroll="ready"]', { timeout: 8000 });
+  check(`sign-up code ${name}: the Face ID button comes right after the code, and waits for "שמרתי"`, await page.evaluate(() => { const b = document.querySelector('[data-passkey-enroll="ready"]'); return b.disabled && !!(document.querySelector("[data-recovery-code]").compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); }));
+  await auditScreen(page, `sign-up code with Face ID ${name}`);
+  await page.evaluate(() => { const r = state.ui.recovery; r.view = null; r.source = null; r.code = null; rerender(); });
   await page.evaluate(() => { state.ui.mfa.enroll = { factorId: "f", qr: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/>", secret: "JBSWY3DPEHPK3PXP" }; rerender(); });
   await auditScreen(page, `Me: two-step enrol ${name}`);
   await page.evaluate(() => { state.ui.mfa.enroll = null; state.ui.mfa.has = true; state.ui.mfa.disableOpen = true; state.ui.mfa.signOutAllOpen = true; rerender(); });

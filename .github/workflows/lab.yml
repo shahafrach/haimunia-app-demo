@@ -7,7 +7,7 @@
 #   scripts/lab/personas.mjs  A new member by link, B old-app transfer, C no passkeys at 200%, D new phone,
 #                             E coach, F offline, G update, H two tabs, I abuse (codes, limits, cross-circle reads)
 #   scripts/lab/personas-boxlog.mjs  BL-40, BOX-LOG (this repository at main, its own port): K solo, L couple,
-#                             M friends, N new phone (SKIP until BL-11), O older user at 200%, P offline, Q update,
+#                             M friends, N new phone (Face ID, BL-11), O older user at 200%, P offline, Q update,
 #                             R two tabs, S another circle's data. Every screen also: the tab bar on the bottom edge
 #                             after resize, keyboard close and resume. A failure owned by an open queue row is OPEN
 #                             (red, named with the row; scripts/lab/open-rows.mjs), not the workflow's failure.
@@ -45,6 +45,8 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      # Four jobs pulling the stack's images at once hit the registry's "Rate exceeded". Two at a time.
+      max-parallel: 2
       matrix:
         browser: [webkit, chromium]
         app: [club, boxlog]
@@ -81,12 +83,12 @@ jobs:
           ref: ${{ env.LAB_BOXLOG_REF }}
           path: _apps/box-log
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: scripts/lab/package-lock.json
-      - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           # The version test.yml's migration-check job pins.
           version: 2.116.0
@@ -120,9 +122,24 @@ jobs:
           [auth.webauthn]
           rp_display_name = "Haimunia lab"
           rp_id = "localhost"
-          rp_origins = ["http://localhost:4173"]
+          # BL-10: production's relying party is BOX-LOG's (box-log.pages.dev). BOX-LOG's lab port is 4175 (BL-40).
+          # The club's port (4173) stays only until its personas stop expecting Face ID; see the BL-10 PR.
+          rp_origins = ["http://localhost:4175", "http://localhost:4173"]
           TOML
-          if supabase --workdir "$LAB" start; then
+          # One retry, after 60 s, only when the image pull hit the registry's rate limit (never on anything else).
+          start_stack() {
+            supabase --workdir "$LAB" start 2>&1 | tee "$RUNNER_TEMP/start.log"
+            local rc=${PIPESTATUS[0]}
+            if [ "$rc" -ne 0 ] && grep -q "Rate exceeded" "$RUNNER_TEMP/start.log"; then
+              echo "::warning::registry rate limit while pulling the stack's images; one retry in 60 s"
+              supabase --workdir "$LAB" stop --no-backup || true
+              sleep 60
+              supabase --workdir "$LAB" start
+              return $?
+            fi
+            return "$rc"
+          }
+          if start_stack; then
             echo "LAB_PASSKEYS=on" >> "$GITHUB_ENV"
           else
             echo "::warning::the local stack did not start with passkeys on; starting it without them"
@@ -136,7 +153,7 @@ jobs:
           token_refresh = 1000
           token_verifications = 1000
           TOML
-            supabase --workdir "$LAB" start
+            start_stack
             echo "LAB_PASSKEYS=off" >> "$GITHUB_ENV"
           fi
           echo "LAB_STACK=$LAB" >> "$GITHUB_ENV"
@@ -203,7 +220,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

@@ -3,7 +3,8 @@
 // (red in every count, with the row's ID) instead of FAIL, so the nightly alert stays about regressions.
 //
 // WHEN A ROW MERGES, DELETE ITS LINE. From then on the same failure is a FAIL, and the lab goes red on it.
-// BL-01 (tab bar) merged 2026-12-08 (PR 215): a tab bar off the bottom edge is a FAIL now.
+// Merged, so their failures are FAIL now: BL-01 (tab bar, PR 215), BL-16 (two tabs, analytics_events, PR 228),
+// BL-11 (Face ID, PR 233; persona N runs).
 //   axe       an axe-core WCAG 2.2 AA violation (BL-21)
 //   small     a control under 44x44 px (BL-21; BL-20 lays the ground)
 //   sideways  sideways scroll (BL-21)

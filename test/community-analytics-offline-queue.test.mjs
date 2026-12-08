@@ -93,7 +93,10 @@ test("a known-offline event is queued without spending a round trip on a request
   assert.equal(ok, true, "track() reports success once the row is safely queued");
   assert.equal(inserted.length, 0, "navigator.onLine === false is a reliable NO; no request is made");
   assert.equal(queued.length, 1);
-  assert.deepStrictEqual(queued[0], {
+  // BL-16: the row carries its own client id, so a replay is the same row.
+  const { id, ...rest } = queued[0];
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  assert.deepStrictEqual(rest, {
     event_name: "app_opened",
     props: { display_mode: "standalone", platform: "ios" },
     schema_version: api.SCHEMA_VERSION,

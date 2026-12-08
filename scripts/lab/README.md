@@ -28,7 +28,7 @@ the real RPCs (`lib/boxlog.mjs`):
 | K | Solo, no circle: the name sheet, Home, a set, the Circle tab offers sign-in, Progress; nothing of the log sent |
 | L | Couple: two owners, the week side by side, a set of 87.5 kg shared without the weight (Avi's feed holds no 87.5) |
 | M | Friends: owner and member, together mode, the owner's post in the member's feed, "no ranking", the members |
-| N | New phone, Face ID sign-in: **SKIP (BL-11)** until BOX-LOG's client asks for a passkey; then it fails until written |
+| N | New phone, Face ID sign-in (BL-11): a password sign-in, Face ID on in Me, then a second phone signs in with the moved passkey. Chromium real (virtual authenticator); WebKit enrolment mocked, its sign-in SKIP; SKIP everywhere if the stack runs without passkeys |
 | O | Older user, text 200% only: sign in, a set, Home, Progress, Me |
 | P | Offline: a set offline, reopened offline (Chromium; Playwright's WebKit cannot navigate offline), both kept |
 | Q | Version update: a new SW version, the banner, the new version's cache |

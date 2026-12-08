@@ -138,6 +138,64 @@ test("Rx and scaled are separate lists; Rx+ rides with Rx", () => {
 
 test("digest lines: a Latin lift name after a Hebrew prefix is joined with a hyphen and isolated (audit L2)", () => {
   const lines = P.digestLines({ workouts: 2, target: 3, prs: [], e1rm: [{ name: "Back Squat", to: 120, pct: 5 }], run: 0, weeksMet: 0 });
-  const line = lines.find((l) => l.startsWith("1RM"));
-  assert.equal(line, "1RM משוער ב-⁨Back Squat⁩: 120 ק״ג (עלייה של 5%)");
+  const line = lines.find((l) => l.includes("1RM"));
+  // BL-73: the line opens in Hebrew, so its base direction is right to left.
+  assert.equal(line, "הערכת 1RM ב-\u2068Back Squat\u2069: 120 ק״ג, עלייה של 5%");
+});
+
+// BL-73: kind numbers.
+test("ringCopy: a new week's headline is the week's plan, never 0", () => {
+  const c = P.ringCopy(0, 4);
+  assert.equal(c.big, "4");
+  assert.doesNotMatch(c.big + c.small + c.title + c.sub, /(^|\s)0(\s|$)/);
+});
+test("weekNextLine: what is next, never '0 X' and never a percent", () => {
+  assert.equal(P.weekNextLine(1, 3, 2), "עוד 2 השבוע");
+  assert.equal(P.weekNextLine(2, 3, 3), "עוד אימון אחד השבוע");
+  assert.equal(P.weekNextLine(0, 3, 0), "עוד 3 השבוע");
+  assert.equal(P.weekNextLine(3, 3, 6), "היעד השבועי הושג");
+  assert.equal(P.weekNextLine(1, 3, 6), "השבוע מתחיל מחדש ביום ראשון");
+  assert.equal(P.weekNextLine(0, 0, 1), "כל אימון השבוע נספר");
+  for (let d = 0; d <= 5; d++) for (let t = 0; t <= 5; t++) for (let w = 0; w <= 6; w++) assert.doesNotMatch(P.weekNextLine(d, t, w), /(^|\s)0\s|%/);
+});
+test("weeksMetLine: no '0 שבועות ביעד'", () => {
+  assert.equal(P.weeksMetLine(0), "כל שבוע ביעד ייספר כאן");
+  assert.equal(P.weeksMetLine(1), "שבוע אחד ביעד");
+  assert.equal(P.weeksMetLine(4), "4 שבועות ביעד");
+});
+
+// BL-80: "הבא בתור", one card at a time, never twice the same day.
+test("pickNextUp: a circle PR first, then the afternoon log question, never a nag twice", () => {
+  const base = { today: "2026-12-08", hour: 15, hasData: true, loggedToday: false, restToday: false, weekMet: false };
+  const pr = { id: "p1", name: "דנה", lift: "Back Squat" };
+  assert.deepEqual(P.pickNextUp({ ...base, circlePrs: [pr] }), { kind: "pr", key: "pr:p1", post: pr });
+  assert.deepEqual(P.pickNextUp({ ...base, circlePrs: [pr], seen: ["pr:p1"] }), { kind: "log", key: "log:2026-12-08" });
+  assert.equal(P.pickNextUp({ ...base, seen: ["log:2026-12-08"] }), null, "acted on today: not again");
+  assert.equal(P.pickNextUp({ ...base, hour: 9 }), null, "not in the morning");
+  assert.equal(P.pickNextUp({ ...base, loggedToday: true }), null);
+  assert.equal(P.pickNextUp({ ...base, restToday: true }), null, "a rest day is calm");
+  assert.equal(P.pickNextUp({ ...base, weekMet: true }), null, "a full week is calm");
+  assert.equal(P.pickNextUp({ ...base, paused: true }), null);
+  assert.equal(P.pickNextUp({ ...base, hasData: false }), null, "first run has its own card");
+});
+
+// BL-70: Home's living header.
+test("greetingFor: the hour on the member's clock, night past midnight", () => {
+  assert.equal(P.greetingFor(5), "בוקר טוב");
+  assert.equal(P.greetingFor(11), "בוקר טוב");
+  assert.equal(P.greetingFor(12), "צהריים טובים");
+  assert.equal(P.greetingFor(17), "ערב טוב");
+  assert.equal(P.greetingFor(22), "לילה טוב");
+  assert.equal(P.greetingFor(2), "לילה טוב");
+});
+test("barbellLoad: one plate per workout up to the target, never '0 of N'", () => {
+  const empty = P.barbellLoad(0, 3);
+  assert.deepEqual([empty.plates, empty.slots, empty.full], [0, 3, false]);
+  assert.doesNotMatch(empty.line + empty.label, /0/);
+  assert.equal(P.barbellLoad(2, 3).line, "עוד אימון אחד והמוט מלא");
+  assert.equal(P.barbellLoad(1, 4).line, "עוד 3 אימונים והמוט מלא");
+  const over = P.barbellLoad(5, 3);
+  assert.deepEqual([over.plates, over.slots, over.full], [3, 3, true]);
+  assert.match(P.barbellLoad(1, 3, true).line, /בהפסקה/);
+  assert.equal(P.barbellLoad(1, 0).slots, 1, "a target of 0 still draws one slot");
 });

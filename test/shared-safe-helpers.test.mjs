@@ -152,3 +152,12 @@ test("cloud.js escapes through the shared esc(): a hostile display name is inert
   // future hardening fix in safe-helpers.js reaches all ~370 of its sinks.
   assert.equal(window.eval("window.BoxLogSafe.esc"), window.BoxLogSafe.esc);
 });
+
+// BL-73: a percent sign belongs to its number. Outside the isolate, "עלייה של 7.8%" painted as "%7.8".
+test("bidiText keeps a percent sign inside its number's isolate", () => {
+  const g = {};
+  new Function("window", helpersSrc)(g);
+  const S = g.BoxLogSafe;
+  assert.equal(S.bidiText("עלייה של 7.8%"), '<bdi>עלייה של <bdi dir="ltr" lang="en">7.8%</bdi></bdi>');
+  assert.equal(S.bidiText("100% הצלחה"), "<bdi>100% הצלחה</bdi>", "a bare number stays unwrapped, as before");
+});

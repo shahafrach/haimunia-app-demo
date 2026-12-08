@@ -5,14 +5,14 @@
 // error or a request that tries to leave the machine, and checks that body weight never left the phone.
 //
 //   K  solo, no circle           L  couple: two owners, the week side by side, weights hidden
-//   M  friends: owner + member, together mode                N  new phone: Face ID sign-in (SKIP until BL-11)
+//   M  friends: owner + member, together mode                N  new phone: Face ID sign-in (BL-11)
 //   O  older user, text 200%     P  offline     Q  version update     R  two tabs
 //   S  reading another circle's data (must fail)
 //
 // A persona that needs an unmerged queue row is SKIP with the row's ID, never a silent pass.
 import { randomBytes } from "node:crypto";
-import { openContext } from "./lib/device.mjs";
-import { BOXLOG_DIR } from "./lib/env.mjs";
+import { exportCredentials, importCredentials, openContext } from "./lib/device.mjs";
+import { BOXLOG_DIR, PASSKEYS } from "./lib/env.mjs";
 import { api, circle, member, one, post, q } from "./lib/boxlog.mjs";
 import { passkeyShipped } from "./lib/open.mjs";
 
@@ -231,10 +231,70 @@ export async function M(E) {
 }
 
 // ---- N: a new phone, Face ID ------------------------------------------------------------------------------------------
+// BL-11 (merged, PR 233): Face ID is offered in Me from a fresh password sign-in, and on the sign-in screen. Chromium's
+// passkey is a real WebAuthn ceremony against the local Auth (a virtual authenticator); its credential is moved to a
+// second context, as passkey sync moves it to a new phone. WebKit has no virtual authenticator: its enrolment is mocked
+// (device.mjs), and a mocked credential can never sign in, so step 2 is SKIP there.
 export async function N(E) {
   const { run } = E;
   if (!passkeyShipped(BOXLOG_DIR)) { run.skipAll("BL-11", "BOX-LOG has no Face ID sign-in yet (no passkey call in app.js, cloud.js or src/community)"); return {}; }
-  await run.step("1 Face ID sign-in on a new phone", async (t) => t.check(false, "BL-11 has merged: this persona needs its steps (port club persona D)"));
+  const pk = E.deviceKey === "chromium" ? (PASSKEYS ? "real" : "none") : "mock";
+  if (pk === "none") { run.skipAll("lab", "the local stack runs without passkeys (lab.yml: LAB_PASSKEYS=off), so Face ID cannot be tried"); return {}; }
+  const owner = await member("lab_shir", "שיר", "🌙");
+  const me = await member("lab_eden", "עדן", "🍀");
+  await circle("friends", "פנים " + randomBytes(2).toString("hex"), owner, [me]);
+  const old = run.track(await openContext(E.browser, E.deviceKey, { ...E.combo, installed: true, passkey: pk }));
+  let creds = [];
+  await run.step("1 the old phone: a password sign-in, then Face ID on in Me", async (t) => {
+    await openApp(old.page, E.boxlog.url);
+    await firstRun(old.page, "עדן");
+    if (!(await signIn(old.page, me, t))) return;
+    await tab(old.page, "home");
+    await old.page.locator('[data-community-action="c-open-me"]').first().click();
+    await old.page.waitForSelector("#communityProfile", { timeout: 10000 });
+    const ready = await old.page.waitForSelector('#passkeyPanel [data-passkey-enroll="ready"]', { timeout: 20000 }).then(() => true, () => false);
+    t.check(ready, "Me offers Face ID right after the password sign-in", ready ? "" : await old.page.locator("#passkeyPanel").first().innerText().catch(() => "no #passkeyPanel"));
+    if (!ready) return;
+    await run.screen(old.page, "me-face-id");
+    await old.page.locator('#passkeyPanel [data-passkey-enroll="ready"]').first().click();
+    const done = await old.page.waitForSelector('[data-passkey-enrolled="1"], #passkeyPanel [data-passkey-error]', { timeout: 20000 }).then((h) => h.getAttribute("data-passkey-enrolled"), () => null);
+    t.check(done === "1", "Face ID is on", done === "1" ? "" : (await old.page.locator("#passkeyPanel").first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 200));
+    if (pk === "real") {
+      creds = await exportCredentials(old.authenticator);
+      t.check(creds.length === 1, "one passkey on the old phone", String(creds.length));
+    }
+  });
+  await run.screen(old.page, "face-id-on");
+  await old.ctx.close();
+
+  await run.step("2 a new phone: sign in with Face ID, no password", async (t) => {
+    if (pk !== "real") { t.skip("WebKit has no virtual authenticator: a passkey sign-in cannot be mocked into a real session"); return; }
+    if (!creds.length) { t.check(false, "a passkey to move to the new phone", "step 1 made none"); return; }
+    const two = run.track(await openContext(E.browser, E.deviceKey, { ...E.combo, installed: true, passkey: "real" }));
+    await importCredentials(two.authenticator, creds);
+    await openApp(two.page, E.boxlog.url);
+    await firstRun(two.page, "טלפון חדש");
+    await tab(two.page, "circle");
+    await two.page.locator('[data-community-action="show-login"]').first().click();
+    // The username field also offers the passkey quietly (conditional mediation); the virtual authenticator answers
+    // it with no tap, so the phone can be signed in before the button is tapped. Either way is a Face ID sign-in.
+    const t0 = Date.now();
+    const first = await two.page.waitForSelector('[data-community-action="passkey-signin"], [data-community-action="c-leave-ask"]', { timeout: 30000 })
+      .then((h) => h.getAttribute("data-community-action"), () => null);
+    run.note(`N step 2: the sign-in screen settled on ${first || "nothing"} after ${Math.round((Date.now() - t0) / 100) / 10} s`);
+    if (first === "passkey-signin") {
+      await run.screen(two.page, "sign-in");
+      await two.page.locator('[data-community-action="passkey-signin"]').first().click();
+    }
+    const inCircle = first === "c-leave-ask" || await two.page.waitForSelector('[data-community-action="c-leave-ask"]', { timeout: 25000 }).then(() => true, () => false);
+    const typed = two.log.bodies.filter((b) => /grant_type=password/.test(b.path));
+    t.check(inCircle, "signed in with Face ID, and the circle is on the Circle tab", inCircle ? "" : (await two.page.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 200))));
+    t.check(typed.length === 0, "no password sign-in on the new phone", typed.map((b) => b.path).join(", "));
+    await clearIncidentals(two.page);
+    await run.screen(two.page, "signed-in-by-face-id");
+    await two.ctx.close();
+  });
+  await run.step("3 body weight never left the phone", async (t) => bodyWeightCheck(run, t));
   return {};
 }
 

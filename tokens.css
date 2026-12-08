@@ -153,6 +153,8 @@
   --color-surface:var(--pal-surface);
   --color-surface-raised:light-dark(color-mix(in srgb, var(--pal-surface) 55%, var(--p-white)), var(--pal-surface));
   --color-surface-sunken:color-mix(in srgb, var(--pal-surface) 45%, var(--pal-bg));
+  /* BL-82: a warm layer for Home's cards, the PR tone a few percent into the surface. In the contrast test's surfaces. */
+  --color-surface-warm:light-dark(color-mix(in srgb, var(--pal-pr-fill) 4%, var(--color-surface-raised)), color-mix(in srgb, var(--pal-pr-fill) 3%, var(--pal-surface)));
   --color-border:color-mix(in srgb, var(--pal-text) 14%, var(--pal-surface));
   --color-border-strong:color-mix(in srgb, var(--pal-text) 62%, var(--pal-bg));
   --color-text:var(--pal-text);
@@ -263,6 +265,7 @@
   :root, [data-palette]{
     --pal-bg:#F2F5FA; --pal-surface:#FFFFFF; --pal-text:#1C2536; --pal-muted:#57627A; --pal-accent:#AD4023; --pal-accent-fill:#E85D3D; --pal-on-accent:#1A0D08; --pal-progress:#1E7D76; --pal-pr:#80551F; --pal-pr-fill:#E8B98A; --pal-on-pr:#241A0D;
     --color-surface-raised:color-mix(in srgb, var(--pal-surface) 55%, var(--p-white));
+    --color-surface-warm:color-mix(in srgb, var(--pal-pr-fill) 4%, var(--color-surface-raised));
     --color-scene:color-mix(in srgb, var(--pal-text) 72%, var(--p-black));
     --color-danger:#B3261E; --color-on-danger:#FFFFFF; --color-success:#1F6B3A; --color-warning:#8A5A00; --color-info:#1D4ED8; --color-violet:#6D3FC0;
     --color-shadow:color-mix(in srgb, var(--p-black) 14%, transparent);

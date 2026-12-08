@@ -29,7 +29,7 @@ const seed = (circles) => ({
   member_targets: [{ user_id: ME, paused_until: null }], circle_targets: [{ club_id: A, user_id: ME, weekly_target: 3 }], post_training_partners: [], workout_posts: [], benchmark_results: [], blocks: [], reactions: [],
   notifications: [], notification_preferences: [], analytics_events: [], invite_redemptions: [],
 });
-const FEED = [1, 2, 3, 4].map((n) => ({ post_id: "p" + n, author_id: "f", author_name: "דנה", author_emoji: "🦁", post_type: "POST_TEXT", title: "פוסט " + n, result_text: "", body: "", metadata: {}, occurred_on: "2026-10-2" + n, published_at: "2026-10-2" + n + "T10:00:00Z", reaction_counts: {}, my_reactions: [] }));
+const FEED = [1, 2, 3, 4].map((n) => ({ post_id: "p" + n, author_id: "f", author_name: "דנה", author_emoji: "🦁", post_type: "POST_WORKOUT", title: "פוסט " + n, result_text: "", body: "", metadata: {}, occurred_on: "2026-10-2" + n, published_at: "2026-10-2" + n + "T10:00:00Z", reaction_counts: {}, my_reactions: [] }));
 
 function rpcs() {
   const m = window.__mock;
@@ -78,13 +78,16 @@ async function common(label, page, errors) {
   check(`${label}: no sideways scroll at 390px`, l.sw <= l.cw + 1, `${l.sw} vs ${l.cw}`);
   const ring = await box(page, "[data-week-ring] .week-ring");
   check(`${label}: the ring is there and inside the screen`, ring && ring.w > 60 && fits(ring), JSON.stringify(ring));
-  check(`${label}: "N done / N left" wording and weeks met are there`, await page.evaluate(() => /מתוך 3 אימונים השבוע/.test(document.body.innerText) && !!document.querySelector("[data-weeks-met]")));
+  check(`${label}: what is next this week and weeks met are there, no percent of the target (BL-73)`, await page.evaluate(() => /עוד 2 השבוע|השבוע מתחיל מחדש ביום ראשון/.test(document.body.innerText) && !/מהיעד/.test(document.body.innerText) && !!document.querySelector("[data-weeks-met]")));
   const same = await box(page, '[data-action="log-same-lift"]');
   check(`${label}: log-the-same-lift is a 44px tap target inside the screen`, same && same.h >= 44 && fits(same), JSON.stringify(same));
   const cta = await box(page, ".home-log-cta");
   check(`${label}: the log button is inside the screen`, cta && cta.h >= 44 && fits(cta), JSON.stringify(cta));
   check(`${label}: latest PRs with a percent`, await page.evaluate(() => /\+\d+(\.\d+)?%/.test((document.querySelector("[data-home-prs]") || {}).textContent || "")));
   check(`${label}: no Circle-tab furniture on Home`, await page.evaluate(() => !document.querySelector('[data-community-action="c-section"], [data-community-action="c-invite-open"], #circleJoin, #communityLogin')));
+  // BL-70: the living header boots with the page, and the console guard below covers it.
+  const head = await page.evaluate(() => ({ h1: ((document.querySelector(".home-intro h1") || {}).textContent || "").trim(), bar: !!document.querySelector(".home-barbell__art[aria-label]") }));
+  check(`${label}: the greeting heading and the barbell are there`, /^(בוקר טוב|צהריים טובים|ערב טוב|לילה טוב)/.test(head.h1) && head.bar, JSON.stringify(head));
   check(`${label}: no console errors`, errors.length === 0, errors.join(" | ").slice(0, 200));
 }
 
@@ -111,11 +114,14 @@ const browser = await chromium.launch();
 }
 { // 3. signed in, with a circle
   const { page, errors } = await open(browser, seed(true), { id: ME, is_anonymous: false, email: "me@members.haimuniya.invalid" }, FEED);
-  await page.waitForSelector("[data-home-posts]", { timeout: 8000 });
+  await page.waitForSelector('[data-home-happen="list"]', { timeout: 8000 });
   await common("circles", page, errors);
-  const n = await page.$$eval("[data-home-posts] .log-row", (els) => els.length);
-  check("circles: the list and the latest three posts", n === 3 && (await page.$$eval('[data-community-action="c-open-circle"]', (e) => e.length)) === 1, String(n));
-  const row = await box(page, '[data-community-action="c-open-circle"]');
+  const n = await page.$$eval('[data-home-happen="list"] .happen__row', (els) => els.length);
+  check("circles: the list and \"מה קרה במעגל\", three events (BL-81)", n === 3 && (await page.$$eval('[data-home-circles] [data-community-action="c-open-circle"]', (e) => e.length)) === 1, String(n));
+  for (const b of await page.$$eval('[data-home-happen="list"] .happen__row', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { h: r.height, l: r.left, r: r.right }; }))) {
+    check("circles: an event row is a 44px target inside the screen", b.h >= 44 && b.l >= -1 && b.r <= VIEWPORT.width + 1, JSON.stringify(b));
+  }
+  const row = await box(page, '[data-home-circles] [data-community-action="c-open-circle"]');
   check("circles: the circle row is a 44px target inside the screen", row && row.h >= 44 && fits(row), JSON.stringify(row));
   await page.close();
 }

@@ -15,7 +15,7 @@ let barWeight = 20;
 // Single source of truth for the app version. After bumping this, run
 // `npm run sync-version` to copy it into SW_VERSION in sw.js — `npm test`
 // fails if the two drift apart.
-const APP_VERSION = "5.0.3";
+const APP_VERSION = "5.1.0";
 
 // A movement typed into the WOD builder that isn't in the built-in list
 // above - persisted (see WODTAGSTORE), same "custom X" pattern as
@@ -583,8 +583,15 @@ function entrySummaryFromParts(weight, reps, sets) {
   const core = weight > 0 ? `${weight} ק״ג × ${reps}` : `${reps} חזרות`;
   return sets > 1 ? `${core} × ${sets}` : core;
 }
+// BL-06: N local calendar days ago, by setDate() like daysSinceISODate(). Subtracting N x 24 h lands a day early for the
+// hour after the spring DST change (a 23-hour day).
+function localISODateDaysAgo(days) {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return localISODate(d);
+}
 function recentEntriesFor(id, days = 14, cap = 5) {
-  const cutoff = localISODate(new Date(Date.now() - days * 86400000));
+  const cutoff = localISODateDaysAgo(days);
   return entriesFor(id).filter((e) => e.date >= cutoff).slice(0, cap);
 }
 // PERCENTAGE WORK OFF THE ESTIMATE.
@@ -829,7 +836,10 @@ function categoryPRCounts() {
   return counts;
 }
 function loggedDates() { return [...entries.map((e) => e.date), ...wodEntries.map((e) => e.date)]; }
-function weekBucket(iso) { return Math.floor(new Date(iso + "T00:00:00").getTime() / 86400000 / 7); }
+// BL-06: Sunday-first weeks (decisions.md), the same weeks as the ring and "weeks met". The old bucket divided local
+// midnight by 7 days from the epoch (a Thursday), so in Israel the streak's weeks ran Friday to Thursday. Counted on
+// calendar days (UTC dates), so neither the device's offset nor DST can move a boundary. 1970-01-04 was a Sunday.
+function weekBucket(iso) { return Math.round((Date.parse(BoxLogProgress.weekStartOf(iso) + "T00:00:00Z") / 86400000 - 3) / 7); }
 function longestWeekStreak() {
   const buckets = [...new Set(loggedDates().map(weekBucket))].sort((a, b) => a - b);
   let longest = 0, current = 0, prev = null;
@@ -1186,7 +1196,7 @@ function communityMilestoneCodes() {
   for (const n of [1, 10, 25, 50, 100, 250]) {
     if (sessions >= n) codes.push(n === 1 ? "first_workout" : `sessions_${n}`);
   }
-  // longestWeekStreak() counts consecutive ISO weeks that carry any logged
+  // longestWeekStreak() counts consecutive Sunday-first weeks that carry any logged
   // training, so a member who trains three times a week clears the same bar
   // as one who trains daily - the 3x-per-week tolerance the ticket asks for
   // is a property of this number, nothing here re-checks a daily cadence.
@@ -3981,7 +3991,7 @@ function allWods() {
 function wodById(id) { return allWods().find((w) => w.id === id); }
 function wodEntriesFor(id, excludeId) { return wodEntries.filter((e) => e.wodId === id && e.id !== excludeId); }
 function recentWodEntriesFor(id, days = 14, cap = 5) {
-  const cutoff = localISODate(new Date(Date.now() - days * 86400000));
+  const cutoff = localISODateDaysAgo(days);
   return wodEntriesFor(id).filter((e) => e.date >= cutoff).slice(0, cap);
 }
 function activeWods() {
@@ -5457,7 +5467,10 @@ function renderHistoryListArea() {
   const q = historySearch.trim().toLowerCase();
   const active = activeExercises().filter((m) => m.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
   if (activeExercises().length === 0) {
-    area.innerHTML = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${ICONS.dumbbell}<span style="color:var(--color-text-muted); font-size:13px;">רשמו סט כדי להתחיל לראות התקדמות</span></div>`;
+    // BL-82: the empty state is a drawing (the barbell), not a 16px icon. Composed above the sink.
+    const progressEmptyArt = window.BoxLogArt ? window.BoxLogArt.barbell({ size: "lg" }) : ICONS.dumbbell;
+    const progressEmptyHtml = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${progressEmptyArt}<span style="color:var(--color-text-muted); font-size:13px;">רשמו סט כדי להתחיל לראות התקדמות</span></div>`;
+    area.innerHTML = progressEmptyHtml;
     return;
   }
   if (active.length === 0) {
@@ -6297,7 +6310,8 @@ function renderWeeksSection() {
     const cls = w.before ? "before" : w.met ? "met" : w.count > 0 ? "partial" : "";
     return `<i class="week-sq ${cls}"${cls === "partial" ? ` style="--fill:${Math.round(w.fraction * 100)}%"` : ""}></i>`;
   }).join("");
-  const metLabel = year.metCount === 1 ? "שבוע אחד ביעד" : `${year.metCount} שבועות ביעד`;
+  // Kind numbers (BL-73): no "0 שבועות ביעד" headline before the first week met.
+  const metLabel = BoxLogProgress.weeksMetLine(year.metCount);
   return `<section class="progress-section" aria-labelledby="progWeeks">
     <div class="progress-head"><h2 class="progress-title" id="progWeeks">שבועות ביעד</h2><span class="progress-note">52 השבועות האחרונים</span></div>
     <div class="chart-card">
@@ -6306,7 +6320,7 @@ function renderWeeksSection() {
           <div style="margin-top:10px;font-weight:800;"><bdi class="num">${esc(metLabel)}</bdi></div>
           <div class="moment-week-sub">${year.bestRun > 0 ? `הרצף הארוך ביותר: <bdi class="num">${year.bestRun}</bdi>` : "כל שבוע ביעד נספר, ושום דבר לא מתאפס"}</div></div>
       </div>
-      <div class="weeks-grid" role="img" aria-label="${esc(`${metLabel} מתוך 52 השבועות האחרונים. מימין לשמאל: מהישן לחדש.`)}" style="margin-top:14px;">${squares}</div>
+      <div class="weeks-grid" role="img" aria-label="${esc(`${year.metCount > 0 ? metLabel + " מתוך 52 השבועות האחרונים" : "52 השבועות האחרונים"}. מימין לשמאל: מהישן לחדש.`)}" style="margin-top:14px;">${squares}</div>
       <div class="chart-legend"><span><i class="lg-line"></i>שבוע ביעד</span><span><i class="lg-neutral" style="opacity:.55"></i>חלקי</span><span><i style="border:1.5px solid var(--color-border-strong);border-radius:2px;"></i>שבוע ריק</span></div>
     </div></section>`;
 }
@@ -6416,6 +6430,7 @@ window.homeSummary = function () {
     prs: items.slice(0, 3).map((it) => ({ id: it.id, name: it.name, text: prText(it), pct: it.pr.pct, date: it.pr.date })),
     weeksMet: year.metCount,
     target,
+    prsThisMonth: prCountInMonth(todayISO().slice(0, 7)),
   };
 };
 // Home's "log the same lift": the Log tab on that lift, prefilled from its last session.
@@ -6433,10 +6448,22 @@ function startLogSameLift(id) {
   render();
   pageScrollTo(0);
 }
+// Real rep-max PRs dated in one month ("YYYY-MM"). One implementation for Progress's stat card
+// and Home's PR number (BL-82), so the two can never disagree.
+function prCountInMonth(monthPrefix) {
+  return prItems().reduce((n, it) => n + BoxLogProgress.repMaxPrs(entriesFor(it.id), { minPrior: MIN_ENTRIES_BEFORE_PR }).filter((p) => p.date.startsWith(monthPrefix)).length, 0);
+}
+
+// Kind numbers (BL-73): a count of nothing is a quiet dash, never "0 X" as a headline.
+// Screen readers hear "עוד אין" in its place.
+function kindStat(n) {
+  const k = Number(n) || 0;
+  return k > 0 ? `<bdi>${k}</bdi>` : `<span aria-hidden="true">—</span><span class="sr-only"><bdi dir="rtl">עוד אין</bdi></span>`;
+}
 function renderHistoryTab() {
   const now = new Date();
   const monthPrefix = localISODate(now).slice(0, 7);
-  const prCountThisMonth = prItems().reduce((n, it) => n + BoxLogProgress.repMaxPrs(entriesFor(it.id), { minPrior: MIN_ENTRIES_BEFORE_PR }).filter((p) => p.date.startsWith(monthPrefix)).length, 0);
+  const prCountThisMonth = prCountInMonth(monthPrefix);
   const start = new Date(now); start.setDate(now.getDate() - now.getDay());
   const startISO = localISODate(start);
   const sessionsThisWeek = new Set(entries.filter((e) => e.date >= startISO).map((e) => e.date)).size;
@@ -6451,9 +6478,9 @@ function renderHistoryTab() {
 
     ${!storageOK ? `<div class="footer-note" style="color:var(--color-danger); background:color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); border:1px solid var(--color-danger); border-radius:12px; padding:10px 14px; margin-bottom:12px;" role="alert">${esc(storageErrMsg)}</div>` : ""}
     <div class="stat-row">
-      <div class="stat-card stat-hero" style="text-align:center;"><div class="stat-value mono" style="color:var(--color-accent); font-size:20px;">${prCountThisMonth}</div><div class="stat-label">שיאים החודש</div></div>
-      <div class="stat-card" style="text-align:center;"><div class="stat-value mono" style="font-size:20px;">${sessionsThisWeek}</div><div class="stat-label">אימונים השבוע</div></div>
-      <div class="stat-card" style="text-align:center;"><div class="stat-value mono" style="font-size:20px;">${totalSetsLogged}</div><div class="stat-label">סטים שנרשמו</div></div>
+      <div class="stat-card stat-hero" style="text-align:center;"><div class="stat-value mono" style="color:var(--color-accent); font-size:20px;">${kindStat(prCountThisMonth)}</div><div class="stat-label">שיאים החודש</div></div>
+      <div class="stat-card" style="text-align:center;"><div class="stat-value mono" style="font-size:20px;">${kindStat(sessionsThisWeek)}</div><div class="stat-label">אימונים השבוע</div></div>
+      <div class="stat-card" style="text-align:center;"><div class="stat-value mono" style="font-size:20px;">${kindStat(totalSetsLogged)}</div><div class="stat-label">סטים שנרשמו</div></div>
     </div>
 
     ${renderProgressOverview()}
@@ -7445,7 +7472,11 @@ function renderWodHistoryListArea() {
     // Its twin on the progress tab (renderHistoryListArea, "רשמו סט כדי
     // להתחיל לראות התקדמות") is deliberately NOT changed: that screen really
     // is about progress, and there the sentence is correct.
-    area.innerHTML = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${ICONS.dumbbell}<span style="color:var(--color-text-muted); font-size:13px;">עוד לא נרשם כאן אימון — כל אימון שתרשמו יופיע כאן עם השיא שלכם בו</span></div>`;
+    // BL-82: the empty state is a drawing, not only a line of text.
+    const emptyArt = window.BoxLogArt ? window.BoxLogArt.calendar({ size: "lg" }) : ICONS.dumbbell;
+    // Composed above the sink: the drawing is this app's own static markup (src/art.js), never member text.
+    const emptyHtml = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${emptyArt}<span style="color:var(--color-text-muted); font-size:13px;">עוד לא נרשם כאן אימון — כל אימון שתרשמו יופיע כאן עם השיא שלכם בו</span></div>`;
+    area.innerHTML = emptyHtml;
     return;
   }
   if (active.length === 0) {
@@ -8184,19 +8215,8 @@ document.addEventListener("focusout", (e) => {
   const t = e.target;
   if (t && t.matches && t.matches("input, textarea, select, [contenteditable=true]")) resetLayoutViewport();
 });
-// The last open sheet closing: one check a frame at most, installed only.
-(function watchSheetsClosing() {
-  if (!isStandalone() || typeof MutationObserver !== "function") return;
-  let anyOpen = false, queued = false;
-  const look = () => {
-    queued = false;
-    const now = !!document.querySelector(".modal-overlay.open, [data-cloud-dialog]");
-    if (anyOpen && !now) resetLayoutViewport();
-    anyOpen = now;
-  };
-  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(look); } })
-    .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
-})();
+// The last open sheet closing (installed only) is watched by the one layer observer
+// at the end of this file, beside BL-02's inert marks: see onLayersChanged().
 
 function installDismissed() {
   // localStorage, not sessionStorage. The old key was session-scoped, so a
@@ -8817,27 +8837,6 @@ document.getElementById("wodPickerSearch").addEventListener("keydown", (e) => {
 });
 
 // ---------- The scene moves a little ----------
-// Classic's header scene drifts up slower than the page (parallax) and the title
-// fades as it scrolls away. Two custom properties on <html>, written from one
-// passive scroll listener, at most once a frame. Under prefers-reduced-motion
-// nothing is attached and the scene stays still; index.html also pins the
-// transform off in that media query, so the two cannot disagree.
-function setupSceneMotion() {
-  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
-  if (!reduce || reduce.matches) return;
-  const root = document.documentElement;
-  let queued = false;
-  function paint() {
-    queued = false;
-    const y = Math.max(0, pageScrollTop());
-    root.style.setProperty("--scene-shift", Math.min(y * 0.35, 160).toFixed(1) + "px");
-    root.style.setProperty("--scene-fade", Math.min(1, y / 220).toFixed(3));
-  }
-  // Capture on the document: installed, the scroll is #appShell's (BL-01), and a scroll event does not bubble.
-  document.addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(paint); } }, { passive: true, capture: true });
-  reduce.addEventListener("change", (e) => { if (e.matches) { root.style.removeProperty("--scene-shift"); root.style.removeProperty("--scene-fade"); } });
-}
-setupSceneMotion();
 
 // ---------- Init ----------
 async function init() {
@@ -9064,4 +9063,74 @@ async function init() {
   if (typeof ResizeObserver === "function") new ResizeObserver(write).observe(wrap);
   window.addEventListener("resize", write);
 })();
+// ---- BL-02 (port of club Q-54 + its hotfix, club #59): the page behind an open sheet is inert ----
+// While any layer is open (a .modal-overlay.open: the body-level sheets, the app confirm, and the circles'
+// sheets and confirms that render inside #content), every sibling of that layer, and of each of its ancestors up
+// to <body>, gets `inert`: no tap, no focus, nothing read by VoiceOver or TalkBack. The screen is not locked and
+// nothing is hidden. What is never made inert: an open layer, anything that contains one (so a confirm on top of
+// a sheet, or a sheet rendered inside #content, stays tappable: the club's hotfix #59), and the closed overlays
+// (display:none already, and an overlay that opens must be focusable at once). Only attributes this function set
+// are ever removed (marked data-layer-inert), so #settingsOverlay's own closed-state inert (setSettingsInert)
+// is left alone. Closing the last layer removes every mark.
+// Every opener returns focus synchronously right after it closes its sheet, before the observer below runs, and
+// focus() on an inert element does nothing. So focus() on an element this function marked first brings the marks
+// up to date (still inert if a layer is still open, free otherwise) and then focuses.
+// App chrome stays live over any layer (BL-02 review): the update banner, the toast dock and body-level live
+// regions are not page. An element holding one is not marked itself; its other children are.
+const LAYER_CHROME = "#updateBanner, #appToastDock, body > [role=status], body > [role=alert], body > [aria-live]";
+function layerMark(el, want) {
+  if (/^(SCRIPT|STYLE|TEMPLATE|LINK|META|NOSCRIPT)$/.test(el.tagName) || el.matches(LAYER_CHROME)) return;
+  if (el.hasAttribute("inert") && !el.hasAttribute("data-layer-inert")) return; // someone else's
+  if (!el.querySelector(LAYER_CHROME)) { want.add(el); return; }
+  for (const c of el.children) layerMark(c, want);
+}
+function syncLayerInert() {
+  const layers = [...document.querySelectorAll(".modal-overlay.open")];
+  const keep = new Set();
+  for (const l of layers) for (let n = l; n && n !== document.body; n = n.parentElement) keep.add(n);
+  const want = new Set();
+  for (const l of layers) {
+    for (let n = l; n && n !== document.body && n.parentElement; n = n.parentElement) {
+      for (const sib of n.parentElement.children) {
+        if (sib === n || keep.has(sib) || want.has(sib)) continue;
+        if (sib.classList.contains("modal-overlay")) continue;
+        layerMark(sib, want);
+      }
+    }
+  }
+  for (const el of document.querySelectorAll("[data-layer-inert]")) {
+    if (!want.has(el)) { el.removeAttribute("inert"); el.removeAttribute("data-layer-inert"); }
+  }
+  for (const el of want) {
+    if (!el.hasAttribute("data-layer-inert")) { el.setAttribute("inert", ""); el.setAttribute("data-layer-inert", ""); }
+  }
+}
+window.syncLayerInert = syncLayerInert;
+(function focusThroughStaleInert() {
+  const native = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (opts) {
+    try { if (this.closest && this.closest("[data-layer-inert]")) syncLayerInert(); } catch (e) { /* focus anyway */ }
+    return native.call(this, opts);
+  };
+})();
+// BL-09: ONE observer for "a layer opened or closed" (it was two, BL-01's and BL-02's, each watching every class
+// change under <body>). On every change it brings the inert marks up to date, at once, so a tap never reaches the
+// page behind a sheet that has just opened. Installed, it also returns the document to offset 0 once the last
+// sheet has closed (BL-01): that check runs once a frame at most, and its own wider idea of "a sheet" includes the
+// circles' [data-cloud-dialog] sheets.
+const WATCH_LAST_SHEET = isStandalone();
+let sheetsWereOpen = false, sheetsLookQueued = false;
+function lookSheetsClosed() {
+  sheetsLookQueued = false;
+  const now = !!document.querySelector(".modal-overlay.open, [data-cloud-dialog]");
+  if (sheetsWereOpen && !now) resetLayoutViewport();
+  sheetsWereOpen = now;
+}
+function onLayersChanged() {
+  syncLayerInert();
+  if (WATCH_LAST_SHEET && !sheetsLookQueued) { sheetsLookQueued = true; requestAnimationFrame(lookSheetsClosed); }
+}
+try {
+  new MutationObserver(onLayersChanged).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+} catch (e) { /* no observer: the Tab trap still keeps focus in the sheet */ }
 init();
