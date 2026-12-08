@@ -280,6 +280,93 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     </div>`, `data-week-ring="${esc(copy.framing)}"`);
   }
 
+  // ---- "הבא בתור" (BL-80) --------------------------------------------------------------
+  // One card, the single most useful next step, with two buttons. What was acted on today
+  // and the rest days live in localStorage on this device only, never on the server.
+  const NEXT_UP_KEY = "haimunia-demo:nextUp";
+  const REST_DAYS_KEY = "haimunia-demo:restDays";
+  function nextUpToday() { return typeof todayISO === "function" ? todayISO() : CirclesCore.jerusalemDay(new Date()); }
+  function readJson(key, fallback) {
+    try { const v = JSON.parse(localStorage.getItem(key) || "null"); return v == null ? fallback : v; } catch (e) { return fallback; }
+  }
+  function writeJson(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* private mode: the card simply comes back */ } }
+  function nextUpSeen() {
+    const v = readJson(NEXT_UP_KEY, null);
+    return v && v.day === nextUpToday() && Array.isArray(v.seen) ? v.seen : [];
+  }
+  function markNextUpSeen(key) {
+    const seen = nextUpSeen();
+    if (key && !seen.includes(key)) seen.push(key);
+    writeJson(NEXT_UP_KEY, { day: nextUpToday(), seen: seen.slice(-20) });
+  }
+  function restDays() { const v = readJson(REST_DAYS_KEY, []); return Array.isArray(v) ? v.filter((d) => typeof d === "string") : []; }
+  function isRestDay(day) { return restDays().includes(day); }
+  function setRestDay(day, on) {
+    const list = restDays().filter((d) => d !== day);
+    if (on) list.push(day);
+    writeJson(REST_DAYS_KEY, list.sort().slice(-60));
+  }
+  window.boxlogIsRestDay = isRestDay;
+  // PRs from others in my circles, from the last two days, that I have not reacted to.
+  function circlePrsForNextUp() {
+    if (!homeSignedIn() || !state.user) return [];
+    const since = Date.now() - 2 * 86400000;
+    const out = [];
+    for (const c of state.circles.list) {
+      const f = state.circles.feed[c.id];
+      for (const r of (f && f.rows) || []) {
+        if (r.post_type !== "POST_PR" || r.author_id === state.user.id) continue;
+        if (Array.isArray(r.my_reactions) && r.my_reactions.length) continue;
+        if (!(Date.parse(r.published_at) >= since)) continue;
+        const m = r.metadata || {};
+        let lift = String(m.movement || m.movement_name || r.title || "");
+        if (!lift && m.movement_id && typeof movementById === "function") { const mv = movementById(m.movement_id); if (mv && mv.name) lift = mv.name; }
+        out.push({ id: String(r.post_id), name: String(r.author_name || "חבר/ה"), lift, circle: c.id });
+      }
+    }
+    return out;
+  }
+  function homeNextUpHtml(sum) {
+    if (!sum) return "";
+    const today = nextUpToday();
+    const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
+    const done = CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(new Date()));
+    const pick = window.BoxLogProgress.pickNextUp({
+      today, hour: new Date().getHours(), hasData: !!sum.hasData, paused: homeSignedIn() && isPausedNow(),
+      loggedToday: days.includes(today), restToday: isRestDay(today), weekMet: done >= sum.target,
+      seen: nextUpSeen(), circlePrs: circlePrsForNextUp(),
+    });
+    if (!pick && isRestDay(today) && !days.includes(today)) {
+      return `<div class="next-up-rest" data-next-up="rest"><span>היום יום מנוחה. השבוע נשאר רגוע.</span>
+        <button class="link-btn next-up-undo" data-community-action="c-next-rest-undo">ביטול</button></div>`;
+    }
+    if (!pick) return "";
+    const head = `<p class="next-up__label">הבא בתור</p>`;
+    if (pick.kind === "pr") {
+      const p = pick.post;
+      return `<section class="next-up" data-next-up="pr" aria-label="הבא בתור">${head}
+        <p class="next-up__title">${bidiText("שיא חדש במעגל: " + p.name)}</p>${p.lift ? `<p class="next-up__sub">${bidiText(p.lift)}</p>` : ""}
+        <div class="next-up__actions"><button class="chip-btn primary" data-community-action="c-next-react" data-id="${esc(p.id)}" data-key="${esc(pick.key)}" aria-label="${esc("אש לשיא של " + p.name)}"><span aria-hidden="true">🔥</span> כל הכבוד</button>
+          <button class="chip-btn" data-community-action="c-next-feed" data-id="${esc(p.circle)}" data-key="${esc(pick.key)}">לפיד</button></div></section>`;
+    }
+    return `<section class="next-up" data-next-up="log" aria-label="הבא בתור">${head}
+      <p class="next-up__title">רשמת אימון היום?</p>
+      <div class="next-up__actions"><button class="chip-btn primary" data-community-action="c-next-log" data-key="${esc(pick.key)}">לרישום</button>
+        <button class="chip-btn" data-community-action="c-next-rest" data-key="${esc(pick.key)}">יום מנוחה</button></div></section>`;
+  }
+  // The four buttons. Either button of a card retires it for the day.
+  function handleNextUpAction(action, el) {
+    const key = el.dataset.key;
+    switch (action) {
+      case "c-next-log": markNextUpSeen(key); goToTab("add"); return true;
+      case "c-next-rest": markNextUpSeen(key); setRestDay(nextUpToday(), true); rerender(); return true;
+      case "c-next-rest-undo": setRestDay(nextUpToday(), false); rerender(); return true;
+      case "c-next-react": markNextUpSeen(key); reactToPost(el.dataset.id, "fire"); rerender(); return true;
+      case "c-next-feed": markNextUpSeen(key); setCurrentCircle(el.dataset.id); state.circles.section = "feed"; goToTab("community"); ensureSectionLoaded(el.dataset.id); return true;
+      default: return false;
+    }
+  }
+
   // The last session, with one tap to log the same lift again (the Log tab, prefilled).
   function homeLastSessionHtml(sum) {
     if (!sum.last) return "";
@@ -425,7 +512,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const signedIn = homeSignedIn();
     const own = !sum ? `<div class="empty">טוען…</div>`
       : !sum.hasData ? homeFirstRunHtml() + myTargetCardHtml(sum) + homeLogCtaHtml(sum)
-      : myTargetCardHtml(sum) + homeLastSessionHtml(sum) + homeLogCtaHtml(sum) + homePrsHtml(sum);
+      : homeNextUpHtml(sum) + myTargetCardHtml(sum) + homeLastSessionHtml(sum) + homeLogCtaHtml(sum) + homePrsHtml(sum);
     return circleScene("home", "בית", (signedIn ? pendingTagsHtml() : "") + own + homeCirclesCardHtml(), homeIntroHtml(sum));
   }
   function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }
