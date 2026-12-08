@@ -6,6 +6,13 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-08 16:35, coordinator: review round 8, batch 3
+- 5.1.0 (BL-09, PR 231) merged; main 6c0840b, all checks green. Phones get wave 1 with this version.
+- Batch 3, verified on main 6c0840b + 226 + 227 + 229 + 230 + 232 + 233, no conflicts: 18 related test files, 251 pass, 0 fail. Home at 375 light and dark, with and without a workout: greeting, barbell, "הבא בתור" (a partner's PR with [כל הכבוד] [לפיד]), "עוד 2 השבוע" instead of a percent, "מה קרה במעגל", 0 page errors. Merge order: 226 (BL-73), 227 (BL-80), 229 (BL-81), 230 (BL-82), 232 (BL-10), 233 (BL-11).
+- BL-82 merges as built; the rebrand (Studio F, in progress) will replace its colors and drawings.
+- BL-10 follow-up for boxlog-fixes, small docs PR: the decision says Pages previews "stay off", but previews are on (every PR gets a *.box-log.pages.dev preview). Supabase checks webauthn_rp_origins, which lists only https://box-log.pages.dev, so a preview origin is refused by the server. Reword: previews may stay on because the server accepts only the production origin; keep rp_origins to that one origin.
+- Shahaf's one action after 232 merges: run set-auth-config once (Actions > set-auth-config > Run workflow).
+
 ### 2026-12-08 15:40, coordinator: rebrand
 - Shahaf: the design is still tired, he wants a rebrand by a team of the best in each field. Three studios are working now, each a full team (creative director, strategist, Hebrew type, illustration, motion, UX writing, accessibility), each on its own direction: A "Chalk & Iron" (the real gym, tactile), B "Together" (two colors that meet, warm), C "Pulse" (editorial, numbers as the hero). Each delivers a brand board with logo, icon, tokens with measured contrast, type, illustration set, Home in light and dark, share card, motion, voice.
 - Until Shahaf picks a direction: boxlog-design finishes BL-73, BL-80, BL-81 (behavior and wording, built on tokens), and holds BL-82 (depth on surfaces: colors, illustration set). No new colors, fonts or drawings in any PR. BL-82 will be rewritten to the chosen brand.
