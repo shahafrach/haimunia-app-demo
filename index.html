@@ -81,13 +81,13 @@
 <!-- Pinch-zoom is deliberately NOT blocked: user-scalable=no fails WCAG 1.4.4
      and modern iOS ignores it anyway. Accidental double-tap zoom is suppressed
      in app.js instead, which leaves intentional zoom working. -->
-<!-- interactive-widget=resizes-content (Chrome 108+, ignored elsewhere) makes
-     the on-screen keyboard actually shrink the layout viewport instead of
-     just the visual one - without it, #bottomNavWrap's position:fixed;bottom:0
-     stays anchored to the pre-keyboard layout and floats up mid-screen, on
-     top of whatever input just opened the keyboard. See Noam's CHANGES.md
-     for the real-device repro this fixed there. -->
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+<!-- BL-01 (club Q-77): no interactive-widget=resizes-content. It made the
+     keyboard shrink the layout viewport, and on an installed iPhone the layout
+     viewport could stay short after the keyboard or a resume, lifting the tab
+     bar over an empty band. Installed, the bottom stack is now placed from the
+     top of the screen (see "Installed phone" below), so nothing follows the
+     layout viewport's height. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>BOX-LOG</title>
 <meta name="theme-color" content="#F2F5FA" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#152342" media="(prefers-color-scheme: dark)" />
@@ -345,6 +345,18 @@
 
 /* ---- Bottom stack: save bar, tab bar, toast, install dock ------------------- */
   #bottomNavWrap{ position:fixed; left:0; right:0; bottom:0; z-index:30; }
+  /* Installed phone (BL-01, port of club Q-69/Q-77). iOS can leave the layout viewport shorter than the
+     screen after the keyboard closes or the app resumes; bottom:0 then lifted the bars over an empty band.
+     Installed, the document does not scroll: #appShell is the scroller, the size of the screen (100lvh), and
+     the bottom stack is placed from the top of the screen and moved down by the screen's height less its own
+     (translate's 100% is its own height), so its box, --bottom-wrap-h and #appToastDock are unchanged.
+     app.js puts the document back at offset 0 after a field loses focus, a sheet closes, pageshow and a
+     return to the foreground (resetLayoutViewport). Browser tabs keep the document scrolling. */
+  @media (display-mode: standalone){
+    html, body{ height:100%; overflow:hidden; overscroll-behavior:none; }
+    #appShell{ position:fixed; top:0; left:0; right:0; height:100vh; height:100lvh; overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch; scroll-padding-bottom:var(--bottom-nav-reserve); }
+    #bottomNavWrap{ top:0; bottom:auto; transform:translateY(calc(100vh - 100%)); transform:translateY(calc(100lvh - 100%)); }
+  }
   /* Whatever floats above the bottom bars (the circles' share bar and status toast) sits on top of
      them, whatever they hold: the tab bar alone, plus the save bar, plus the install dock. app.js
      writes the bars' height to --bottom-wrap-h. Without this the share bar sat over the save
