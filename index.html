@@ -433,8 +433,14 @@
   .who .icon-chip{ width:44px; height:44px; }
   .reaction-summary{ min-width:44px; justify-content:center; }
   #notificationsBellBtn[hidden]{ display:none; }
-  .skip-link{ position:absolute; inset-inline-start:var(--space-sm); top:-100px; z-index:100; padding:var(--space-sm) var(--space-md); min-height:44px; display:inline-flex; align-items:center; background:var(--color-surface); color:var(--color-text); border:2px solid var(--color-accent); border-radius:var(--radius-control); font-weight:800; }
-  .skip-link:focus{ top:calc(env(safe-area-inset-top, 0px) + var(--space-sm)); }
+  .skip-link{ position:absolute; inset-inline-start:var(--space-sm); top:0; z-index:100; padding:var(--space-sm) var(--space-md); min-height:44px; display:inline-flex; align-items:center; background:var(--color-surface); color:var(--color-text); border:2px solid var(--color-accent); border-radius:var(--radius-control); font-weight:800; }
+  /* BL-08 (axe 4.14 target-size at 320 px). Parked at top:-100px, the link reached
+     back over the menu button once large text wrapped it to three lines. Hidden,
+     it now moves up by its OWN height, so no text size can bring it back on
+     screen; focused, it takes its own row above the header instead of lying over
+     the menu button. */
+  .skip-link:not(:focus){ transform:translateY(calc(-100% - var(--space-sm))); }
+  .skip-link:focus{ position:relative; top:auto; inset-inline-start:auto; margin-block-start:calc(env(safe-area-inset-top, 0px) + var(--space-sm)); margin-inline-start:var(--space-sm); }
   .icon-chip-energy{ background:var(--color-accent-soft); color:var(--color-accent); }
   .icon-chip-blue{ background:color-mix(in srgb, var(--color-info) 14%, var(--color-surface)); color:var(--color-info); }
   .icon-chip-yellow{ background:color-mix(in srgb, var(--color-warning) 14%, var(--color-surface)); color:var(--color-warning); }
