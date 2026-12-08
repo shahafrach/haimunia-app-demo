@@ -48,7 +48,7 @@ await dismissWelcomeModal(page);
 
 const screenNow = () => page.evaluate(() => ({ h1: (document.querySelector("#content h1") || {}).textContent, active: (document.querySelector("#bottomTabBar .tabbtn.active") || {}).id }));
 async function expectScreen(label, id, h1) {
-  await page.waitForFunction(([i, t]) => (document.querySelector("#bottomTabBar .tabbtn.active") || {}).id === i && ((document.querySelector("#content h1") || {}).textContent || "").includes(t), [id, h1], { timeout: 3000 }).catch(() => {});
+  await page.waitForFunction(([i, t]) => (document.querySelector("#bottomTabBar .tabbtn.active") || {}).id === i && ((x, r) => typeof r === "string" ? x.includes(r) : new RegExp(r.src).test(x))(((document.querySelector("#content h1") || {}).textContent || ""), t), [id, h1 instanceof RegExp ? { src: h1.source } : h1], { timeout: 3000 }).catch(() => {});
   const s = await screenNow();
   return check(label, s.active === id && (h1 instanceof RegExp ? h1.test(s.h1 || "") : (s.h1 || "").includes(h1)), `active=${s.active} screen="${s.h1}"`);
 }
