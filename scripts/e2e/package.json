@@ -11,6 +11,6 @@
     "test:transfer-recovery": "node 04-transfer-recovery.mjs"
   },
   "dependencies": {
-    "playwright": "1.62.1"
+    "playwright": "1.65.2"
   }
 }

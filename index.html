@@ -137,7 +137,7 @@
   #app{ max-width:480px; margin:0 auto; padding:calc(max(env(safe-area-inset-top,0px), 28px) + 12px) var(--page-inline) calc(env(safe-area-inset-bottom,0px) + var(--bottom-nav-reserve)); overflow-x:hidden; position:relative; }
   body::before{ content:""; position:fixed; top:0; left:0; right:0; height:env(safe-area-inset-top,0px); background:var(--bar-bg); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); z-index:40; pointer-events:none; }
   @media (display-mode: standalone){ body::before { height:max(env(safe-area-inset-top,0px), 28px); } }
-  .header{ display:grid; grid-template-columns:44px 1fr 44px var(--space-sm) 44px; align-items:center; min-height:56px; margin-bottom:var(--space-md); }
+  .header{ display:grid; grid-template-columns:44px 1fr auto var(--space-sm) 44px; align-items:center; min-height:56px; margin-bottom:var(--space-md); }
   .header > div:first-child{ display:contents; }
   .header > div:last-child{ display:none; }
   .header #navMenuBtn{ grid-column:1; }
@@ -148,15 +148,15 @@
   .header-logo{ display:inline-flex; align-items:center; gap:var(--space-sm); color:var(--color-text); font-weight:800; font-size:var(--text-title); letter-spacing:.04em; direction:ltr; }
   .header-logo svg{ width:28px; height:28px; stroke:var(--color-accent); fill:none; }
   #navMenuBtn, #notificationsBellBtn{ position:relative; }
+  /* BL-70: the medals button says what it is, in words beside the icon. */
+  .header #medalsBtn{ width:auto; min-width:44px; gap:var(--space-xs); padding-inline:0.75rem; font-weight:700; font-size:min(0.8125rem, var(--text-label)); white-space:nowrap; }
+  .header-logo{ white-space:nowrap; }
   #navMenuBtn::after, #notificationsBellBtn::after{ content:""; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:44px; height:44px; }
   #loading{ color:var(--color-text-muted); }
 
 /* ---- Page frame (every tab) ---------------------------------------------------
-   The frame is a title, then the content. The calm palettes leave it flat. Classic
-   adds the scene: a tall header image behind the title (a photo when one is set in
-   --scene-photo, else art drawn from the palette), a scrim, and the sheet rising
-   over it with rounded corners. No scene without a palette that asks for it, so the
-   scene needs no markup of its own: it is the section's ::before and ::after. */
+   The frame is a short typographic title, then the content, in every palette (BL-70:
+   the photo hero left every tab). Home's title is the greeting (.home-intro below). */
   .scene-page{ position:relative; margin:0; }
   .scene-page__intro{ margin:0 0 var(--space-md); }
   .scene-page__title{ font-weight:800; font-size:var(--text-display); line-height:1.15; color:var(--color-text); margin:0; display:flex; align-items:center; gap:10px; }
@@ -165,17 +165,6 @@
   .scene-sheet{ position:relative; padding:0; }
   .scene-sheet-title{ font-weight:800; font-size:var(--text-headline); margin:0 0 14px; }
   .scene-summary-meta{ display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:var(--text-caption); font-weight:700; margin-bottom:12px; color:var(--color-text-muted); }
-  [data-palette="classic"] #app{ padding-block-start:0; }
-  [data-palette="classic"] .scene-page{ isolation:isolate; margin-inline:calc(-1 * var(--page-inline)); padding-block-start:var(--scene-photo-height); min-height:100svh; }
-  [data-palette="classic"] .scene-page::before{ content:""; position:absolute; z-index:-3; inset:0 0 auto 0; height:calc(var(--scene-photo-height) + 80px); background-image:var(--scene-photo), var(--scene-art); background-size:cover; background-position:var(--scene-position, center top); background-repeat:no-repeat; transform:translate3d(0, calc(var(--scene-shift, 0px) * -1), 0) scale(1.08); transform-origin:center top; will-change:transform; }
-  [data-palette="classic"] .scene-page::after{ content:""; position:absolute; z-index:-2; inset:0 0 auto 0; height:var(--scene-photo-height); background:var(--scene-scrim); pointer-events:none; }
-  [data-palette="classic"] .scene-page__intro{ position:absolute; z-index:1; inset-inline:var(--page-inline); top:calc(var(--scene-photo-height) - 104px); margin:0; color:var(--color-on-scene); opacity:calc(1 - var(--scene-fade, 0)); }
-  [data-palette="classic"] .scene-page__title{ color:var(--color-on-scene); font-size:34px; }
-  [data-palette="classic"] .scene-page__subtitle{ color:var(--color-on-scene); opacity:.92; }
-  [data-palette="classic"] .scene-sheet{ margin-block-start:-16px; min-height:calc(100svh - var(--scene-photo-height) + 16px); padding:22px var(--page-inline) calc(var(--bottom-nav-reserve) + 24px); border-radius:28px 28px 0 0; background:var(--sheet-bg); box-shadow:0 -18px 42px -18px var(--color-shadow); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); }
-  [data-palette="classic"] .header{ position:absolute; z-index:20; inset-block-start:env(safe-area-inset-top, 0px); inset-inline:0; margin:0; padding-inline:var(--page-inline); }
-  [data-palette="classic"] .header .icon-chip{ background:var(--header-glass); color:var(--color-on-scene); border-color:color-mix(in srgb, var(--color-on-scene) 22%, transparent); }
-  [data-palette="classic"] .header-logo{ color:var(--color-on-scene); }
   /* Inside the welcome sheet and the medals list the page is a plain column: no scene, a normal title. */
   [data-palette="classic"] #welcomeOverlay .scene-page, [data-palette="classic"] #achievementsList .scene-page{ padding-block-start:0; margin-inline:0; min-height:0; }
   [data-palette="classic"] #welcomeOverlay .scene-page::before, [data-palette="classic"] #welcomeOverlay .scene-page::after, [data-palette="classic"] #achievementsList .scene-page::before, [data-palette="classic"] #achievementsList .scene-page::after{ content:none; }
@@ -183,10 +172,6 @@
   [data-palette="classic"] #welcomeOverlay .scene-page__title, [data-palette="classic"] #achievementsList .scene-page__title{ color:var(--color-text); font-size:var(--text-display); }
   [data-palette="classic"] #welcomeOverlay .scene-sheet, [data-palette="classic"] #achievementsList .scene-sheet{ margin-block-start:0; min-height:0; padding:0; border-radius:0; box-shadow:none; background:none; }
   #achievementsOverlay .scene-page > .scene-sheet{ background:var(--color-surface); backdrop-filter:none; -webkit-backdrop-filter:none; padding:var(--space-md); border-radius:var(--radius-sheet); }
-  .scene-page--home{ --scene-glow-x:80%; --scene-glow-y:10%; --scene-photo:url("./assets/scenes/home.webp"); --scene-position:center 60%; }
-  .scene-page--community{ --scene-glow-x:18%; --scene-glow-y:14%; --scene-photo:url("./assets/scenes/circle.webp"); --scene-position:center 40%; }
-  .scene-page--add{ --scene-glow-x:50%; --scene-glow-y:4%; --scene-photo-height:clamp(260px, 38svh, 360px); --scene-photo:url("./assets/scenes/log.webp"); --scene-position:center 55%; }
-  .scene-page--history{ --scene-glow-x:30%; --scene-glow-y:10%; --scene-photo-height:clamp(240px, 33svh, 320px); --scene-photo:url("./assets/scenes/calendar.webp"); --scene-position:center 50%; }
   #welcomeOverlay .welcome-scene{ --scene-photo:url("./assets/scenes/welcome.webp"); --scene-position:center 65%; }
   /* "מה קרה במעגל" on Home (BL-81): three lines, each a 44px+ button to the circle's feed. */
   .happen{ margin:var(--space-sm) 0 var(--space-md); }
@@ -199,9 +184,26 @@
   .happen__what{ color:var(--color-text-muted); }
   .happen__time{ display:block; font-size:0.8125rem; color:var(--color-text-muted); }
   .happen__empty{ margin:0; font-size:0.9375rem; color:var(--color-text-muted); }
-  .scene-page--progress{ --scene-glow-x:75%; --scene-glow-y:8%; --scene-photo-height:clamp(240px, 31svh, 310px); --scene-photo:url("./assets/scenes/progress.webp"); --scene-position:center 70%; }
-  .scene-page--library{ --scene-glow-x:60%; --scene-glow-y:12%; --scene-photo-height:clamp(240px, 34svh, 330px); }
-  @media (prefers-reduced-motion: reduce){ [data-palette="classic"] .scene-page::before{ transform:none; will-change:auto; } [data-palette="classic"] .scene-page__intro{ opacity:1; } }
+  /* Home's living header (BL-70): date and time, the greeting, one promise line, the barbell.
+     rem for type so the member's text size reaches it; colors are tokens only. */
+  .home-intro{ margin:0 0 var(--space-md); }
+  .home-intro__top{ display:flex; align-items:center; justify-content:space-between; gap:var(--space-sm); }
+  .home-intro__date{ margin:0; min-width:0; font-size:0.875rem; font-weight:600; color:var(--color-text-muted); }
+  .home-intro__actions{ display:flex; align-items:center; gap:var(--space-sm); flex-shrink:0; }
+  .home-intro__avatar{ width:44px; height:44px; font-size:min(1.375rem, var(--text-headline)); background:var(--color-surface); border:1px solid var(--color-border); }
+  .home-intro__greeting{ margin:var(--space-xs) 0 0; font-size:2.125rem; line-height:1.15; font-weight:800; color:var(--color-text); overflow-wrap:anywhere; }
+  .home-intro__promise{ margin:var(--space-xs) 0 0; font-size:1rem; font-weight:600; color:var(--color-text-muted); }
+  .home-barbell{ margin-block-start:var(--space-md); }
+  .home-barbell__art{ display:block; width:100%; max-width:22rem; height:auto; margin-inline:auto; overflow:visible; }
+  .home-barbell__line{ margin:var(--space-xs) 0 0; text-align:center; font-size:0.9375rem; font-weight:700; color:var(--color-text); }
+  .bb-shaft, .bb-sleeve{ fill:var(--color-text-muted); }
+  .bb-collar{ fill:var(--color-text); }
+  .bb-plate{ stroke:var(--color-text); stroke-opacity:.35; stroke-width:1; }
+  .bb-plate--0{ fill:var(--plate-25); } .bb-plate--1{ fill:var(--plate-20); } .bb-plate--2{ fill:var(--plate-15); } .bb-plate--3{ fill:var(--plate-10); }
+  .bb-slot{ fill:none; stroke:var(--color-border-strong); stroke-width:1.5; stroke-dasharray:3 3; }
+  .bb-plate--new{ transform-box:fill-box; transform-origin:center; animation:bb-load var(--motion-slow) var(--ease-enter) both; }
+  @keyframes bb-load{ from{ opacity:0; transform:scaleY(.4); } to{ opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce){ .bb-plate--new{ animation:none; } }
 
 /* ---- Cards ---------------------------------------------------------------- */
   .card, .chart-card, .stat-card, .log-row, .exercise-select, .exercise-row, .movement-btn, .report-row, .settings-block, .cal-panel, .who, .wodbuild-card-details, .wodbuild-card-moves, .movecheck-row, .post-menu{ background:var(--card-bg); border:1px solid var(--card-border); box-shadow:var(--card-shadow); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); }
@@ -315,6 +317,10 @@
   .save-btn{ width:100%; max-width:448px; background:var(--btn-primary-bg); color:var(--btn-primary-fg); font-weight:800; font-size:var(--text-title); padding:16px 0; border-radius:var(--radius-card); display:flex; align-items:center; justify-content:center; gap:var(--space-sm); min-height:52px; box-shadow:var(--shadow-1); transition:transform var(--motion-fast) var(--ease-standard), opacity var(--motion-fast); }
   .save-btn:active{ opacity:.88; transform:scale(.985); }
   .save-btn.is-saved{ background:var(--color-success); color:var(--color-bg); }
+  /* BL-07: the Home circles card's place while the member's circles load. The "no circle" card's own sentence and
+     chips, drawn from data-text and hidden, so the reserve wraps exactly like the card at any width and text size,
+     and nothing in it is text a reader or a screen reader meets. */
+  .home-circles-reserve::before{ content:attr(data-text); visibility:hidden; }
   .chip-btn{ display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:9px var(--space-md); min-height:44px; border-radius:var(--radius-control); border:1px solid var(--color-border-strong); background:var(--color-surface-sunken); color:var(--color-text); font-weight:700; font-size:var(--text-label); white-space:nowrap; }
   .chip-btn.primary{ background:var(--btn-primary-bg); color:var(--btn-primary-fg); border-color:var(--btn-primary-bg); }
   .chip-btn.selected{ border-color:var(--color-accent); border-width:2px; color:var(--color-accent); }
@@ -444,8 +450,14 @@
   .who .icon-chip{ width:44px; height:44px; }
   .reaction-summary{ min-width:44px; justify-content:center; }
   #notificationsBellBtn[hidden]{ display:none; }
-  .skip-link{ position:absolute; inset-inline-start:var(--space-sm); top:-100px; z-index:100; padding:var(--space-sm) var(--space-md); min-height:44px; display:inline-flex; align-items:center; background:var(--color-surface); color:var(--color-text); border:2px solid var(--color-accent); border-radius:var(--radius-control); font-weight:800; }
-  .skip-link:focus{ top:calc(env(safe-area-inset-top, 0px) + var(--space-sm)); }
+  .skip-link{ position:absolute; inset-inline-start:var(--space-sm); top:0; z-index:100; padding:var(--space-sm) var(--space-md); min-height:44px; display:inline-flex; align-items:center; background:var(--color-surface); color:var(--color-text); border:2px solid var(--color-accent); border-radius:var(--radius-control); font-weight:800; }
+  /* BL-08 (axe 4.14 target-size at 320 px). Parked at top:-100px, the link reached
+     back over the menu button once large text wrapped it to three lines. Hidden,
+     it now moves up by its OWN height, so no text size can bring it back on
+     screen; focused, it takes its own row above the header instead of lying over
+     the menu button. */
+  .skip-link:not(:focus){ transform:translateY(calc(-100% - var(--space-sm))); }
+  .skip-link:focus{ position:relative; top:auto; inset-inline-start:auto; margin-block-start:calc(env(safe-area-inset-top, 0px) + var(--space-sm)); margin-inline-start:var(--space-sm); }
   .icon-chip-energy{ background:var(--color-accent-soft); color:var(--color-accent); }
   .icon-chip-blue{ background:color-mix(in srgb, var(--color-info) 14%, var(--color-surface)); color:var(--color-info); }
   .icon-chip-yellow{ background:color-mix(in srgb, var(--color-warning) 14%, var(--color-surface)); color:var(--color-warning); }
@@ -797,6 +809,7 @@
            placement, below). -->
       <button id="medalsBtn" data-action="open-achievements" aria-label="מדליות והישגים" class="icon-chip icon-chip-steel" style="flex-shrink:0;">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
+        <span aria-hidden="true">מדליות</span>
       </button>
       <!-- Usability pass: this used to be a second bell icon, one tap away
            from the Community tab's own bell (renderNotificationBell(),
