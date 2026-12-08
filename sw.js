@@ -53,7 +53,15 @@ const REQUIRED_ASSETS = [
 // must not take down offline support for the training log too.
 const OPTIONAL_ASSETS = [
   "./src/art.js",
-  "./assets/scenes/welcome.webp",
+  // The treated photos (BL-91), both themes, so a theme switch offline still has its floor.
+  "./assets/photos/floor-dark.webp",
+  "./assets/photos/floor-light.webp",
+  "./assets/photos/grip-dark.webp",
+  "./assets/photos/grip-light.webp",
+  "./assets/photos/plate-dark.webp",
+  "./assets/photos/plate-light.webp",
+  "./assets/photos/pair-dark.webp",
+  "./assets/photos/pair-light.webp",
   "./src/community/circles-core.js",
   "./src/community/sharing-core.js",
   "./src/community/achievements.js",

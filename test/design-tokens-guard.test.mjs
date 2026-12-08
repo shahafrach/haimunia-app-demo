@@ -91,7 +91,20 @@ test("the old per-theme color blocks are gone", () => {
   const css = html.slice(html.indexOf('<style id="app-css">'));
   assert.ok(!/prefers-color-scheme\s*:\s*dark/.test(css), "no @media (prefers-color-scheme: dark) outside the token layer");
   assert.ok(!/:root\[data-theme="dark"\]/.test(css), "no :root[data-theme=dark] color block outside the token layer");
-  assert.ok(!/prefers-color-scheme\s*:\s*dark/.test(tokensCss), "tokens.css has no OS-dark media block either: light-dark() does it");
+  // tokens.css has one OS-dark block, for the treated photos only (BL-91): light-dark() takes
+  // colors, not images. It may declare --photo-* url() tokens and nothing else; colors stay in
+  // light-dark().
+  const darkBlocks = tokensCss.match(/@media\s*\(prefers-color-scheme\s*:\s*dark\)\s*\{[\s\S]*?\}\s*\}/g) || [];
+  assert.ok(darkBlocks.length <= 1, "at most one OS-dark block in tokens.css");
+  for (const b of darkBlocks) {
+    const decls = [...b.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)];
+    assert.ok(decls.length > 0, "the OS-dark block declares the photo tokens");
+    for (const [, k, v] of decls) assert.ok(/^--photo-/.test(k) && /^url\("\.\/assets\/photos\/[\w-]+-dark\.webp"\)$/.test(v.trim()), `the OS-dark block holds only dark photo urls, found ${k}: ${v}`);
+  }
+  const forced = tokensCss.match(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/g) || [];
+  for (const b of forced) for (const [, k, v] of b.matchAll(/(--[\w-]+|color-scheme)\s*:\s*([^;]+);/g)) {
+    assert.ok(k === "color-scheme" || (/^--photo-/.test(k) && /^url\(/.test(v.trim())), `:root[data-theme=dark] sets only color-scheme and photo urls, found ${k}`);
+  }
 });
 
 test("every var(--name) used anywhere resolves to a token or a locally declared property", () => {
