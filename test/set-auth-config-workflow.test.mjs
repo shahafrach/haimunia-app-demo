@@ -43,8 +43,10 @@ test("passkeys for BOX-LOG (BL-10): its own host as the relying party, only its 
   assert.deepEqual(JSON.parse(body[1]), { passkey_enabled: true, webauthn_rp_id: "box-log.pages.dev", webauthn_rp_display_name: "BOX-LOG", webauthn_rp_origins: "https://box-log.pages.dev" });
   assert.match(code, /\[ "\$pk" = '\{"passkeys":true,"rp_id":"box-log\.pages\.dev","rp_origins":"https:\/\/box-log\.pages\.dev"\}' \]/);
   // WebAuthn takes the RP ID as a suffix of the page's host, so *.box-log.pages.dev (Pages previews) would
-  // qualify: the workflow says previews stay off, and no origin but production is listed.
-  assert.match(wf, /Pages previews \(\*\.box-log\.pages\.dev\) must stay off/);
+  // qualify in the browser. The server checks rp_origins, so production alone is listed (asserted above), and the
+  // workflow says a preview origin is never added.
+  assert.match(wf, /Pages previews \(\*\.box-log\.pages\.dev\) may stay on/);
+  assert.match(wf, /Never add a\s*\n?\s*#?\s*preview origin here/);
   assert.doesNotMatch(body[1], /haimunia/);
 });
 
