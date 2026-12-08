@@ -65,6 +65,83 @@
     // audit, SEC-013.
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   }) : null;
+  if (client) installRetryOnce(client);
+  // ---- BL-04 (port of club Q-82): one retry, about 1.5 s later, when the server did not answer ----
+  // Every client.rpc() and client.functions.invoke() goes through here, so the rule is in one place and every
+  // call site keeps its own code. The caller is still awaiting through the pause, so its busy state ("בודקים…",
+  // "מצטרפים…") stays on, and BL-03's 15 s limit (withStepLimit) covers both attempts.
+  //   - 503: always retried once. The platform answered for a function or a database that did not run, so
+  //     nothing was used up, even by a single-use code.
+  //   - 502, 504, or no answer at all (a dropped network): retried once only for calls that are safe to send
+  //     twice (RETRY_SAFE_RPCS, and any call carrying p_idempotency_key, which the server deduplicates). A 504 or
+  //     a lost answer may mean the call ran, so a call that spends something (a recovery code, an invite code)
+  //     or creates something (a circle, an invite) is not sent again.
+  //   - Anything else (4xx, 500, an answer with a body) is an answer and is never retried.
+  // window.NET_RETRY_MS shortens the pause for tests; nothing in the app sets it.
+  // The full list, with the reason for each, is in the BL-04 pull request and in test/retry-once.test.mjs.
+  function installRetryOnce(c) {
+    const RETRY_SAFE_RPCS = [
+      // reads
+      "circle_feed", "circle_week", "notif_list", "notif_unread_count", "my_recovery_code_created_at",
+      "post_training_partners_for", "bug_report_list_mine",
+      // sets a value to what it is given, or marks something already true: the same result twice
+      "set_pause", "set_share_defaults", "set_weekly_target", "mark_active", "mark_recovery_verified", "notif_mark_read",
+      // answers "already_member" when the first one had joined
+      "join_circle",
+    ];
+    const pauseMs = () => (typeof window.NET_RETRY_MS === "number" && window.NET_RETRY_MS >= 0 ? window.NET_RETRY_MS : 1500);
+    const statusOf = (res) => {
+      if (!res) return 0;
+      if (typeof res.status === "number") return res.status;
+      const ctx = res.error && res.error.context;
+      return ctx && typeof ctx.status === "number" ? ctx.status : 0;
+    };
+    const lostNetwork = (res) => {
+      const e = res && res.error;
+      if (!e) return false;
+      if (e.name === "FunctionsFetchError") return true;
+      return statusOf(res) === 0 && /failed to fetch|networkerror|network request failed|load failed|fetch failed/i.test(String(e.message || ""));
+    };
+    function again(out, safe) {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return false; // offline: the outbox and the screens handle it
+      if (out.thrown) return safe; // no answer reached the app
+      const res = out.res;
+      if (!res || !res.error) return false;
+      const st = statusOf(res);
+      if (st === 503) return true;
+      if (!safe) return false;
+      return st === 502 || st === 504 || lostNetwork(res);
+    }
+    // Returns a thenable chained straight onto the first call, so a call that needs no retry resolves in the same
+    // number of steps as before (screens and tests that re-render on arrival keep their order).
+    function once(call, safe) {
+      let first;
+      try { first = call(); } catch (err) { first = Promise.reject(err); }
+      if (!first || typeof first.then !== "function") first = Promise.resolve(first);
+      const settled = first.then(
+        (res) => (again({ res }, safe) ? new Promise((r) => setTimeout(r, pauseMs())).then(call) : res),
+        (err) => (again({ thrown: true, err }, safe) ? new Promise((r) => setTimeout(r, pauseMs())).then(call) : Promise.reject(err)));
+      return settled;
+    }
+    const rpc = c.rpc.bind(c);
+    c.rpc = (name, args, opts) => once(() => rpc(name, args, opts),
+      RETRY_SAFE_RPCS.indexOf(name) >= 0 || !!(args && typeof args === "object" && args.p_idempotency_key));
+    // No Edge Function is safe to send twice after a lost answer: recover-password and mfa-recovery spend a
+    // single-use code, issue-recovery-code replaces the code. So functions are retried on 503 only.
+    // supabase-js builds a new FunctionsClient on every read of client.functions (a getter on its prototype), so
+    // the getter is wrapped, not one instance's invoke.
+    const wrapFunctions = (f) => {
+      if (!f || typeof f.invoke !== "function" || f.__retryOnce) return f;
+      const invoke = f.invoke.bind(f);
+      f.invoke = (name, opts) => once(() => invoke(name, opts), false);
+      f.__retryOnce = true;
+      return f;
+    };
+    let proto = c, getter = null;
+    while (proto && !getter) { const d = Object.getOwnPropertyDescriptor(proto, "functions"); if (d) getter = d.get || (() => d.value); proto = Object.getPrototypeOf(proto); }
+    if (getter) Object.defineProperty(c, "functions", { configurable: true, get() { return wrapFunctions(getter.call(c)); } });
+    window.HaimuniaRetryOnce = { safeRpcs: RETRY_SAFE_RPCS.slice(), once };
+  }
   // COMM-365. One state object, namespaced by feature domain.
   //
   // Until COMM-365 this was 139 flat sibling keys, grouped only by which
