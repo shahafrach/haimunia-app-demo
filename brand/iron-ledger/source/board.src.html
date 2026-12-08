@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BOX-LOG · לוח מותג · Studio F</title>
+<style>
+/*FONTS*/
+/*TOKENS*/
+/*PHOTOS*/
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050505;font-family:var(--font-body);-webkit-font-smoothing:antialiased}
+.page{max-width:430px;margin:0 auto;background:var(--color-bg);color:var(--color-ink)}
+section{padding:34px 20px;border-top:2px solid var(--color-hair);position:relative}
+.lab{font:700 12px var(--font-body);letter-spacing:.12em;color:var(--color-accent-ink);display:flex;gap:10px;align-items:center}
+.lab::before{content:attr(data-n);font:700 22px/1 var(--font-display);color:var(--color-ink)}
+h2{font:700 44px/.9 var(--font-display);margin:8px 0 14px}
+h3{font:700 26px/1 var(--font-display);margin:22px 0 8px}
+h4{font:700 14px var(--font-body);margin:18px 0 8px;color:var(--color-ink-2)}
+p,li{font:400 15px/1.55 var(--font-body)}
+ul{padding-inline-start:18px}
+li{margin:4px 0}
+code{font:500 12px ui-monospace,monospace;direction:ltr;unicode-bidi:isolate;color:var(--color-ink-2)}
+.num{font-family:var(--font-display);font-weight:700;line-height:.82;font-variant-numeric:tabular-nums}
+.tnum{font-variant-numeric:tabular-nums}
+.hand{font-family:var(--font-hand)}
+.wm{display:inline-flex;align-items:center;gap:.14em;font:700 var(--wm-h)/1 var(--font-display);letter-spacing:.02em;direction:ltr}
+.wm i{display:inline-block;width:.42em;height:.13em;background:var(--color-accent);transform:skewX(-16deg)}
+/* cover */
+.cover{padding:0;border:0;position:relative;isolation:isolate;color:var(--color-on-photo)}
+.cover::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--ph-grip) center 30%/cover}
+.cover::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 40%,var(--color-bg))}
+.cover .in{padding:28px 20px 30px}
+.cover .tag{font:700 13px var(--font-body);letter-spacing:.12em}
+.cover .tl{font:700 96px/.82 var(--font-display);margin-top:120px}
+.cover .idea{font:500 18px/1.45 var(--font-body);margin-top:16px;max-width:30ch}
+.pr3{counter-reset:p;margin-top:8px}
+.pr3 div{display:grid;grid-template-columns:52px 1fr;gap:4px 12px;padding:16px 0;border-top:1.5px solid var(--color-hair)}
+.pr3 div b{grid-row:span 2;font:700 64px/.8 var(--font-display);color:var(--color-accent-ink)}
+.pr3 div strong{font:700 28px/1 var(--font-display)}
+.pr3 div span{font:400 14px/1.5 var(--font-body);color:var(--color-ink-2)}
+/* logo */
+.tile{padding:26px 18px;border-radius:4px;display:flex;flex-direction:column;gap:16px;align-items:center;margin-top:12px;background:var(--color-bg);color:var(--color-ink);border:2px solid var(--color-hair)}
+.tile .row{display:flex;gap:16px;align-items:center}
+.tile small{font:500 12px var(--font-body);color:var(--color-ink-2)}
+.icons{display:flex;gap:18px;align-items:flex-end;margin-top:12px}
+.icons figure{display:flex;flex-direction:column;align-items:center;gap:8px;font:500 12px var(--font-body);color:var(--color-ink-2)}
+.ic{position:relative;display:block}
+.ic img{display:block;width:100%;height:100%;border-radius:22.5%}
+.ic.safe::after{content:"";position:absolute;inset:10%;border:1.5px dashed var(--color-accent);border-radius:50%}
+/* colors */
+.sws{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sw{height:76px;border-radius:3px;display:flex;align-items:flex-end;padding:6px;border:1px solid var(--color-hair)}
+.sw span{font:600 11px/1.3 var(--font-body)}
+.sw code{color:inherit;font-size:10px}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+td,th{font:400 12px/1.35 var(--font-body);padding:7px 4px;border-top:1px solid var(--color-hair);vertical-align:middle;text-align:start}
+th{font-weight:700;color:var(--color-ink-2)}
+td.r{font:700 16px var(--font-body)}
+td.ok{color:var(--color-ink);font-weight:700}
+td.ok::before{content:"✓ ";color:var(--color-accent-ink)}
+td.bad{color:var(--color-accent-ink);font-weight:700}
+.pair{display:grid;place-items:center;width:40px;height:30px;font:700 15px var(--font-body);border-radius:2px;border:1px solid var(--color-hair)}
+/* photo */
+.ba{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px}
+.ba figure{position:relative}
+.ba img{width:100%;display:block;border-radius:3px}
+.ba figcaption{position:absolute;top:8px;inset-inline-start:8px;background:var(--color-bg);color:var(--color-ink);font:700 12px var(--font-body);padding:4px 8px;border-radius:2px}
+.ba .demo{position:absolute;bottom:12px;inset-inline-start:14px;font:700 40px/.9 var(--font-display)}
+.ba figure:nth-child(2) .demo{color:var(--p-chalk-50)}
+.ba figure:nth-child(3) .demo{color:var(--p-ink)}
+/* type */
+.ts>div{border-top:1px solid var(--color-hair);padding:12px 0;display:grid;grid-template-columns:1fr auto;gap:6px;align-items:end}
+.ts code{grid-column:1/-1}
+/* illos */
+.ill{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.ill figure{background:var(--color-surface);border:1.5px solid var(--color-hair);border-radius:3px;padding:12px 10px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-height:150px;color:var(--color-ink)}
+.ill figure.wide{grid-column:1/-1}
+.ill figcaption{font:600 12px var(--font-body);color:var(--color-ink-2)}
+.ill svg{width:100%;height:auto;overflow:visible}
+.reactset{display:flex;gap:10px;justify-content:center}
+.reactset span{width:56px;height:56px;border:2px solid var(--color-line);border-radius:4px;display:grid;place-items:center;color:var(--color-ink)}
+/* share */
+.share{width:100%;aspect-ratio:4/5;position:relative;overflow:hidden;color:var(--p-chalk-50);background:#040404;border-radius:6px;isolation:isolate;padding:22px;display:flex;flex-direction:column;margin-top:12px}
+.share::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--ph-plate-dark) 60% 50%/cover}
+.share .s-top{display:flex;justify-content:space-between;align-items:center;font:600 13px var(--font-body)}
+.share .s-num{margin-top:auto}
+.share .s-num .num{font-size:150px}
+.share .s-num .u{font:700 30px var(--font-display);margin-inline-start:4px}
+.share .s-line{height:5px;display:flex;justify-content:space-between;margin:10px 0}
+.share .s-line i{width:38%;background:var(--p-chalk-50)}
+.share .s-line i:first-child{transform:rotate(-5deg);transform-origin:right}
+.share .s-line i:last-child{transform:rotate(5deg);transform-origin:left}
+.share .s-what{font:700 30px/1 var(--font-display)}
+.share .s-sub{font:500 14px var(--font-body);margin-top:6px}
+.share .s-foot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:16px;border-top:1.5px solid var(--p-iron-400);padding-top:10px}
+.share .s-foot .hand{font-size:26px}
+.share .s-stamp{position:absolute;top:64px;inset-inline-start:18px;border:4px solid var(--p-hot-500);color:var(--p-hot-500);background:#040404;font:700 34px/1 var(--font-display);padding:4px 10px 0;transform:rotate(-7deg)}
+/* motion */
+.mo{border-top:1.5px solid var(--color-hair);padding:14px 0;display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center}
+.mo .stage{height:96px;background:var(--color-surface);border:1.5px solid var(--color-hair);border-radius:3px;position:relative;overflow:hidden;display:grid;place-items:center}
+.mo b{font:700 24px/1 var(--font-display)}
+.mo p{font-size:13px;line-height:1.45}
+.mo p span{color:var(--color-ink-2)}
+.mo button{margin-top:6px;min-height:44px;min-width:44px;padding:0 14px;border:2px solid var(--color-ink);border-radius:4px;background:none;color:var(--color-ink);font:700 14px var(--font-body);cursor:pointer}
+.dust{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle,var(--color-chalk-dust) 0 35%,transparent 70%);pointer-events:none}
+/* copy */
+.cp{border-top:1.5px solid var(--color-hair);padding:12px 0}
+.cp small{font:700 11px var(--font-body);letter-spacing:.1em;color:var(--color-accent-ink)}
+.cp p{font:700 24px/1.05 var(--font-display);margin-top:4px}
+/* took */
+.took h3{display:flex;gap:10px;align-items:baseline}
+.took h3 span{font:500 13px var(--font-body);color:var(--color-ink-2)}
+.foot{padding:26px 20px 40px;font:500 12px var(--font-body);color:var(--color-ink-2);border-top:2px solid var(--color-hair)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="cover">
+  <div class="in">
+    <div class="tag">STUDIO F · לוח מותג · דצמבר 2026</div>
+    <div style="margin-top:18px;display:flex;gap:12px;align-items:center" id="cvLogo"></div>
+    <h1 class="tl">הברזל<br>זוכר.</h1>
+    <p class="idea">BOX-LOG הוא פנקס ברזל: כל אימון נטרק על המוט כלוחית, כל מספר נכתב בגדול, ושום דבר לא נמחק. גם לא שבוע שפספסתם.</p>
+  </div>
+</header>
+
+<section>
+  <div class="lab" data-n="01">הרעיון</div>
+  <h2>שלושה עקרונות</h2>
+  <div class="pr3">
+    <div><b>1</b><strong>המספר הוא הגיבור.</strong><span>הוא גדול, צר וטבלאי, ואין קישוט סביבו. "2/3" בגובה 212 פיקסלים, "102.5" נוחת כמו לוחית.</span></div>
+    <div><b>2</b><strong>כבד, לא רועש.</strong><span>הכיף בא ממשקל ומפגיעה: לוחית נטרקת, גיר מתפזר, חותמת נוחתת. אין קונפטי, אין מדבקות, אין שמש.</span></div>
+    <div><b>3</b><strong>מנוחה היא עבודה.</strong><span>מנוחה נרשמת כמו סט. אין רצפים, אין נקודות, אין טבלת דירוג. שבוע שפוספס לא מוחק כלום.</span></div>
+  </div>
+  <h3>הסלוגן</h3>
+  <p class="num" style="font-size:64px;line-height:.9">הברזל זוכר.</p>
+  <p style="margin-top:10px;color:var(--color-ink-2)">יומן, כי הוא זוכר כל סט. עמוד שדרה, כי הוא לא סולח ולא מאשים. משתמשים בו מתחת לסימן, בכרטיס השיתוף ובמסך הפתיחה.</p>
+</section>
+
+<section>
+  <div class="lab" data-n="02">לוגו</div>
+  <h2>סימן ומילה</h2>
+  <p>הסימן הוא קו ספירה של חמש: ארבע לוחיות, והמוט שחוצה אותן באלכסון. ככה רושמים סטים על לוח, וככה נראה מוט טעון. לוחית אחת בכתום: האימון של היום.</p>
+  <div class="tile" data-theme="dark"><div class="row" id="lgD"></div><small>כהה: גיר על ברזל</small></div>
+  <div class="tile" data-theme="light"><div class="row" id="lgL"></div><small>בהיר: דיו על בטון</small></div>
+  <ul style="margin-top:12px">
+    <li>מרווח נקי: חצי מגובה הסימן מכל צד.</li>
+    <li>גודל מינימלי: סימן 24 פיקסלים, מילה 16 פיקסלים בגובה.</li>
+    <li>המקף במילה הוא מוט קצר בכתום, נטוי 16 מעלות כמו המוט בסימן.</li>
+    <li>השם BOX-LOG לא משתנה: הכתובת וה-Face ID נשענים עליו.</li>
+  </ul>
+</section>
+
+<section>
+  <div class="lab" data-n="03">אייקון</div>
+  <h2>1024 · 60</h2>
+  <p>רקע ברזל מלא עם גרעין, הסימן בגיר. הכול בתוך עיגול הבטיחות של 80% (מקווקו), כך שכל מסכה של מערכת ההפעלה חותכת רק רקע.</p>
+  <div class="icons">
+    <figure><span class="ic safe" style="width:220px;height:220px"><img src="{{ICON}}" alt="אייקון BOX-LOG בגודל 1024, מוקטן"></span>1024 · אזור בטוח</figure>
+    <figure><span class="ic" style="width:60px;height:60px"><img src="{{ICON}}" alt="אייקון BOX-LOG בגודל 60"></span>60 px</figure>
+    <figure><span class="ic" style="width:40px;height:40px;"><img src="{{ICON}}" alt="אייקון BOX-LOG בגודל 40"></span>40 px</figure>
+  </div>
+  <p style="margin-top:10px"><code>f/icon-1024.svg</code></p>
+</section>
+
+<section>
+  <div class="lab" data-n="04">צבע</div>
+  <h2>ברזל, גיר, ברזל לוהט</h2>
+  <p>צבע הדגשה אחד: ברזל לוהט. הכהה הוא תמת הגיבור. הבהיר הוא בטון, גיר ונייר, תמה מלאה ולא מחשבה שנייה.</p>
+  <!--SWATCHES-->
+  <h3>ניגודיות, נמדדת</h3>
+  <p>יחס לפי WCAG 2.2. טקסט 4.5:1, רכיבי UI 3:1. השורות של "photo" נמדדות מול הפיקסל הגרוע ביותר בצילום המעובד, אחרי הקידוד.</p>
+  <table><thead><tr><th></th><th>תמה</th><th>זוג</th><th>יחס</th><th>סף</th><th></th></tr></thead><tbody>
+  <!--CONTRAST-->
+  </tbody></table>
+  <p style="margin-top:10px;color:var(--color-ink-2);font-size:13px">הכתום אף פעם לא משמש כטקסט על צילום. על צילום יש רק גיר (כהה) או דיו (בהיר).</p>
+</section>
+
+<section>
+  <div class="lab" data-n="05">צילום</div>
+  <h2>הצילום הוא הרצפה</h2>
+  <p>רק ששת הצילומים המורשים של האפליקציה (רישיון Unsplash, בלי פנים). הם לא באנר. הם הרצפה והאוויר מאחורי המסך.</p>
+  <div class="ba">
+    <figure><img src="{{BEFORE}}" alt="לפני: צילום המקור של מוט על רצפת גומי"><figcaption>לפני</figcaption></figure>
+    <figure data-theme="dark"><img src="{{AFTER_D}}" alt="אחרי, כהה: טריטון ברזל וכתום עם גרעין"><figcaption>אחרי · כהה</figcaption><span class="demo">ערב טוב.</span></figure>
+    <figure data-theme="light"><img src="{{AFTER_L}}" alt="אחרי, בהיר: דואוטון בטון עם גרעין"><figcaption>אחרי · בהיר</figcaption><span class="demo">ערב טוב.</span></figure>
+  </div>
+  <h3>הכללים</h3>
+  <ul>
+    <li><b>חיתוך הדוק:</b> ברזל, גיר, חריצי אחיזה, ידיים על מוט, רצפת גומי. אף פעם לא פנים, אף פעם לא תמונה רחבה.</li>
+    <li><b>עקומה:</b> 3% שחורים נמחצים, 1% לבנים נחתכים, ואז עקומת S.</li>
+    <li><b>טריטון כהה:</b> <code>#040404 → #24201D → #5A4A40 → #A8461E</code>. הכתום נוגע רק בהיילייטים, כמו ברזל לוהט.</li>
+    <li><b>דואוטון בהיר:</b> <code>#8A857E → #C4BFB6 → #F3F0EA</code>. בטון.</li>
+    <li><b>גרעין:</b> רעש גאוסי בעוצמה 0.34, אפוי בתמונה, ואז 28 צבעים עם דיתר.</li>
+    <li><b>תקרה ורצפה:</b> בכהה, בהירות מקסימלית 0.148, כך שגיר נשאר מעל 4.5:1 בכל פיקסל. בבהיר, מינימום 0.237 בשביל דיו.</li>
+    <li><b>מעבר:</b> הצילום יוצא לרקע בדעיכה קשה. טקסט עליו: רק גיר או דיו.</li>
+    <li><b>קובץ:</b> WebP ללא אובדן, רוחב 520, בערך 60KB, ב-base64.</li>
+  </ul>
+  <table><thead><tr><th>תמה</th><th>ערך קיצון נמדד</th><th>משמעות</th></tr></thead><tbody><!--PHSTATS--></tbody></table>
+</section>
+
+<section>
+  <div class="lab" data-n="06">טיפוגרפיה</div>
+  <h2>שלושה קולות</h2>
+  <p><b>Karantina 700</b> למספרים ולכותרות: צרה, כבדה, עברית אמיתית. <b>IBM Plex Sans Hebrew</b> 400–700 לגוף ולספרות טבלאיות. <b>גברת לוין</b> לכתב יד, ורק על הלוח הלבן ובשורה היבשה. שלושתן OFL, מ-@fontsource, מוטמעות ב-base64.</p>
+  <div class="ts">
+    <div><span class="num" style="font-size:11rem">102.5</span><code dir="ltr">--t-9 · 11rem · Karantina 700 · שיא</code></div>
+    <div><span class="num" style="font-size:7.5rem">2/3</span><code dir="ltr">--t-8 · 7.5rem · מספר הבית</code></div>
+    <div><span class="num" style="font-size:4.5rem;line-height:.9">120 ק״ג × 5</span><code dir="ltr">--t-7 · 4.5rem · Karantina 700</code></div>
+    <div><span class="num" style="font-size:2.75rem;line-height:.95">שיא חדש <bdi dir="ltr">+7.5%</bdi></span><code dir="ltr">--t-6 · 2.75rem · Karantina 700</code></div>
+    <div><span style="font:700 1.75rem/1.1 var(--font-display)">שניכם התאמנתם היום.</span><code dir="ltr">--t-5 · 1.75rem · Karantina 700 · כותרת מקטע</code></div>
+    <div><span style="font:700 1.25rem/1.3 var(--font-body)">סקוואט אחורי · 120 ק״ג × 5</span><code dir="ltr">--t-4 · 1.25rem · Plex 700</code></div>
+    <div><span style="font:400 1rem/1.5 var(--font-body)">נשמר במכשיר מיד. גם בלי קליטה.</span><code dir="ltr">--t-3 · 1rem · Plex 400 · גוף</code></div>
+    <div><span class="tnum" style="font:500 .875rem/1.5 var(--font-body)">בפעם הקודמת 100 × 5 · השיא 102.5 × 5</span><code dir="ltr">--t-2 · .875rem · Plex 500 · tabular-nums</code></div>
+    <div><span style="font:500 .75rem/1.5 var(--font-body)">ריצה · 5.2 ק״מ · 07:12</span><code dir="ltr">--t-1 · .75rem · Plex 500 · מינימום</code></div>
+    <div><span class="hand" style="font-size:2rem">המוט מתכופף. אתם לא.</span><code dir="ltr">--hand · 2rem · Gveret Levin 400</code></div>
+  </div>
+</section>
+
+<section>
+  <div class="lab" data-n="07">איור</div>
+  <h2>ברזל, לא דמויות</h2>
+  <p>חזית שטוחה, קו מתאר כהה, לוחיות בכתום. אין אנשים, אין פרצופים, אין קמעות. הכול מצויר מאותו קוד שמצייר את האפליקציה.</p>
+  <div class="ill" id="ill"></div>
+  <h3>תגובות, ביד אחת</h3>
+  <div class="reactset" id="rset"></div>
+  <p style="text-align:center;margin-top:6px;color:var(--color-ink-2);font-size:13px">כבוד (גיר) · כבד (לוחית) · חזק (קטלבל)</p>
+</section>
+
+<section>
+  <div class="lab" data-n="08">שיתוף</div>
+  <h2>כרטיס וואטסאפ</h2>
+  <p>המספר קודם. 1080×1350, תמיד בכהה, הצילום מעובד, הקו הישן שבור מתחת. בלי השוואה לאף אחד אחר.</p>
+  <div class="share" id="share"></div>
+</section>
+
+<section>
+  <div class="lab" data-n="09">תנועה</div>
+  <h2>חמש תנועות</h2>
+  <p>כל תנועה מסמלת משקל. לכל אחת יש חלופה ל-prefers-reduced-motion, שמראה את המצב הסופי בלי תנועה.</p>
+  <div id="motions"></div>
+</section>
+
+<section>
+  <div class="lab" data-n="10">מיקרוקופי</div>
+  <h2>12 משפטים עם עמוד שדרה</h2>
+  <p>רבים או ניטרלי. קצר. יבש. אף פעם לא אשמה.</p>
+  <div id="copy"></div>
+</section>
+
+<section class="took">
+  <div class="lab" data-n="11">מה לקחנו</div>
+  <h2>A, C, ומה נשאר בחוץ</h2>
+  <h3>מ-A <span>גיר וברזל</span></h3>
+  <ul><li>המוט על רצפת גומי, לוחית לכל אימון, עם משבצת מקווקוות למה שעוד לא הגיע.</li><li>הלוח הלבן בכתב יד, עם X על כל סט.</li><li>"היום מנוחה" ככפתור אמיתי ליד "מתחילים".</li><li>המוט שמתכופף: "המוט מתכופף. אתם לא."</li><li>ענן גיר, חותמת שיא, תגובות ביד אחת, Karantina למספרים.</li></ul>
+  <h3>מ-C <span>דופק</span></h3>
+  <ul><li>המספר כגיבור: "2/3" ענק בראש הבית.</li><li>ביטחון של עיתון: כותרות צרות, קווים במקום כרטיסים.</li><li>השיא ששובר את קו השיא הקודם.</li><li>השבוע כרצועת עמודות לפי נפח, לא אק״ג.</li><li>ספרות טבלאיות בכל מקום.</li></ul>
+  <h3>מה השארנו בחוץ</h3>
+  <ul>
+    <li><b>הירוק־ליים של C:</b> נראה כמו אפליקציית טכנולוגיה ונלחם בצילומים. ברזל לוהט שייך לחדר כושר.</li>
+    <li><b>Rubik ו-Playpen:</b> עגולות וחביבות מדי. Plex חדה ומהונדסת.</li>
+    <li><b>פיד של כמה אנשים עם <bdi dir="ltr">+5%</bdi> לכל אחד (A):</b> זו השוואה בין אנשים. במעגל רואים רק "התאמן/ה היום" ושיא אישי בלי מספר יחסי לאחר.</li>
+    <li><b>"6 אימונים בדצמבר" (C):</b> ספירה חודשית מושכת לרצף. נשארה רק השבוע.</li>
+    <li><b>"להשמיע את השבוע" ו"גיליון 49" (C):</b> נחמד, לא כבד. בחוץ.</li>
+    <li><b>נייר קרם חם (A, בהיר):</b> הוחלף בבטון וגיר, קר יותר ורציני יותר.</li>
+    <li><b>כרטיסים מעוגלים בבית:</b> הבית הוא רצפה, לוח וקווים. לא ערימת כרטיסים.</li>
+  </ul>
+</section>
+
+<div class="foot"><bdi dir="ltr">© Shahaf Rachmany, all rights reserved</bdi> · BOX-LOG · Studio F · צילומים: Unsplash License · גופנים: SIL OFL 1.1</div>
+</div>
+<script>
+/*ART*/
+</script>
+<script>
+const $ = s => document.querySelector(s);
+const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lockup = h => `<span style="color:currentColor">${ART.symbol({ size: h * 1.5 })}</span>${ART.wordmark({ h })}`;
+$('#cvLogo').innerHTML = lockup(30);
+$('#lgD').innerHTML = lockup(40); $('#lgL').innerHTML = lockup(40);
+$('#lgD').insertAdjacentHTML('afterend', `<div class="row">${ART.symbol({ size: 48 })}${ART.symbol({ size: 32 })}${ART.symbol({ size: 24 })}</div>`);
+$('#lgL').insertAdjacentHTML('afterend', `<div class="row">${ART.symbol({ size: 48 })}${ART.symbol({ size: 32 })}${ART.symbol({ size: 24 })}</div>`);
+const two = `<div style="display:flex;flex-direction:column;align-items:center">${ART.bar({ n: 1, max: 1 }).replace('class="bar-svg"', 'class="bar-svg" style="width:74%;opacity:.8"')}${ART.bar({ n: 1, max: 1 }).replace('class="bar-svg"', 'class="bar-svg" style="margin-top:-15%"')}</div>`;
+$('#ill').innerHTML = [0, 1, 2, 3].map(n => `<figure>${ART.bar({ n, max: 3 })}<figcaption>המוט · ${n} מתוך 3</figcaption></figure>`).join('') +
+  `<figure>${ART.ILL.kettlebell}<figcaption>קטלבל · 24</figcaption></figure>` +
+  `<figure>${ART.ILL.rest}<figcaption>יום מנוחה · המוט על המתקן</figcaption></figure>` +
+  `<figure class="wide">${two}<figcaption>שניכם התאמנתם · שני מוטות, אותה רצפה</figcaption></figure>` +
+  `<figure class="wide">${ART.bar({ n: 0, max: 3 })}<p class="hand" style="font-size:30px;text-align:center">המוט מחכה.</p><p style="text-align:center;font-size:13px;color:var(--color-ink-2)">שבוע חדש. מוט ריק. אפס חובות.</p><figcaption>מצב ריק</figcaption></figure>`;
+$('#rset').innerHTML = ['chalk', 'plate', 'bell'].map(k => `<span>${ART.REACT[k].replace('width="26" height="26"', 'width="32" height="32"')}</span>`).join('');
+$('#share').innerHTML = `<div class="s-top"><span>סקוואט אחורי · 8.12.26</span>${ART.wordmark({ h: 20 })}</div><div class="s-stamp">שיא חדש</div>
+  <div class="s-num"><span class="num">102.5</span><span class="u">ק״ג × 5</span></div><div class="s-line"><i></i><i></i></div>
+  <div class="s-what">הקו הישן: 100. הוא לא החזיק.</div><div class="s-sub"><bdi dir="ltr">+2.5%</bdi> · שחף, במעגל עם דנה</div>
+  <div class="s-foot"><span class="hand">הברזל זוכר.</span><span style="color:var(--p-chalk-50);--sym-bg:#040404">${ART.symbol({ size: 34 })}</span></div>`;
+const M = [
+  ['הטריקה', 'שמירת סט', '520ms · cubic-bezier(.55,0,.9,.35) · כיווץ 94% ב-74% · רעידה 320ms', 'הלוחית מופיעה במקום, בלי רעידה. "נרשם." נשאר 900ms.', 'slam'],
+  ['ענן גיר', 'שמירה, תגובה, X על הלוח', '26–34 חלקיקים · 600–1100ms · האטה (.1,.8,.3,1)', 'אין חלקיקים. הסימון הסופי (X, תגובה מודגשת) מספיק.', 'dust'],
+  ['שבירת הקו', 'שיא חדש', 'המספר עולה 560ms · שני חצאי הקו נשברים ±9° ב-260–300ms עם קפיץ', 'הקו מוצג כבר שבור, המספר במקומו.', 'line'],
+  ['החותמת', 'שיא חדש', '220ms · scale 1.8 → 1 · סיבוב −7° · רעידה קצרה בסוף', 'החותמת פשוט שם.', 'stamp'],
+  ['כיפוף המוט', '3 מתוך 3, וטפיחה על המוט', 'קפיץ מרוסן 900–1100ms · e^(−5t)·cos(14t) · הרמה 18px', 'המוט מוצג כפוף ומורם. משפט הטון מתחלף כרגיל.', 'whip'],
+];
+$('#motions').innerHTML = M.map(([n, w, t, rm, k], i) => `<div class="mo"><div class="stage" id="st${i}" data-k="${k}"></div><div><b>${i + 1}. ${n}</b><p>${w}<br><span>${t}</span><br><span>תנועה מופחתת: ${rm}</span></p><button data-i="${i}" aria-label="הפעלה: ${n}">הפעלה</button></div></div>`).join('');
+const disc = `<svg viewBox="0 0 100 100" width="64" height="64"><circle cx="50" cy="50" r="46" fill="var(--color-plate)" stroke="var(--color-plate-edge)" stroke-width="4"/><circle cx="50" cy="50" r="9" fill="var(--color-steel)" stroke="var(--color-plate-edge)" stroke-width="3"/></svg>`;
+function stage(i) {
+  const s = $('#st' + i), k = s.dataset.k;
+  if (k === 'slam') s.innerHTML = disc;
+  if (k === 'dust') s.innerHTML = `<span class="hand" style="font-size:22px">גיר</span>`;
+  if (k === 'line') s.innerHTML = `<div style="position:absolute;inset-inline:6px;top:34px;display:flex;justify-content:space-between"><i style="width:26px;height:3px;background:currentColor;display:block"></i><i style="width:26px;height:3px;background:currentColor;display:block"></i></div><span class="num" style="font-size:52px" dir="ltr">+1</span>`;
+  if (k === 'stamp') s.innerHTML = `<span style="border:3px solid var(--color-accent);color:var(--color-accent-ink);font:700 22px/1 var(--font-display);padding:4px 6px 0;transform:rotate(-7deg);display:block">שיא חדש</span>`;
+  if (k === 'whip') s.innerHTML = ART.bar({ n: 3, max: 3, bend: 7, lift: 10 });
+}
+M.forEach((_, i) => stage(i));
+function burst(s, n = 18) { for (let j = 0; j < n; j++) { const d = document.createElement('span'); d.className = 'dust'; const z = 8 + Math.random() * 18; d.style.setProperty('--s', z + 'px'); d.style.left = 48 - z / 2 + 'px'; d.style.top = 48 - z / 2 + 'px'; s.appendChild(d); const a = Math.random() * 6.28, r = 20 + Math.random() * 40; d.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r * .7}px) scale(1.6)`, opacity: 0 }], { duration: 600 + Math.random() * 500, easing: 'cubic-bezier(.1,.8,.3,1)' }).onfinish = () => d.remove(); } }
+document.addEventListener('click', e => {
+  const b = e.target.closest('.mo button'); if (!b) return;
+  const i = +b.dataset.i, s = $('#st' + i), k = s.dataset.k; stage(i); if (RM()) return;
+  if (k === 'slam') { s.firstElementChild.animate([{ transform: 'translateY(-120px) rotate(-30deg)' }, { transform: 'none', offset: .62 }, { transform: 'scale(1.06,.92)', offset: .74 }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.55,0,.9,.35)' }); setTimeout(() => { burst(s, 12); s.animate([{ transform: 'translate(-3px,4px)' }, { transform: 'translate(3px,-2px)' }, { transform: 'none' }], 320); }, 330); }
+  if (k === 'dust') burst(s, 26);
+  if (k === 'line') { const [a, c] = s.querySelectorAll('i'); s.querySelector('.num').animate([{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 400, easing: 'cubic-bezier(.55,0,.9,.35)' }); setTimeout(() => { a.animate([{ transform: 'none' }, { transform: 'rotate(-9deg)' }], { duration: 260, fill: 'forwards', easing: 'cubic-bezier(.2,1.4,.4,1)' }); c.animate([{ transform: 'none' }, { transform: 'rotate(9deg)' }], { duration: 300, fill: 'forwards', easing: 'cubic-bezier(.2,1.4,.4,1)' }); }, 300); }
+  if (k === 'stamp') s.firstElementChild.animate([{ opacity: 0, transform: 'rotate(-7deg) scale(1.8)' }, { opacity: 1, transform: 'rotate(-7deg) scale(.96)', offset: .7 }, { transform: 'rotate(-7deg)' }], { duration: 220, easing: 'cubic-bezier(.55,0,.9,.35)' });
+  if (k === 'whip') { const t0 = performance.now(); const f = now => { const p = Math.min(1, (now - t0) / 1100); const bend = 7 + 14 * Math.exp(-5 * p) * Math.cos(14 * p); s.innerHTML = ART.bar({ n: 3, max: 3, bend, lift: 10 }); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
+});
+const COPY = [
+  ['בוקר · ברכה', 'בוקר טוב, שחף. המוט כבר מחכה.'],
+  ['ערב · ברכה', 'ערב טוב, שחף. המכון שקט, המוט פנוי.'],
+  ['לילה · ברכה', 'לילה. גם שינה בונה שריר.'],
+  ['שבוע ריק', 'שבוע חדש. מוט ריק. אפס חובות.'],
+  ['חזרה אחרי הפסקה', 'חזרתם. הכול במקום, כולל השיאים.'],
+  ['יום מנוחה', 'מנוחה נרשמה. השריר נבנה עכשיו.'],
+  ['שיא', 'שיא חדש. הקו הישן לא החזיק.'],
+  ['השותף התאמן', 'דנה התאמנה היום.'],
+  ['שניכם', 'שניכם התאמנתם היום. אותו יום, אותו ברזל.'],
+  ['הזמנה', 'מי מרים איתכם? קישור אחד, והם במעגל.'],
+  ['שגיאה', 'משהו נתקע. הסט שמור במכשיר, ננסה שוב לבד.'],
+  ['בלי קליטה', 'אין קליטה. לא צריך. הכול נשמר פה.'],
+];
+$('#copy').innerHTML = COPY.map(([k, t], i) => `<div class="cp"><small>${String(i + 1).padStart(2, '0')} · ${k}</small><p>${t}</p></div>`).join('');
+</script>
+</body>
+</html>

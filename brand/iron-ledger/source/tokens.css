@@ -1,0 +1,32 @@
+/* BOX-LOG · Studio F · "Iron Ledger" tokens. Primitives once, semantics per theme. */
+:root{
+  --p-iron-950:#0B0A09; --p-iron-900:#151311; --p-iron-850:#1E1B18; --p-iron-800:#2A2622;
+  --p-iron-600:#6F6860; --p-iron-400:#ABA398; --p-chalk-50:#F1EDE6;
+  --p-concrete-100:#F6F3EE; --p-concrete-200:#E9E5DD; --p-concrete-300:#DAD4CA; --p-concrete-500:#847C72; --p-concrete-700:#4F4841; --p-ink:#14110D;
+  --p-hot-500:#FF5410; --p-hot-400:#FF6E33; --p-hot-700:#B53500; --p-hot-600:#E0480A;
+  --font-display:'Karantina',Impact,sans-serif;
+  --font-body:'Plex',system-ui,sans-serif;
+  --font-hand:'Marker',cursive;
+  --ease-slam:cubic-bezier(.55,0,.9,.35); --ease-settle:cubic-bezier(.2,1.4,.4,1); --ease-out:cubic-bezier(.2,.8,.2,1);
+  --t-1:.75rem; --t-2:.875rem; --t-3:1rem; --t-4:1.25rem; --t-5:1.75rem; --t-6:2.75rem; --t-7:4.5rem; --t-8:7.5rem; --t-9:11rem;
+}
+[data-theme=dark]{
+  color-scheme:dark;
+  --color-bg:var(--p-iron-950); --color-surface:var(--p-iron-900); --color-surface-2:var(--p-iron-850); --color-raise:var(--p-iron-800);
+  --color-ink:var(--p-chalk-50); --color-ink-2:var(--p-iron-400); --color-line:var(--p-iron-600); --color-hair:#2B2723;
+  --color-accent:var(--p-hot-500); --color-on-accent:var(--p-iron-950); --color-accent-ink:var(--p-hot-400);
+  --color-plate:var(--p-hot-500); --color-plate-edge:#1A0B04; --color-steel:#C9C3BA; --color-steel-2:#8A837A;
+  --color-board:#1A1917; --color-board-ink:var(--p-chalk-50); --color-board-ink-2:var(--p-iron-400); --color-board-rule:#34302B;
+  --color-on-photo:var(--p-chalk-50); --color-photo-base:#040404;
+  --color-chalk-dust:rgba(241,237,230,.85);
+}
+[data-theme=light]{
+  color-scheme:light;
+  --color-bg:var(--p-concrete-200); --color-surface:var(--p-concrete-100); --color-surface-2:var(--p-concrete-300); --color-raise:#CFC8BD;
+  --color-ink:var(--p-ink); --color-ink-2:var(--p-concrete-700); --color-line:var(--p-concrete-500); --color-hair:#CEC7BC;
+  --color-accent:var(--p-hot-600); --color-on-accent:var(--p-ink); --color-accent-ink:var(--p-hot-700);
+  --color-plate:#D94408; --color-plate-edge:#3A1503; --color-steel:#5E574F; --color-steel-2:#8E867C;
+  --color-board:#FBFAF7; --color-board-ink:var(--p-ink); --color-board-ink-2:var(--p-concrete-700); --color-board-rule:#D9D3C9;
+  --color-on-photo:var(--p-ink); --color-photo-base:#8A857E;
+  --color-chalk-dust:rgba(20,17,13,.55);
+}

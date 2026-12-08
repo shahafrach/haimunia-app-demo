@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BOX-LOG · הברזל זוכר · Studio F</title>
+<style>
+/*FONTS*/
+/*TOKENS*/
+/*PHOTOS*/
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#050505;display:grid;place-items:center;font-family:var(--font-body);-webkit-font-smoothing:antialiased}
+@media (max-width:430px){body{display:block;background:var(--color-bg)}}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--color-accent);outline-offset:2px}
+.app{position:relative;width:390px;height:844px;overflow:hidden;background:var(--color-bg);color:var(--color-ink);border-radius:40px;box-shadow:0 0 0 10px #1a1a1a,0 30px 80px rgba(0,0,0,.6)}
+@media (max-width:430px){.app{border-radius:0;box-shadow:none;width:100vw;height:100vh;max-width:430px}}
+.num{font-family:var(--font-display);font-weight:700;font-variant-numeric:tabular-nums;line-height:.82;letter-spacing:-.01em}
+.tnum{font-variant-numeric:tabular-nums}
+.hand{font-family:var(--font-hand)}
+bdi{unicode-bidi:isolate}
+/* status bar */
+.status{position:absolute;inset:0 0 auto;height:44px;background:linear-gradient(var(--color-bg) 70%,transparent);display:flex;justify-content:space-between;align-items:center;padding:0 26px;font:600 15px var(--font-body);z-index:40;color:var(--color-ink);pointer-events:none}
+.status svg{height:12px}
+.screen{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding-top:44px;visibility:hidden;opacity:0}
+.screen::-webkit-scrollbar{display:none}
+.screen.on{visibility:visible;opacity:1}
+.has-tabs{padding-bottom:110px}
+/* top bar */
+.top{display:flex;align-items:center;justify-content:space-between;padding:6px 16px 0;position:relative;z-index:3}
+.brand{display:flex;align-items:center;gap:10px;color:var(--color-on-photo)}
+.wm{display:inline-flex;align-items:center;gap:.14em;font:700 var(--wm-h)/1 var(--font-display);letter-spacing:.02em;direction:ltr;color:inherit}
+.wm i{display:inline-block;width:.42em;height:.13em;background:var(--color-accent);transform:translateY(-.02em) skewX(-16deg)}
+.iconbtn{width:44px;height:44px;display:grid;place-items:center;border:2px solid var(--color-on-photo);border-radius:4px;color:var(--color-on-photo)}
+.iconbtn svg{width:22px;height:22px}
+.top .tools{display:flex;gap:8px}
+/* HERO: treated photo as floor and atmosphere */
+.hero{position:relative;margin-top:-50px;padding:56px 20px 0;color:var(--color-on-photo);isolation:isolate}
+.hero::before{content:"";position:absolute;inset:-60px 0 0;z-index:-1;background:var(--ph-floor) center 30%/cover;}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to bottom,transparent 55%,var(--color-bg) 100%)}
+.dateline{font:500 14px var(--font-body);margin-top:14px;letter-spacing:.01em}
+.greet{font:700 46px/.95 var(--font-display);margin-top:4px}
+.count-row{display:flex;align-items:flex-end;gap:12px;margin-top:10px}
+.big{display:flex;align-items:flex-end;direction:ltr}
+.big .n{font-size:212px;display:inline-block}
+.big .of{font-size:76px;margin-inline-start:4px;padding-bottom:6px}
+.count-label{padding-bottom:22px}
+.count-label b{display:block;font:700 30px/.95 var(--font-display)}
+.count-label span{display:block;font:500 14px/1.35 var(--font-body);margin-top:6px;max-width:16ch}
+.barwrap{position:relative;margin:6px -8px 0;height:176px}
+.barwrap button{position:absolute;inset:0;width:100%;border-radius:8px}
+.bar-svg{width:100%;height:100%;overflow:visible;display:block}
+.count-label .hand-note{font:400 27px/1 var(--font-hand);max-width:9ch;transform:rotate(-3deg);margin-top:8px}
+.bend-note{position:absolute;inset-inline-start:6px;top:-6px;font:400 30px/1 var(--font-hand);color:var(--color-on-photo);transform:rotate(-4deg);opacity:0;pointer-events:none}
+.bend-note.show{opacity:1}
+.tonnage{display:flex;align-items:baseline;gap:8px;min-height:44px;padding:6px 0 14px;font:500 15px/1.35 var(--font-body);color:var(--color-ink)}
+.tonnage .num{font-size:30px}
+/* actions */
+.actions{display:flex;gap:10px;padding:4px 16px 18px}
+.btn{min-height:56px;border-radius:4px;font:700 24px/1 var(--font-display);letter-spacing:.02em;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 18px;transition:transform .08s}
+.btn:active{transform:translateY(2px)}
+.btn-primary{flex:1.6;background:var(--color-accent);color:var(--color-on-accent);box-shadow:0 4px 0 var(--color-plate-edge)}
+.btn-ghost{flex:1;border:2.5px solid var(--color-ink);color:var(--color-ink)}
+.btn-ghost[aria-pressed=true]{background:var(--color-ink);color:var(--color-bg)}
+/* section heads */
+.sh{display:flex;justify-content:space-between;align-items:baseline;padding:0 16px;margin:8px 0 10px}
+.sh h2{font:700 30px/1 var(--font-display)}
+.sh small{font:500 13px var(--font-body);color:var(--color-ink-2)}
+/* whiteboard */
+.board{margin:0 0 22px;background:var(--color-board);color:var(--color-board-ink);border-block:6px solid var(--color-steel-2);position:relative;padding:12px 16px 14px}
+.board::after{content:"";position:absolute;inset-inline:16px;bottom:-14px;height:8px;background:var(--color-steel-2);border-radius:0 0 3px 3px;opacity:.8}
+.board .bh{display:flex;justify-content:space-between;align-items:baseline}
+.board .bh b{font:400 34px/1 var(--font-hand)}
+.board .bh span{font:400 22px var(--font-hand);color:var(--color-board-ink-2)}
+.brow{display:flex;justify-content:space-between;align-items:center;border-top:1.5px dashed var(--color-board-rule);padding:6px 0;min-height:56px}
+.brow:first-of-type{border-top:0}
+.brow .what b{display:block;font:400 28px/1 var(--font-hand)}
+.brow .what span{font:400 20px/1.1 var(--font-hand);color:var(--color-board-ink-2)}
+.boxes{display:flex;direction:ltr}
+.box{width:36px;height:44px;display:grid;place-items:center}
+.box svg{width:24px;height:24px;overflow:visible}
+.box .x{opacity:0}
+.box[aria-pressed=true] .x{opacity:1}
+/* week strip */
+.week{padding:0 16px 26px}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:120px;border-bottom:2px solid var(--color-line);direction:rtl}
+.wk .d{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative}
+.wk .v{width:100%;background:var(--color-plate);border:2px solid var(--color-plate-edge);border-bottom:0;transform-origin:bottom}
+.wk .v.today{background:repeating-linear-gradient(-45deg,var(--color-plate) 0 6px,var(--color-plate-edge) 6px 8px)}
+.wk .v.rest{background:none;border:0;border-top:3px solid var(--color-ink);height:0!important}
+.wk .t{font:700 20px var(--font-display);margin-bottom:4px}
+.wk .rest-l{font:400 18px var(--font-hand);color:var(--color-ink)}
+.wkd{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font:500 13px var(--font-body);color:var(--color-ink-2);padding-top:6px}
+.wkd .now{color:var(--color-ink);font-weight:700;text-decoration:underline 2px;text-underline-offset:4px}
+/* feed rows (not cards) */
+.feed{padding:0 16px}
+.row{display:flex;gap:12px;padding:14px 0;border-top:1.5px solid var(--color-hair)}
+.tag{flex:none;width:44px;height:44px;display:grid;place-items:center;border:2.5px solid var(--color-ink);font:700 24px var(--font-display);border-radius:3px}
+.row .body{flex:1;min-width:0}
+.row .body p{font:500 15px/1.35 var(--font-body)}
+.row .body p b{font-weight:700}
+.row .meta{font:400 13px var(--font-body);color:var(--color-ink-2);margin-top:2px}
+.row .bignum{font:700 40px/.9 var(--font-display);margin-top:6px}
+.reacts{display:flex;gap:8px;margin-top:10px}
+.react{min-width:44px;height:44px;display:flex;align-items:center;gap:6px;padding:0 10px;border:2px solid var(--color-line);border-radius:4px;font:500 14px var(--font-body);color:var(--color-ink)}
+.react[aria-pressed=true]{background:var(--color-accent);border-color:var(--color-accent);color:var(--color-on-accent)}
+/* tabbar */
+.tabbar{position:absolute;inset:auto 0 0;height:92px;display:flex;align-items:flex-start;justify-content:space-around;padding:8px 6px 0;background:var(--color-surface);border-top:2px solid var(--color-hair);z-index:30}
+.tab{width:72px;min-height:56px;display:flex;flex-direction:column;align-items:center;gap:4px;font:500 12px var(--font-body);color:var(--color-ink-2)}
+.tab svg{width:26px;height:26px}
+.tab[aria-current=page]{color:var(--color-ink);font-weight:700}
+.tab[aria-current=page]::before{content:"";width:28px;height:4px;background:var(--color-accent);margin:-8px 0 2px}
+.tab.log{width:84px}
+.tab.log span.k{width:64px;height:52px;margin-top:-22px;background:var(--color-accent);color:var(--color-on-accent);display:grid;place-items:center;border-radius:4px;box-shadow:0 4px 0 var(--color-plate-edge)}
+.tab.log span.k svg{width:30px;height:30px}
+.tab.log{color:var(--color-ink)}
+/* LOG screen */
+.logbg{position:absolute;inset:0 0 auto;height:520px;background:var(--ph-grip) center 30%/cover;z-index:0}
+.logbg::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent 40%,var(--color-bg) 96%)}
+.log{position:relative;z-index:1;color:var(--color-on-photo);padding:0 16px}
+.loghead{display:flex;align-items:center;gap:12px;padding-top:6px}
+.loghead h1{font:700 40px/.9 var(--font-display)}
+.loghead p{font:500 14px var(--font-body)}
+.loghead .iconbtn{flex:none}
+.sets{display:flex;gap:6px;margin:14px 0 4px;direction:rtl}
+.sets span{flex:1;height:10px;border:2px solid var(--color-on-photo);border-radius:1px}
+.sets span.done{background:var(--color-on-photo)}
+.sets span.cur{background:repeating-linear-gradient(-45deg,var(--color-on-photo) 0 3px,transparent 3px 7px)}
+.field{margin-top:12px}
+.field .lbl{font:700 14px var(--font-body);letter-spacing:.04em}
+.stepper{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
+.stepper .val{flex:1;text-align:center;white-space:nowrap}
+.stepper .val .num{font-size:124px;display:block}
+.stepper .val .u{display:block;font:700 26px/1 var(--font-display);margin-top:4px}
+.reps .val .num{font-size:104px}
+.step{width:68px;height:68px;flex:none;border-radius:4px;background:var(--color-surface-2);border:2.5px solid var(--color-ink);color:var(--color-ink);font:700 30px/1 var(--font-display);box-shadow:0 5px 0 var(--color-plate-edge);display:grid;place-items:center;touch-action:manipulation}
+.step:active{transform:translateY(4px);box-shadow:0 1px 0 var(--color-plate-edge)}
+.step svg{width:30px;height:30px}
+.fine{display:flex;justify-content:center;gap:8px;margin-top:10px}
+.fine button{min-width:60px;height:44px;border:2px solid var(--color-line);border-radius:4px;font:600 15px var(--font-body);color:var(--color-ink);background:var(--color-bg)}
+.prev{margin:18px 0 0;padding:12px 0;border-block:1.5px solid var(--color-hair);font:500 14px/1.5 var(--font-body);color:var(--color-ink-2);display:flex;justify-content:space-between}
+.prev b{color:var(--color-ink)}
+.savebar{padding:18px 16px 30px}
+.savebar .btn{width:100%;min-height:64px;font-size:30px}
+.savebar p{text-align:center;font:400 13px var(--font-body);color:var(--color-ink-2);margin-top:12px}
+/* slam overlay */
+.slam{position:absolute;inset:0;z-index:50;display:grid;place-items:center;background:color-mix(in srgb,var(--color-bg) 94%,transparent);visibility:hidden}
+.slam.on{visibility:visible}
+.slam .disc{width:250px;height:250px}
+.slam .said{position:absolute;bottom:190px;inset-inline:0;text-align:center;font:700 48px var(--font-display);opacity:0}
+.dust{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle,var(--color-chalk-dust) 0 35%,transparent 70%);pointer-events:none;z-index:60}
+/* PR */
+.pr{position:relative;min-height:100%;color:var(--color-on-photo);padding:0 20px 30px;isolation:isolate}
+.pr::before{content:"";position:absolute;inset:0 0 auto;height:560px;z-index:-1;background:var(--ph-plate) 60% 50%/cover}
+.pr::after{content:"";position:absolute;inset:0 0 auto;height:560px;z-index:-1;background:linear-gradient(to bottom,transparent 50%,var(--color-bg) 100%)}
+.pr .kicker{font:700 15px var(--font-body);padding-top:18px}
+.stamp{display:inline-block;margin-top:30px;padding:8px 16px 4px;border:5px solid var(--color-accent);color:var(--color-accent);background:var(--color-bg);font:700 54px/1 var(--font-display);transform:rotate(-7deg);filter:url(#rough)}
+.prline{position:relative;height:270px;margin-top:16px}
+.prline{height:250px}
+.prline .old{position:absolute;inset-inline:0;top:74px;height:0}
+.prline .old i{position:absolute;top:0;height:5px;background:var(--color-on-photo);width:30%}
+.prline .old i:nth-of-type(1){right:0;transform-origin:right center}
+.prline .old i:nth-of-type(2){left:0;transform-origin:left center}
+.prline .old span{position:absolute;bottom:12px;right:0;font:600 14px var(--font-body);color:var(--color-on-photo)}
+.prline .new{position:absolute;inset-inline:0;top:42px;text-align:center}
+.prline .new .num{font-size:176px;display:inline-block}
+.prline .new .u{font:700 34px var(--font-display);margin-inline-start:6px}
+.delta{display:flex;gap:12px;align-items:center;margin-top:2px}
+.delta .chip{background:var(--color-accent);color:var(--color-on-accent);font:700 34px/1 var(--font-display);padding:6px 12px 2px;border-radius:3px}
+.delta p{font:500 15px/1.4 var(--font-body);color:var(--color-ink)}
+.drytxt{font:400 30px/1.1 var(--font-hand);margin-top:22px;color:var(--color-ink)}
+.pr .btns{display:flex;gap:10px;margin-top:26px}
+/* partner */
+.partner{position:relative;min-height:100%;padding:0 20px 30px;color:var(--color-on-photo);isolation:isolate}
+.partner::before{content:"";position:absolute;inset:0 0 auto;height:420px;z-index:-1;background:var(--ph-pair) center/cover}
+.partner::after{content:"";position:absolute;inset:0 0 auto;height:420px;z-index:-1;background:linear-gradient(to bottom,transparent 45%,var(--color-bg) 100%)}
+.partner .kicker{font:700 15px var(--font-body);padding-top:18px}
+.p1{font:700 60px/.9 var(--font-display);margin-top:56px}
+.p1 s{text-decoration:none;position:relative}
+.p1 .meta{display:block;font:500 15px var(--font-body);margin-top:10px}
+.p2{font:700 60px/.9 var(--font-display);margin-top:16px;color:var(--color-ink);opacity:0}
+.p2 em{font-style:normal;color:var(--color-accent-ink)}
+.twobars{display:flex;flex-direction:column;align-items:center;margin-top:10px;color:var(--color-ink)}
+.twobars .bar-svg{width:74%;height:auto;opacity:.8}
+.twobars .bar-svg+.bar-svg{width:100%;opacity:1;margin-top:-62px}
+.p3{font:400 30px/1 var(--font-hand);margin-top:10px;color:var(--color-ink)}
+.sendto{margin-top:22px;font:700 14px var(--font-body);color:var(--color-ink)}
+.partner .reacts .react{flex:1;justify-content:center;height:56px}
+/* circle */
+.chead{position:relative;padding:0 16px 18px;color:var(--color-on-photo);isolation:isolate;margin-top:-50px;padding-top:56px}
+.chead::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--ph-pair) center 40%/cover}
+.chead::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to bottom,transparent 50%,var(--color-bg) 100%)}
+.chead h1{font:700 64px/.9 var(--font-display);margin-top:40px}
+.chead p{font:500 15px var(--font-body);margin-top:6px}
+.together{padding:6px 16px 22px}
+.tg{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;direction:rtl}
+.tg .c{height:64px;border:2px solid var(--color-line);border-radius:3px;display:grid;place-items:center;color:var(--color-ink)}
+.tg .c.one svg .b{display:none}
+.tg .c.both{background:var(--color-accent);border-color:var(--color-accent);color:var(--color-on-accent)}
+.tg .c.zero svg{display:none}
+.tg .c svg{width:30px;height:30px}
+.legend{display:flex;gap:16px;margin-top:10px;font:500 13px var(--font-body);color:var(--color-ink-2)}
+.legend i{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-inline-end:6px;border:2px solid var(--color-line)}
+.legend i.b{background:var(--color-accent);border-color:var(--color-accent)}
+.stat{display:flex;align-items:baseline;gap:10px;padding:16px;border-block:1.5px solid var(--color-hair);margin:0 16px}
+.stat .num{font-size:64px}
+.stat p{font:500 15px/1.35 var(--font-body)}
+.invite{margin:20px 16px 0;display:flex;gap:10px}
+/* toast */
+.toast{position:absolute;inset-inline:16px;bottom:106px;z-index:45;background:var(--color-ink);color:var(--color-bg);padding:14px 16px;border-radius:4px;font:600 15px/1.35 var(--font-body);transform:translateY(20px);opacity:0;transition:.25s var(--ease-out);pointer-events:none}
+.toast.on{transform:none;opacity:1}
+/* share sheet */
+.sheet{position:absolute;inset:0;z-index:55;background:color-mix(in srgb,var(--color-bg) 92%,transparent);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px}
+.sheet.on{display:flex}
+.share{width:300px;aspect-ratio:4/5;position:relative;overflow:hidden;color:var(--p-chalk-50);background:#040404;border-radius:6px;isolation:isolate;direction:rtl;padding:20px;display:flex;flex-direction:column}
+.share::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--ph-plate-dark) 60% 50%/cover}
+.share .s-top{display:flex;justify-content:space-between;align-items:center;font:600 12px var(--font-body)}
+.share .s-num{margin-top:auto}
+.share .s-num .num{font-size:128px}
+.share .s-num .u{font:700 26px var(--font-display);margin-inline-start:4px}
+.share .s-line{height:4px;display:flex;justify-content:space-between;margin:8px 0}
+.share .s-line i{width:40%;background:var(--p-chalk-50)}
+.share .s-what{font:700 26px/1 var(--font-display)}
+.share .s-sub{font:500 13px var(--font-body);margin-top:4px}
+.share .s-foot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px;border-top:1.5px solid rgba(241,237,230,.5);padding-top:10px}
+.share .s-foot .hand{font-size:22px}
+.share .s-stamp{position:absolute;top:58px;inset-inline-start:16px;border:4px solid var(--p-hot-500);color:var(--p-hot-500);background:#040404;font:700 30px/1 var(--font-display);padding:4px 10px 0;transform:rotate(-7deg)}
+.share .wm{color:var(--p-chalk-50)}
+/* motion */
+.shake{animation:shake .32s var(--ease-out)}
+@keyframes shake{0%{transform:translate(0,0)}20%{transform:translate(-5px,6px)}40%{transform:translate(4px,-4px)}60%{transform:translate(-3px,2px)}80%{transform:translate(2px,-1px)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .shake{animation:none}
+  .btn,.toast{transition:none}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter></svg>
+<div class="app" id="app">
+  <div class="status" aria-hidden="true"><span class="tnum">19:40</span><svg viewBox="0 0 60 12"><rect x="0" y="6" width="3" height="6" fill="currentColor"/><rect x="5" y="4" width="3" height="8" fill="currentColor"/><rect x="10" y="2" width="3" height="10" fill="currentColor"/><rect x="15" y="0" width="3" height="12" fill="currentColor"/><rect x="32" y="1" width="24" height="10" rx="2" fill="none" stroke="currentColor"/><rect x="34" y="3" width="17" height="6" fill="currentColor"/></svg></div>
+
+  <!-- HOME -->
+  <main class="screen has-tabs on" id="s-home" aria-label="בית">
+    <div class="top">
+      <div class="brand"><span id="brandSym"></span><span id="brandWm"></span></div>
+      <div class="tools">
+        <button class="iconbtn" id="themeBtn" aria-label="מצב בהיר"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+        <button class="iconbtn" aria-label="התראות"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg></button>
+      </div>
+    </div>
+    <section class="hero" aria-labelledby="greet">
+      <p class="dateline">יום שלישי · 8 בדצמבר</p>
+      <h1 class="greet" id="greet">ערב טוב, שחף.</h1>
+      <div class="count-row">
+        <div class="big num" aria-hidden="true"><span class="n" id="cnt">2</span><span class="of">/3</span></div>
+        <div class="count-label"><b>אימונים<br>השבוע</b><span id="cntSub">לוחית על המוט לכל אימון.</span></div>
+      </div>
+      <div class="barwrap"><div id="bar"></div><button id="barBtn" aria-label="המוט: 2 לוחיות מתוך 3. הקשה מציגה כמה הרמתם השבוע"></button></div>
+      <p class="tonnage" id="tonnage" aria-live="polite"><span class="num" id="ton">4.9</span><span>טון השבוע</span></p>
+    </section>
+    <div class="actions">
+      <button class="btn btn-primary" id="goBtn">מתחילים</button>
+      <button class="btn btn-ghost" id="restBtn" aria-pressed="false">היום מנוחה</button>
+    </div>
+    <section aria-labelledby="bh">
+      <div class="board">
+        <div class="bh"><b id="bh">היום על הלוח</b><span>8.12</span></div>
+        <div class="brow"><div class="what"><b>סקוואט אחורי</b><span>5×5 · 100 ק״ג</span></div><div class="boxes" id="b1"></div></div>
+        <div class="brow"><div class="what"><b>לחיצת כתפיים</b><span>3×8 · 40 ק״ג</span></div><div class="boxes" id="b2"></div></div>
+        <div class="brow"><div class="what"><b>חתירה</b><span>2 ק״מ, בקצב נוח</span></div><div class="boxes" id="b3"></div></div>
+      </div>
+    </section>
+    <section class="week" aria-labelledby="wh">
+      <div class="sh" style="padding:0"><h2 id="wh">השבוע</h2><small>גובה העמודה = כמה ברזל זז</small></div>
+      <div class="wk" id="wk" role="img" aria-label="השבוע: ראשון 2.4 טון, שני 2.5 טון, היום עוד לא"></div>
+      <div class="wkd" aria-hidden="true"><span>א</span><span>ב</span><span class="now">ג</span><span>ד</span><span>ה</span><span>ו</span><span>ש</span></div>
+    </section>
+    <section aria-labelledby="ch">
+      <div class="sh"><h2 id="ch">במעגל</h2><small>שחף ודנה</small></div>
+      <div class="feed" id="peek"></div>
+    </section>
+  </main>
+
+  <!-- LOG -->
+  <main class="screen" id="s-log" aria-label="רישום סט">
+    <div class="logbg" aria-hidden="true"></div>
+    <div class="log">
+      <div class="loghead">
+        <button class="iconbtn" id="backBtn" aria-label="חזרה לבית"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+        <div><h1>סקוואט אחורי</h1><p id="setOf">סט 3 מתוך 5</p></div>
+      </div>
+      <div class="sets" aria-hidden="true"><span class="done"></span><span class="done"></span><span class="cur"></span><span></span><span></span></div>
+      <div class="field">
+        <div class="lbl" id="wl">משקל</div>
+        <div class="stepper">
+          <button class="step" data-k="w" data-d="2.5" aria-label="להוסיף 2.5 ק״ג"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="4.2" stroke-linecap="square"/></svg></button>
+          <div class="val" aria-labelledby="wl" aria-live="polite"><span class="num" id="w">100</span><span class="u">ק״ג</span></div>
+          <button class="step" data-k="w" data-d="-2.5" aria-label="להוריד 2.5 ק״ג"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" stroke-width="4.2" stroke-linecap="square"/></svg></button>
+        </div>
+        <div class="fine"><button data-k="w" data-d="5">+5</button><button data-k="w" data-d="1.25">+1.25</button><button data-k="w" data-d="-1.25">−1.25</button><button data-k="w" data-d="-5">−5</button></div>
+      </div>
+      <div class="field reps">
+        <div class="lbl" id="rl">חזרות</div>
+        <div class="stepper">
+          <button class="step" data-k="r" data-d="1" aria-label="עוד חזרה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="4.2" stroke-linecap="square"/></svg></button>
+          <div class="val" aria-labelledby="rl" aria-live="polite"><span class="num" id="r">5</span></div>
+          <button class="step" data-k="r" data-d="-1" aria-label="חזרה אחת פחות"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" stroke-width="4.2" stroke-linecap="square"/></svg></button>
+        </div>
+      </div>
+      <div class="prev"><span>בפעם הקודמת <b class="tnum">100 × 5</b></span><span>השיא <b class="tnum">100 × 5</b></span></div>
+    </div>
+    <div class="savebar"><button class="btn btn-primary" id="saveBtn">שמירת סט</button><p>נשמר במכשיר מיד. גם בלי קליטה.</p></div>
+  </main>
+
+  <!-- PR -->
+  <main class="screen" id="s-pr" aria-label="שיא חדש">
+    <div class="pr">
+      <p class="kicker">סקוואט אחורי · סט 3</p>
+      <div class="stamp" id="stamp">שיא חדש</div>
+      <div class="prline" aria-label="שיא חדש: 102.5 קילוגרם, 5 חזרות. השיא הקודם 100.">
+        <div class="old" id="oldLine"><i></i><i></i><span>השיא הקודם · 100 ק״ג</span></div>
+        <div class="new" id="newNum"><span class="num" id="prN">102.5</span><span class="u">ק״ג × 5</span></div>
+      </div>
+      <div class="delta"><span class="chip num" dir="ltr">+2.5%</span><p>2.5 ק״ג מעל הקו הישן.<br>הוא לא החזיק.</p></div>
+      <p class="drytxt">הסט הבא כבר יודע.</p>
+      <div class="btns"><button class="btn btn-ghost" id="shareBtn">לשתף</button><button class="btn btn-primary" id="contBtn">ממשיכים</button></div>
+    </div>
+  </main>
+
+  <!-- PARTNER -->
+  <main class="screen" id="s-partner" aria-label="במעגל">
+    <div class="partner">
+      <p class="kicker">במעגל · היום</p>
+      <h1 class="p1" id="p1">דנה התאמנה היום.<span class="meta">ריצה · 5.2 ק״מ · 07:12</span></h1>
+      <p class="p2" id="p2" aria-live="polite">שניכם התאמנתם <em>היום.</em></p>
+      <div class="twobars" id="twobars" aria-hidden="true"></div>
+      <p class="p3" id="p3" style="opacity:0">אותו יום. אותו ברזל.</p>
+      <p class="sendto">לשלוח לדנה</p>
+      <div class="reacts" id="pReacts"></div>
+      <div class="btns" style="margin-top:22px;display:flex"><button class="btn btn-primary" id="homeBtn" style="flex:1">חזרה לבית</button></div>
+    </div>
+  </main>
+
+  <!-- CIRCLE -->
+  <main class="screen has-tabs" id="s-circle" aria-label="מעגל">
+    <div class="top"><div class="brand"><span class="sym2"></span></div><div class="tools"><button class="iconbtn" aria-label="הגדרות המעגל"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button></div></div>
+    <header class="chead"><h1>שחף ודנה</h1><p>מעגל של שניים · מאז אוקטובר</p></header>
+    <section class="together" aria-labelledby="tgh">
+      <div class="sh" style="padding:0"><h2 id="tgh">השבוע, ביחד</h2><small>בלי ניקוד. רק מי הגיע.</small></div>
+      <div class="tg" id="tg"></div>
+      <div class="legend"><span><i></i>אחד מכם</span><span><i class="b"></i>שניכם</span></div>
+    </section>
+    <div class="stat"><span class="num" id="cTon">12.6</span><p>טון זזו השבוע<br>בשתי ידיים, ועוד שתיים.</p></div>
+    <section aria-labelledby="fh" style="margin-top:18px">
+      <div class="sh"><h2 id="fh">היומן</h2><small>מהחדש לישן</small></div>
+      <div class="feed" id="cfeed"></div>
+    </section>
+    <div class="invite"><button class="btn btn-ghost" style="flex:1" id="invBtn">להזמין למעגל</button></div>
+  </main>
+
+  <nav class="tabbar" id="tabbar" aria-label="ניווט">
+    <button class="tab" data-go="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg>בית</button>
+    <button class="tab" data-go="circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="6" width="8" height="12" rx="1"/><rect x="13" y="6" width="8" height="12" rx="1"/><path d="M1 12h22"/></svg>מעגל</button>
+    <button class="tab log" data-go="log"><span class="k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>רישום</button>
+    <button class="tab" data-go="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><path d="M4 20V13M9 20V8M14 20v-6M19 20V4"/></svg>התקדמות</button>
+  </nav>
+
+  <div class="slam" id="slam" aria-hidden="true"><div class="disc" id="disc"></div><div class="said" id="said">נרשם.</div></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="כרטיס שיתוף">
+    <div class="share" id="shareCard"></div>
+    <div style="display:flex;gap:10px;width:300px"><button class="btn btn-ghost" style="flex:1" id="closeSheet">סגירה</button><button class="btn btn-primary" style="flex:1.4" id="sendWa">לוואטסאפ</button></div>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+<script>
+/*ART*/
+</script>
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const S = { count: 2, ton: 4.9, w: 100, r: 5, best: 100, bend: 0, slap: 0, updated: false, screen: 'home' };
+const fmt = v => (Math.round(v * 100) / 100).toString();
+
+// ---- static art ----
+$('#brandSym').innerHTML = ART.symbol({ size: 36 });
+$('#brandWm').innerHTML = ART.wordmark({ h: 30 });
+$('.sym2').innerHTML = ART.symbol({ size: 36 }) ;
+function drawBar(opts = {}) { $('#bar').innerHTML = ART.bar({ n: S.count, max: 3, bend: S.bend, lift: S.lift || 0, label: `${S.count} לוחיות על המוט`, ...opts }); }
+drawBar();
+
+// whiteboard boxes, hand-drawn X in the board hand
+const boxSvg = i => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 4.2c5.6-.6 11.3-.5 17 .1.5 5.3.4 10.4-.2 15.6-5.5.5-11 .5-16.6 0-.6-5.2-.7-10.4-.2-15.7z" fill="none" stroke="currentColor" stroke-width="2"/><path class="x" d="M5 5.5l14.5 13.8M19 5l-13.6 14.6" stroke="var(--color-accent-ink)" stroke-width="3" stroke-linecap="round" fill="none"/></svg>`;
+function boxes(el, n, done, name) { el.innerHTML = Array.from({ length: n }, (_, i) => `<button class="box" aria-pressed="${i < done}" aria-label="${name}, סט ${i + 1}">${boxSvg(i)}</button>`).join(''); }
+boxes($('#b1'), 5, 2, 'סקוואט'); boxes($('#b2'), 3, 0, 'לחיצת כתפיים'); boxes($('#b3'), 1, 0, 'חתירה');
+document.addEventListener('click', e => { const b = e.target.closest('.box'); if (b) { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); if (on) puff(b, 10); } });
+
+// week strip: height = volume
+const WK = [{ t: 2.4 }, { t: 2.5 }, { t: 0, today: true }, {}, {}, {}, {}];
+function drawWeek() {
+  const max = 3;
+  $('#wk').innerHTML = WK.map(d => {
+    if (d.rest) return `<div class="d"><span class="rest-l">מנוחה</span><span class="v rest"></span></div>`;
+    if (!d.t) return `<div class="d"></div>`;
+    return `<div class="d"><span class="t num">${d.t}</span><span class="v${d.today ? ' today' : ''}" style="height:${Math.round(d.t / max * 84)}px"></span></div>`;
+  }).join('');
+}
+drawWeek();
+
+// reactions
+const RX = [['chalk', 'כבוד'], ['plate', 'כבד'], ['bell', 'חזק']];
+const reacts = (sel = -1, labels = true) => RX.map(([k, l], i) => `<button class="react" aria-pressed="${i === sel}" aria-label="${l}">${ART.REACT[k]}${labels ? `<span>${l}</span>` : ''}</button>`).join('');
+$('#peek').innerHTML = `
+ <div class="row"><span class="tag" aria-hidden="true">ד</span><div class="body"><p><b>דנה התאמנה היום.</b></p><p class="meta">ריצה · לפני 12 שעות</p><div class="bignum num">5.2 <small style="font-size:22px">ק״מ</small></div><div class="reacts">${reacts(0)}</div></div></div>
+ <div class="row"><span class="tag" aria-hidden="true">ד</span><div class="body"><p><b>דנה: אתמול מנוחה.</b></p><p class="meta">גם זה אימון. השריר נבנה בלילה.</p><div class="reacts">${reacts(-1)}</div></div></div>`;
+$('#pReacts').innerHTML = reacts(-1);
+document.addEventListener('click', e => { const b = e.target.closest('.react'); if (!b) return; const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); if (on) { puff(b, 12); if (b.closest('#pReacts')) toast(`נשלח לדנה: ${b.getAttribute('aria-label')}.`); } });
+
+// circle screen
+const TG = ['both', 'one', 'both', 'zero', 'zero', 'zero', 'zero'];
+const pair = `<svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 6v18"/><path class="b" d="M19 6v18"/></svg>`;
+const dn = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+function drawTG() { $('#tg').innerHTML = TG.map((c, i) => `<div class="c ${c}" role="img" aria-label="${dn[i]}: ${c === 'both' ? 'שניכם' : c === 'one' ? 'אחד מכם' : 'עוד לא'}">${pair}</div>`).join(''); }
+drawTG();
+$('#cfeed').innerHTML = `
+ <div class="row"><span class="tag" aria-hidden="true">ש</span><div class="body"><p><b>שחף שבר שיא בסקוואט.</b></p><p class="meta">היום 19:52</p><div class="bignum num">102.5 <small style="font-size:22px">ק״ג × 5</small></div><div class="reacts">${reacts(1)}</div></div></div>
+ <div class="row"><span class="tag" aria-hidden="true">ד</span><div class="body"><p><b>דנה התאמנה היום.</b></p><p class="meta">ריצה · 5.2 ק״מ · 07:12</p><div class="reacts">${reacts(0)}</div></div></div>
+ <div class="row"><span class="tag" aria-hidden="true">ד</span><div class="body"><p><b>דנה: אתמול מנוחה.</b></p><p class="meta">גם זה אימון.</p></div></div>`;
+
+// share card
+$('#shareCard').innerHTML = `<div class="s-top"><span>סקוואט אחורי · 8.12</span>${ART.wordmark({ h: 18 })}</div><div class="s-stamp">שיא חדש</div>
+  <div class="s-num"><span class="num">102.5</span><span class="u">ק״ג × 5</span></div><div class="s-line"><i></i><i></i></div>
+  <div class="s-what">הקו הישן: 100. הוא לא החזיק.</div><div class="s-sub"><bdi dir="ltr">+2.5%</bdi> · שחף, במעגל עם דנה</div>
+  <div class="s-foot"><span class="hand">הברזל זוכר.</span><span style="color:var(--p-hot-500)">${ART.symbol({ size: 30 })}</span></div>`;
+
+// ---- helpers ----
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2600); }
+function puff(anchor, n = 26, spread = 1) {
+  if (RM()) return;
+  const app = $('#app').getBoundingClientRect(), r = anchor.getBoundingClientRect();
+  const cx = r.left + r.width / 2 - app.left, cy = r.top + r.height / 2 - app.top;
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('span'); d.className = 'dust';
+    const s = 10 + Math.random() * 34; d.style.setProperty('--s', s + 'px'); d.style.left = (cx - s / 2) + 'px'; d.style.top = (cy - s / 2) + 'px';
+    $('#app').appendChild(d);
+    const a = Math.random() * Math.PI * 2, dist = (40 + Math.random() * 110) * spread;
+    d.animate([{ transform: 'translate(0,0) scale(.3)', opacity: .95 }, { transform: `translate(${Math.cos(a) * dist}px,${Math.sin(a) * dist * .6 - 20}px) scale(${1 + Math.random() * 1.6})`, opacity: 0 }], { duration: 600 + Math.random() * 500, easing: 'cubic-bezier(.1,.8,.3,1)' }).onfinish = () => d.remove();
+  }
+}
+function shake() { if (RM()) return; const a = $('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); }
+function go(name) {
+  $$('.screen').forEach(s => s.classList.toggle('on', s.id === 's-' + name));
+  const tabs = ['home', 'circle'].includes(name);
+  $('#tabbar').style.display = tabs ? 'flex' : 'none';
+  $$('.tab').forEach(t => t.setAttribute('aria-current', t.dataset.go === name ? 'page' : 'false'));
+  $('#s-' + name).scrollTop = 0; S.screen = name;
+  if (name === 'pr') runPR(); if (name === 'partner') runPartner(); if (name === 'home' && S.pendingPlate) runHomeUpdate();
+}
+$$('.tab').forEach(t => t.onclick = () => { const g = t.dataset.go; if (g === 'progress') return toast('התקדמות: לא בפרוטו הזה. המספרים שמורים.'); go(g); });
+$('#goBtn').onclick = () => go('log');
+$('#backBtn').onclick = () => go('home');
+$('#restBtn').onclick = e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on);
+  WK[2] = on ? { rest: true } : { t: 0, today: true }; drawWeek();
+  toast(on ? 'מנוחה נרשמה. השריר נבנה עכשיו.' : 'בוטל. המוט עדיין פה.');
+};
+const SUN = $('#themeBtn').innerHTML, MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>';
+function themeIcon() { const d = document.documentElement.dataset.theme === 'dark'; $('#themeBtn').innerHTML = d ? SUN : MOON; $('#themeBtn').setAttribute('aria-label', d ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'); }
+new MutationObserver(themeIcon).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+$('#themeBtn').onclick = () => { const h = document.documentElement; h.dataset.theme = h.dataset.theme === 'dark' ? 'light' : 'dark'; };
+
+// steppers: press and hold accelerates
+function bump(k, d) {
+  if (k === 'w') { S.w = Math.max(0, Math.min(500, S.w + d)); $('#w').textContent = fmt(S.w); kick($('#w')); }
+  else { S.r = Math.max(1, Math.min(50, S.r + d)); $('#r').textContent = S.r; kick($('#r')); }
+}
+function kick(el) { if (RM()) return; el.animate([{ transform: 'translateY(-6px) scale(1.04)' }, { transform: 'none' }], { duration: 160, easing: 'cubic-bezier(.2,1.4,.4,1)' }); }
+$$('[data-k]').forEach(b => {
+  let t1, t2;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); };
+  b.addEventListener('pointerdown', () => { bump(b.dataset.k, +b.dataset.d); t1 = setTimeout(() => t2 = setInterval(() => bump(b.dataset.k, +b.dataset.d), 90), 420); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop));
+  b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bump(b.dataset.k, +b.dataset.d); } });
+});
+
+// SAVE: the plate slam
+function discSvg(w) {
+  return `<svg viewBox="0 0 250 250" width="250" height="250" aria-hidden="true"><circle cx="125" cy="125" r="120" fill="var(--color-plate)" stroke="var(--color-plate-edge)" stroke-width="6"/><circle cx="125" cy="125" r="96" fill="none" stroke="var(--color-plate-edge)" stroke-opacity=".35" stroke-width="3"/><circle cx="125" cy="125" r="22" fill="var(--color-steel)" stroke="var(--color-plate-edge)" stroke-width="4"/><text x="125" y="92" text-anchor="middle" font-family="Karantina" font-weight="700" font-size="54" fill="var(--color-plate-edge)">${fmt(w)}</text><text x="125" y="196" text-anchor="middle" font-family="Karantina" font-weight="700" font-size="40" fill="var(--color-plate-edge)">× ${S.r}</text></svg>`;
+}
+$('#saveBtn').onclick = () => {
+  const isPR = S.w * S.r > S.best * 5;
+  const slam = $('#slam'), disc = $('#disc'); disc.innerHTML = discSvg(S.w); slam.classList.add('on');
+  const done = () => { slam.classList.remove('on'); $('#said').style.opacity = 0; if (isPR) { S.pendingPlate = true; go('pr'); } else { toast('סט נשמר. הבא בתור.'); } };
+  if (RM()) { $('#said').style.opacity = 1; setTimeout(done, 900); return; }
+  disc.animate([{ transform: 'translateY(-560px) rotate(-30deg) scale(1.15)' }, { transform: 'translateY(0) rotate(0) scale(1)', offset: .62 }, { transform: 'translateY(0) scale(1.04,.94)', offset: .74 }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.55,0,.9,.35)' });
+  setTimeout(() => { shake(); puff(disc, 34, 1.4); $('#said').animate([{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'none' }], { duration: 220, fill: 'forwards', easing: 'cubic-bezier(.2,1.4,.4,1)' }); }, 330);
+  setTimeout(done, 1250);
+};
+
+// PR: the number breaks the old line, then the stamp
+function gapLine() {
+  const box = $('.prline').getBoundingClientRect(), n = $('#prN').getBoundingClientRect(), [a, b] = $$('#oldLine i');
+  a.style.width = Math.max(20, box.right - n.right - 6) + 'px'; b.style.width = Math.max(20, n.left - box.left - 6) + 'px';
+}
+function runPR() {
+  gapLine();
+  const [a, b] = $$('#oldLine i'), num = $('#newNum'), st = $('#stamp');
+  if (RM()) { a.style.transform = 'rotate(-9deg)'; b.style.transform = 'rotate(9deg)'; return; }
+  a.style.transform = b.style.transform = 'none'; st.style.opacity = 0;
+  num.animate([{ transform: 'translateY(260px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1, offset: .7 }, { transform: 'translateY(-10px) scaleY(1.04)', offset: .82 }, { transform: 'none' }], { duration: 560, easing: 'cubic-bezier(.55,0,.9,.35)' });
+  setTimeout(() => {
+    shake(); puff($('#oldLine'), 22);
+    a.animate([{ transform: 'none' }, { transform: 'rotate(-9deg)' }], { duration: 260, fill: 'forwards', easing: 'cubic-bezier(.2,1.4,.4,1)' });
+    b.animate([{ transform: 'none' }, { transform: 'rotate(9deg)' }], { duration: 300, fill: 'forwards', easing: 'cubic-bezier(.2,1.4,.4,1)' });
+  }, 380);
+  setTimeout(() => st.animate([{ opacity: 0, transform: 'rotate(-7deg) scale(1.8)' }, { opacity: 1, transform: 'rotate(-7deg) scale(.96)', offset: .7 }, { opacity: 1, transform: 'rotate(-7deg)' }], { duration: 220, fill: 'forwards', easing: 'cubic-bezier(.55,0,.9,.35)' }).onfinish = shake, 760);
+}
+$('#contBtn').onclick = () => go('partner');
+$('#shareBtn').onclick = () => { $('#sheet').classList.add('on'); $('#closeSheet').focus(); };
+$('#closeSheet').onclick = () => $('#sheet').classList.remove('on');
+$('#sendWa').onclick = () => { $('#sheet').classList.remove('on'); toast('הכרטיס מוכן לשליחה.'); };
+
+// PARTNER: Dana trained -> both trained
+function runPartner() {
+  const two = $('#twobars');
+  two.innerHTML = ART.bar({ n: 1, max: 1 }) + ART.bar({ n: 1, max: 1 });
+  const show = () => { $('#p2').style.opacity = 1; $('#p3').style.opacity = 1; };
+  if (RM()) return show();
+  $('#p2').style.opacity = 0; $('#p3').style.opacity = 0;
+  $$('#twobars .pl').forEach(p => p.style.opacity = 0);
+  setTimeout(() => {
+    $('#p2').animate([{ opacity: 0, transform: 'translateY(-40px)' }, { opacity: 1, transform: 'none' }], { duration: 300, fill: 'forwards', easing: 'cubic-bezier(.55,0,.9,.35)' });
+    $$('#twobars .pl').forEach((p, i) => { p.style.opacity = 1; p.animate([{ transform: 'translateY(-160px)' }, { transform: 'none' }], { duration: 380, delay: (i >> 1) * 120, easing: 'cubic-bezier(.55,0,.9,.35)' }); });
+    setTimeout(() => { shake(); puff(two, 18); }, 500);
+    setTimeout(() => $('#p3').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: 'forwards' }), 700);
+  }, 700);
+}
+$('#homeBtn').onclick = () => go('home');
+
+// HOME update: third plate slams on, count rolls, bar bends
+const TONS = [
+  t => `טון השבוע. פיל אפריקאי, ועוד קצת.`,
+  t => `טון. חמש מכוניות משפחתיות, אחת אחרי השנייה.`,
+  t => `טון. 24 פסנתרים. בלי מובילים.`,
+  t => `טון השבוע`,
+];
+function setTon(v, line) { $('#tonnage').innerHTML = `<span class="num">${v}</span><span>${line}</span>`; }
+function runHomeUpdate() {
+  S.pendingPlate = false; S.count = 3; S.ton = 7.4; WK[2] = { t: 2.5, today: true };
+  $('#barBtn').setAttribute('aria-label', 'המוט: 3 לוחיות מתוך 3. הקשה מציגה כמה הרמתם השבוע');
+  boxes($('#b1'), 5, 3, 'סקוואט');
+  const finish = () => {
+    $('#cnt').textContent = '3'; drawWeek(); setTon('7.4', TONS[0]()); S.slap = 1;
+    const sub=$('#cntSub'); sub.textContent='המוט מתכופף. אתם לא.'; sub.className='hand-note';
+  };
+  if (RM()) { S.bend = 7; S.lift = 18; drawBar(); finish(); return; }
+  drawBar({ newIdx: 2 });
+  $$('#bar .new .pl').forEach(p => p.animate([{ transform: 'translateY(-260px)' }, { transform: 'translateY(0)', offset: .75 }, { transform: 'translateY(0) scaleY(.96)', offset: .86 }, { transform: 'none' }], { duration: 480, delay: 250, easing: 'cubic-bezier(.55,0,.9,.35)', fill: 'backwards' }));
+  setTimeout(() => { shake(); puff($('#bar'), 26); rollCount(); }, 620);
+  setTimeout(() => { bendTo(7, 18, 900); }, 1000);
+  setTimeout(finish, 1500);
+}
+function rollCount() {
+  const el = $('#cnt');
+  el.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(60px)', opacity: 0 }], { duration: 140, easing: 'ease-in' }).onfinish = () => {
+    el.textContent = '3'; el.animate([{ transform: 'translateY(-90px)', opacity: 0 }, { transform: 'translateY(6px)', opacity: 1, offset: .7 }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.55,0,.9,.35)' });
+  };
+}
+// damped spring for the bar: lift with a whip
+function bendTo(target, lift, dur, amp = 1) {
+  const t0 = performance.now(), b0 = S.bend, l0 = S.lift || 0;
+  const step = now => {
+    const p = Math.min(1, (now - t0) / dur);
+    const spring = 1 - Math.exp(-5 * p) * Math.cos(14 * p) * amp;
+    S.bend = b0 + (target - b0) * spring; S.lift = l0 + (lift - l0) * Math.min(1, p * 2.2);
+    drawBar(); if (p < 1) requestAnimationFrame(step); else { S.bend = target; S.lift = lift; drawBar(); }
+  };
+  requestAnimationFrame(step);
+}
+// THE SURPRISE: slap the bar
+$('#barBtn').onclick = () => {
+  S.slap = (S.slap + 1) % TONS.length;
+  setTon(S.ton.toFixed(1), TONS[S.slap]());
+  if (RM()) return;
+  const base = S.count === 3 ? 7 : 0, l = S.lift || 0;
+  S.bend = base + 14; drawBar(); bendTo(base, l, 1100, 1.6);
+  puff($('#bar'), 10, .6);
+};
+</script>
+</body>
+</html>
