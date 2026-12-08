@@ -2526,8 +2526,6 @@
     else if (action === "delete-account") askConfirm({ title: "מחיקת חשבון", message: "הפרופיל והשיתופים יוסרו מיד, והגיבוי האוטומטי לענן ייכבה במכשיר הזה. המחיקה הסופית, כולל הגיבוי שבענן, תתבצע לאחר 30 יום. להמשיך?", confirmLabel: "מחיקה", destructive: true, action: "delete-account" });
     else if (action === "share-achievement") publishAchievement(el.dataset.id, el.dataset.title, el.dataset.rule);
     else if (action === "verify-recovery") verifyRecovery({ force: true });
-    // A LINK, not a toggle. See rule 3 at the head of the club WOD section.
-    else if (action === "open-privacy-settings") openPrivacySettings();
     else if (action === "confirm-yes") runConfirm();
     else if (action === "confirm-no") closeConfirm();
     // Design spec section 3, tiers 2 and 3.

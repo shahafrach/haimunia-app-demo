@@ -891,7 +891,7 @@
     // the local log has no name yet, so this can never overwrite a name
     // someone deliberately chose for their private log.
     if (typeof window.adoptCommunityDisplayName === "function") {
-      window.adoptCommunityDisplayName(payload.display_name || handle || "");
+      window.adoptCommunityDisplayName(payload.display_name || payload.handle || "");
     }
     if (recoveryVerified) setMessage("הפרופיל נשמר");
   }
