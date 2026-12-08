@@ -305,17 +305,31 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       <div style="color:var(--color-text);font-size:14px;line-height:1.7;">${bidiText("בוחרים תרגיל, רושמים סט אחד, ושומרים. השבוע, השיאים והשבועות ביעד יופיעו כאן. הכול נשאר במכשיר שלך, בלי חשבון.")}</div>`, 'data-home-first-run="1"');
   }
 
-  // The recent posts on Home: the circle the Circle tab opens on, three at most.
-  function homeRecentPostsHtml() {
-    const c = currentCircle();
-    const f = c && state.circles.feed[c.id];
-    if (!f || !f.loaded) return "";
-    const posts = CirclesCore.feedOrder(f.rows).slice(0, 3).map((r) => CirclesCore.feedPost(r));
-    if (!posts.length) return `<div style="color:var(--color-text-muted);font-size:12.5px;margin-top:8px;" data-home-empty-posts="1">עוד אין פוסטים במעגלים.</div>`;
-    return `<div class="log-list" data-home-posts="1" style="margin-top:8px;">${posts.map((p) => {
-      const what = String(p.title || p.result_text || p.body || "").trim();
-      return `<div class="log-row" style="gap:8px;justify-content:flex-start;min-width:0;"><span aria-hidden="true">${esc(p.author.emoji || "🙂")}</span><span style="min-width:0;"><span style="font-weight:700;">${bidiText(p.author.display_name || "חבר/ה")}</span>${what ? ` <span style="color:var(--color-text-muted);font-size:13px;">${bidiText(what.length > 80 ? what.slice(0, 80) + "…" : what)}</span>` : ""}</span></div>`;
-    }).join("")}</div>`;
+  // "מה קרה במעגל" (BL-81): the last three events from all my circles, one line each with the
+  // author's emoji and the time; a tap opens that circle's feed. Not shown with no circle.
+  // It replaces the "latest posts" list that sat under the circles list; the Circle tab is unchanged.
+  function homeHappeningsHtml() {
+    if (!configured || !homeSignedIn() || !state.circles.list.length) return "";
+    const feeds = state.circles.list.map((c) => ({ circleId: c.id, rows: (state.circles.feed[c.id] && state.circles.feed[c.id].rows) || [] }));
+    const anyLoaded = state.circles.list.some((c) => state.circles.feed[c.id] && state.circles.feed[c.id].loaded);
+    if (!anyLoaded) return "";
+    const liftName = (r) => {
+      const m = r.metadata || {};
+      if (m.movement || m.movement_name) return m.movement || m.movement_name;
+      if (m.movement_id && typeof movementById === "function") { const mv = movementById(m.movement_id); if (mv && mv.name) return mv.name; }
+      return "";
+    };
+    const events = CirclesCore.happenings(feeds, { me: state.user.id, partners: state.posts.partners, limit: 3, liftName });
+    const head = `<h2 id="homeHappenTitle" class="happen__title">מה קרה במעגל</h2>`;
+    if (!events.length) {
+      return `<section class="happen" data-home-happen="empty" aria-labelledby="homeHappenTitle">${head}<p class="happen__empty">עוד שקט במעגלים. אימון שישותף יופיע כאן.</p></section>`;
+    }
+    const when = (iso) => (typeof relativeTime === "function" ? relativeTime(iso) : "");
+    const rows = events.map((e) => `<li><button class="happen__row" data-community-action="c-open-circle" data-id="${esc(e.circleId)}" data-happen="${esc(e.kind)}">
+        <span class="happen__avatar" aria-hidden="true">${esc(e.emoji || "🙂")}</span>
+        <span class="happen__text"><span class="happen__who">${bidiText(e.who)}</span> <span class="happen__what">${bidiText(e.text)}</span>
+          <span class="happen__time">${esc(when(e.at))}</span></span></button></li>`).join("");
+    return `<section class="happen" data-home-happen="list" aria-labelledby="homeHappenTitle">${head}<ul class="happen__list">${rows}</ul></section>`;
   }
 
   // Circles on Home: one compact card. The full gate, feed, week and invites are on the
@@ -328,7 +342,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       const rows = list.map((c) => `<button class="log-row" data-community-action="c-open-circle" data-id="${esc(c.id)}" style="width:100%;text-align:inherit;">
         <span style="display:flex;gap:10px;align-items:center;min-width:0;"><span aria-hidden="true" style="font-size:22px;">${esc(c.emoji)}</span><span style="min-width:0;"><span style="font-weight:700;">${bidiText(c.name)}</span><span style="display:block;color:var(--color-text-muted);font-size:12px;">${esc(c.type === "couple" ? "זוג" : "חברים")}${c.role === "owner" && c.type !== "couple" ? " · בעלות" : ""}</span></span></span>
         <span style="color:var(--color-text-muted);transform:scaleX(-1);display:inline-flex;" aria-hidden="true">${ICONS_CHEVRON()}</span></button>`).join("");
-      return `<div class="ach-section" data-home-circles="list" style="margin-top:6px;">${head}<div class="log-list">${rows}</div>${homeRecentPostsHtml()}
+      return `<div class="ach-section" data-home-circles="list" style="margin-top:6px;">${head}<div class="log-list">${rows}</div>
         <div class="chip-row" style="margin-top:10px;"><button class="chip-btn" data-community-action="c-create-open">יצירת מעגל</button><button class="chip-btn" data-community-action="c-join-open">הצטרפות עם קישור</button></div></div>`;
     }
     // No account, or no circle yet: one line and the two doors. Signed out, both go to
@@ -358,7 +372,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const own = !sum ? `<div class="empty">טוען…</div>`
       : !sum.hasData ? homeFirstRunHtml() + myTargetCardHtml(sum) + homeLogCtaHtml(sum)
       : myTargetCardHtml(sum) + homeLastSessionHtml(sum) + homeLogCtaHtml(sum) + homePrsHtml(sum);
-    return circleScene("home", "בית", header + (signedIn ? pendingTagsHtml() : "") + own + homeCirclesCardHtml());
+    return circleScene("home", "בית", header + (signedIn ? pendingTagsHtml() : "") + own + homeHappeningsHtml() + homeCirclesCardHtml());
   }
   function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }
 

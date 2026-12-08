@@ -77,16 +77,19 @@ test("signed in with no circle: my training, a greeting, and create/join right o
   assert.ok(!text(window).includes("הדביקו את קישור ההזמנה"), "no invite gate");
 });
 
-test("signed in with circles: the list and the latest few posts; the feed itself stays on the Circle tab", async () => {
-  const feed = [1, 2, 3, 4].map((n) => ({ post_id: "p" + n, author_id: "f", author_name: "דנה", author_emoji: "🦁", post_type: "POST_TEXT", title: "פוסט " + n, result_text: "", body: "", metadata: {}, occurred_on: "2026-10-2" + n, published_at: "2026-10-2" + n + "T10:00:00Z", reaction_counts: {}, my_reactions: [] }));
+test("signed in with circles: the list and \"מה קרה במעגל\" (three events); the feed itself stays on the Circle tab", async () => {
+  const feed = [1, 2, 3, 4].map((n) => ({ post_id: "p" + n, author_id: "f", author_name: "דנה", author_emoji: "🦁", post_type: n === 4 ? "POST_PR" : "POST_WORKOUT", title: "פוסט " + n, result_text: "", body: "", metadata: {}, occurred_on: "2026-10-2" + n, published_at: "2026-10-2" + n + "T10:00:00Z", reaction_counts: {}, my_reactions: [] }));
   const mock = createCirclesMock({ circles: [membership()], feed });
   const window = await bootCommunity(mock, { syncEnabled: false });
   await seedLog(window, LOG);
   window.document.getElementById("tabHomeBtn").click();
-  await waitFor(() => !!window.document.querySelector("[data-home-posts]"), 4000);
-  assert.equal(window.document.querySelectorAll('[data-community-action="c-open-circle"]').length, 1);
-  const posts = window.document.querySelectorAll("[data-home-posts] .log-row");
-  assert.equal(posts.length, 3, "three at most");
+  await waitFor(() => !!window.document.querySelector('[data-home-happen="list"]'), 4000);
+  // BL-81: one circle row in the circles list, plus three event rows that open the feed.
+  assert.equal(window.document.querySelectorAll('[data-home-circles] [data-community-action="c-open-circle"]').length, 1);
+  const rows = window.document.querySelectorAll('[data-home-happen="list"] .happen__row');
+  assert.equal(rows.length, 3, "three at most");
+  assert.equal(rows[0].dataset.happen, "pr", "newest first: the PR");
+  assert.match(rows[0].textContent, /דנה/);
   assert.ok(!window.document.querySelector("#communityHeldPosts"), "no feed on Home");
   assert.ok(!window.document.querySelector('[data-community-action="c-section"]'), "no week/feed/members tabs on Home");
   assert.ok(!window.document.querySelector('[data-community-action="c-invite-open"]'), "no invites on Home");
