@@ -113,6 +113,25 @@ async function barOnEveryTab(page) {
   check("installed: the bar takes the tap (nothing over it swallows it)", tapped);
   const contentTap = await page.evaluate(() => { const at = document.elementFromPoint(innerWidth / 2, 200); return !!at && !at.closest("#bottomNavWrap"); });
   check("installed: the content above the bar takes taps (the moved stack covers only the bars)", contentTap);
+  // BL-09 (the one layer observer): the last sheet closing alone, with no blur, pageshow or resume, brings the
+  // document back to offset 0. A sheet opens, the document is shifted (as the browser does to show a field in it;
+  // a tall block after <body> gives the document room to move), then the sheet closes.
+  const closed = await page.evaluate(async () => {
+    const pad = document.createElement("div"); pad.className = "bl01-pad"; pad.id = "bl09Pad"; pad.setAttribute("aria-hidden", "true"); document.documentElement.appendChild(pad);
+    const sheet = document.createElement("div"); sheet.className = "modal-overlay open"; sheet.id = "bl09Sheet"; document.body.appendChild(sheet);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return { pad: !!pad };
+  });
+  await page.setViewportSize({ width: W, height: H - 100 });
+  await page.evaluate(() => { document.scrollingElement.scrollTop = 120; });
+  await page.waitForTimeout(200);
+  const shifted = await page.evaluate(() => Math.round(window.scrollY));
+  await page.evaluate(() => document.getElementById("bl09Sheet").classList.remove("open"));
+  await page.waitForTimeout(300);
+  const afterClose = await page.evaluate(() => Math.round(window.scrollY));
+  await page.evaluate(() => { document.getElementById("bl09Sheet").remove(); document.getElementById("bl09Pad").remove(); });
+  await page.setViewportSize({ width: W, height: H });
+  check("installed: the last sheet closing alone returns the document to offset 0", closed.pad && shifted > 0 && afterClose === 0, JSON.stringify({ shifted, afterClose }));
   await context.close();
 }
 {
