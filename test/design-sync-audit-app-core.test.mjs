@@ -39,14 +39,22 @@ test("COMM-339: an explicit cancel still resets confirmClear the same way (uncha
   assert.equal(window.document.querySelector('[data-action="do-clear"]'), null);
 });
 
-// ===== COMM-340 =============================================================
-// Android Chrome: fixed UI (bottom bar, modal chrome) must resize around the
-// on-screen keyboard rather than float over it.
+// ===== COMM-340, reversed by BL-01 ==========================================
+// COMM-340 added interactive-widget=resizes-content so the keyboard shrank the
+// layout viewport. BL-01 (club Q-77) drops it: on an installed iPhone a layout
+// viewport left short after the keyboard or a resume lifted the tab bar. The
+// installed layout is now placed from the top of the screen instead
+// (scripts/browser-check/tabbar-bottom.mjs measures it).
 
-test("COMM-340: the viewport meta declares interactive-widget=resizes-content", () => {
+test("BL-01: the viewport meta has no interactive-widget, and installed the shell scrolls and the bottom stack is placed from the top", () => {
   const viewportTag = indexHtml.match(/<meta name="viewport"[^>]*>/);
   assert.ok(viewportTag, "index.html should have a viewport meta tag");
-  assert.match(viewportTag[0], /interactive-widget=resizes-content/);
+  assert.doesNotMatch(viewportTag[0], /interactive-widget/);
+  assert.match(viewportTag[0], /viewport-fit=cover/);
+  const standalone = indexHtml.match(/@media \(display-mode: standalone\)\{\n\s+html, body\{[^}]*overflow:hidden[\s\S]*?#appShell\{([^}]*)\}[\s\S]*?#bottomNavWrap\{([^}]*)\}/);
+  assert.ok(standalone, "the installed-phone block of index.html");
+  assert.match(standalone[1], /position:fixed; top:0;[^}]*height:100lvh;[^}]*overflow-y:auto/);
+  assert.match(standalone[2], /top:0; bottom:auto; [^}]*translateY\(calc\(100lvh - 100%\)\)/);
 });
 
 // ===== COMM-349 =============================================================

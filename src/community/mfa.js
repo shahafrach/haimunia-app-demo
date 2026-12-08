@@ -74,11 +74,14 @@
     if (!MFA_CODE_RE.test(code)) return setFieldErrors("communityMfaChallenge", { code: "הקוד הוא 6 ספרות" });
     m.busy = true;
     let ok = false;
+    let timedOut = false;
     try {
       const id = await mfaVerifiedFactorId();
-      if (id) { const r = await client.auth.mfa.challengeAndVerify({ factorId: id, code }); ok = !r.error; }
+      // BL-03: the second sign-in step has the same 15 s limit as the first.
+      if (id) { const r = await withStepLimit(client.auth.mfa.challengeAndVerify({ factorId: id, code }), "mfa-verify"); timedOut = isStepTimeout(r); ok = !r.error; }
     } catch (e) { ok = false; }
     m.busy = false;
+    if (timedOut) return setFieldErrors("communityMfaChallenge", { code: SIGNIN_TIMEOUT_TEXT });
     if (!ok) return setFieldErrors("communityMfaChallenge", { code: navigator.onLine === false ? "אין חיבור. נסו שוב כשיש רשת." : MFA_BAD_CODE });
     m.challenge = false;
     // supabase-js announces MFA_CHALLENGE_VERIFIED; the auth handler in cloud.js loads the account.
@@ -93,11 +96,14 @@
     if (!RECOVERY_CODE_RE.test(code)) return setFieldErrors("communityMfaRecover", { code: "הקוד הוא 16 תווים: אותיות באנגלית וספרות, בארבע קבוצות." });
     m.busy = true; m.error = "";
     let data = null;
+    let timedOut = false;
     try {
-      const res = await client.functions.invoke("mfa-recovery", { body: { recovery_code: code } });
+      const res = await withStepLimit(client.functions.invoke("mfa-recovery", { body: { recovery_code: code } }), "mfa-recovery");
+      timedOut = isStepTimeout(res);
       data = res.error ? null : res.data;
     } catch (e) { data = null; }
     m.busy = false;
+    if (timedOut) return setFieldErrors("communityMfaRecover", { code: SIGNIN_TIMEOUT_TEXT });
     if (!data || !data.ok || typeof data.recovery_code !== "string") {
       return setFieldErrors("communityMfaRecover", { code: "הקוד לא תואם, או שהיו יותר מדי ניסיונות. אפשר לנסות שוב בעוד כמה דקות." });
     }
