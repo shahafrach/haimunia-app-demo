@@ -4,6 +4,13 @@ Recorded 2026-10-25 by the owner, after the research in [research.md](research.m
 The Design session reads this file and research.md first. These decisions win
 over the research recommendations where they differ.
 
+> **Superseded in part, 2026-12-08 (BL-90):** the palettes, the palette picker, the default dark
+> theme and Heebo below are retired. BOX-LOG has one brand, Iron Ledger: iron, chalk and concrete with
+> one hot-iron accent, the theme follows the system, and the type is Karantina, IBM Plex Sans Hebrew and
+> Gveret Levin. The settled record is in [../circles/decisions.md](../circles/decisions.md), "One brand:
+> Iron Ledger". The rest of this file (tabs, charts, older devices, transparency, celebration levels)
+> still holds.
+
 ## Goal
 
 One complete design system for BOX-LOG. One source of design tokens, used by

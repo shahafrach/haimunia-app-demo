@@ -76,7 +76,7 @@ test("every src/*.js file index.html loads is precached, required or optional", 
 
 test("optional assets still include every font and icon — nothing lost in the split", () => {
   const optionalBlock = sw.slice(sw.indexOf("const OPTIONAL_ASSETS"), sw.indexOf("const ASSETS ="));
-  for (const asset of ['"./manifest.json"', '"./vendor/supabase.js"', '"./assets/fonts/heebo-hebrew-var.woff2"', '"./assets/fonts/heebo-latin-var.woff2"']) {
+  for (const asset of ['"./manifest.json"', '"./vendor/supabase.js"', '"./assets/fonts/karantina-hebrew-700.woff2"', '"./assets/fonts/plex-hebrew-hebrew-400.woff2"', '"./assets/fonts/plex-hebrew-latin-400.woff2"', '"./assets/fonts/gveret-levin-hebrew-400.woff2"']) {
     assert.ok(optionalBlock.includes(asset), `${asset} must still be precached, just as optional`);
   }
 });
@@ -90,7 +90,10 @@ test("every stylesheet, font and script index.html loads is precached", () => {
   ];
   const tokensCss = fs.readFileSync(new URL("../tokens.css", import.meta.url), "utf8");
   wanted.push(...[...tokensCss.matchAll(/url\("(\.\/assets\/fonts\/[^"]+)"/g)].map((m) => m[1]));
-  assert.ok(wanted.includes("./tokens.css") && wanted.some((w) => /heebo-hebrew/.test(w)) && wanted.some((w) => /heebo-latin/.test(w)));
+  assert.ok(wanted.includes("./tokens.css") && wanted.some((w) => /plex-hebrew-hebrew/.test(w)) && wanted.some((w) => /plex-hebrew-latin/.test(w)) && wanted.some((w) => /karantina/.test(w)) && wanted.some((w) => /gveret-levin/.test(w)));
+  // Every font file on disk is loaded by tokens.css: nothing shipped and unused, nothing retired left behind.
+  const onDisk = fs.readdirSync(new URL("../assets/fonts/", import.meta.url)).filter((f) => f.endsWith(".woff2")).map((f) => "./assets/fonts/" + f);
+  for (const f of onDisk) assert.ok(wanted.includes(f), `${f} is in assets/fonts but no @font-face loads it`);
   for (const w of new Set(wanted)) {
     if (/^\.\/(vendor|cloud-config)/.test(w) && !all.includes(w)) continue;
     assert.ok(all.includes(w), `${w} is loaded by the app and missing from the sw.js precache`);

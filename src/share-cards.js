@@ -26,13 +26,14 @@
   // ---- Constants: the one place to change look and feel -------------------
   const CARD = Object.freeze({ WIDTH: 1080, HEIGHT: 1350, PAD: 84, MIME: "image/png" });
 
-  // Heebo for everything (tokens.css --font-body). Its digits are all one
-  // width, so numbers need no second family.
-  const FONT_SANS = "Heebo, system-ui, sans-serif";
+  // IBM Plex Sans Hebrew for everything (tokens.css --font-body, BL-90; Heebo
+  // retired). Its figures are tabular, so numbers need no second family. The
+  // brand's number-first card (Karantina, treated photo) is BL-96.
+  const FONT_SANS = '"IBM Plex Sans Hebrew", system-ui, sans-serif';
   const FONT_MONO = FONT_SANS;
 
   // Design tokens read at render time, so a card is drawn in the member's own
-  // palette and theme. Keys are the names the painters use; values are the
+  // theme. Keys are the names the painters use; values are the
   // token (tokens.css). With no document (tests, workers) or a token that does
   // not resolve, the fallback is a CSS system color keyword: never a literal.
   const TOKENS = Object.freeze({
@@ -547,7 +548,7 @@
   /** Warm the webfonts the cards use; a canvas paints only what is already loaded. */
   async function ensureFonts() {
     if (typeof document === "undefined" || !document.fonts || typeof document.fonts.load !== "function") return;
-    const faces = ["800 60px Heebo", "600 38px Heebo", "400 32px Heebo", "500 28px Heebo"];
+    const faces = ['700 60px "IBM Plex Sans Hebrew"', '600 38px "IBM Plex Sans Hebrew"', '400 32px "IBM Plex Sans Hebrew"', '500 28px "IBM Plex Sans Hebrew"'];
     try { await Promise.all(faces.map((f) => document.fonts.load(f, "אב0123"))); } catch (e) { /* fallback face */ }
   }
 

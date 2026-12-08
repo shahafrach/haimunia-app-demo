@@ -1024,7 +1024,7 @@ function renderMedal(ach, earned) {
     ? `<use href="#glyph${glyphId}" transform="translate(19,16) scale(0.62)"/>`
     : `<use href="#glyph${glyphId}" transform="translate(15,15) scale(0.7)"/>`;
   // Tier medals are drawn, not pictures: metal ramps are tokens, the glow is
-  // a class, and the medal reads in every palette.
+  // a class, and the medal reads in both themes.
   const symbol = shape === "shield"
       ? `<svg class="medal-shape ${tierClass}" viewBox="0 0 100 112"><use href="#medalShield"/>${glyphUse}</svg>`
       : `<svg class="medal-shape shape-circle ${tierClass}" viewBox="0 0 100 100"><use href="#medalCircle"/>${glyphUse}</svg>`;
@@ -3491,25 +3491,25 @@ function setPctIncrement(inc) {
   dbSetSetting(PCT_INCREMENT_KEY, inc).catch(noteStorageError);
 }
 
-// ---- Appearance: palette, theme, transparency ----------------------------
-// The three choices live in localStorage, not IndexedDB: theme-init.js reads
+// ---- Appearance: theme, transparency ------------------------------------
+// The two choices live in localStorage, not IndexedDB: theme-init.js reads
 // them synchronously before first paint, they are not training data, and
 // "clear all data" leaves them alone. src/theme.js owns the keys, the
 // allowed values and the attribute stamping; this file only holds the state
 // and draws the controls. Every color is a token (tokens.css), so choosing a
-// palette is one attribute and the whole app re-resolves at once.
+// theme is one attribute and the whole app re-resolves at once. One brand,
+// Iron Ledger: the palette picker retired in BL-90.
 const THEME_KEY = BoxLogTheme.KEYS.theme;
 let themePref = BoxLogTheme.DEFAULTS.theme;
-let palettePref = BoxLogTheme.DEFAULTS.palette;
 let transparencyPref = BoxLogTheme.DEFAULTS.transparency;
 function loadThemePref() {
   const stored = BoxLogTheme.read(localStorage);
-  themePref = stored.theme; palettePref = stored.palette; transparencyPref = stored.transparency;
+  themePref = stored.theme; transparencyPref = stored.transparency;
 }
 function resolvedTheme() { return BoxLogTheme.resolveTheme(themePref); }
 function syncThemeColorMeta() { BoxLogTheme.syncChromeColor(document); }
 function applyThemePref() {
-  BoxLogTheme.apply(document, { palette: palettePref, theme: themePref, transparency: transparencyPref });
+  BoxLogTheme.apply(document, { theme: themePref, transparency: transparencyPref });
 }
 // The whole Appearance field is replaced, in every place it is drawn (the
 // settings sheet and Me), and focus goes back to the control that was used.
@@ -3517,25 +3517,18 @@ function refreshAppearanceFields() {
   const active = document.activeElement;
   const rootEl = active && active.closest ? active.closest("[data-appearance-root]") : null;
   const scope = rootEl ? rootEl.dataset.appearanceRoot : null;
-  const focusKey = rootEl && active.dataset ? (active.dataset.palette ? "palette:" + active.dataset.palette : active.dataset.pref ? active.dataset.action + ":" + active.dataset.pref : null) : null;
+  const focusKey = rootEl && active.dataset && active.dataset.pref ? active.dataset.action + ":" + active.dataset.pref : null;
   document.querySelectorAll("[data-appearance-root]").forEach((el) => { el.outerHTML = renderAppearanceSection(el.dataset.appearanceRoot); });
   if (!focusKey) return;
   const [kind, val] = focusKey.split(":");
   const root = `[data-appearance-root="${scope}"]`;
-  const again = kind === "palette" ? document.querySelector(`${root} [data-palette="${val}"][data-action="set-palette"]`) : document.querySelector(`${root} [data-action="${kind}"][data-pref="${val}"]`);
+  const again = document.querySelector(`${root} [data-action="${kind}"][data-pref="${val}"]`);
   if (again) again.focus();
 }
 function setThemePref(pref) {
   if (pref !== "light" && pref !== "dark" && pref !== "auto") return;
   themePref = pref;
   BoxLogTheme.write("theme", pref, localStorage);
-  applyThemePref();
-  refreshAppearanceFields();
-}
-function setPalettePref(id) {
-  if (!BoxLogTheme.isPalette(id)) return;
-  palettePref = id;
-  BoxLogTheme.write("palette", id, localStorage);
   applyThemePref();
   refreshAppearanceFields();
 }
@@ -3546,10 +3539,8 @@ function setTransparencyPref(v) {
   applyThemePref();
   refreshAppearanceFields();
 }
-// One shape for all three controls: a labelled radiogroup. Selection is
-// carried by border, weight and a check mark, never by color alone. The
-// palette options carry data-palette themselves, so the tokens re-resolve
-// inside each miniature and it previews that palette in the current theme.
+// One shape for both controls: a labelled radiogroup. Selection is carried
+// by border and weight, never by color alone.
 function renderAppearanceSection(scope) {
   // Drawn in the settings sheet and on Me; ids carry a suffix so they never repeat.
   const sx = scope ? "-" + scope : "";
@@ -3561,20 +3552,6 @@ function renderAppearanceSection(scope) {
     : "כרטיסים ופסים שקופים למחצה, עם טשטוש של מה שמאחוריהם.";
   const radio = (action, val, label, on, disabled) => `<button class="segmented-opt" data-action="${action}" data-pref="${val}" role="radio" aria-checked="${on}"${disabled ? " disabled" : ""}>${label}</button>`;
   return `<div id="appearanceField${sx}" data-appearance-root="${esc(scope || "")}">
-    <div id="paletteLabel${sx}" class="appearance-label">פלטת צבעים</div>
-    <div class="palette-grid" role="radiogroup" aria-labelledby="paletteLabel${sx}">
-      ${BoxLogTheme.PALETTES.map((p) => {
-        const on = palettePref === p.id;
-        return `<button class="palette-opt" data-palette="${p.id}" data-action="set-palette" role="radio" aria-checked="${on}">
-          <span class="palette-prev" aria-hidden="true">
-            <span class="palette-prev-row"><span class="palette-prev-bar"><i></i></span><span class="palette-prev-btn"></span></span>
-            <span class="palette-prev-row"><span class="palette-prev-pr"><svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z"/></svg>שיא</span></span>
-          </span>
-          <span class="palette-name"><span>${esc(p.name)}</span>${on ? `<span class="palette-check" aria-hidden="true">✓</span>` : ""}</span>
-        </button>`;
-      }).join("")}
-    </div>
-    <div class="appearance-note">בכל פלטה יש מצב בהיר וכהה. שיא מסומן תמיד בצורה ובתווית, לא רק בצבע.</div>
     <div id="themeRowLabel${sx}" class="appearance-label">ערכת נושא</div>
     <div id="themeRow${sx}" class="segmented" role="radiogroup" aria-labelledby="themeRowLabel${sx}">
       ${BoxLogTheme.THEMES.map((t) => radio("set-theme", t.id, t.name, themePref === t.id, false)).join("")}
@@ -8438,7 +8415,6 @@ document.addEventListener("click", (e) => {
   else if (action === "save-set") { saveSet(); }
   else if (action === "set-bar-weight") { setBarWeight(+el.dataset.kg); }
   else if (action === "set-theme") { setThemePref(el.dataset.pref); }
-  else if (action === "set-palette") { setPalettePref(el.dataset.palette); }
   else if (action === "close-moment") { closeMoment(); }
   else if (action === "progress-lift") { progressLiftId = el.dataset.id; render(); }
   else if (action === "moment-share") { shareMoment(); }

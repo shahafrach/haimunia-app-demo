@@ -89,8 +89,18 @@ const OPTIONAL_ASSETS = [
   "./icon-512.png",
   "./icon-192-maskable.png",
   "./icon-512-maskable.png",
-  "./assets/fonts/heebo-latin-var.woff2",
-  "./assets/fonts/heebo-hebrew-var.woff2",
+  "./assets/fonts/karantina-hebrew-700.woff2",
+  "./assets/fonts/karantina-latin-700.woff2",
+  "./assets/fonts/plex-hebrew-hebrew-400.woff2",
+  "./assets/fonts/plex-hebrew-latin-400.woff2",
+  "./assets/fonts/plex-hebrew-hebrew-500.woff2",
+  "./assets/fonts/plex-hebrew-latin-500.woff2",
+  "./assets/fonts/plex-hebrew-hebrew-600.woff2",
+  "./assets/fonts/plex-hebrew-latin-600.woff2",
+  "./assets/fonts/plex-hebrew-hebrew-700.woff2",
+  "./assets/fonts/plex-hebrew-latin-700.woff2",
+  "./assets/fonts/gveret-levin-hebrew-400.woff2",
+  "./assets/fonts/gveret-levin-latin-400.woff2",
 ];
 const ASSETS = [...REQUIRED_ASSETS, ...OPTIONAL_ASSETS];
 

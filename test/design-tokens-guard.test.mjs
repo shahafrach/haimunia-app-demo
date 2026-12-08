@@ -12,7 +12,7 @@ import assert from "node:assert";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { html, tokensCss, TOKEN_START, TOKEN_END, parseRules, tokenBlock, PALETTE_IDS } from "./helpers/tokens.mjs";
+import { html, tokensCss, TOKEN_START, TOKEN_END, parseRules, tokenBlock } from "./helpers/tokens.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -81,7 +81,7 @@ test("no color literal outside the token block", () => {
 
 test("the token block itself is the single place literals live, and it is not empty", () => {
   const block = tokenBlock();
-  assert.ok((block.match(HEX) || []).length > 100, "expected the palettes' hex values inside the token block");
+  assert.ok((block.match(HEX) || []).length > 60, "expected the brand's hex values inside the token block");
   assert.equal(tokensCss.split(TOKEN_START).length, 2, "exactly one token block");
   assert.ok(html.includes('<link rel="stylesheet" href="./tokens.css" />'), "index.html links tokens.css");
   assert.ok(!html.includes(TOKEN_START), "no second token block inline");
@@ -108,16 +108,13 @@ test("every var(--name) used anywhere resolves to a token or a locally declared 
   assert.deepEqual([...missing], [], "var() references with no definition");
 });
 
-test("every palette overrides all eleven slots", () => {
+test("one brand: semantic tokens that differ by theme are one light-dark() declaration each (BL-90)", () => {
   const rules = parseRules(tokenBlock());
-  const base = rules.find((r) => r.selector === ":root, [data-palette]" && "--pal-bg" in r.decls);
-  assert.ok(base, "base palette slots");
-  const slots = Object.keys(base.decls);
-  assert.equal(slots.length, 11);
-  for (const id of PALETTE_IDS) {
-    const r = rules.find((x) => !x.at && x.selector === `[data-palette="${id}"]`);
-    assert.ok(r, id);
-    assert.deepEqual(Object.keys(r.decls).sort(), slots.slice().sort(), `${id} must set every slot`);
-    for (const v of Object.values(r.decls)) assert.match(v, /^light-dark\(#[0-9A-Fa-f]{6}, #[0-9A-Fa-f]{6}\)$/, `${id}: slots are written once as light-dark(light, dark)`);
+  assert.ok(!rules.some((r) => /data-palette/.test(r.selector)), "the five old palettes are retired: no [data-palette] rule");
+  const root = rules.find((r) => !r.at && r.selector === ":root" && "--color-bg" in r.decls);
+  assert.ok(root, ":root carries the semantic colors");
+  for (const k of ["--color-bg", "--color-surface", "--color-text", "--color-text-muted", "--color-accent", "--color-accent-fill", "--color-on-accent"]) {
+    assert.match(root.decls[k], /^light-dark\(var\(--p-[\w-]+\), var\(--p-[\w-]+\)\)$/, `${k} reads two primitives through one light-dark()`);
   }
+  // Nothing outside the block names a primitive: rules read --color-* and component tokens.
 });

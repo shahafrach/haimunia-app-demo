@@ -177,6 +177,10 @@ Decided by the coordinator for the owner (BOX-LOG plan, row BL-10).
 - What would reverse it: the club app is unfrozen and needs Face ID again, which
   would take a second Supabase project, or one host for both apps.
 
+## One brand: Iron Ledger (2026-12-08)
+
+- **The look is one brand, Iron Ledger, and the five palettes are retired** (owner's choice after six studios; source in `brand/iron-ledger/` on `coord-boxlog`; BL-90). Iron, chalk and concrete, one hot-iron accent; dark is the hero, light is concrete and paper, a full theme. Every color is one token in `tokens.css`, written once with `light-dark()`; there is no `data-palette`, no palette picker in Settings, and an old stored palette is ignored and cleared on the device. **The theme follows the system** unless the member picks light or dark (the default used to be dark). Type: Karantina 700 (titles and hero numbers), IBM Plex Sans Hebrew 400-700 (text and tabular figures), Gveret Levin (hand lettering only), all OFL and self-hosted; Heebo is retired. Type sizes are rem and `html` takes `-apple-system-body`, so the member's text size reaches every screen; the fixed header and tab bar are capped at the size they were drawn at. Contrast is held at WCAG 2.2 AA in both themes by `test/design-contrast.test.mjs`. What would reverse it: the owner choosing another direction, or a brand color that cannot hold AA in one of the two themes.
+
 ## Superseded
 
 The 2026-10-02 version of this file said "same repo and same project", "keep

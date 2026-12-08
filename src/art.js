@@ -4,7 +4,7 @@
 //
 // Four small drawings for headers and empty states: a barbell, a kettlebell, two shoes
 // (trained together) and a calendar page. Inline SVG, drawn only in token colors through
-// classes (.art-*, index.html), so they follow the palette and the theme with no literal.
+// classes (.art-*, index.html), so they follow the theme with no literal.
 // Decorative by default (aria-hidden); pass a label to make one an image with a name.
 //
 // Classic <script>, wrapped in an IIFE; publishes window.BoxLogArt. Loaded before app.js;

@@ -5,7 +5,7 @@
 //   * Real sign-ups against the local Supabase stack. No mocked backend.
 //   * Every tap and every typed field goes through Person.tap / Person.type, so the
 //     counts in the report are the script's own, not a guess.
-//   * Every step ends with a screenshot in dark Classic and one in a light palette.
+//   * Every step ends with a screenshot in the dark theme and one in the light theme.
 //   * Anything that would leave this machine (production, Cloudflare, a CAPTCHA
 //     provider) is aborted and recorded; the run fails if any request tried.
 import fs from "node:fs";
@@ -21,7 +21,7 @@ export const UA = {
   android: "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
   whatsapp: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 WhatsApp/24.10.80",
 };
-const LIGHT_PALETTES = ["classic", "chalk", "slate", "cedar", "sand", "iris"];
+const LIGHT_PALETTES = ["iron-ledger"]; // one brand since BL-90; the name stays in the screenshot file names
 const DEFAULT_TIMEOUT = 12000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -163,7 +163,7 @@ export class Person {
     const dir = this.world.outDir;
     const out = [];
     const base = path.join(dir, file);
-    const apply = (palette, theme) => this.page.evaluate(([p, t]) => { if (window.BoxLogTheme) window.BoxLogTheme.apply(document, { palette: p, theme: t, transparency: "off" }); }, [palette, theme]);
+    const apply = (palette, theme) => this.page.evaluate(([p, t]) => { if (window.BoxLogTheme) window.BoxLogTheme.apply(document, { theme: t, transparency: "off" }); }, [palette, theme]);
     try {
       await this.page.screenshot({ path: `${base}-dark-classic.png`, animations: "disabled", caret: "hide" });
       out.push(`${file}-dark-classic.png`);
@@ -180,7 +180,7 @@ export class Person {
   async contrast(selectors, n) {
     const rows = [];
     const palette = LIGHT_PALETTES[n % LIGHT_PALETTES.length];
-    const apply = (p, t) => this.page.evaluate(([a, b]) => { if (window.BoxLogTheme) window.BoxLogTheme.apply(document, { palette: a, theme: b, transparency: "off" }); }, [p, t]);
+    const apply = (p, t) => this.page.evaluate(([a, b]) => { if (window.BoxLogTheme) window.BoxLogTheme.apply(document, { theme: b, transparency: "off" }); }, [p, t]);
     for (const sel of selectors) { const r = await contrastOf(this.page, sel).catch(() => ({ selector: sel, missing: true })); rows.push({ mode: "dark-classic", ...r }); }
     try {
       await apply(palette, "light");
