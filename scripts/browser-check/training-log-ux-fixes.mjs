@@ -65,10 +65,6 @@ const VIEWPORT = { width: 390, height: 844 };
 // the exact geometry that shipped, not an approximation of it.
 const PREFIX_TOAST_BOTTOM = "calc(env(safe-area-inset-bottom,0px) + 84px)";
 const PREFIX_ADD_PHOTO = "clamp(360px, 56svh, 500px)";
-// Add's value AFTER finding 3, named so the check below can say "Calendar's
-// height is not Add's" without restating a literal that would then have two
-// places to drift from.
-const ADD_PHOTO_AFTER = "clamp(320px, 46svh, 440px)";
 
 const rect = (page, sel) =>
   page.evaluate((s) => {
@@ -133,44 +129,9 @@ await dismissWelcomeModal(page);
 // lying entirely above #bottomNavWrap's top edge at scrollY 0 - the fixed
 // nav, not the viewport bottom, is what a member can actually see past.
 console.log("\n---- finding 3: Add photo height vs the movement picker ----");
-const photoToken = await page.evaluate(() =>
-  getComputedStyle(document.querySelector(".scene-page--add")).getPropertyValue("--scene-photo-height").trim(),
-);
-check("the Add scene declares its own, reduced --scene-photo-height", photoToken.includes("38svh"), photoToken);
-
-const otherScenePhoto = await page.evaluate(async () => {
-  // The look of the other scenes is the thing finding 3 must not change, so
-  // it is asserted rather than assumed: Calendar's token is read from the
-  // live Calendar page, not from the stylesheet.
-  document.getElementById("tabCalendarBtn").click();
-  await new Promise((r) => setTimeout(r, 400));
-  const el = document.querySelector(".scene-page--history");
-  const v = el ? getComputedStyle(el).getPropertyValue("--scene-photo-height").trim() : null;
-  document.getElementById("tabAddBtn").click();
-  await new Promise((r) => setTimeout(r, 400));
-  return v;
-});
-// UPDATED, and the assertion it makes is unchanged in substance. What this
-// line pins is that finding 3 is ADD-SPECIFIC - that reducing Add's photo did
-// not quietly move every other scene with it - and the way it pins that is by
-// reading Calendar's own token off the live Calendar page. Calendar has since
-// been reduced too, deliberately and separately (a later real-phone report:
-// "the scene photo still takes almost half the screen on the workouts
-// library, progress and calendar tabs"), so the value it must hold is its
-// new one. The property is still "Calendar carries a height of its own,
-// different from Add's", which the inequality below states directly rather
-// than leaving implied by two literals.
-check(
-  "the other scenes keep a photo height of their own — Calendar resolves its own 33svh, not Add's",
-  String(otherScenePhoto).includes("33svh"),
-  String(otherScenePhoto),
-);
-check(
-  "and it is not Add's value — the two are still tuned separately",
-  otherScenePhoto !== ADD_PHOTO_AFTER,
-  `${otherScenePhoto} vs Add's ${ADD_PHOTO_AFTER}`,
-);
-
+// BL-70 (2026-12): the photo hero left every tab, so there is no photo height left to
+// tune. What finding 3 protects is still asserted below (the picker above the nav), and
+// the control re-creates the pre-fix photo as top padding of the same height.
 await page.waitForSelector(".exercise-select", { state: "visible", timeout: 5000 });
 const pickerEmpty = await rect(page, ".exercise-select");
 const navEmpty = await rect(page, "#bottomNavWrap");
@@ -202,7 +163,7 @@ check(
 
 // ---- control: the pre-fix photo height DOES bury it ----
 await page.evaluate((v) => {
-  document.querySelector(".scene-page--add").style.setProperty("--scene-photo-height", v);
+  document.querySelector(".scene-page--add").style.setProperty("padding-block-start", v);
 }, PREFIX_ADD_PHOTO);
 await page.waitForTimeout(150);
 const pickerPrefix = await rect(page, ".exercise-select");
@@ -214,7 +175,7 @@ check(
     ? `picker ${pickerPrefix.top}-${pickerPrefix.bottom} overlaps a nav starting at ${navPrefix.top}`
     : `picker ${pickerPrefix.top}-${pickerPrefix.bottom} still clears a nav starting at ${navPrefix.top} — this check can no longer detect the bug it guards and is not proving anything`,
 );
-await page.evaluate(() => document.querySelector(".scene-page--add").style.removeProperty("--scene-photo-height"));
+await page.evaluate(() => document.querySelector(".scene-page--add").style.removeProperty("padding-block-start"));
 await page.waitForTimeout(150);
 
 // ===========================================================================

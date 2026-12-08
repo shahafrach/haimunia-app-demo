@@ -125,7 +125,10 @@ await page.evaluate(() => {
   document.querySelectorAll("[data-layer-inert]").forEach((el) => el.removeAttribute("inert"));
   const style = document.createElement("style");
   style.id = "__preFixStackingControl";
-  style.textContent = "body[data-scene] main{ position:relative; z-index:1; }";
+  // BL-70: the header is in normal flow now (the photo hero is gone), so the control also
+  // puts back the old classic header, positioned over the page at z-index 20, which is
+  // what main's z-index:1 used to trap the backdrop under.
+  style.textContent = "body[data-scene] main{ position:relative; z-index:1; } .header{ position:absolute; z-index:20; inset-block-start:0; inset-inline:0; }";
   document.head.appendChild(style);
 });
 await page.waitForTimeout(50);

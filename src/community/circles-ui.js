@@ -32,11 +32,13 @@
       : "";
   }
   // One page frame for Home, Circle and Me.
-  function circleScene(tabKey, title, inner) {
+  // `intro`, when given, is the page's own header markup in place of the plain title, and
+  // carries the h1 with id pageTitle-<tabKey> itself (Home's greeting, BL-70).
+  function circleScene(tabKey, title, inner, intro) {
     return `<section class="scene-page ${(window.PAGE_SCENES[tabKey] || window.PAGE_SCENES.community).className}" aria-labelledby="pageTitle-${tabKey}">
-      <div class="scene-page__intro">
+      ${intro || `<div class="scene-page__intro">
         <h1 id="pageTitle-${tabKey}" class="scene-page__title">${esc(title)}</h1>
-      </div>
+      </div>`}
       <div class="scene-sheet">
 ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
@@ -371,23 +373,60 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       <div class="chip-row" style="margin-top:10px;"><button class="chip-btn" ${create}>יצירת מעגל</button><button class="chip-btn" ${join}>הצטרפות עם קישור</button></div></div>`;
   }
 
+  // ---- Home's living header (BL-70) --------------------------------------------------
+  // Date and time, a greeting for the hour with the member's name, one promise line, and a
+  // drawn barbell that takes one plate per workout this week, up to the target. An empty bar
+  // on Sunday is calm. Colors are classes over tokens (index.html, .bb-*), never literals.
+  let lastBarbellPlates = null;
+  function barbellSvg(load) {
+    const sleeve = 52, slot = Math.min(11, sleeve / load.slots), w = Math.max(2, slot - 2);
+    const grow = lastBarbellPlates != null && load.plates > lastBarbellPlates;
+    let plates = "";
+    for (let i = 0; i < load.slots; i++) {
+      const on = i < load.plates;
+      const cls = on ? `bb-plate bb-plate--${i % 4}${grow && i === load.plates - 1 ? " bb-plate--new" : ""}` : "bb-slot";
+      const xl = (58 - (i + 1) * slot + 1).toFixed(2), xr = (182 + i * slot + 1).toFixed(2);
+      plates += `<rect class="${cls}" x="${xl}" y="8" width="${w.toFixed(2)}" height="56" rx="2"/><rect class="${cls}" x="${xr}" y="8" width="${w.toFixed(2)}" height="56" rx="2"/>`;
+    }
+    lastBarbellPlates = load.plates;
+    return `<svg class="home-barbell__art" viewBox="0 0 240 72" role="img" aria-label="${esc(load.label)}">
+      <rect class="bb-sleeve" x="2" y="32" width="56" height="8" rx="2"/><rect class="bb-sleeve" x="182" y="32" width="56" height="8" rx="2"/>
+      <rect class="bb-shaft" x="64" y="34" width="112" height="4" rx="2"/>
+      <rect class="bb-collar" x="58" y="24" width="6" height="24" rx="1.5"/><rect class="bb-collar" x="176" y="24" width="6" height="24" rx="1.5"/>
+      ${plates}</svg>`;
+  }
+  function homeIntroHtml(sum) {
+    const signedIn = homeSignedIn();
+    const p = state.profile || {};
+    const localName = typeof userName !== "undefined" && userName ? String(userName) : "";
+    const name = String((signedIn ? p.display_name : localName) || "").trim();
+    const now = new Date();
+    const date = now.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" });
+    const time = now.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit", hour12: false });
+    const hello = window.BoxLogProgress.greetingFor(now.getHours());
+    const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
+    const done = CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(now));
+    const load = window.BoxLogProgress.barbellLoad(done, sum ? sum.target : 3, signedIn && isPausedNow());
+    const avatar = signedIn
+      ? `<button class="avatar-badge home-intro__avatar" data-community-action="c-open-me" aria-label="הפרופיל וההגדרות שלי">${esc(p.emoji || "🙂")}</button>`
+      : "";
+    return `<header class="home-intro"${signedIn ? ' id="communityHead"' : ' data-home-head="1"'}>
+      <div class="home-intro__top"><p class="home-intro__date">${bidiText(date)} · <bdi>${esc(time)}</bdi></p>
+        <div class="home-intro__actions">${signedIn ? renderNotificationBell() : ""}${avatar}</div></div>
+      <h1 id="pageTitle-home" class="home-intro__greeting">${esc(hello)}${name ? `, <bdi>${esc(name)}</bdi>` : ""}</h1>
+      <p class="home-intro__promise">אימון אחד בכל פעם, השאר רשום</p>
+      <div class="home-barbell" data-barbell-plates="${load.plates}" data-barbell-slots="${load.slots}">${barbellSvg(load)}
+        <p class="home-barbell__line">${esc(load.line)}</p></div>
+    </header>`;
+  }
+
   function renderHomeScreen() {
     const sum = typeof window.homeSummary === "function" ? window.homeSummary() : null;
     const signedIn = homeSignedIn();
-    const p = state.profile || {};
-    const who = signedIn ? bidiText(p.display_name || "") : "";
-    const avatar = signedIn
-      ? `<button class="avatar-badge" data-community-action="c-open-me" aria-label="הפרופיל וההגדרות שלי" style="width:44px;height:44px;font-size:22px;background:var(--color-surface);border:1px solid var(--color-border);">${esc(p.emoji || "🙂")}</button>`
-      : `<span class="avatar-badge" aria-hidden="true" style="width:44px;height:44px;font-size:22px;background:var(--color-surface);border:1px solid var(--color-border);">🙂</span>`;
-    const header = `<div class="chart-card"${signedIn ? ' id="communityHead"' : ' data-home-head="1"'} style="margin-bottom:12px;"><div class="flex" style="justify-content:space-between;align-items:center;gap:10px;">
-      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-        ${avatar}
-        <div style="min-width:0;"><div style="color:var(--color-text-muted);font-size:12px;">שלום</div><div style="font-weight:800;font-size:16px;">${who || "וברוכים הבאים"}</div></div>
-      </div>${signedIn ? renderNotificationBell() : ""}</div></div>`;
     const own = !sum ? `<div class="empty">טוען…</div>`
       : !sum.hasData ? homeFirstRunHtml() + myTargetCardHtml(sum) + homeLogCtaHtml(sum)
       : myTargetCardHtml(sum) + homeLastSessionHtml(sum) + homeLogCtaHtml(sum) + homePrsHtml(sum);
-    return circleScene("home", "בית", header + (signedIn ? pendingTagsHtml() : "") + own + homeCirclesCardHtml());
+    return circleScene("home", "בית", (signedIn ? pendingTagsHtml() : "") + own + homeCirclesCardHtml(), homeIntroHtml(sum));
   }
   function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }
 
