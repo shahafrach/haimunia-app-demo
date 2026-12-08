@@ -106,7 +106,9 @@ test("a plain PR with no new badge still celebrates, without a badge grid", asyn
   assert.equal(doc.getElementById("celebrationOverlay").classList.contains("open"), false, "no badge popup: nothing was unlocked");
   assert.match(doc.getElementById("momentTitle").textContent, /שיא חדש ב/);
   assert.ok(doc.getElementById("momentBody").textContent.includes("Test Plain PR Deadlift"));
-  assert.ok(doc.querySelector("#momentBody .moment-pr .pr-badge"), "the PR carries a shape and a label, not color alone");
+  // BL-94: the PR is the Iron Ledger stamp, a shape with a label (and the delta chip), not color alone.
+  const stamp = doc.querySelector("#momentBody .moment-stamp");
+  assert.ok(stamp && /שיא חדש/.test(stamp.textContent), "the PR carries a shape and a label, not color alone");
   assert.equal(doc.querySelector("#momentBody .medal-badge"), null, "no badge grid");
 });
 

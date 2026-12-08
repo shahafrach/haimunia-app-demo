@@ -454,6 +454,21 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     return `<section class="happen" data-home-happen="list" aria-labelledby="homeHappenTitle">${head}<ul class="happen__list">${rows}</ul></section>`;
   }
 
+  // The partner moment (BL-94): someone in my circles who logged a workout on this day, from the
+  // feeds this device has loaded. A couple circle comes first. Read by app.js after a save.
+  window.communityPartnerToday = function (day) {
+    if (!configured || !homeSignedIn() || !state.user) return null;
+    const list = state.circles.list.slice().sort((a, b) => (b.type === "couple") - (a.type === "couple"));
+    for (const c of list) {
+      for (const r of (state.circles.feed[c.id] && state.circles.feed[c.id].rows) || []) {
+        if (r.author_id === state.user.id || (r.post_type !== "POST_WORKOUT" && r.post_type !== "POST_PR")) continue;
+        const d = String((r.metadata && r.metadata.workout_date) || r.occurred_on || "").slice(0, 10);
+        if (d === day) return { name: String(r.author_name || "חבר/ה"), emoji: String(r.author_emoji || ""), circleId: c.id };
+      }
+    }
+    return null;
+  };
+
   // Circles on Home: one compact card. The full gate, feed, week and invites are on the
   // Circle tab.
   // BL-07 (club Q-79): what Home knows about the member's circles. "list" and "none" come from this session's own

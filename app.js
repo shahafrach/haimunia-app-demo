@@ -1557,23 +1557,52 @@ function buildMomentModel(date, extra) {
   if (model.wodPr && model.level === 0) model.level = 1;
   return model;
 }
+// ---- The moment in Iron Ledger (BL-94) --------------------------------------------------------
+// One code path for every moment after a save: a PR (the stamp lands, the number breaks the old
+// line), the week met, and the partner moment ("שניכם התאמנתם היום"). The model comes from
+// BoxLogProgress.workoutMoment; model.partner is added by momentAfterSet. Type over a photo is
+// --color-on-photo only; motion is CSS on token durations, so reduced motion shows the end state.
 const MOMENT_STAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z"/></svg>';
 function momentSet(w, r) { return w > 0 ? `<bdi class="num">${esc(String(w))} ק״ג × ${esc(String(r))}</bdi>` : `<bdi class="num">${esc(String(r))} חזרות</bdi>`; }
+function momentBar(m) {
+  const w = m.week;
+  if (!window.BoxLogArt || typeof window.BoxLogArt.bar !== "function") return "";
+  const done = Math.max(0, Math.min(w.target || 0, w.done || 0));
+  return window.BoxLogArt.bar({ n: done, max: Math.max(1, w.target || 1), newIdx: done - 1, cls: "moment-bar" });
+}
 function renderMomentBody(m) {
-  const burst = m.level === 2 ? `<span class="moment-burst" aria-hidden="true">${"<i></i>".repeat(12)}</span>` : "";
   const topPr = m.prs[0] || null;
-  const title = m.wodPr ? `שיא חדש ב-\u2068${m.wodPr.name}\u2069!`
-    : topPr ? `שיא חדש ב-\u2068${topPr.name}\u2069!`
+  const partner = m.partner || null;
+  const title = m.wodPr ? `שיא חדש ב-⁨${m.wodPr.name}⁩!`
+    : topPr ? `שיא חדש ב-⁨${topPr.name}⁩!`
+    : partner ? "שניכם התאמנתם היום."
     : m.week.weekJustMet ? "השבוע הושלם" : `אימון מספר ${m.sessionNumber}`;
-  const sub = m.wodPr ? (m.wodPr.benchmark ? "בנצ'מרק" : "") : (topPr || m.week.weekJustMet) ? `אימון מספר ${m.sessionNumber} · ${fmtDate(m.date)}` : fmtDate(m.date);
+  const kicker = topPr ? `${topPr.name} · אימון מספר ${m.sessionNumber}`
+    : m.wodPr ? (m.wodPr.benchmark ? "בנצ'מרק" : "אימון")
+    : partner ? "במעגל · היום" : fmtDate(m.date);
+  // The headline is the stamp for a PR; its full words stay for screen readers.
+  const headline = (topPr || m.wodPr)
+    ? `<h2 class="moment-headline" id="momentTitle" tabindex="-1"><span class="moment-stamp" aria-hidden="true">שיא חדש</span><span class="sr-only">${bidiText(title)}</span></h2>`
+    : `<h2 class="moment-headline moment-headline--words" id="momentTitle" tabindex="-1">${bidiText(title)}</h2>`;
   const prCards = m.wodPr
-    ? `<section class="moment-pr" aria-label="שיא חדש"><span class="pr-badge">${MOMENT_STAR}<span>שיא חדש</span></span><div class="moment-pr-lift">${bidiText(m.wodPr.name)}</div><div class="moment-pr-value num"><bdi>${esc(m.wodPr.result)}</bdi></div><div class="moment-pr-prev">${esc(m.wodPr.rx === false ? "מותאם (Scaled)" : "Rx")}</div>${burst}</section>`
-    : m.prs.slice(0, 3).map((p, i) => `<section class="moment-pr" aria-label="שיא חדש"><span class="pr-badge">${MOMENT_STAR}<span>שיא חדש</span></span>
-        <div class="moment-pr-lift">${bidiText(p.name)}</div>
-        <div class="moment-pr-value num"><bdi>${esc(String(p.weight))}</bdi></div>
-        <div class="moment-pr-prev">${esc("ק״ג × " + p.reps)}</div>
-        <div class="moment-pr-delta"><bdi class="num">+${esc(String(p.pct))}%</bdi> לעומת השיא הקודם</div>
-        <div class="moment-pr-prev">קודם: ${momentSet(p.prev, p.reps)}</div>${i === 0 ? burst : ""}</section>`).join("");
+    ? `<section class="moment-pr" aria-label="שיא חדש"><div class="moment-prline moment-prline--plain"><div class="moment-prline__new"><span class="moment-pr-value num"><bdi>${esc(m.wodPr.result)}</bdi></span></div></div>
+        <div class="moment-pr-lift">${bidiText(m.wodPr.name)}</div><div class="moment-pr-prev">${esc(m.wodPr.rx === false ? "מותאם (Scaled)" : "Rx")}</div></section>`
+    : m.prs.slice(0, 3).map((p, i) => {
+      const kg = Math.round((p.weight - p.prev) * 100) / 100;
+      const said = kg > 0 ? `${kg} ק״ג מעל הקו הישן. הוא לא החזיק.` : "הקו הישן לא החזיק.";
+      return i === 0
+        ? `<section class="moment-pr" aria-label="${esc(`שיא חדש: ${p.name}, ${p.weight} ק״ג × ${p.reps}. השיא הקודם ${p.prev}.`)}">
+        <div class="moment-prline" aria-hidden="true"><div class="moment-prline__old"><i></i><i></i><span class="moment-pr-prev">השיא הקודם · ${momentSet(p.prev, p.reps)}</span></div>
+          <div class="moment-prline__new"><span class="moment-pr-value num"><bdi>${esc(String(p.weight))}</bdi></span><span class="moment-pr-unit">${esc("ק״ג × " + p.reps)}</span></div></div>
+        <div class="moment-pr-delta"><span class="moment-delta-chip num"><bdi>+${esc(String(p.pct))}%</bdi></span><p>${esc(said)}</p></div>
+        <p class="moment-dry">הסט הבא כבר יודע.</p></section>`
+        : `<section class="moment-pr moment-pr--more" aria-label="שיא חדש"><span class="moment-pr-lift">${bidiText(p.name)}</span> ${momentSet(p.weight, p.reps)} <span class="moment-delta-chip moment-delta-chip--small num"><bdi>+${esc(String(p.pct))}%</bdi></span></section>`;
+    }).join("");
+  const partnerBlock = partner && !topPr && !m.wodPr
+    ? `<section class="moment-partner" aria-label="במעגל"><p class="moment-partner__p1">${bidiText(partner.name)}: <span>אימון היום.</span></p>
+        <div class="moment-partner__bars" aria-hidden="true">${window.BoxLogArt ? window.BoxLogArt.bar({ n: 1, max: 1, cls: "moment-partner__bar moment-partner__bar--far" }) + window.BoxLogArt.bar({ n: 1, max: 1, cls: "moment-partner__bar" }) : ""}</div>
+        <p class="moment-dry">אותו יום. אותו ברזל.</p></section>`
+    : "";
   const arrow = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>';
   const rows = m.lifts.filter((l) => l.cmp).map((l) => {
     const c = l.cmp;
@@ -1584,30 +1613,27 @@ function renderMomentBody(m) {
     return `<div class="moment-compare-row"><span class="moment-compare-name">${bidiText(l.name)}</span><span class="moment-compare-vals">${c.prev ? `${momentSet(c.prev.weight, c.prev.reps)}${arrow}` : ""}<b>${momentSet(c.now.weight, c.now.reps)}</b>${delta}</span></div>`;
   }).join("");
   const w = m.week;
-  const C = 326.73;
-  const ring = `<div class="moment-week" data-week-framing="${esc(w.framing)}">
-      <div class="week-ring" role="img" aria-label="${esc(w.title + ", " + w.sub)}">
-        <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="52" stroke-width="12"/><circle class="ring-fill" cx="60" cy="60" r="52" stroke-width="12" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-offset="${(C * (1 - w.fraction)).toFixed(2)}"/></svg>
-        <div class="week-ring-label"><span class="big num">${esc(w.big)}</span><span class="small">${esc(w.small)}</span></div>
-      </div>
+  // The week is the bar with today's plate landing (it replaced the ring in BL-94).
+  const week = `<div class="moment-week" data-week-framing="${esc(w.framing)}">
+      <div class="moment-week-art" role="img" aria-label="${esc(w.title + ", " + w.sub)}">${momentBar(m)}</div>
       <div class="moment-week-text"><div class="moment-week-title">${esc(w.title)}</div><div class="moment-week-sub">${esc(w.sub)}</div></div>
     </div>`;
   const totals = m.sets ? `<div class="moment-totals"><span><bdi class="num">${m.sets}</bdi> סטים</span>${m.volume ? `<span>נפח <bdi class="num">${esc(m.volume.toLocaleString("he-IL"))} ק״ג</bdi></span>` : ""}</div>` : "";
-  return `<div class="moment-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
-    <h2 class="moment-headline" id="momentTitle" tabindex="-1">${bidiText(title)}</h2>
-    ${sub ? `<div class="moment-sub">${esc(sub)}</div>` : ""}
-    ${prCards}
+  return `<p class="moment-kicker">${bidiText(kicker)}</p>
+    ${headline}
+    ${prCards}${partnerBlock}
     ${rows ? `<section aria-label="לעומת הפעם הקודמת"><h3 class="section-label">לעומת הפעם הקודמת</h3><div class="moment-compare">${rows}</div></section>` : ""}
-    ${ring}${totals}`;
+    ${week}${totals}`;
 }
 function renderMomentActions(m) {
   const sharable = !!(m.prs[0] || m.wodPr) && typeof window.communityMomentPrFile === "function";
   const st = momentState ? momentState.share : "none";
   const share = sharable
-    ? (st === "ready" ? `<button class="save-btn" data-action="moment-share">שיתוף כתמונה</button>`
-      : st === "failed" ? "" : `<button class="save-btn" type="button" disabled aria-busy="true">מכינים תמונה…</button>`)
+    ? (st === "ready" ? `<button class="chip-btn moment-act" data-action="moment-share">לשתף</button>`
+      : st === "failed" ? "" : `<button class="chip-btn moment-act" type="button" disabled aria-busy="true">מכינים תמונה…</button>`)
     : "";
-  return `${share}<button class="${share ? "chip-btn" : "save-btn"}" data-action="close-moment" style="${share ? "justify-content:center;" : ""}">סיום</button>`;
+  const home = !!m.partner && !m.prs[0] && !m.wodPr;
+  return `${share}<button class="chip-btn primary moment-act moment-act--go" data-action="close-moment"${home ? ' data-home="1"' : ""}>${home ? "חזרה לבית" : "ממשיכים"}</button>`;
 }
 function openWorkoutMoment(model, opts) {
   const overlay = document.getElementById("momentOverlay");
@@ -1620,15 +1646,10 @@ function openWorkoutMoment(model, opts) {
   document.getElementById("momentActions").innerHTML = renderMomentActions(model);
   overlay.classList.toggle("moment-celebrate", model.level >= 1 && !(opts && opts.manual && model.level === 0));
   overlay.classList.toggle("burst", model.level === 2);
+  overlay.dataset.kind = model.prs[0] || model.wodPr ? "pr" : model.partner ? "partner" : "week";
   overlay.dataset.level = String(model.level);
   document.body.style.overflow = "hidden";
   overlay.classList.add("open");
-  // Fill the ring on the next frame so the stroke animates from empty; under
-  // reduced motion the duration token is 0 and it just appears.
-  requestAnimationFrame(() => {
-    const fill = overlay.querySelector(".ring-fill");
-    if (fill) fill.style.strokeDashoffset = fill.dataset.offset;
-  });
   if (model.week.weekJustMet) markWeekMetSeen(BoxLogProgress.weekStartOf(model.date));
   haptic(model.level === 2 ? "week" : model.level === 1 ? "pr" : "success");
   setTimeout(() => { const h = document.getElementById("momentTitle"); if (h) h.focus(); }, 50);
@@ -1654,9 +1675,11 @@ async function shareMoment() {
   else if (result === "failed") showToast("לא הצלחנו לשתף את התמונה במכשיר הזה.");
   closeMoment();
 }
-function closeMoment() {
+function closeMoment(toHome) {
   const overlay = document.getElementById("momentOverlay");
   if (!overlay) return;
+  // "חזרה לבית": Home, where today's plate lands on the bar (circles-ui.js, barbellSvg).
+  if (toHome) { tab = "home"; closeNavMenu(); }
   overlay.classList.remove("open", "moment-celebrate", "burst");
   releaseScrollLockIfLastDialog();
   const opener = momentState && momentState.opener;
@@ -1686,11 +1709,43 @@ function momentAfterSet(entry, isEdit) {
   const thisSetIsPr = model.prs.some((p) => p.id === entry.id);
   const weekStart = BoxLogProgress.weekStartOf(entry.date);
   const weekBurst = model.week.weekJustMet && !weekMetSeen(weekStart);
-  if (!thisSetIsPr && !weekBurst) return false;
+  // The partner moment: the first set of a day on which someone in my circles already trained.
+  // Once a day, on this device (localStorage), and only when nothing louder claims the save.
+  const partner = !thisSetIsPr && !weekBurst ? partnerMomentFor(entry.date) : null;
+  if (!thisSetIsPr && !weekBurst && !partner) return false;
   model.level = weekBurst ? 2 : 1;
   if (!thisSetIsPr) model.prs = [];
+  if (partner) { model.partner = partner; markPartnerMomentSeen(entry.date); }
   openWorkoutMoment(model);
   return true;
+}
+const PARTNER_MOMENT_KEY = "haimunia-demo:partnerMoment";
+function partnerMomentFor(date) {
+  if (date !== todayISO() || typeof window.communityPartnerToday !== "function") return null;
+  try { if (localStorage.getItem(PARTNER_MOMENT_KEY) === date) return null; } catch (e) { /* storage off: it may show twice */ }
+  const p = window.communityPartnerToday(date);
+  return p && p.name ? { name: String(p.name), emoji: String(p.emoji || "") } : null;
+}
+function markPartnerMomentSeen(date) { try { localStorage.setItem(PARTNER_MOMENT_KEY, date); } catch (e) { /* optional */ } }
+
+// ---- The slam (BL-94): every saved set lands as a plate, with a puff of chalk ----------------
+// Decorative and silent (aria-hidden; the save button and the toast say it in words), never
+// blocks a tap (pointer-events:none), and gone in a second. Under reduced motion the plate is
+// shown still, for a moment, with no dust.
+function slamSet(entry) {
+  if (!entry || typeof document === "undefined") return;
+  const old = document.getElementById("slam");
+  if (old) old.remove();
+  const el = document.createElement("div");
+  el.id = "slam";
+  el.className = "slam";
+  el.setAttribute("aria-hidden", "true");
+  const big = entry.weight > 0 ? String(entry.weight) : String(entry.reps);
+  const small = entry.weight > 0 ? `× ${entry.reps}` : "חזרות";
+  el.innerHTML = `<div class="slam__disc"><span class="slam__n">${esc(big)}</span><span class="slam__hub"></span><span class="slam__r">${esc(small)}</span></div>`
+    + `<span class="slam__said">נרשם.</span>` + "<i class=\"slam__dust\"></i>".repeat(6);
+  document.body.appendChild(el);
+  setTimeout(() => { if (el.parentNode) el.remove(); }, 1100);
 }
 
 // ---------- Update notifications ----------
@@ -2528,7 +2583,7 @@ async function saveSet(sanityConfirmed) {
       // (showCelebration defers while a blocking dialog is open). A save that earns
       // neither gets the quiet check and the toast, nothing more.
       const loud = momentAfterSet(entry, !!existing);
-      if (!loud) flashSaved();
+      if (!loud) { flashSaved(); slamSet(entry); }
       celebrateAfterSave(null, loud ? null : (mov ? `נשמר: ${mov.name} — ${celebrationLabel}` : "נשמר"));
     }
     if (emitPR && prDetail) emitCommunityPrCreated(entry, mov, prDetail);
@@ -5125,7 +5180,7 @@ function renderLogTab() {
   const hasLoggedToday = dayEntries.length > 0;
   return `
     <section class="scene-page ${PAGE_SCENES.add.className}" aria-labelledby="pageTitle-add">
-      <div class="scene-page__intro">
+      <div class="scene-page__intro photo-floor photo-floor--grip log-floor">
         <h1 id="pageTitle-add" class="scene-page__title">${hasLoggedToday ? `<span aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>` : ""}<span>סיכום אימון</span></h1>
         <p class="scene-page__subtitle">${hasLoggedToday ? "עבודה מעולה!" : "מוכנים להתחיל?"}</p>
       </div>
@@ -8368,6 +8423,44 @@ function dismissIOSInstallBanner() {
 }
 
 // ---------- Event delegation ----------
+// ---- Long press repeats a stepper (BL-94) --------------------------------------------------
+// Holding + or − keeps stepping: after 450 ms, every 90 ms, through the same click path a tap
+// takes (so limits, sync and errors are the tap's). The click the release would add is eaten, so
+// a hold never steps one more than the member saw. One handler for every .stepper-btn.
+let stepHold = null;
+function stopStepHold(e) {
+  if (!stepHold) return;
+  if (e && e.type === "pointerleave" && e.target !== stepHold.btn) return;
+  if (e && e.type === "blur" && e.target !== window) return; // an element losing focus is not the app losing it
+  clearTimeout(stepHold.wait); clearInterval(stepHold.tick);
+  // After a hold, keep the record only for the release click on the same button, to eat it.
+  if (!stepHold.fired || !e || e.type !== "pointerup") stepHold = null;
+}
+document.addEventListener("pointerdown", (e) => {
+  const btn = e.target && e.target.closest ? e.target.closest(".stepper-btn") : null;
+  if (!btn || (e.button != null && e.button !== 0)) return;
+  stopStepHold();
+  stepHold = null;
+  const hold = { btn, fired: false, wait: 0, tick: 0 };
+  stepHold = hold;
+  hold.wait = setTimeout(() => {
+    hold.fired = true;
+    hold.tick = setInterval(() => {
+      if (!document.contains(hold.btn) || hold.btn.disabled) { clearInterval(hold.tick); return; }
+      hold.btn.click();
+    }, 90);
+    hold.btn.click();
+  }, 450);
+});
+for (const ev of ["pointerup", "pointercancel", "pointerleave", "blur"]) {
+  (ev === "blur" ? window : document).addEventListener(ev, stopStepHold, true);
+}
+document.addEventListener("click", (e) => {
+  if (!stepHold || !stepHold.fired || !e.isTrusted) return;
+  const btn = e.target && e.target.closest ? e.target.closest(".stepper-btn") : null;
+  if (btn === stepHold.btn) { e.stopImmediatePropagation(); e.preventDefault(); }
+  stepHold = null;
+}, true);
 document.addEventListener("click", (e) => {
   // Community actions dispatch UNCONDITIONALLY, not only when no
   // [data-action] ancestor exists. The old `if (!el)` guard meant any
@@ -8461,7 +8554,7 @@ document.addEventListener("click", (e) => {
   else if (action === "save-set") { saveSet(); }
   else if (action === "set-bar-weight") { setBarWeight(+el.dataset.kg); }
   else if (action === "set-theme") { setThemePref(el.dataset.pref); }
-  else if (action === "close-moment") { closeMoment(); }
+  else if (action === "close-moment") { closeMoment(el.dataset.home === "1"); }
   else if (action === "progress-lift") { progressLiftId = el.dataset.id; render(); }
   else if (action === "moment-share") { shareMoment(); }
   else if (action === "open-moment") { openWorkoutMoment(buildMomentModel(logDate === todayISO() ? todayISO() : logDate), { manual: true }); }

@@ -165,7 +165,10 @@ test("the sink count is pinned, so a new sink is a deliberate decision", () => {
   // string built from the fixed palette list and esc()'d names), and the post-workout moment's
   // two writes (#momentBody, #momentActions), whose every interpolation is esc() or bidiText().
   // 42 -> 41 on 2026-11-10: updateStreakLabel() went with the daily streak (audit M3).
-  assert.equal(count, 41,
+  // 41 -> 42 on 2026-12-08 (BL-94): slamSet() writes the saved set's plate into a new #slam
+  // element. It interpolates two things, both through esc(): the weight (or the reps) and
+  // "× reps", numbers from the entry the member just saved. No string from anyone else.
+  assert.equal(count, 42,
     `app.js has ${count} innerHTML/outerHTML sinks, expected 42. If you added one, verify its interpolations are escaped and update this number; if you removed one, just update it.`);
 });
 

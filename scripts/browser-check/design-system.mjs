@@ -167,35 +167,39 @@ for (const reduced of ["no-preference", "reduce"]) {
     const body = document.getElementById("momentBody");
     const order = [...body.children].map((c) => c.className.split(" ")[0] || c.tagName.toLowerCase());
     const pr = body.querySelector(".moment-pr");
-    const fill = body.querySelector(".ring-fill");
+    const stamp = body.querySelector(".moment-stamp");
     const overlay = document.getElementById("momentOverlay");
+    const newPlate = body.querySelector(".moment-week .il-plate--new");
     return {
       order,
       headline: document.getElementById("momentTitle").textContent,
-      badge: !!(pr && pr.querySelector(".pr-badge svg") && /שיא/.test(pr.querySelector(".pr-badge").textContent)),
+      stamp: !!stamp && /שיא חדש/.test(stamp.textContent),
+      stampAnimation: stamp ? getComputedStyle(stamp).animationName : "",
       pct: pr ? /\+\d/.test(pr.textContent) : false,
+      oldLine: body.querySelectorAll(".moment-prline__old i").length,
+      photo: getComputedStyle(body, "::before").backgroundImage,
       compare: !!body.querySelector(".moment-compare-row"),
       ringText: body.querySelector(".moment-week-title")?.textContent,
-      fillTransition: fill ? getComputedStyle(fill).transitionDuration : "",
+      newPlate: !!newPlate, plateAnimation: newPlate ? getComputedStyle(newPlate).animationName : "",
       prAnimation: pr ? getComputedStyle(pr).animationName : "",
-      burst: overlay.classList.contains("burst"),
+      kind: overlay.dataset.kind,
       actions: [...document.querySelectorAll("#momentActions button")].map((b) => b.dataset.action || b.textContent.trim()),
       overflow: document.getElementById("momentBody").scrollWidth - document.getElementById("momentBody").clientWidth,
     };
   });
   const idx = (c) => m.order.indexOf(c);
-  check(`${tag}: headline names the lift`, /שיא חדש ב/.test(m.headline), m.headline);
+  check(`${tag}: headline names the lift (for screen readers; the stamp says it on screen)`, /שיא חדש ב/.test(m.headline), m.headline);
   check(`${tag}: the PR comes first, then the comparison, then the week`, idx("moment-pr") >= 0 && idx("moment-pr") < idx("section") && idx("section") < idx("moment-week"), m.order.join(">"));
-  check(`${tag}: the PR has a shape, a label and a percent`, m.badge && m.pct);
+  check(`${tag}: the PR is the stamp, the old line broken in two, and a percent`, m.stamp && m.oldLine === 2 && m.pct, JSON.stringify([m.stamp, m.oldLine, m.pct]));
+  check(`${tag}: the PR stands on the plate photo`, m.kind === "pr" && /plate-(dark|light)\.webp/.test(m.photo), m.photo.slice(0, 80));
   check(`${tag}: today is compared with last time`, m.compare);
-  check(`${tag}: the ring says what is done or left, not a deficit`, !!m.ringText && !/חסר|פיגור/.test(m.ringText), m.ringText);
-  check(`${tag}: one share action and the way out`, m.actions.includes("close-moment") && m.actions.length <= 2, m.actions.join());
+  check(`${tag}: the week is the bar with today's plate, in kind words`, m.newPlate && !!m.ringText && !/חסר|פיגור/.test(m.ringText), m.ringText);
+  check(`${tag}: one share action and the way on`, m.actions.includes("close-moment") && m.actions.length <= 2, m.actions.join());
   check(`${tag}: no sideways scroll`, m.overflow <= 1);
   if (reduced === "reduce") {
-    check(`${tag}: the ring's transition is off`, /^0(\.0+)?m?s/.test(m.fillTransition) || m.fillTransition === "0s", m.fillTransition);
-    check(`${tag}: the PR card does not animate`, m.prAnimation === "none", m.prAnimation);
+    check(`${tag}: the stamp, the PR and the plate do not animate`, m.stampAnimation === "none" && m.prAnimation === "none" && m.plateAnimation === "none", [m.stampAnimation, m.prAnimation, m.plateAnimation].join());
   } else {
-    check(`${tag}: the PR card animates in`, m.prAnimation !== "none", m.prAnimation);
+    check(`${tag}: the stamp lands and the PR rises`, m.stampAnimation !== "none" && m.prAnimation !== "none", [m.stampAnimation, m.prAnimation].join());
   }
   await page.click("[data-action='close-moment']");
   await page.waitForFunction(() => !document.getElementById("momentOverlay").classList.contains("open"));
