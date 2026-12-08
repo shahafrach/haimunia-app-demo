@@ -11,9 +11,9 @@
     "check:all": "node run-all.mjs"
   },
   "dependencies": {
-    "playwright": "1.62.1"
+    "playwright": "^1.65.1"
   },
   "devDependencies": {
-    "axe-core": "^4.14.0"
+    "axe-core": "^4.14.1"
   }
 }
