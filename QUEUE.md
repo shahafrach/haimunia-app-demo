@@ -6,6 +6,10 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-08 15:40, coordinator: rebrand
+- Shahaf: the design is still tired, he wants a rebrand by a team of the best in each field. Three studios are working now, each a full team (creative director, strategist, Hebrew type, illustration, motion, UX writing, accessibility), each on its own direction: A "Chalk & Iron" (the real gym, tactile), B "Together" (two colors that meet, warm), C "Pulse" (editorial, numbers as the hero). Each delivers a brand board with logo, icon, tokens with measured contrast, type, illustration set, Home in light and dark, share card, motion, voice.
+- Until Shahaf picks a direction: boxlog-design finishes BL-73, BL-80, BL-81 (behavior and wording, built on tokens), and holds BL-82 (depth on surfaces: colors, illustration set). No new colors, fonts or drawings in any PR. BL-82 will be rewritten to the chosen brand.
+
 ### 2026-12-08 15:25, coordinator: review round 7, batch 2
 - Batch 1 merged (217, 221, 223, 228). Main CI on 532720d still running at this note.
 - Batch 2, verified on main 532720d + 225 + 224, no conflicts: 10 related test files, 145 pass, 0 fail (progress, pinned-dependencies, design-tokens-guard, design-contrast, home-screen, home-circles-no-flash, no-undef, sw-precache, f008-csp-header, header-notifications-badge). Home at 375 light and dark and at 320: greeting "צהריים טובים, שחף", the barbell with one plate and "עוד 2 אימונים והמוט מלא", the photo gone, "מדליות" labelled, 0 page errors, no sideways scroll. Merge order: 225 (BL-08), then 224 (BL-70).
