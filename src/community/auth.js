@@ -119,6 +119,8 @@
     state.profileLoadError = !!error;
     if (error) return;
     state.profile = data || null;
+    // BL-16: analytics may stamp this user's id now (or knows it must not).
+    analyticsProfileKnown();
   }
   // The bootstrap redemption: the one row redeem_invite_code leaves for the
   // first owner of a first circle. A member who joined by invite link has none
