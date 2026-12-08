@@ -100,7 +100,9 @@ jobs:
           [auth.webauthn]
           rp_display_name = "Haimunia lab"
           rp_id = "localhost"
-          rp_origins = ["http://localhost:4173"]
+          # BL-10: production's relying party is BOX-LOG's (box-log.pages.dev). BOX-LOG's lab port is 4175 (BL-40).
+          # The club's port (4173) stays only until its personas stop expecting Face ID; see the BL-10 PR.
+          rp_origins = ["http://localhost:4175", "http://localhost:4173"]
           TOML
           if supabase --workdir "$LAB" start; then
             echo "LAB_PASSKEYS=on" >> "$GITHUB_ENV"

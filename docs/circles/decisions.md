@@ -123,7 +123,7 @@ behind them and the four build sessions are in [`docs/club/research.md`](../club
 - **A short join code with the link (2026-11-18, Q-37, 202611180002).** iOS keeps a home-screen app's storage apart from Safari's, so a link opened in Safari never reached the installed app and members had to paste 64 characters. The link's row now also carries an 8-character code (31 unambiguous characters: 2-9 and A-Z without 0, O, 1, I, L), stored as its sha256 only. `rotate_club_invite` returns `{token, code}` once; `rotate_club_link` is a wrapper that still returns the token. `join_circle` accepts either, the code in any case with spaces or dashes. The same row means the same expiry, cap and 10 attempts an hour per account; a rotation ends both. Friends and couple invites have no code.
 - **The password rule is length only (2026-11-18, Q-38g, owner).** 10 to 72 characters, no uppercase, lowercase or digit rule, in both apps, `recover-password`, `config.toml` and on the project (`set-auth-config.yml`: `password_min_length` 10, `password_required_characters` empty). Usernames stay a-z, 0-9 and _: the username is the local part of the synthetic address, and the screens say so in visible text.
 - **The reset takeover is closed (2026-11-18, Q-41, security review).** `request-reset` (the one-hour self-service reset, F19 above) answers 410 for every account and action: anyone who knew a username could take the account, and its fresh recovery code then removed two-step login. A recovery code handed out by a reset is stored under its own HMAC domain: `recover-password` accepts it, `mfa-recovery` does not, and neither accepts the owner's reset code for removing a factor. `mfa-recovery` and turning two-step login on or off end the account's other sessions. Per-IP limits read only `cf-connecting-ip` (`_shared/clientIp.mjs`), never `x-forwarded-for`. No migration.
-- **Self-service recovery, hardened (2026-11-18, Q-38c/d/e, Q-38f).** No person is part of recovery: Face ID (a passkey), the recovery code, or a new account with the club's join code. **Abandoned accounts:** `purge_abandoned_club_accounts` (202611180003) warns once by push 30 days before, then deletes an account a year inactive (server-side `mark_active`, sign-in, session or token refresh, post, reaction), through `delete_account_now`, the one body `delete_my_account` also uses. Never the owner or coach of any circle, never an account holding training data; more than 25 due in one night aborts with nothing deleted. **Passkeys** are Supabase's native ones and **experimental** (client opt-in; the API may change). They are turned on by `set-auth-config.yml`, with relying party `haimunia.pages.dev`, fixed for good. A recovery removes every passkey of the account. A passkey sign-in is aal1, so it does not satisfy `aal_satisfied()` for a member with TOTP: staff still give their second factor. What reverses it: Supabase dropping or breaking the API (password and recovery code still work), or the club moving host. Owner action: turn off Cloudflare Pages preview deployments for the club project, since previews live under `*.haimunia.pages.dev`. **The join code** is an HMAC under a Vault key (`join_code_hmac_key`), with 20 code attempts an hour per address and a global ceiling of 300 wrong codes an hour, on top of the per-account limit. Not done, waiting for the owner: a push to staff on each join (it reverses "no join notification to the owner"), and a push on each new passkey (Supabase gives no hook for it yet).
+- **Self-service recovery, hardened (2026-11-18, Q-38c/d/e, Q-38f).** No person is part of recovery: Face ID (a passkey; stopped for the club on 2026-12-08, see "Passkeys move to BOX-LOG"), the recovery code, or a new account with the club's join code. **Abandoned accounts:** `purge_abandoned_club_accounts` (202611180003) warns once by push 30 days before, then deletes an account a year inactive (server-side `mark_active`, sign-in, session or token refresh, post, reaction), through `delete_account_now`, the one body `delete_my_account` also uses. Never the owner or coach of any circle, never an account holding training data; more than 25 due in one night aborts with nothing deleted. **Passkeys** are Supabase's native ones and **experimental** (client opt-in; the API may change). They are turned on by `set-auth-config.yml`, with relying party `haimunia.pages.dev`, fixed for good. A recovery removes every passkey of the account. A passkey sign-in is aal1, so it does not satisfy `aal_satisfied()` for a member with TOTP: staff still give their second factor. What reverses it: Supabase dropping or breaking the API (password and recovery code still work), or the club moving host. Owner action: turn off Cloudflare Pages preview deployments for the club project, since previews live under `*.haimunia.pages.dev`. **The join code** is an HMAC under a Vault key (`join_code_hmac_key`), with 20 code attempts an hour per address and a global ceiling of 300 wrong codes an hour, on top of the per-account limit. Not done, waiting for the owner: a push to staff on each join (it reverses "no join notification to the owner"), and a push on each new passkey (Supabase gives no hook for it yet).
 - **Ownership** passes to the coach when the owner leaves or deletes the account; with no coach the club has no owner until `owner_set_club_owner` runs ([`docs/ops/CLUB_OWNERSHIP.md`](../ops/CLUB_OWNERSHIP.md)). A club is never deleted automatically and never handed to a random member.
 - **Announcements return, for the club only:** 500 characters, one pinned, never a notification. This is the one exception to "Drop" above.
 - **Notifications in a club:** "reaction on your post" and "trained together" only. No PR fan-out, no week card, no join notification to the owner, enforced in the triggers.
@@ -154,6 +154,28 @@ Owner decision, recorded by the BOX-LOG fixes plan (`QUEUE.md` on branch
   three friends. Nothing is opened wider until the step before it is quiet.
 - What would reverse it: the two weeks alone show the app is not worth
   keeping, or the owner decides to go back to one app for the club.
+
+## Passkeys move to BOX-LOG (2026-12-08)
+
+Decided by the coordinator for the owner (BOX-LOG plan, row BL-10).
+
+- **The passkey relying party is `box-log.pages.dev`**, with
+  `https://box-log.pages.dev` as its only origin (`set-auth-config.yml`). A
+  Supabase project has one relying party, and WebAuthn accepts a passkey only
+  on that host or a subdomain of it. It was `haimunia.pages.dev` (Q-38c/e), so
+  Face ID could never work in BOX-LOG.
+- **Club Face ID stops.** On 2026-12-08 `auth.webauthn_credentials` held 1
+  passkey on 1 account (read-only count by the coordinator, no names). That
+  member keeps the password and the recovery code. The club app is frozen
+  except security fixes, so its button is not removed here.
+- **Pages preview deployments of `box-log` stay off.** Previews live under
+  `*.box-log.pages.dev`, which the relying party would accept: a preview
+  build must never be able to ask for a member's passkey.
+- This replaces "No passkeys for now" under Auth for BOX-LOG.
+- Face ID in BOX-LOG is still experimental and comes in BL-11. Password and
+  recovery code stay as the fallback.
+- What would reverse it: the club app is unfrozen and needs Face ID again, which
+  would take a second Supabase project, or one host for both apps.
 
 ## Superseded
 
