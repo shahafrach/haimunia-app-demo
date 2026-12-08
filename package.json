@@ -27,6 +27,6 @@
     "jsdom": "31.0.1"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.118.0"
+    "@supabase/supabase-js": "2.120.0"
   }
 }
