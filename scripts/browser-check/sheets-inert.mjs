@@ -10,6 +10,8 @@
 //   3. A circles-style sheet rendered inside #content, and a confirm on top of it: both tappable, #content's other
 //      children and the header inert, #appShell itself not.
 //   4. Keyboard: the menu opened from its button and closed with Escape gives focus back to that button.
+//   5. App chrome over a sheet (review of PR 217, update-flow scenario 3): the update banner and the toast dock are
+//      never marked, so the banner takes the tap while a sheet is open; the tab bar beside the dock still is inert.
 // Every request off 127.0.0.1 is answered here with 204.
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
@@ -35,7 +37,9 @@ await page.waitForTimeout(300);
 const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 const state = () => page.evaluate(() => ({
   shell: document.getElementById("appShell").hasAttribute("inert"),
-  wrap: document.getElementById("bottomNavWrap").hasAttribute("inert"),
+  // The bars: the tab bar sits inside an inert element (#bottomNavWrap's children are marked, not the wrap itself,
+  // because the toast dock inside it stays live).
+  wrap: !!document.getElementById("bottomTabBar").closest("[inert]"),
   marks: document.querySelectorAll("[data-layer-inert]").length,
   activeTab: document.querySelector("#bottomTabBar .tabbtn.active")?.dataset.tab || null,
 }));
@@ -109,7 +113,7 @@ await page.evaluate(() => {
   c.appendChild(mk("sheet", "בגיליון"));
 });
 await frame();
-const inContent = await page.evaluate(() => ({ shell: document.getElementById("appShell").hasAttribute("inert"), wrap: document.getElementById("bottomNavWrap").hasAttribute("inert"),
+const inContent = await page.evaluate(() => ({ shell: document.getElementById("appShell").hasAttribute("inert"), wrap: !!document.getElementById("bottomTabBar").closest("[inert]"),
   otherContent: [...document.getElementById("content").children].filter((c) => !c.matches(".modal-overlay.open")).every((c) => c.hasAttribute("inert")),
   header: !!document.querySelector("#app .header, #app header")?.closest("[inert]") }));
 check("a sheet inside #content: #appShell not inert, the bars and the rest of #content are", !inContent.shell && inContent.wrap && inContent.otherContent, JSON.stringify(inContent));
@@ -137,6 +141,22 @@ await page.keyboard.press("Escape");
 await page.waitForTimeout(300);
 const back = await page.evaluate(() => document.activeElement?.getAttribute("data-action"));
 check("keyboard: the menu closed with Escape gives focus back to its button", back === "open-nav-menu", String(back));
+
+// 5. app chrome stays live over a sheet
+await page.evaluate(() => { document.getElementById("updateBanner").style.display = "block"; window.openSettings(); });
+await page.waitForSelector("#settingsOverlay.open");
+await frame();
+const chrome = await page.evaluate(() => {
+  const b = document.getElementById("updateBanner"), dock = document.getElementById("appToastDock");
+  const r = b.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return { banner: !!b.closest("[inert]"), bannerHit: !!hit && b.contains(hit), dock: !!(dock && dock.closest("[inert]")), dockThere: !!dock, bar: !!document.getElementById("bottomTabBar").closest("[inert]") };
+});
+check("a sheet open: the update banner is not inert and takes the tap", !chrome.banner && chrome.bannerHit, JSON.stringify(chrome));
+check("a sheet open: the toast dock is not inert, the tab bar beside it is", chrome.dockThere && !chrome.dock && chrome.bar, JSON.stringify(chrome));
+await page.evaluate(() => { window.closeSettings(); document.getElementById("updateBanner").style.display = "none"; });
+await frame();
+check("closed: no inert left", (await state()).marks === 0, JSON.stringify(await state()));
 
 check("no console errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close();

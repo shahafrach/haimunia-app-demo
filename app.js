@@ -9076,6 +9076,15 @@ async function init() {
 // Every opener returns focus synchronously right after it closes its sheet, before the observer below runs, and
 // focus() on an inert element does nothing. So focus() on an element this function marked first brings the marks
 // up to date (still inert if a layer is still open, free otherwise) and then focuses.
+// App chrome stays live over any layer (BL-02 review): the update banner, the toast dock and body-level live
+// regions are not page. An element holding one is not marked itself; its other children are.
+const LAYER_CHROME = "#updateBanner, #appToastDock, body > [role=status], body > [role=alert], body > [aria-live]";
+function layerMark(el, want) {
+  if (/^(SCRIPT|STYLE|TEMPLATE|LINK|META|NOSCRIPT)$/.test(el.tagName) || el.matches(LAYER_CHROME)) return;
+  if (el.hasAttribute("inert") && !el.hasAttribute("data-layer-inert")) return; // someone else's
+  if (!el.querySelector(LAYER_CHROME)) { want.add(el); return; }
+  for (const c of el.children) layerMark(c, want);
+}
 function syncLayerInert() {
   const layers = [...document.querySelectorAll(".modal-overlay.open")];
   const keep = new Set();
@@ -9085,10 +9094,8 @@ function syncLayerInert() {
     for (let n = l; n && n !== document.body && n.parentElement; n = n.parentElement) {
       for (const sib of n.parentElement.children) {
         if (sib === n || keep.has(sib) || want.has(sib)) continue;
-        if (/^(SCRIPT|STYLE|TEMPLATE|LINK|META|NOSCRIPT)$/.test(sib.tagName)) continue;
         if (sib.classList.contains("modal-overlay")) continue;
-        if (sib.hasAttribute("inert") && !sib.hasAttribute("data-layer-inert")) continue; // someone else's
-        want.add(sib);
+        layerMark(sib, want);
       }
     }
   }
