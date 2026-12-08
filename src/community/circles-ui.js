@@ -129,7 +129,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
         return gateCard(`<button class="gate-back" data-community-action="gate-back">‹ חזרה</button>
           <div style="font-weight:800;font-size:20px;margin:6px 0 8px;">התחברות</div>
           <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:14px;">${bidiText("התחברות מחזירה את הפרופיל והמעגלים שלך, גם במכשיר חדש.")}</div>
-          <form id="communityLogin">${field("communityLogin", "username", LOGIN_IDENTIFIER_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(LOGIN_IDENTIFIER_LABEL)}" required/>`)}${field("communityLogin", "password", "סיסמה", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" required/>`)}<button class="save-btn" type="submit" style="margin-top:12px;">התחברות</button></form>
+          ${passkeySignInHtml("login")}<form id="communityLogin">${field("communityLogin", "username", LOGIN_IDENTIFIER_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username webauthn" placeholder="${esc(LOGIN_IDENTIFIER_LABEL)}" required/>`)}${field("communityLogin", "password", "סיסמה", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" required/>`)}<button class="save-btn" type="submit" style="margin-top:12px;">התחברות</button></form>
           ${uiMessageHtml()}${LOGIN_RECOVERY_NOTE}`);
       }
       ensureAnonymousSession();
@@ -629,6 +629,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       + `<div class="ach-section" style="margin-top:18px;">${sectionHead("var(--color-accent)", "מראה")}<button class="exercise-row" data-action="open-settings" style="margin:0;"><span style="font-weight:700;font-size:13.5px;">ערכת צבעים, מצב כהה וגודל טקסט</span><span style="color:var(--color-text-muted);flex-shrink:0;" aria-hidden="true">‹</span></button></div>`
       + targetAndPauseHtml() + shareSettingsHtml() + renderMyAchievements() + renderSharePromptPrefPanel() + renderBlockedMembersPanel() + renderNotifPrefsPanel() + termMarkPanel
       + recoveryPanelHtml()
+      + passkeyPanelHtml()
       + mfaPanelHtml()
       + founderLinkPanelHtml()
       + `<button class="chip-btn" data-action="open-support" style="display:block;margin:20px auto 0;">פנייה</button>`

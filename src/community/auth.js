@@ -714,6 +714,7 @@
       return setFieldErrors("communityLogin", { password: "שם הכניסה או הסיסמה שגויים" });
     }
     setFieldErrors("communityLogin", {});
+    markFreshSignIn(); // BL-11: Face ID may be turned on from this sign-in
     // onAuthStateChange picks up the session and loads the existing account.
   }
   // Upgrades the bootstrap anonymous session to a permanent one by
@@ -774,7 +775,7 @@
     if (state.profile && !state.profile.recovery_verified_at) await verifyRecovery({ force: true });
     // The recovery code, right after the upgrade: shown once, saved before the next step.
     // (The backup-only form in Settings has no gate to show it in; Me prompts for one.)
-    if (formId === "communityCredentials") { recoveryIssueAndShow("signup"); return; }
+    if (formId === "communityCredentials") { markFreshSignIn(); recoveryIssueAndShow("signup"); return; }
     rerender();
   }
   // ONE NAME, ASKED ONCE (2026-09-16), at the owner's instruction: "there are

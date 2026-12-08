@@ -175,6 +175,8 @@
     const r = recoveryUi();
     return gateCard(`<button class="gate-back" data-community-action="recovery-close">‹ חזרה</button>
       <div style="font-weight:800;font-size:20px;margin:6px 0 8px;">איפוס סיסמה</div>
+      <div data-recovery-ways="1" style="font-size:14px;line-height:1.6;margin-bottom:10px;">${bidiText(passkeyRecoveryWays())}</div>
+      ${passkeySignInHtml("recover")}
       <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:14px;">${bidiText("מקלידים את שם הכניסה, את קוד השחזור ששמרתם ואת הסיסמה החדשה. אחרי האיפוס מקבלים קוד שחזור חדש, והקוד הישן מפסיק לעבוד.")}</div>
       ${r.error ? `<div class="field-error" role="alert" data-recovery-error="1" style="margin-bottom:10px;">${esc(r.error)}</div>` : ""}
       <form id="communityRecover">${field("communityRecover", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(LOGIN_NAME_LABEL)}" value="${esc(r.draftUsername || "")}" required/>`)}${field("communityRecover", "code", "קוד שחזור", `<input class="text-input mono" name="code" dir="ltr" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX" required/>`)}${field("communityRecover", "password", "סיסמה חדשה", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="new-password" placeholder="${esc(PASSWORD_RULE_TEXT)}" required/>`)}${field("communityRecover", "passwordConfirm", "אימות הסיסמה החדשה", `<input class="text-input" name="passwordConfirm" type="password" dir="ltr" autocomplete="new-password" placeholder="הקלידו שוב" required/>`)}<button class="save-btn" type="submit"${r.busy ? " disabled" : ""} style="margin-top:12px;">${r.busy ? "מאפסים…" : "איפוס הסיסמה"}</button></form>
@@ -198,6 +200,7 @@
       <div style="display:flex;justify-content:center;margin:12px 0;"><button class="chip-btn" data-community-action="recovery-copy">${r.copied ? "הועתק" : "העתקת הקוד"}</button></div>
       ${r.error ? `<div class="field-error" role="alert" style="margin-bottom:10px;">${esc(r.error)}</div>` : ""}
       <label class="log-row" style="gap:12px;cursor:pointer;justify-content:flex-start;"><input type="checkbox" data-recovery-saved="1"${r.saved ? " checked" : ""}/><span style="font-weight:700;">שמרתי</span><span style="color:var(--color-text-muted);font-size:12.5px;">את הקוד במקום בטוח</span></label>
+      ${r.source === "signup" ? passkeyEnrollButtonHtml(!r.saved) : ""}
       <button class="save-btn" data-community-action="recovery-continue"${r.saved ? "" : " disabled"} style="margin-top:12px;">${r.source === "recover" ? "להתחברות" : "המשך"}</button>`);
   }
 

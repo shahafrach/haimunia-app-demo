@@ -68,6 +68,7 @@ const OPTIONAL_ASSETS = [
   "./src/share-cards.js",
   "./src/community/auth.js",
   "./src/community/recovery.js",
+  "./src/community/passkey.js",
   "./src/community/mfa.js",
   "./src/community/reminders.js",
   "./cloud.js",
