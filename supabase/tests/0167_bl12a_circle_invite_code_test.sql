@@ -90,7 +90,7 @@ select tests.set_auth(tests.uid('m2'));
 select public.create_circle_invite_with_code(tests.fid()) ->> 'code' as code_f \gset
 select tests.set_auth(tests.uid('m1'));
 select public.create_circle_invite_with_code(tests.cid()) ->> 'code' as code_c \gset
-select isnt(:'code_f', :'code_c', 'two invites, two codes');
+select isnt(:'code_f'::text, :'code_c'::text, 'two invites, two codes');
 select tests.set_auth(tests.uid('admin'));
 select is(public.join_circle(:'code_c') ->> 'status', 'joined', 'admin joins C with C''s code');
 select tests.set_auth(tests.uid('coach'));
