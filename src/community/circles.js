@@ -466,7 +466,14 @@
     f.done = page.length < CIRCLE_FEED_PAGE;
     f.loaded = true;
     seedReactionsFromRows(page);
-    syncHeldPosts(clubId);
+    // Home loads every circle's first page (BL-81); only the circle on screen owns the cards.
+    const onScreen = currentCircle();
+    if (!onScreen || onScreen.id === clubId) syncHeldPosts(clubId);
+    else {
+      // Its "trained together" lines on Home need the partners of its workouts too.
+      const ids = page.filter((r) => r.post_type === "POST_WORKOUT").map((r) => r.post_id);
+      if (ids.length && typeof loadTrainingPartners === "function") loadTrainingPartners(ids).then(() => rerender());
+    }
     rerender();
   }
   // The cards read state.posts.held (findFeedPost); it always holds the posts

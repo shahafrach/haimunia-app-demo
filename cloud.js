@@ -2517,11 +2517,12 @@
       if (c) ensureSectionLoaded(c.id);
     }
     if (state.user && !state.user.is_anonymous) { loadRecoveryStatus(); loadMfaStatus(); window.haimuniaReminders.load(); }
-    // Home shows the latest few posts of the circle the Circle tab opens on.
+    // Home's "מה קרה במעגל" (BL-81) reads the first feed page of each of my circles, once.
     if (window.haimuniaActiveTab === "home" && state.circles.loaded && state.profile && state.profile.recovery_verified_at) {
-      const c = currentCircle();
-      const f = c && state.circles.feed[c.id];
-      if (c && !(f && (f.loaded || f.loading || f.error))) loadFeed(c.id);
+      for (const c of state.circles.list) {
+        const f = state.circles.feed[c.id];
+        if (!(f && (f.loaded || f.loading || f.error))) loadFeed(c.id);
+      }
     }
     if (state.user && notifPushEnabled() && !state.notif.pushChecked) loadNotifPushStatus();
     document.querySelectorAll("[data-share-prompt-pref]").forEach((el) => {

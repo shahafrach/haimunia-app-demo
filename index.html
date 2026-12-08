@@ -183,6 +183,17 @@
   .next-up__actions .chip-btn{ min-height:44px; min-width:44px; padding-inline:var(--space-md); font-size:0.9375rem; }
   .next-up-rest{ display:flex; align-items:center; justify-content:space-between; gap:var(--space-sm); margin:0 0 var(--space-md); padding-inline:var(--space-xs); font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
   .next-up-undo{ min-height:44px; min-width:44px; }
+  /* "מה קרה במעגל" on Home (BL-81): three lines, each a 44px+ button to the circle's feed. */
+  .happen{ margin:var(--space-sm) 0 var(--space-md); }
+  .happen__title{ margin:0 0 var(--space-sm); font-size:1.125rem; font-weight:800; color:var(--color-text); }
+  .happen__list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:var(--space-xs); }
+  .happen__row{ display:flex; align-items:center; gap:var(--space-sm); width:100%; min-height:52px; padding:var(--space-sm) 0.75rem; text-align:start; border-radius:var(--radius-control); background:var(--card-bg); border:1px solid var(--card-border); color:var(--color-text); font:inherit; }
+  .happen__avatar{ display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; width:2.25rem; height:2.25rem; border-radius:var(--radius-pill); background:var(--avatar-bg); font-size:1.125rem; }
+  .happen__text{ flex:1; min-width:0; font-size:0.9375rem; line-height:1.4; overflow-wrap:break-word; }
+  .happen__who{ font-weight:800; }
+  .happen__what{ color:var(--color-text-muted); }
+  .happen__time{ display:block; font-size:0.8125rem; color:var(--color-text-muted); }
+  .happen__empty{ margin:0; font-size:0.9375rem; color:var(--color-text-muted); }
   /* Home's living header (BL-70): date and time, the greeting, one promise line, the barbell.
      rem for type so the member's text size reaches it; colors are tokens only. */
   .home-intro{ margin:0 0 var(--space-md); }

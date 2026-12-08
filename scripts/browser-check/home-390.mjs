@@ -29,7 +29,7 @@ const seed = (circles) => ({
   member_targets: [{ user_id: ME, paused_until: null }], circle_targets: [{ club_id: A, user_id: ME, weekly_target: 3 }], post_training_partners: [], workout_posts: [], benchmark_results: [], blocks: [], reactions: [],
   notifications: [], notification_preferences: [], analytics_events: [], invite_redemptions: [],
 });
-const FEED = [1, 2, 3, 4].map((n) => ({ post_id: "p" + n, author_id: "f", author_name: "דנה", author_emoji: "🦁", post_type: "POST_TEXT", title: "פוסט " + n, result_text: "", body: "", metadata: {}, occurred_on: "2026-10-2" + n, published_at: "2026-10-2" + n + "T10:00:00Z", reaction_counts: {}, my_reactions: [] }));
+const FEED = [1, 2, 3, 4].map((n) => ({ post_id: "p" + n, author_id: "f", author_name: "דנה", author_emoji: "🦁", post_type: "POST_WORKOUT", title: "פוסט " + n, result_text: "", body: "", metadata: {}, occurred_on: "2026-10-2" + n, published_at: "2026-10-2" + n + "T10:00:00Z", reaction_counts: {}, my_reactions: [] }));
 
 function rpcs() {
   const m = window.__mock;
@@ -114,11 +114,14 @@ const browser = await chromium.launch();
 }
 { // 3. signed in, with a circle
   const { page, errors } = await open(browser, seed(true), { id: ME, is_anonymous: false, email: "me@members.haimuniya.invalid" }, FEED);
-  await page.waitForSelector("[data-home-posts]", { timeout: 8000 });
+  await page.waitForSelector('[data-home-happen="list"]', { timeout: 8000 });
   await common("circles", page, errors);
-  const n = await page.$$eval("[data-home-posts] .log-row", (els) => els.length);
-  check("circles: the list and the latest three posts", n === 3 && (await page.$$eval('[data-community-action="c-open-circle"]', (e) => e.length)) === 1, String(n));
-  const row = await box(page, '[data-community-action="c-open-circle"]');
+  const n = await page.$$eval('[data-home-happen="list"] .happen__row', (els) => els.length);
+  check("circles: the list and \"מה קרה במעגל\", three events (BL-81)", n === 3 && (await page.$$eval('[data-home-circles] [data-community-action="c-open-circle"]', (e) => e.length)) === 1, String(n));
+  for (const b of await page.$$eval('[data-home-happen="list"] .happen__row', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { h: r.height, l: r.left, r: r.right }; }))) {
+    check("circles: an event row is a 44px target inside the screen", b.h >= 44 && b.l >= -1 && b.r <= VIEWPORT.width + 1, JSON.stringify(b));
+  }
+  const row = await box(page, '[data-home-circles] [data-community-action="c-open-circle"]');
   check("circles: the circle row is a 44px target inside the screen", row && row.h >= 44 && fits(row), JSON.stringify(row));
   await page.close();
 }
