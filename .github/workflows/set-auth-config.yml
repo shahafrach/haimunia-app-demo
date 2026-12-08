@@ -79,8 +79,9 @@ jobs:
       # BL-10 (2026-12-08): sign-in with Face ID / Touch ID is BOX-LOG's, Supabase's native passkeys
       # (experimental; docs/circles/decisions.md, "Passkeys move to BOX-LOG"). One relying party per project, and
       # WebAuthn needs it to be the page's own host or a suffix of it, so it is BOX-LOG's host and only its
-      # production origin is listed. Pages previews (*.box-log.pages.dev) must stay off: a suffix match would let
-      # a preview build ask for a member's passkey. Until 2026-12-08 this was the club app's host (Q-38c/e); a
+      # production origin is listed. Pages previews (*.box-log.pages.dev) may stay on: the browser's suffix match
+      # would accept them, but the server checks rp_origins, so it refuses a ceremony from a preview. Never add a
+      # preview origin here. Until 2026-12-08 this was the club app's host (Q-38c/e); a
       # passkey made there no longer signs in, and that member keeps password and recovery code.
       - name: turn on passkeys for BOX-LOG and verify
         run: |

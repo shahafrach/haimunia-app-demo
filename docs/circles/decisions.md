@@ -168,9 +168,12 @@ Decided by the coordinator for the owner (BOX-LOG plan, row BL-10).
   passkey on 1 account (read-only count by the coordinator, no names). That
   member keeps the password and the recovery code. The club app is frozen
   except security fixes, so its button is not removed here.
-- **Pages preview deployments of `box-log` stay off.** Previews live under
-  `*.box-log.pages.dev`, which the relying party would accept: a preview
-  build must never be able to ask for a member's passkey.
+- **Pages previews may stay on (reworded 2026-12-08).** Previews live under
+  `*.box-log.pages.dev`, which the browser would accept for this relying
+  party, but Supabase also checks the page's origin against
+  `webauthn_rp_origins`, which lists only `https://box-log.pages.dev`: the
+  server refuses a passkey ceremony from a preview. So `rp_origins` stays that
+  one origin, and adding a preview origin to it is what must never happen.
 - This replaces "No passkeys for now" under Auth for BOX-LOG.
 - Face ID in BOX-LOG is still experimental and comes in BL-11. Password and
   recovery code stay as the fallback.
