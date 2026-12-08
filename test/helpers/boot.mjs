@@ -82,19 +82,16 @@ function newDom(url, opts = {}) {
   const { window } = dom;
 
   // A test whose result depends on today's date passes `now` (an ISO string)
-  // and gets a window whose clock is fixed there for the whole boot, so the
-  // app's own start-up code (the Sunday week-card offer, the calendar's
-  // current month) sees the same day the test assumes. Without it two tests
-  // passed for months and failed on Sunday 2026-11-01, the first day of a
-  // month with no fixture data and a real Sunday at boot.
-  if (opts.now) {
-    const Real = window.Date;
-    const fixed = new Real(opts.now).getTime();
-    window.Date = class extends Real {
-      constructor(...a) { if (a.length) super(...a); else super(fixed); }
-      static now() { return fixed; }
-    };
-  }
+  // and gets a window whose clock starts there, so the app's own start-up
+  // code (the Sunday week-card offer, the calendar's current month) sees the
+  // same day the test assumes. Without it two tests passed for months and
+  // failed on Sunday 2026-11-01, the first day of a month with no fixture
+  // data and a real Sunday at boot.
+  // BL-06 (club Q-80): the clock then runs on at real speed (pinClock), so
+  // waits and "how long ago" still behave; TEST_NOW=<iso> boots every window
+  // of the run on another day, which is how date-bound tests are found.
+  if (opts.now !== undefined && opts.now !== "") pinClock(window, opts.now);
+  else if (TEST_OFFSET !== null) pinOffset(window, TEST_OFFSET);
   window.indexedDB = new FDBFactory();
   window.IDBKeyRange = FDBKeyRange;
   // A test about where the app runs (an in-app browser, iOS Safari) passes
@@ -148,6 +145,34 @@ function newDom(url, opts = {}) {
   window.confirm = () => true;
   window.alert = () => {};
   return window;
+}
+
+// BL-06 (club Q-80): the page's clock, pinned. `now` (an ISO string or ms) is
+// what new Date() and Date.now() say at boot; the clock then runs on at real
+// speed. A test about "this month", "this week" or "today" passes on any day
+// of the year only with this.
+export function pinClock(window, now) {
+  const offset = (typeof now === "number" ? now : window.Date.parse(now)) - window.Date.now();
+  if (!Number.isFinite(offset)) throw new Error(`pinClock: not a date: ${now}`);
+  return pinOffset(window, offset);
+}
+function pinOffset(window, offset) {
+  const RealDate = window.Date;
+  class PinnedDate extends RealDate {
+    constructor(...args) { if (args.length === 0) super(RealDate.now() + offset); else super(...args); }
+    static now() { return RealDate.now() + offset; }
+  }
+  window.Date = PinnedDate;
+  return PinnedDate;
+}
+
+// TEST_NOW pins the test files' own clock too (Node's Date), so a test that
+// works out "today" itself agrees with the app. One offset for the file and
+// every window it boots, so the two clocks read the same instant.
+const TEST_OFFSET = process.env.TEST_NOW ? Date.parse(process.env.TEST_NOW) - Date.now() : null;
+if (TEST_OFFSET !== null) {
+  if (!Number.isFinite(TEST_OFFSET)) throw new Error(`TEST_NOW is not a date: ${process.env.TEST_NOW}`);
+  pinOffset(globalThis, TEST_OFFSET);
 }
 
 export async function bootApp(opts = {}) {

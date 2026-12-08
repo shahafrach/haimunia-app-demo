@@ -1612,7 +1612,7 @@
     let ok = false;
     try {
       const payload = await buildSelfExport();
-      ok = !!payload && typeof window.downloadBackup === "function" && window.downloadBackup(payload, `box-log-my-data-${new Date().toISOString().slice(0, 10)}.json`);
+      ok = !!payload && typeof window.downloadBackup === "function" && window.downloadBackup(payload, `box-log-my-data-${CirclesCore.jerusalemDay(new Date())}.json`);
     } catch (e) { ok = false; }
     state.ui.selfExportBusy = false;
     if (typeof window.showToast === "function") window.showToast(ok ? "ההורדה התחילה: כל מה שנשמר עליכם בשרת, בקובץ אחד." : "הורדת הנתונים נכשלה. נסו שוב כשיש חיבור.");
