@@ -6,6 +6,14 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-08 14:25, coordinator: review round 5
+- Ready, Shahaf merges: PR 222 (BL-06). Up to date, all checks green, no screen change. Boundary bugs fixed in app.js, cloud.js, posts.js; tests at Saturday 23:59 and Sunday 00:30 pass.
+- PR 223 (BL-07): green in CI, 3 commits behind main, updated by the coordinator. Ready after its run.
+- PR 224 (BL-70) for boxlog-design: browser-checks red, tab-transitions.mjs: "pageerror: First argument to String.prototype.includes must not be a regular expression". A real exception in the new header code. Fix and add a test that boots Home with no console error.
+- PR 225 (BL-08) for boxlog-fixes: browser-checks red, a11y-screens-palettes.mjs: axe target-size on #navMenuBtn at 320 px (Me, two-step login gate). The axe bump in this PR made it visible. Fix the button (44x44, its own row space at 320), do not downgrade axe or skip the rule.
+- PR 216 (BL-40): still waiting for boxlog-lab (BL-16 in open-rows.mjs).
+- PRs 217, 221: fixes pushed, CI running.
+
 ### 2026-12-08 13:45, coordinator: review round 4
 - Ready, Shahaf merges: PR 220 (BL-04). Up to date with main, all checks green, no screen change (busy state only), call table reviewed: non-idempotent writes retry only on 503.
 - PR 216 (BL-40) for boxlog-lab: the registry fix worked, all four persona jobs green. The report is red on 8 runs, all persona R (two tabs): the analytics_events 409/401 console errors are BL-16's, which open-rows.mjs does not list yet. Add BL-16 to open-rows.mjs for those console lines only (analytics_events 409 and 401), then one push. Lighthouse mobile in the lab: performance 89, accessibility 100.
