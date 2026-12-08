@@ -5,7 +5,7 @@
 // For every screen it measures, rather than reads the CSS:
 //   * touch targets: every visible interactive control is at least 44x44 CSS px (or sits inside a label row that is);
 //   * axe serious/critical WCAG 2.2 AA violations in the default look;
-//   * colour contrast (axe, real pixels) in all six palettes (the default "classic" and five more), light and dark;
+//   * colour contrast (axe, real pixels) in the one brand, Iron Ledger (BL-90; the six palettes retired), light and dark;
 //   * no positive tabindex, and the Tab order follows the screen top to bottom;
 //   * no horizontal overflow at 320 px (RTL);
 //   * with prefers-reduced-motion: no endless animation is running.
@@ -18,7 +18,7 @@ import { installMockCloud } from "./lib/mockCloud.mjs";
 
 const require = createRequire(import.meta.url);
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
-const PALETTES = ["classic", "chalk", "slate", "cedar", "sand", "iris"];
+const PALETTES = ["iron-ledger"]; // one brand since BL-90: the file keeps its name for run-all and the docs
 const MODES = ["light", "dark"];
 const MIN_TARGET = 44;
 
@@ -51,10 +51,11 @@ async function withPasskeys(page) {
 }
 
 async function setLook(page, palette, mode) {
-  await page.evaluate(([p, m]) => { const r = document.documentElement; r.setAttribute("data-palette", p); r.setAttribute("data-theme", m); }, [palette, mode]);
+  void palette;
+  await page.evaluate((m) => { document.documentElement.setAttribute("data-theme", m); }, mode);
   await page.waitForTimeout(40);
 }
-// The classic palette draws the header logo in white over a dark photo; axe cannot see a CSS background image
+// The header draws the logo over the scene; axe cannot see a CSS background image
 // and, in an explicit light theme, compares it with the page colour instead (a false 1.09:1). Checked by eye on
 // a screenshot: white on the dark photo. Everything else on the page is measured.
 const AXE_CONTEXT = { exclude: [[".header-logo"]] };
@@ -107,7 +108,7 @@ async function tabOrderProblems(page) {
 }
 
 async function auditScreen(page, label, { tabs = true } = {}) {
-  await setLook(page, "classic", "light");
+  await setLook(page, "iron-ledger", "light");
   const small = await smallTargets(page);
   check(`${label}: every control is at least ${MIN_TARGET}px`, small.length === 0, small.slice(0, 4).join(" | "));
   const res = await axe(page, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } });
@@ -119,8 +120,8 @@ async function auditScreen(page, label, { tabs = true } = {}) {
     const r = await axe(page, { runOnly: { type: "rule", values: ["color-contrast"] } });
     if (r.violations.length) bad.push(`${p}/${m}: ${r.violations[0].nodes.length} node(s), e.g. ${r.violations[0].nodes[0].target.join(" ")}`);
   }
-  check(`${label}: text contrast in 6 palettes x light/dark`, bad.length === 0, bad.slice(0, 3).join(" | "));
-  await setLook(page, "classic", "light");
+  check(`${label}: text contrast in light and dark`, bad.length === 0, bad.slice(0, 3).join(" | "));
+  await setLook(page, "iron-ledger", "light");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check(`${label}: no sideways scroll`, overflow <= 1, `${overflow}px`);
   if (tabs) {

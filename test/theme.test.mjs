@@ -7,11 +7,11 @@ import { test } from "node:test";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
 
-test("a first load is Classic and dark, with transparency off", async () => {
+test("a first load follows the system theme, has no palette, transparency off (BL-90)", async () => {
   const window = await bootApp();
   const root = window.document.documentElement;
-  assert.equal(root.getAttribute("data-theme"), "dark", "the look the app always opened in");
-  assert.equal(root.getAttribute("data-palette"), "classic");
+  assert.equal(root.hasAttribute("data-theme"), false, "no attribute: the system decides");
+  assert.equal(root.hasAttribute("data-palette"), false, "one brand: no palette attribute");
   assert.equal(root.getAttribute("data-transparency"), "off");
 });
 
@@ -43,33 +43,27 @@ test("setThemePref ignores an invalid value instead of applying garbage", async 
 test("loadThemePref reads a previously-saved choice back from localStorage", async () => {
   const window = await bootApp();
   window.localStorage.setItem("haimunia-demo:theme", "light");
-  window.localStorage.setItem("haimunia-demo:palette", "iris");
+  window.localStorage.setItem("haimunia-demo:palette", "iris"); // retired: ignored and cleared
   window.localStorage.setItem("haimunia-demo:transparency", "on");
   window.loadThemePref();
   window.applyThemePref();
   const root = window.document.documentElement;
   assert.equal(root.getAttribute("data-theme"), "light");
-  assert.equal(root.getAttribute("data-palette"), "iris");
+  assert.equal(root.hasAttribute("data-palette"), false);
+  assert.equal(window.localStorage.getItem("haimunia-demo:palette"), null);
   assert.equal(root.getAttribute("data-transparency"), "on");
 });
 
-test("Settings shows all three controls and reflects the current choice", async () => {
+test("Settings shows the two controls and reflects the current choice, with no palette picker", async () => {
   const window = await bootApp();
   window.setThemePref("light");
-  window.setPalettePref("sand");
+  assert.equal(typeof window.setPalettePref, "undefined");
   const doc = window.document;
   const checked = (sel) => doc.querySelector(`#settingsBody ${sel}[aria-checked="true"]`);
   assert.equal(checked("[data-action='set-theme']").dataset.pref, "light");
-  assert.equal(checked("[data-action='set-palette']").dataset.palette, "sand");
   assert.equal(checked("[data-action='set-transparency']").dataset.pref, "off");
-  assert.equal(doc.querySelectorAll("#settingsBody [data-action='set-palette']").length, 6, "six palettes");
+  assert.equal(doc.querySelectorAll("[data-action='set-palette'], .palette-opt").length, 0, "the palette picker is retired");
   assert.equal(doc.querySelectorAll("#settingsBody [data-action='set-theme']").length, 3, "light, dark, system");
-});
-
-test("every palette option carries data-palette, so its miniature re-resolves the tokens", async () => {
-  const window = await bootApp();
-  const ids = [...window.document.querySelectorAll("#settingsBody .palette-opt")].map((el) => el.getAttribute("data-palette"));
-  assert.deepEqual(ids, ["classic", "chalk", "slate", "cedar", "sand", "iris"]);
 });
 
 test("the chrome color follows the page: one live theme-color tag replaces the two static ones", async () => {

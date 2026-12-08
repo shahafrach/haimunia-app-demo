@@ -87,7 +87,9 @@ await world.step(dana, "weekly-target", "Set a weekly target of 3", async (s) =>
   s.check(await dana.waitText("היעד השבועי נשמר", 6000), "the screen confirms the target was saved");
   s.check(Number(one(`select weekly_target from public.circle_targets where user_id = ${q(uid)}`)) === 3, "the database holds target 3");
   await goHome(dana);
-  s.check(await dana.waitText("0 מתוך 3 אימונים", 6000), "Home shows the ring at 0 of 3");
+  // BL-73: a new week never says "0 of 3". It says what is next (or, on Saturday, when the week restarts).
+  s.check(await dana.waitText(/עוד 3 השבוע|השבוע מתחיל מחדש ביום ראשון/, 6000), "Home shows the week at 0 of 3, as what is next");
+  s.check(!(await dana.text()).includes("0 מתוך 3"), "and never as \"0 of 3\"");
 }, { primary: ["[data-weekly-target]"], contrast: ["#circleTargetPanel .field-label", "#circleTargetPanel .footer-note"] });
 
 // 6. The first set -----------------------------------------------------------------------------------

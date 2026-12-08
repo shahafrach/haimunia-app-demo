@@ -3,7 +3,7 @@
 // three big numbers in their domain colors (workouts this week in the progress color, PRs this
 // month in the PR color, days together in violet), each tile with its drawing and a soft
 // corner mark, the cards on the warm layer, and nothing scrolling sideways. Colors are compared
-// with the token values the page itself resolves, so the check follows the palette.
+// with the token values the page itself resolves, so the check follows the theme.
 // The backend is the in-page mock (lib/mockCloud.mjs).
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";

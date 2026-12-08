@@ -1,13 +1,14 @@
 // @ts-check
 "use strict";
-// ---- Appearance: palette, theme, transparency ------------------------------
+// ---- Appearance: theme, transparency ---------------------------------------
 //
-// The member's three display choices, kept on the device. Colors are NOT here:
-// every color is a token in the one <style id="tokens"> block of index.html,
-// and this file only flips the attributes that select among them:
+// The member's two display choices, kept on the device. Colors are NOT here:
+// every color is a token in the one token block of tokens.css, and this file
+// only flips the attributes that select among them. There is one brand, Iron
+// Ledger; the five palettes retired in BL-90 (docs/circles/decisions.md), so
+// there is no palette attribute any more, and an old one is taken off.
 //
-//   data-palette       one of PALETTES (always stamped)
-//   data-theme         "light" or "dark"; absent means follow the system
+//   data-theme         "light" or "dark"; absent means follow the system (the default)
 //   data-transparency  "on" or "off" (always stamped)
 //
 // They live in localStorage, not IndexedDB, because theme-init.js has to read
@@ -19,32 +20,21 @@
 
 (function () {
   const KEYS = Object.freeze({
-    palette: "haimunia-demo:palette",
     theme: "haimunia-demo:theme",
     transparency: "haimunia-demo:transparency",
   });
 
-  /** The palettes in picker order. `id` is the data-palette value. */
-  const PALETTES = Object.freeze([
-    Object.freeze({ id: "classic", name: "קלאסי" }),
-    Object.freeze({ id: "chalk", name: "גיר ופליז" }),
-    Object.freeze({ id: "slate", name: "צפחה וגחלת" }),
-    Object.freeze({ id: "cedar", name: "ארז וערפל" }),
-    Object.freeze({ id: "sand", name: "חול ואופק" }),
-    Object.freeze({ id: "iris", name: "שנהב ואירוס" }),
-  ]);
   /** "auto" is the stored word for "follow the system". */
   const THEMES = Object.freeze([
     Object.freeze({ id: "light", name: "בהיר" }),
     Object.freeze({ id: "dark", name: "כהה" }),
     Object.freeze({ id: "auto", name: "לפי המערכת" }),
   ]);
-  const DEFAULTS = Object.freeze({ palette: "classic", theme: "dark", transparency: "off" });
+  // The theme follows the system unless the member picks one (BL-90).
+  const DEFAULTS = Object.freeze({ theme: "auto", transparency: "off" });
+  /** The key the retired palette choice was kept under; apply() clears it once. */
+  const RETIRED_PALETTE_KEY = "haimunia-demo:palette";
 
-  /** @param {unknown} v */
-  function normalizePalette(v) {
-    return PALETTES.some((p) => p.id === v) ? /** @type {string} */ (v) : DEFAULTS.palette;
-  }
   /** @param {unknown} v */
   function normalizeTheme(v) {
     return v === "light" || v === "dark" || v === "auto" ? v : DEFAULTS.theme;
@@ -53,21 +43,17 @@
   function normalizeTransparency(v) {
     return v === "on" || v === "off" ? v : DEFAULTS.transparency;
   }
-  /** @param {unknown} v */
-  function isPalette(v) { return PALETTES.some((p) => p.id === v); }
-
   /** @param {Storage | null | undefined} storage */
   function read(storage) {
     const get = (/** @type {string} */ k) => { try { return storage ? storage.getItem(k) : null; } catch (e) { return null; } };
     return {
-      palette: normalizePalette(get(KEYS.palette)),
       theme: normalizeTheme(get(KEYS.theme)),
       transparency: normalizeTransparency(get(KEYS.transparency)),
     };
   }
 
   /**
-   * @param {"palette"|"theme"|"transparency"} kind
+   * @param {"theme"|"transparency"} kind
    * @param {string} value
    * @param {Storage | null | undefined} storage
    */
@@ -100,24 +86,24 @@
   /**
    * Stamp the attributes. Idempotent; safe before any render.
    * @param {Document} doc
-   * @param {{palette?: string, theme?: string, transparency?: string}} prefs
+   * @param {{theme?: string, transparency?: string}} prefs
    */
   function apply(doc, prefs) {
     const root = doc.documentElement;
-    const palette = normalizePalette(prefs.palette);
     const theme = normalizeTheme(prefs.theme);
     const transparency = normalizeTransparency(prefs.transparency);
-    root.setAttribute("data-palette", palette);
+    root.removeAttribute("data-palette");
+    try { const ls = doc.defaultView && doc.defaultView.localStorage; if (ls) ls.removeItem(RETIRED_PALETTE_KEY); } catch (e) { /* private mode */ }
     if (theme === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", theme);
     root.setAttribute("data-transparency", transparency);
     syncChromeColor(doc);
-    return { palette, theme, transparency };
+    return { theme, transparency };
   }
 
   /**
    * Browser chrome follows the page background. The color comes from the token
    * (a probe element resolves var(--color-bg) to an rgb() string), so there is
-   * no second copy of any palette here. The static <meta> tags in index.html
+   * no second copy of any color here. The static <meta> tags in index.html
    * carry the first-paint fallback; this replaces them with one live tag.
    * @param {Document} doc
    */
@@ -141,8 +127,8 @@
 
   /** @type {Record<string, any>} */
   const api = {
-    KEYS, PALETTES, THEMES, DEFAULTS,
-    normalizePalette, normalizeTheme, normalizeTransparency, isPalette,
+    KEYS, THEMES, DEFAULTS,
+    normalizeTheme, normalizeTransparency,
     read, write, apply, resolveTheme, syncChromeColor,
     reducedTransparency, blurSupported, darkSupported,
   };

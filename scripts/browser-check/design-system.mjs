@@ -3,10 +3,11 @@
 //
 // jsdom has no layout and resolves no custom property, so this is where the
 // things a member actually sees are measured:
-//   1. each tab (Home, Circle, Log, Progress, Me) in one light palette and one
+//   1. each tab (Home, Circle, Log, Progress, Me) in the light theme and the
 //      dark one: right-to-left, no sideways scroll, page colors resolved from the
 //      tokens, four tabs with a raised Log button;
-//   2. the palette switch in Settings: attribute, repaint, persistence;
+//   2. the theme switch in Settings: attribute, repaint, persistence (one brand,
+//      Iron Ledger, since BL-90: the palette picker is gone);
 //   3. transparency off by default (no blur), on adds the blur, off removes it;
 //   4. reduced motion: the moment's animations and the ring's transition are off;
 //   5. the post-workout flow: a PR opens the moment with the PR first, then the
@@ -47,9 +48,8 @@ function rpcs() {
 const target = await resolveLocalOnlyTarget();
 const browser = await chromium.launch();
 
-async function open({ palette = "chalk", scheme = "light", reducedMotion = "no-preference", signedIn = true } = {}) {
+async function open({ scheme = "light", reducedMotion = "no-preference", signedIn = true } = {}) {
   const ctx = await browser.newContext({ viewport: VIEWPORT, colorScheme: scheme, reducedMotion, locale: "he-IL", serviceWorkers: "block" });
-  await ctx.addInitScript((p) => { try { if (!localStorage.getItem("haimunia-demo:palette")) localStorage.setItem("haimunia-demo:palette", p); } catch (e) {} }, palette);
   const page = await ctx.newPage();
   const errors = await consoleErrorCollector(page);
   await installMockCloud(page, seed(), signedIn ? { user: { id: ME, is_anonymous: false } } : {});
@@ -72,15 +72,18 @@ const facts = (page) => page.evaluate(() => {
     logRaised: log ? log.getBoundingClientRect().top < bar.top : false,
     small: tabs.filter((t) => t.getBoundingClientRect().height < 44).length,
     palette: document.documentElement.dataset.palette,
+    theme: document.documentElement.dataset.theme || "system",
+    display: getComputedStyle(document.querySelector("#content h1") || document.body).fontFamily.split(",")[0],
   };
 });
 const rgb = (s) => (/rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(s) || []).slice(1, 4).map(Number);
 const lum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
-// ---- 1. Every tab, one light and one dark palette ---------------------------------
-for (const [palette, scheme] of [["chalk", "light"], ["slate", "dark"]]) {
-  const { ctx, page, errors } = await open({ palette, scheme });
+// ---- 1. Every tab, in the light and the dark theme (the system's, the default) ---------
+for (const scheme of ["light", "dark"]) {
+  const palette = "iron-ledger";
+  const { ctx, page, errors } = await open({ scheme });
   for (const [label, id] of [["Home", "#tabHomeBtn"], ["Circle", "#tabCommunityBtn"], ["Log", "#tabAddBtn"], ["Progress", "#tabHistoryBtn"]]) {
     await page.click(id);
     await page.waitForTimeout(300);
@@ -88,7 +91,8 @@ for (const [palette, scheme] of [["chalk", "light"], ["slate", "dark"]]) {
     const tag = `${palette}/${scheme} ${label}`;
     check(`${tag}: right-to-left, no sideways scroll`, f.dir === "rtl" && f.overflow <= 1, `dir=${f.dir} overflow=${f.overflow}`);
     check(`${tag}: page text reads at 4.5:1 or better on the page color`, ratio(rgb(f.fg), rgb(f.bg)) >= 4.5, `${f.fg} on ${f.bg}`);
-    check(`${tag}: Heebo`, f.font.replace(/"/g, "") === "Heebo", f.font);
+    check(`${tag}: body in IBM Plex Sans Hebrew, the title in Karantina`, f.font.replace(/"/g, "") === "IBM Plex Sans Hebrew" && f.display.replace(/"/g, "") === "Karantina", `${f.font} / ${f.display}`);
+    check(`${tag}: no palette attribute, the system theme`, f.palette === undefined && f.theme === "system", `${f.palette} ${f.theme}`);
     check(`${tag}: four tabs in order, Log raised, all 44px`, f.tabs.join() === "tabHomeBtn,tabCommunityBtn,tabAddBtn,tabHistoryBtn" && f.logRaised && f.small === 0, JSON.stringify(f.tabs) + ` raised=${f.logRaised} small=${f.small}`);
   }
   await page.click("#tabHomeBtn");
@@ -99,34 +103,33 @@ for (const [palette, scheme] of [["chalk", "light"], ["slate", "dark"]]) {
   check(`${palette}/${scheme} Me: no sideways scroll`, me.overflow <= 1, String(me.overflow));
   // Appearance is set in one place, Settings; Me links there (audit M7, 2026-11).
   check(`${palette}/${scheme} Me: no second set of appearance controls, a link to Settings instead`,
-    (await page.locator('#content [data-appearance-root] [data-action="set-palette"]').count()) === 0
+    (await page.locator('#content [data-appearance-root] [data-action="set-theme"]').count()) === 0
       && (await page.locator('#content [data-action="open-settings"]').count()) >= 1);
   check(`${palette}/${scheme}: no console errors`, errors.length === 0, errors.join(" | "));
   await ctx.close();
 }
 
-// ---- 2. The palette switch ----------------------------------------------------------
+// ---- 2. The theme switch (the palette picker retired in BL-90) -------------------------
 {
-  const { ctx, page } = await open({ palette: "chalk", scheme: "light" });
+  const { ctx, page } = await open({ scheme: "light" });
   const before = (await facts(page)).bg;
   await openSettings(page);
-  await page.click('#settingsBody [data-action="set-palette"][data-palette="slate"]');
+  check("one brand: Settings has no palette picker", (await page.locator('#settingsBody [data-action="set-palette"], #settingsBody .palette-opt').count()) === 0);
+  await page.click('#settingsBody [data-action="set-theme"][data-pref="dark"]');
   await page.waitForTimeout(150);
   const after = await facts(page);
-  check("palette switch: the attribute changes at once", after.palette === "slate");
-  check("palette switch: the page color changes with it", after.bg !== before, `${before} -> ${after.bg}`);
-  check("palette switch: the choice is marked in the picker", await page.getAttribute('#settingsBody [data-palette="slate"][data-action="set-palette"]', "aria-checked") === "true");
-  const swatch = await page.evaluate(() => [...document.querySelectorAll("#settingsBody .palette-opt")].map((el) => getComputedStyle(el).backgroundColor));
-  check("palette switch: each miniature paints its own palette", new Set(swatch).size === 6, swatch.join(" | "));
+  check("theme switch: the attribute changes at once", after.theme === "dark");
+  check("theme switch: the page color changes with it", after.bg !== before, `${before} -> ${after.bg}`);
+  check("theme switch: the choice is marked", await page.getAttribute('#settingsBody [data-action="set-theme"][data-pref="dark"]', "aria-checked") === "true");
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForSelector("#app", { state: "visible" });
-  check("palette switch: it survives a reload", (await facts(page)).palette === "slate");
+  check("theme switch: it survives a reload", (await facts(page)).theme === "dark");
   await ctx.close();
 }
 
 // ---- 3. Transparency --------------------------------------------------------------------
 {
-  const { ctx, page } = await open({ palette: "iris", scheme: "light" });
+  const { ctx, page } = await open({ scheme: "light" });
   const blur = () => page.evaluate(() => getComputedStyle(document.getElementById("bottomTabBar")).backdropFilter || getComputedStyle(document.getElementById("bottomTabBar")).webkitBackdropFilter);
   check("transparency: off by default, nothing is blurred", (await blur()) === "none", await blur());
   await openSettings(page);
@@ -156,7 +159,7 @@ async function logSets(page, query, kgs) {
   }
 }
 for (const reduced of ["no-preference", "reduce"]) {
-  const { ctx, page, errors } = await open({ palette: "cedar", scheme: "dark", reducedMotion: reduced, signedIn: false });
+  const { ctx, page, errors } = await open({ scheme: "dark", reducedMotion: reduced, signedIn: false });
   await logSets(page, "Back Squat", [100, 100, 102.5, 105, 110]);
   await page.waitForSelector("#momentOverlay.open", { timeout: 5000 });
   const tag = `moment (${reduced === "reduce" ? "reduced motion" : "motion on"})`;

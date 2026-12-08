@@ -60,20 +60,17 @@ export function splitTop(s, sep) {
   return out;
 }
 
-export const PALETTE_IDS = ["classic", "chalk", "slate", "cedar", "sand", "iris"];
-
-/** Custom properties in effect for `palette`: :root / [data-palette] base, then the palette's own rule. */
-export function scopeFor(palette, { fallback = false } = {}) {
+/** Custom properties in effect on :root (one brand, Iron Ledger; the five palettes retired in BL-90).
+ *  With `fallback`, the no-light-dark() block is laid over it as an old browser would see it. */
+export function scopeFor({ fallback = false } = {}) {
   const rules = parseRules(tokenBlock());
   const supportsNot = (r) => r.at && /^@supports not/.test(r.at);
-  const plain = rules.filter((r) => (!r.at || r.at === null) && !supportsNot(r));
+  const plain = rules.filter((r) => !r.at);
   const fb = rules.filter(supportsNot);
   const scope = {};
-  const take = (list, pred) => { for (const r of list) if (pred(r.selector)) Object.assign(scope, r.decls); };
-  const isBase = (sel) => sel.split(",").map((s) => s.trim()).some((s) => s === ":root" || s === "[data-palette]");
-  const isPal = (sel) => sel.trim() === `[data-palette="${palette}"]`;
-  take(plain, isBase); take(plain, isPal);
-  if (fallback) { take(fb, isBase); take(fb, isPal); }
+  const isRoot = (sel) => sel.split(",").map((s) => s.trim()).includes(":root");
+  for (const r of plain) if (isRoot(r.selector)) Object.assign(scope, r.decls);
+  if (fallback) for (const r of fb) if (isRoot(r.selector)) Object.assign(scope, r.decls);
   return scope;
 }
 
