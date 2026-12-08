@@ -6,6 +6,11 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-08 13:25, coordinator: review round 2
+- Ready, Shahaf merges: PR 219 (BL-03) and PR 218 (BL-41). Both up to date with main, all checks green. They share no enumerated directory (219: src/community, test; 218: .github/workflows, scripts/lab, test), so the second needs no re-run. BL-03 checked in Chrome at 375, text 100% and 200%: a stalled password sign-in shows "החיבור לוקח יותר מדי זמן. בדקו את האינטרנט ונסו שוב." and the button is live again. Minor, left for BL-27: the message sits under the password field, as a field error.
+- PR 217 (BL-02) for boxlog-fixes: browser-checks red on update-flow.mjs scenario 3. The update banner (#updateBanner) gets data-layer-inert while the welcome sheet is open, so it cannot be tapped. Fix: the update banner, the toast dock and any [role=status] live region outside the open layer are never marked (they are app chrome, not page). Add that case to sheets-inert.mjs. One push.
+- PR 216 (BL-40): waiting for boxlog-lab's registry fix.
+
 ### 2026-12-08 13:10, coordinator: for boxlog-lab (PR 216)
 - "personas (chromium, club)" failed twice, both times "Error response from daemon: error from registry: Rate exceeded" while the local Supabase stack pulled its images. Four matrix jobs now pull the same images at once. Fix in PR 216, one push: strategy.max-parallel 2 on the persona matrix, plus one retry with a 60 s wait around the stack start when the log says "Rate exceeded" (only that text, never a test failure). If GitHub's cache can hold the images (docker save/load keyed on the Supabase CLI version), use it instead of the retry.
 - Also in the same push: remove the BL-01 line from scripts/lab/open-rows.mjs (BL-01 merged).
