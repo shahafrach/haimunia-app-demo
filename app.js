@@ -8817,27 +8817,6 @@ document.getElementById("wodPickerSearch").addEventListener("keydown", (e) => {
 });
 
 // ---------- The scene moves a little ----------
-// Classic's header scene drifts up slower than the page (parallax) and the title
-// fades as it scrolls away. Two custom properties on <html>, written from one
-// passive scroll listener, at most once a frame. Under prefers-reduced-motion
-// nothing is attached and the scene stays still; index.html also pins the
-// transform off in that media query, so the two cannot disagree.
-function setupSceneMotion() {
-  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
-  if (!reduce || reduce.matches) return;
-  const root = document.documentElement;
-  let queued = false;
-  function paint() {
-    queued = false;
-    const y = Math.max(0, pageScrollTop());
-    root.style.setProperty("--scene-shift", Math.min(y * 0.35, 160).toFixed(1) + "px");
-    root.style.setProperty("--scene-fade", Math.min(1, y / 220).toFixed(3));
-  }
-  // Capture on the document: installed, the scroll is #appShell's (BL-01), and a scroll event does not bubble.
-  document.addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(paint); } }, { passive: true, capture: true });
-  reduce.addEventListener("change", (e) => { if (e.matches) { root.style.removeProperty("--scene-shift"); root.style.removeProperty("--scene-fade"); } });
-}
-setupSceneMotion();
 
 // ---------- Init ----------
 async function init() {

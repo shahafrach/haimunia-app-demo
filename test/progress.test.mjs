@@ -141,3 +141,24 @@ test("digest lines: a Latin lift name after a Hebrew prefix is joined with a hyp
   const line = lines.find((l) => l.startsWith("1RM"));
   assert.equal(line, "1RM משוער ב-⁨Back Squat⁩: 120 ק״ג (עלייה של 5%)");
 });
+
+// BL-70: Home's living header.
+test("greetingFor: the hour on the member's clock, night past midnight", () => {
+  assert.equal(P.greetingFor(5), "בוקר טוב");
+  assert.equal(P.greetingFor(11), "בוקר טוב");
+  assert.equal(P.greetingFor(12), "צהריים טובים");
+  assert.equal(P.greetingFor(17), "ערב טוב");
+  assert.equal(P.greetingFor(22), "לילה טוב");
+  assert.equal(P.greetingFor(2), "לילה טוב");
+});
+test("barbellLoad: one plate per workout up to the target, never '0 of N'", () => {
+  const empty = P.barbellLoad(0, 3);
+  assert.deepEqual([empty.plates, empty.slots, empty.full], [0, 3, false]);
+  assert.doesNotMatch(empty.line + empty.label, /0/);
+  assert.equal(P.barbellLoad(2, 3).line, "עוד אימון אחד והמוט מלא");
+  assert.equal(P.barbellLoad(1, 4).line, "עוד 3 אימונים והמוט מלא");
+  const over = P.barbellLoad(5, 3);
+  assert.deepEqual([over.plates, over.slots, over.full], [3, 3, true]);
+  assert.match(P.barbellLoad(1, 3, true).line, /בהפסקה/);
+  assert.equal(P.barbellLoad(1, 0).slots, 1, "a target of 0 still draws one slot");
+});
