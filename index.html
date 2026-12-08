@@ -188,6 +188,27 @@
   .scene-page--add{ --scene-glow-x:50%; --scene-glow-y:4%; --scene-photo-height:clamp(260px, 38svh, 360px); --scene-photo:url("./assets/scenes/log.webp"); --scene-position:center 55%; }
   .scene-page--history{ --scene-glow-x:30%; --scene-glow-y:10%; --scene-photo-height:clamp(240px, 33svh, 320px); --scene-photo:url("./assets/scenes/calendar.webp"); --scene-position:center 50%; }
   #welcomeOverlay .welcome-scene{ --scene-photo:url("./assets/scenes/welcome.webp"); --scene-position:center 65%; }
+  /* Depth on surfaces (BL-82). Home's cards: a warm layer over the card surface and a soft mark
+     in the inline-end top corner in the card's domain color. Tokens only, logical properties. */
+  .mark-card{ position:relative; isolation:isolate; overflow:hidden; }
+  .mark-card::before{ content:""; position:absolute; z-index:-1; inset-block-start:-1.75rem; inset-inline-end:-1.75rem; width:5.5rem; height:5.5rem; border-radius:var(--radius-pill); background:var(--mark, var(--color-accent-fill)); opacity:.14; pointer-events:none; }
+  .mark--accent{ --mark:var(--color-accent-fill); } .mark--progress{ --mark:var(--color-progress); } .mark--pr{ --mark:var(--color-pr); } .mark--violet{ --mark:var(--color-violet); }
+  .chart-card.home-card{ background:linear-gradient(170deg, var(--color-surface-warm), var(--card-bg) 70%); }
+  .num-tiles{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--space-sm); margin:0 0 var(--space-md); }
+  .num-tiles--two{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .num-tile{ display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:0.75rem; border-radius:var(--radius-card); background:linear-gradient(170deg, var(--color-surface-warm), var(--card-bg) 75%); border:1px solid var(--card-border); box-shadow:var(--card-shadow); min-width:0; }
+  .num-tile__n{ font-size:2.25rem; line-height:1.05; font-weight:800; font-variant-numeric:tabular-nums; }
+  .num-tile__n--progress{ color:var(--color-progress); } .num-tile__n--pr{ color:var(--color-pr); } .num-tile__n--violet{ color:var(--color-violet); }
+  .num-tile__label{ font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); overflow-wrap:break-word; max-width:100%; }
+  @media (max-width: 22rem){ .num-tiles{ grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  .home-art{ display:flex; justify-content:flex-start; margin-bottom:var(--space-xs); }
+  /* The illustration set (src/art.js): ink in the text color, fills in the domain tokens. */
+  .art{ display:block; flex-shrink:0; overflow:visible; }
+  .art--sm{ width:1.75rem; height:1.75rem; } .art--md{ width:3rem; height:3rem; } .art--lg{ width:4.5rem; height:4.5rem; }
+  .art-ink{ fill:none; stroke:var(--color-text); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+  .art-fill--progress{ fill:var(--color-progress); } .art-fill--pr{ fill:var(--color-pr); } .art-fill--violet{ fill:var(--color-violet); } .art-fill--accent{ fill:var(--color-accent-fill); }
+  .art-dot{ fill:var(--color-border-strong); }
+  .art-shine{ fill:none; stroke:var(--color-surface); stroke-width:2; stroke-linecap:round; opacity:.7; }
   .scene-page--progress{ --scene-glow-x:75%; --scene-glow-y:8%; --scene-photo-height:clamp(240px, 31svh, 310px); --scene-photo:url("./assets/scenes/progress.webp"); --scene-position:center 70%; }
   .scene-page--library{ --scene-glow-x:60%; --scene-glow-y:12%; --scene-photo-height:clamp(240px, 34svh, 330px); }
   @media (prefers-reduced-motion: reduce){ [data-palette="classic"] .scene-page::before{ transform:none; will-change:auto; } [data-palette="classic"] .scene-page__intro{ opacity:1; } }
@@ -1241,6 +1262,7 @@
 <script defer src="./src/shared/safe-helpers.js"></script>
 <script defer src="./src/theme.js"></script>
 <script defer src="./src/progress.js"></script>
+<script defer src="./src/art.js"></script>
 <script defer src="./vendor/supabase.js"></script>
 <script defer src="./cloud-config.js"></script>
 <!-- Shared platform modules (COMM-012 to COMM-015). Loaded before

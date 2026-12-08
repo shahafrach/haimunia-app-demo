@@ -236,7 +236,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function homeSignedIn() {
     return !!(state.user && !state.user.is_anonymous && state.profile && String(state.profile.display_name || "").trim());
   }
-  function homeCard(inner, attrs) { return `<div class="chart-card" ${attrs || ""} style="margin-bottom:12px;">${inner}</div>`; }
+  // Home's cards sit on the warm layer with a soft corner mark in their domain's color (BL-82).
+  function homeCard(inner, attrs, domain) { return `<div class="chart-card home-card mark-card mark--${domain || "accent"}" ${attrs || ""} style="margin-bottom:12px;">${inner}</div>`; }
 
   // This week against the personal weekly target, as the ring. With no target set the
   // ring uses the default of 3 (weeklyTargetForRing in app.js) and says so.
@@ -270,7 +271,45 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
         <div style="color:var(--color-text-muted);font-size:12.5px;margin-top:2px;">${esc(done + " מתוך " + target + " אימונים השבוע")}</div>
         <div class="mono" style="color:var(--color-accent);font-weight:800;margin-top:6px;"><bdi>${pct}%</bdi> <span style="font-weight:600;color:var(--color-text-muted);">מהיעד</span></div>
         <div data-weeks-met="${sum.weeksMet}" style="color:var(--color-text-muted);font-size:12.5px;margin-top:4px;">${esc(weeks)}</div>${note}${setTarget}</div>
-    </div>`, `data-week-ring="${esc(copy.framing)}"`);
+    </div>`, `data-week-ring="${esc(copy.framing)}"`, "progress");
+  }
+
+  // ---- Depth: one big colored number per domain (BL-82) -------------------------------------
+  // Workouts this week in the progress color, PRs this month in the PR color, days trained
+  // together this month in violet (signed in with a circle only). Each tile has a small drawing
+  // and a soft corner mark. A count of nothing is a quiet dash, read as "עוד אין" (BL-73's rule).
+  function art(name, size) { return window.BoxLogArt && typeof window.BoxLogArt[name] === "function" ? window.BoxLogArt[name]({ size }) : ""; }
+  function bigNumber(n) {
+    const k = Number(n) || 0;
+    return k > 0 ? `<bdi>${k}</bdi>` : `<span aria-hidden="true">—</span><span class="sr-only"><bdi dir="rtl">עוד אין</bdi></span>`;
+  }
+  // Days this month with a workout of mine that has a confirmed partner, or a friend's workout
+  // that names me as one. From the feeds and partners this device has loaded.
+  function togetherDaysThisMonth() {
+    if (!homeSignedIn() || !state.user) return 0;
+    const month = (typeof todayISO === "function" ? todayISO() : CirclesCore.jerusalemDay(new Date())).slice(0, 7);
+    const days = new Set();
+    for (const c of state.circles.list) {
+      for (const r of (state.circles.feed[c.id] && state.circles.feed[c.id].rows) || []) {
+        if (r.post_type !== "POST_WORKOUT") continue;
+        const day = String((r.metadata && r.metadata.workout_date) || r.occurred_on || "").slice(0, 10);
+        if (!day.startsWith(month)) continue;
+        const partners = state.posts.partners[r.post_id] || [];
+        if ((r.author_id === state.user.id && partners.length) || partners.some((p) => p.user_id === state.user.id)) days.add(day);
+      }
+    }
+    return days.size;
+  }
+  function homeNumbersHtml(sum) {
+    const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
+    const week = CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(new Date()));
+    const withCircle = homeSignedIn() && state.circles.list.length > 0;
+    const tile = (domain, artName, n, label) => `<div class="num-tile mark-card mark--${domain}" data-num="${domain}">
+        ${art(artName, "sm")}<span class="num-tile__n num-tile__n--${domain}">${bigNumber(n)}</span><span class="num-tile__label">${esc(label)}</span></div>`;
+    return `<div class="num-tiles${withCircle ? "" : " num-tiles--two"}" data-home-numbers="1">
+      ${tile("progress", "barbell", week, "אימונים השבוע")}
+      ${tile("pr", "kettlebell", sum.prsThisMonth, "שיאים החודש")}
+      ${withCircle ? tile("violet", "shoes", togetherDaysThisMonth(), "ימים יחד החודש") : ""}</div>`;
   }
 
   // The last session, with one tap to log the same lift again (the Log tab, prefilled).
@@ -301,7 +340,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
 
   // First run: nothing logged yet.
   function homeFirstRunHtml() {
-    return homeCard(`<div style="font-weight:800;font-size:18px;margin-bottom:6px;">מתחילים כאן</div>
+    return homeCard(`<div class="home-art">${art("kettlebell", "lg")}</div><div style="font-weight:800;font-size:18px;margin-bottom:6px;">מתחילים כאן</div>
       <div style="color:var(--color-text);font-size:14px;line-height:1.7;">${bidiText("בוחרים תרגיל, רושמים סט אחד, ושומרים. השבוע, השיאים והשבועות ביעד יופיעו כאן. הכול נשאר במכשיר שלך, בלי חשבון.")}</div>`, 'data-home-first-run="1"');
   }
 
@@ -357,7 +396,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       </div>${signedIn ? renderNotificationBell() : ""}</div></div>`;
     const own = !sum ? `<div class="empty">טוען…</div>`
       : !sum.hasData ? homeFirstRunHtml() + myTargetCardHtml(sum) + homeLogCtaHtml(sum)
-      : myTargetCardHtml(sum) + homeLastSessionHtml(sum) + homeLogCtaHtml(sum) + homePrsHtml(sum);
+      : myTargetCardHtml(sum) + homeNumbersHtml(sum) + homeLastSessionHtml(sum) + homeLogCtaHtml(sum) + homePrsHtml(sum);
     return circleScene("home", "בית", header + (signedIn ? pendingTagsHtml() : "") + own + homeCirclesCardHtml());
   }
   function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }

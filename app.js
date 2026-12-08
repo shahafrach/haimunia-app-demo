@@ -5467,7 +5467,10 @@ function renderHistoryListArea() {
   const q = historySearch.trim().toLowerCase();
   const active = activeExercises().filter((m) => m.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
   if (activeExercises().length === 0) {
-    area.innerHTML = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${ICONS.dumbbell}<span style="color:var(--color-text-muted); font-size:13px;">רשמו סט כדי להתחיל לראות התקדמות</span></div>`;
+    // BL-82: the empty state is a drawing (the barbell), not a 16px icon. Composed above the sink.
+    const progressEmptyArt = window.BoxLogArt ? window.BoxLogArt.barbell({ size: "lg" }) : ICONS.dumbbell;
+    const progressEmptyHtml = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${progressEmptyArt}<span style="color:var(--color-text-muted); font-size:13px;">רשמו סט כדי להתחיל לראות התקדמות</span></div>`;
+    area.innerHTML = progressEmptyHtml;
     return;
   }
   if (active.length === 0) {
@@ -6426,6 +6429,7 @@ window.homeSummary = function () {
     prs: items.slice(0, 3).map((it) => ({ id: it.id, name: it.name, text: prText(it), pct: it.pr.pct, date: it.pr.date })),
     weeksMet: year.metCount,
     target,
+    prsThisMonth: prCountInMonth(todayISO().slice(0, 7)),
   };
 };
 // Home's "log the same lift": the Log tab on that lift, prefilled from its last session.
@@ -6443,10 +6447,15 @@ function startLogSameLift(id) {
   render();
   pageScrollTo(0);
 }
+// Real rep-max PRs dated in one month ("YYYY-MM"). One implementation for Progress's stat card
+// and Home's PR number (BL-82), so the two can never disagree.
+function prCountInMonth(monthPrefix) {
+  return prItems().reduce((n, it) => n + BoxLogProgress.repMaxPrs(entriesFor(it.id), { minPrior: MIN_ENTRIES_BEFORE_PR }).filter((p) => p.date.startsWith(monthPrefix)).length, 0);
+}
 function renderHistoryTab() {
   const now = new Date();
   const monthPrefix = localISODate(now).slice(0, 7);
-  const prCountThisMonth = prItems().reduce((n, it) => n + BoxLogProgress.repMaxPrs(entriesFor(it.id), { minPrior: MIN_ENTRIES_BEFORE_PR }).filter((p) => p.date.startsWith(monthPrefix)).length, 0);
+  const prCountThisMonth = prCountInMonth(monthPrefix);
   const start = new Date(now); start.setDate(now.getDate() - now.getDay());
   const startISO = localISODate(start);
   const sessionsThisWeek = new Set(entries.filter((e) => e.date >= startISO).map((e) => e.date)).size;
@@ -7455,7 +7464,11 @@ function renderWodHistoryListArea() {
     // Its twin on the progress tab (renderHistoryListArea, "רשמו סט כדי
     // להתחיל לראות התקדמות") is deliberately NOT changed: that screen really
     // is about progress, and there the sentence is correct.
-    area.innerHTML = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${ICONS.dumbbell}<span style="color:var(--color-text-muted); font-size:13px;">עוד לא נרשם כאן אימון — כל אימון שתרשמו יופיע כאן עם השיא שלכם בו</span></div>`;
+    // BL-82: the empty state is a drawing, not only a line of text.
+    const emptyArt = window.BoxLogArt ? window.BoxLogArt.calendar({ size: "lg" }) : ICONS.dumbbell;
+    // Composed above the sink: the drawing is this app's own static markup (src/art.js), never member text.
+    const emptyHtml = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${emptyArt}<span style="color:var(--color-text-muted); font-size:13px;">עוד לא נרשם כאן אימון — כל אימון שתרשמו יופיע כאן עם השיא שלכם בו</span></div>`;
+    area.innerHTML = emptyHtml;
     return;
   }
   if (active.length === 0) {
