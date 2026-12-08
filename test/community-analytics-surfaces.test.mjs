@@ -92,7 +92,7 @@ test("configure runs from the session-ready path, so the first tracked event is 
   // And a row reached the table, which only happens with a client.
   await waitFor(() => mock.db.analytics_events.length > 0, 3000);
   const first = mock.db.analytics_events[0];
-  assert.equal(first.user_id, "u1", "the row carries the signed-in member");
+  assert.equal("user_id" in first, false, "counts only: the row carries no member (BL-15)");
   assert.equal(first.schema_version, window.HaimuniaAnalytics.SCHEMA_VERSION);
 });
 

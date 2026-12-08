@@ -100,8 +100,7 @@ test("a known-offline event is queued without spending a round trip on a request
     event_name: "app_opened",
     props: { display_mode: "standalone", platform: "ios" },
     schema_version: api.SCHEMA_VERSION,
-    user_id: "u1",
-  });
+  }, "and no user_id (BL-15)");
 });
 
 test("a rejected insert - the shape an offline fetch actually takes - is queued rather than swallowed", async () => {
@@ -332,7 +331,7 @@ test("end to end: an event recorded offline lands in the queue, and reaches the 
   await waitFor(() => mock.db.analytics_events.some((r) => r.event_name === "attendance_recorded"), 5000);
   const landed = mock.db.analytics_events.find((r) => r.event_name === "attendance_recorded");
   assert.deepStrictEqual(JSON.parse(JSON.stringify(landed.props)), { occurred_on: "2026-09-22" });
-  assert.equal(landed.user_id, "u1", "attributed to the member who was offline, not to whoever drained it");
+  assert.equal("user_id" in landed, false, "counts only: no user_id on the row (BL-15)");
   assert.equal((await window.HaimuniaOutbox.list()).filter((r) => r.silent).length, 0, "and it leaves the queue");
 });
 

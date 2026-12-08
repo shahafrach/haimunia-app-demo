@@ -61,7 +61,7 @@ insert into public.workout_posts (id, author_id, club_id, post_type, title, stat
 
 insert into public.account_deletion_requests (user_id, purge_after) values (tests.uid('m3'), now() + interval '30 days');
 insert into public.achievement_definitions (code, name, description, category, trigger_type, visibility) values ('leak_probe', 'Probe', 'd', 'consistency', 'WORKOUT_COMPLETED', 'club');
-insert into public.analytics_events (user_id, event_name) values (tests.uid('m3'), 'leak_probe');
+insert into public.analytics_events (event_name) values ('leak_probe');
 insert into public.blocks (blocker_id, blocked_id) values (tests.uid('m3'), tests.uid('owner'));
 insert into public.bug_reports (reporter_id, body) values (tests.uid('m3'), 'probe');
 update public.clubs set benchmark_enabled = true, benchmark = 'fran' where id = 'b0000000-0000-4000-8000-00000000000b';
@@ -176,7 +176,8 @@ select tests.set_auth(tests.uid('m1'));
 select is(tests.leak_count('analytics_events', 'event_name = ''leak_probe'''), 0::bigint, 'analytics_events: select sees zero rows of circle B');
 select is(tests.leak_dml('update public.analytics_events set props = props where event_name = ''leak_probe'''), 0, 'analytics_events: update touches zero rows of circle B');
 select is(tests.leak_dml('delete from public.analytics_events where event_name = ''leak_probe'''), 0, 'analytics_events: delete removes zero rows of circle B');
-select is(tests.leak_dml('insert into public.analytics_events (user_id, event_name) values (tests.uid(''m3''), ''leak_probe_2'')'), 0, 'analytics_events: insert into circle B is refused');
+-- BL-15 (202612080002): an event names nobody, so there is no member of circle B to write one for.
+select hasnt_column('public', 'analytics_events', 'user_id', 'analytics_events: no column links an event to a member (BL-15)');
 
 -- benchmark_results
 select tests.set_auth(tests.uid('m1'));

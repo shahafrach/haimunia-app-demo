@@ -110,7 +110,7 @@ Two owner findings from the live app.
 
 - **Body weight never leaves the device.** It is excluded from the `private_records` backup in the client (`isBackupRecordType`, `src/constants.js`). Migration `202610280001` deletes existing bodyweight rows and the CHECK on `private_records.record_type` refuses the type. The rest of the private log is backed up after consent and can be turned off and deleted.
 - **hCaptcha is not used.** Turnstile is the only captcha and the only third-party script. The CSP names only the Turnstile host.
-- **`analytics_events` stays**: first-party, purged at 90 days, disclosed on the privacy pages.
+- **`analytics_events` stays**: first-party, purged at 90 days, disclosed on the privacy pages. Counts only since 2026-12-08 (BL-15, 202612080002): no column links an event to a person (`user_id` dropped), and nobody reads the stream through the API.
 
 ## Haimunia club (2026-11-11)
 

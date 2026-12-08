@@ -23,8 +23,9 @@ function check(label, ok, detail = "") {
 const GUEST = { id: "99999999-9999-4999-8999-999999999999", is_anonymous: true };
 const seed = () => ({ profiles: [], invite_redemptions: [], analytics_events: [], circle_members: [], notifications: [], notification_preferences: [] });
 
-// What PostgREST does with analytics_events.user_id -> profiles(id): a row
-// stamped with an id that has no profile row is refused (23503, HTTP 409).
+// What PostgREST does since BL-15 (202612080002), when analytics_events has no
+// user_id column: a row that still carries the key is refused (PGRST204, HTTP 400).
+// Before that, a row stamped with an id that had no profile row met 23503 (409).
 const FOREIGN_KEY = `(() => {
   window.__refused = [];
   const m = window.__mock;
@@ -34,9 +35,9 @@ const FOREIGN_KEY = `(() => {
     if (table !== "analytics_events") return q;
     const insert = q.insert.bind(q);
     q.insert = (row) => {
-      if (row.user_id && !m.db.profiles.some((p) => p.id === row.user_id)) {
+      if (row && Object.prototype.hasOwnProperty.call(row, "user_id")) {
         window.__refused.push(row.event_name);
-        return { then: (ok) => Promise.resolve({ error: { code: "23503", message: "violates foreign key constraint" } }).then(ok) };
+        return { then: (ok) => Promise.resolve({ error: { code: "PGRST204", message: "Could not find the 'user_id' column of 'analytics_events'" } }).then(ok) };
       }
       return insert(row);
     };
@@ -71,13 +72,13 @@ try {
   for (const [name, t] of [["tab 1", one], ["tab 2", two]]) {
     const s = await t.page.evaluate(() => ({
       refused: window.__refused.slice(),
-      opened: window.__mock.db.analytics_events.filter((r) => r.event_name === "app_opened").map((r) => ({ user_id: r.user_id, id: r.id })),
+      opened: window.__mock.db.analytics_events.filter((r) => r.event_name === "app_opened").map((r) => ({ has_user_id: Object.prototype.hasOwnProperty.call(r, "user_id"), id: r.id })),
       locks: !!(navigator.locks && navigator.locks.request),
     }));
     check(`${name}: the Web Locks API is there`, s.locks);
-    check(`${name}: app_opened was written once, with user_id null (a guest has no profile row)`, s.opened.length === 1 && s.opened[0].user_id === null, JSON.stringify(s.opened));
+    check(`${name}: app_opened was written once, with no user_id (BL-15)`, s.opened.length === 1 && s.opened[0].has_user_id === false, JSON.stringify(s.opened));
     check(`${name}: the row carries a client id`, s.opened.length === 1 && /^[0-9a-f-]{36}$/.test(String(s.opened[0].id)), JSON.stringify(s.opened));
-    check(`${name}: no insert was refused by the foreign key (no 409)`, s.refused.length === 0, JSON.stringify(s.refused));
+    check(`${name}: no insert was refused for carrying user_id`, s.refused.length === 0, JSON.stringify(s.refused));
   }
 
   // The shared queue: six silent rows put in by tab 1, then both tabs drain

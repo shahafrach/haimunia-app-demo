@@ -5,9 +5,9 @@
 // analyticsTrack(), so the event names stay an allow-list in one file
 // instead of drifting into free-text strings at each call site.
 //
-// The table takes a direct RLS insert, not an RPC: the insert policy is
-// own-row or a null user_id, and reads are gated on
-// community.analytics.view, so a member cannot read back what they wrote.
+// The table takes a direct RLS insert, not an RPC: any signed-in session
+// may insert, and no client role can read the table back. Since BL-15
+// (202612080002) a row carries no user_id: usage events are counts only.
 //
 // Phase 0 ships the helper, the constants, and the bus bridge. COMM-170
 // in Phase 1 calls configure() from cloud.js and wires the surfaces.
@@ -534,19 +534,15 @@
       // unconfigured helper too - watching the stream is exactly what a
       // developer wants before the session is ready.
       if (isDebug()) {
-        console.log("[analytics] " + eventName, { props: fitted.props, user_id: userId || null, schema_version: SCHEMA_VERSION });
+        console.log("[analytics] " + eventName, { props: fitted.props, schema_version: SCHEMA_VERSION });
         return Promise.resolve(true);
       }
       const client = getClient();
       if (!client || typeof client.from !== "function") return Promise.resolve(false);
 
-      // BL-16. What getUserId() answers decides whether the row can be
-      // written at all, not only what it carries:
-      //   a string   - a member with a profile row: stamp it;
-      //   null       - a session whose user has NO profile row yet (the
-      //                anonymous guest a first saved set creates): send null.
-      //                user_id references profiles(id), so stamping that id
-      //                is a foreign-key refusal, which PostgREST answers 409;
+      // BL-16, BL-15. What getUserId() answers decides only whether and when
+      // the row is written; its value is never put on the row (BL-15):
+      //   a string or null - a session (with or without a profile row): send;
       //   undefined  - a session whose profile is not known yet: hold the
       //                row in memory until release() says it is;
       //   false      - no session: drop. anon holds no insert grant on the
@@ -559,10 +555,8 @@
         event_name: eventName,
         props: fitted.props,
         schema_version: SCHEMA_VERSION,
-        // Null is a legal value under the insert policy, which is what
-        // makes a pre-profile event (an invite screen, a failed
-        // redemption) recordable at all.
-        user_id: userId || null,
+        // BL-15 (202612080002): no user_id. A usage event is a count, and
+        // the table has no column that links it to a person.
       };
       if (!row.id) delete row.id;
       if (userId === undefined) return Promise.resolve(holdRow(row));
@@ -623,7 +617,7 @@
     const rows = held;
     held = [];
     if (userId === false) return 0;
-    for (const row of rows) { row.user_id = userId || null; sendRow(client, row); }
+    for (const row of rows) { delete row.user_id; sendRow(client, row); }
     return rows.length;
   }
   // Sign-out: held rows belonged to the session that just ended.
