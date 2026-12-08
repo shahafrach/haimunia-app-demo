@@ -36,7 +36,8 @@ the real RPCs (`lib/boxlog.mjs`):
 | S | Another circle's data must fail: posts, members, circle, profile, private records, circle_feed, circle_week |
 
 Every BOX-LOG screen also checks the tab bar's bottom against the viewport's bottom after a resize (100px short and
-back), a keyboard close (300px short and back, focusout) and a resume (visibilitychange, pageshow). Every BOX-LOG run
+back), a keyboard close (300px short and back, focusout) and a resume (visibilitychange, pageshow). Sideways scroll is
+checked at the device's width and at 320, 375 and 390 px. Every BOX-LOG run
 checks that no request carried body weight.
 
 **OPEN and SKIP.** A BOX-LOG run whose every failure is a screen check owned by an open queue row
