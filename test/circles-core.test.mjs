@@ -30,6 +30,36 @@ test("a pasted link yields its fragment token; a token in a query string is igno
   assert.equal(C.extractInviteToken("hello"), null);
 });
 
+test("BL-12a: the 8-character code, as the server normalises it (any case, spaces and dashes ignored)", () => {
+  assert.equal(C.normalizeJoinCode("abcd-2345"), "ABCD2345");
+  assert.equal(C.normalizeJoinCode(" ab cd 23 45 "), "ABCD2345");
+  assert.equal(C.normalizeJoinCode("ABCD\u20132345"), "ABCD2345", "an en dash from a phone keyboard");
+  assert.equal(C.normalizeJoinCode("ABCD234"), null, "seven characters");
+  assert.equal(C.normalizeJoinCode("ABCD23456"), null, "nine characters");
+  for (const bad of ["0", "O", "1", "I", "L"]) assert.equal(C.normalizeJoinCode("ABCD234" + bad), null, `${bad} is not in the alphabet`);
+  assert.equal(C.normalizeJoinCode(""), null);
+  assert.equal(C.normalizeJoinCode(null), null);
+});
+
+test("BL-12a: the short link #j=<code> gives the code; a code is read only after a key", () => {
+  assert.equal(C.parseInviteHash("#j=ABCD2345"), "ABCD2345");
+  assert.equal(C.parseInviteHash("#J=abcd-2345"), "ABCD2345");
+  assert.equal(C.parseInviteHash("#j=abcd%202345"), "ABCD2345", "an encoded space");
+  assert.equal(C.parseInviteHash("#j=" + TOKEN), TOKEN, "a token after #j= still works");
+  assert.equal(C.parseInviteHash("#ABCD2345"), null, "a bare 8-character fragment is not taken for a code");
+  assert.equal(C.parseInviteHash("#j=ABCD234"), null);
+});
+
+test("BL-12a: one join field takes the long link, the short link, the bare token or the code", () => {
+  assert.equal(C.extractInviteToken("https://box-log.pages.dev/#j=abcd-2345"), "ABCD2345");
+  assert.equal(C.extractInviteToken("box-log.pages.dev/#j=ABCD2345"), "ABCD2345");
+  assert.equal(C.extractInviteToken("abcd 2345"), "ABCD2345");
+  assert.equal(C.extractInviteToken("https://box-log.pages.dev/#invite=" + TOKEN), TOKEN);
+  assert.equal(C.extractInviteToken(TOKEN), TOKEN);
+  assert.equal(C.extractInviteToken("https://box-log.pages.dev/?j=ABCD2345"), null, "a code in the query string is not read either");
+  assert.equal(C.extractInviteToken("hello"), null);
+});
+
 test("the shared link puts the token after #, never in the query", () => {
   const url = C.inviteUrl("https://box-log.example/app/?x=1#old", TOKEN);
   assert.equal(url, "https://box-log.example/app/?x=1#invite=" + TOKEN);

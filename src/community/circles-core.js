@@ -33,36 +33,56 @@
   // raw token once, in memory, from the moment the page opens until join_circle.
   const CIRCLES_TOKEN_RE = /^[0-9a-f]{64}$/;
   const CIRCLES_TOKEN_ANYWHERE_RE = /[0-9a-f]{64}/i;
+  // BL-12a (202612080001): every invite also has an 8-character code, the club's (Q-37): 31 characters that
+  // cannot be confused (2-9, A-Z without 0, O, 1, I, L). join_circle takes the token or the code, so a code is
+  // passed on exactly as a token is. The short link is "#j=<code>". Same rule as join_code_normalize (SQL).
+  const CIRCLES_CODE_RE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/;
+
+  /**
+   * The code a member typed or pasted, normalised as the server does (upper case, spaces and dashes removed),
+   * or null when it is not one.
+   * @param {string} text
+   * @returns {string|null}
+   */
+  function circlesNormalizeJoinCode(text) {
+    const code = String(text == null ? "" : text).replace(/[\s\-\u2010-\u2015\u2212]/g, "").toUpperCase(); // also the dashes a phone keyboard makes
+    return CIRCLES_CODE_RE.test(code) ? code : null;
+  }
 
   /**
    * The token in a URL fragment, or null. The fragment never reaches a server,
    * a proxy or an access log; a query string reaches all three, so a token in a
    * query string is deliberately NOT read (an old ?invite= link is ignored).
-   * Accepted shapes: "#invite=<token>", "#join=<token>", "#<token>".
+   * Accepted shapes: "#invite=<token>", "#join=<token>", "#<token>", and the short link "#j=<code>" (BL-12a).
+   * A code is read only after a key: a bare "#ABCD2345" could be anything, a token cannot.
    * @param {string} hash
-   * @returns {string|null}
+   * @returns {string|null} the token, or the normalised code
    */
   function circlesParseInviteHash(hash) {
     let h = String(hash == null ? "" : hash).trim();
     if (h.charAt(0) === "#") h = h.slice(1);
     if (!h) return null;
     let candidate = h;
+    let keyed = false;
     const eq = h.indexOf("=");
     if (eq >= 0) {
       const key = h.slice(0, eq).toLowerCase();
-      if (key !== "invite" && key !== "join") return null;
+      if (key !== "invite" && key !== "join" && key !== "j") return null;
       candidate = h.slice(eq + 1);
+      keyed = true;
     }
-    candidate = candidate.trim().toLowerCase();
-    return CIRCLES_TOKEN_RE.test(candidate) ? candidate : null;
+    try { candidate = decodeURIComponent(candidate); } catch (e) { /* as it is */ }
+    const token = candidate.trim().toLowerCase();
+    if (CIRCLES_TOKEN_RE.test(token)) return token;
+    return keyed ? circlesNormalizeJoinCode(candidate) : null;
   }
 
   /**
-   * A token out of whatever a member pasted: the whole link, or the bare
-   * token. Only the fragment of a link is read; a token in its query string is
-   * not accepted.
+   * A token or a code out of whatever a member pasted or typed: the whole link (long or short), the bare token,
+   * or the code in any case with spaces or dashes. Only the fragment of a link is read; a token in its query
+   * string is not accepted.
    * @param {string} text
-   * @returns {string|null}
+   * @returns {string|null} the token, or the normalised code
    */
   function circlesExtractInviteToken(text) {
     const raw = String(text == null ? "" : text).trim();
@@ -71,7 +91,7 @@
     if (hashAt >= 0) return circlesParseInviteHash(raw.slice(hashAt));
     const bare = raw.toLowerCase();
     if (CIRCLES_TOKEN_RE.test(bare)) return bare;
-    return null;
+    return circlesNormalizeJoinCode(raw);
   }
 
   /**
@@ -402,6 +422,7 @@
     SHARE_KEYS: CIRCLES_SHARE_KEYS,
     parseInviteHash: circlesParseInviteHash,
     extractInviteToken: circlesExtractInviteToken,
+    normalizeJoinCode: circlesNormalizeJoinCode,
     inviteUrl: circlesInviteUrl,
     joinStatusText: circlesJoinStatusText,
     circleErrorText: circlesCircleErrorText,

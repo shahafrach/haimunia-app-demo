@@ -43,7 +43,7 @@
       if (hadHash || legacy) {
         const url = new URL(loc.href);
         if (legacy) url.searchParams.delete("invite");
-        if (token || (hadHash && /^#(invite|join)=/i.test(loc.hash))) url.hash = "";
+        if (token || (hadHash && /^#(invite|join|j)=/i.test(loc.hash))) url.hash = "";
         window.history.replaceState(null, "", url.pathname + (url.search || "") + (url.hash || ""));
       }
     } catch (e) { token = null; }

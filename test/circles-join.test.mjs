@@ -168,6 +168,36 @@ test("a member in no circle can paste a link on the join step", async () => {
   assert.deepEqual(mock.callsTo("join_circle")[0], { p_token: TOKEN });
 });
 
+test("BL-12a: the short link #j=<code> joins with the code and is cleared from the address bar", async () => {
+  const mock = createCirclesMock({ circles: [membership()] });
+  mock.onRpc("join_circle", () => {
+    mock.db.circle_members.push(membership({ id: CIRCLE_B, name: "הזוג", type: "couple", emoji: "💞" }, { role: "owner" }));
+    return { data: { status: "joined", club_id: CIRCLE_B }, error: null };
+  });
+  const window = await bootCommunity(mock, { url: "https://box.example/app/#j=abcd-2345", syncEnabled: false });
+  await waitFor(() => mock.callsTo("join_circle").length === 1, 4000);
+  assert.deepEqual(mock.callsTo("join_circle")[0], { p_token: "ABCD2345" }, "the code goes to join_circle as the server normalises it");
+  assert.equal(window.location.hash, "", "the short link's fragment is cleared");
+  assert.ok(!window.location.href.includes("2345"));
+});
+
+test("BL-12a: the join field takes a typed code", async () => {
+  const mock = createCirclesMock({ circles: [] });
+  mock.db.profiles = [{ id: ME, handle: "me", display_name: "אני", emoji: "💪", recovery_verified_at: null }];
+  mock.onRpc("join_circle", () => {
+    mock.db.circle_members.push(membership({ id: CIRCLE_A }));
+    return { data: { status: "joined", club_id: CIRCLE_A }, error: null };
+  });
+  const window = await bootCommunity(mock, { syncEnabled: false });
+  window.document.getElementById("tabCommunityBtn").click();
+  await waitFor(() => !!window.document.getElementById("circleJoin"), 4000);
+  const form = window.document.getElementById("circleJoin");
+  form.elements.link.value = "abcd 2345";
+  form.dispatchEvent(new window.Event("submit", { cancelable: true, bubbles: true }));
+  await waitFor(() => mock.callsTo("join_circle").length === 1, 4000);
+  assert.deepEqual(mock.callsTo("join_circle")[0], { p_token: "ABCD2345" });
+});
+
 // The owner's first-circle link (bootstrap_owner_invite, docs/ops/FIRST_CIRCLE.md)
 // looks like any invite link. join_circle does not know it, so the client then
 // tries redeem_invite_code, which does.
