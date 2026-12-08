@@ -7450,7 +7450,7 @@ function renderWodHistoryListArea() {
     // להתחיל לראות התקדמות") is deliberately NOT changed: that screen really
     // is about progress, and there the sentence is correct.
     // BL-82: the empty state is a drawing, not only a line of text.
-    const emptyArt = window.BoxLogArt ? window.BoxLogArt.calendar({ size: "lg" }) : ICONS.dumbbell;
+    const emptyArt = window.BoxLogArt ? window.BoxLogArt.board({ size: "lg" }) : ICONS.dumbbell;
     // Composed above the sink: the drawing is this app's own static markup (src/art.js), never member text.
     const emptyHtml = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${emptyArt}<span style="color:var(--color-text-muted); font-size:13px;">עוד לא נרשם כאן אימון — כל אימון שתרשמו יופיע כאן עם השיא שלכם בו</span></div>`;
     area.innerHTML = emptyHtml;

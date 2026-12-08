@@ -1,4 +1,5 @@
-// Renders the BOX-LOG PNG icons from assets/app-icon.svg.
+// Renders the BOX-LOG PNG icons from assets/app-icon.svg (the Iron Ledger icon,
+// brand/iron-ledger/icon-1024.svg, BL-92).
 //
 // Not part of the app and not a dependency: it borrows the Playwright +
 // Chromium that is already installed on a dev machine or CI image
@@ -6,7 +7,8 @@
 //   node scripts/render-icons.mjs
 //
 // The artwork fills the full square, so the same render serves "any" and
-// "maskable": the mark sits inside the central 60%, the maskable safe zone.
+// "maskable": the plates and the bar sit inside the 80% safe circle (radius 40%),
+// so any OS mask crops only the iron background. apple-touch-icon is 180 px, opaque.
 import { createRequire } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
@@ -17,6 +19,7 @@ const svg = readFileSync(new URL("assets/app-icon.svg", root), "utf8");
 const OUT = [
   ["icon-192.png", 192], ["icon-512.png", 512],
   ["icon-192-maskable.png", 192], ["icon-512-maskable.png", 512],
+  ["apple-touch-icon.png", 180],
 ];
 
 const browser = await chromium.launch();

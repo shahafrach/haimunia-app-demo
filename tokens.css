@@ -183,11 +183,13 @@
   --tab-active:var(--color-accent);
   --tab-inactive:var(--color-text-muted);
   --avatar-bg:var(--color-surface-sunken);
-  /* Medal metals do not follow the theme: bronze, silver and gold mean the same thing in both. */
-  --bronze-lo:#8A6A1E; --bronze-mid:#C9A227; --bronze-hi:#F0DD9C;
-  --silver-lo:#8A94A0; --silver-mid:#D8DEE4; --silver-hi:#FFFFFF;
-  --gold-lo:#B8790A; --gold-mid:#F2B90C; --gold-hi:#FFF3C4;
-  --medal-capstone-ink:#3A2410;
+  /* Medal metals do not follow the theme: the three tiers mean the same thing in both. In Iron
+     Ledger (BL-92) they are the gym's own metals: rusted iron (bronze), bare steel (silver) and
+     hot iron (gold), so a medal sits in the brand instead of a jewellery palette. */
+  --bronze-lo:#4A2410; --bronze-mid:#A8461E; --bronze-hi:#D98A5A;
+  --silver-lo:#3A3631; --silver-mid:#C9C3BA; --silver-hi:#F1EDE6;
+  --gold-lo:#3A1503; --gold-mid:#FF5410; --gold-hi:#FFB48F;
+  --medal-capstone-ink:#1A0B04;
   --shine:#FFFFFF;
   --plate-25:#D8453C; --plate-20:#3E6FD9; --plate-15:#E0B23C; --plate-10:#4B9B5F; --plate-5:#7A828C; --plate-2:#1A1A1A;
 }
