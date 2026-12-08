@@ -288,9 +288,12 @@
   // suggests from the day it was written.
   function postTrainingDay(post) {
     const m = (post && post.metadata) || {};
-    const raw = m.workout_date || (post && post.occurred_on) || (post && post.created_at) || "";
-    const day = String(raw).slice(0, 10);
-    return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : new Date().toISOString().slice(0, 10);
+    const day = String(m.workout_date || (post && post.occurred_on) || "").slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
+    // BL-06: created_at is a UTC timestamp; its first ten characters are the UTC date, which is yesterday for a post
+    // written between midnight and 02:00/03:00 in Israel. The Jerusalem day, like the rest of the club's calendar.
+    const at = new Date((post && post.created_at) || NaN);
+    return CirclesCore.jerusalemDay(isFinite(at.getTime()) ? at : new Date());
   }
   // Only the author, only a workout post, only while the club has the module
   // on - the same three conditions post_tag_training_partners() enforces, so
