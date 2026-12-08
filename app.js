@@ -8827,27 +8827,6 @@ document.getElementById("wodPickerSearch").addEventListener("keydown", (e) => {
 });
 
 // ---------- The scene moves a little ----------
-// Classic's header scene drifts up slower than the page (parallax) and the title
-// fades as it scrolls away. Two custom properties on <html>, written from one
-// passive scroll listener, at most once a frame. Under prefers-reduced-motion
-// nothing is attached and the scene stays still; index.html also pins the
-// transform off in that media query, so the two cannot disagree.
-function setupSceneMotion() {
-  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
-  if (!reduce || reduce.matches) return;
-  const root = document.documentElement;
-  let queued = false;
-  function paint() {
-    queued = false;
-    const y = Math.max(0, pageScrollTop());
-    root.style.setProperty("--scene-shift", Math.min(y * 0.35, 160).toFixed(1) + "px");
-    root.style.setProperty("--scene-fade", Math.min(1, y / 220).toFixed(3));
-  }
-  // Capture on the document: installed, the scroll is #appShell's (BL-01), and a scroll event does not bubble.
-  document.addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(paint); } }, { passive: true, capture: true });
-  reduce.addEventListener("change", (e) => { if (e.matches) { root.style.removeProperty("--scene-shift"); root.style.removeProperty("--scene-fade"); } });
-}
-setupSceneMotion();
 
 // ---------- Init ----------
 async function init() {
@@ -9074,4 +9053,57 @@ async function init() {
   if (typeof ResizeObserver === "function") new ResizeObserver(write).observe(wrap);
   window.addEventListener("resize", write);
 })();
+// ---- BL-02 (port of club Q-54 + its hotfix, club #59): the page behind an open sheet is inert ----
+// While any layer is open (a .modal-overlay.open: the body-level sheets, the app confirm, and the circles'
+// sheets and confirms that render inside #content), every sibling of that layer, and of each of its ancestors up
+// to <body>, gets `inert`: no tap, no focus, nothing read by VoiceOver or TalkBack. The screen is not locked and
+// nothing is hidden. What is never made inert: an open layer, anything that contains one (so a confirm on top of
+// a sheet, or a sheet rendered inside #content, stays tappable: the club's hotfix #59), and the closed overlays
+// (display:none already, and an overlay that opens must be focusable at once). Only attributes this function set
+// are ever removed (marked data-layer-inert), so #settingsOverlay's own closed-state inert (setSettingsInert)
+// is left alone. Closing the last layer removes every mark.
+// Every opener returns focus synchronously right after it closes its sheet, before the observer below runs, and
+// focus() on an inert element does nothing. So focus() on an element this function marked first brings the marks
+// up to date (still inert if a layer is still open, free otherwise) and then focuses.
+// App chrome stays live over any layer (BL-02 review): the update banner, the toast dock and body-level live
+// regions are not page. An element holding one is not marked itself; its other children are.
+const LAYER_CHROME = "#updateBanner, #appToastDock, body > [role=status], body > [role=alert], body > [aria-live]";
+function layerMark(el, want) {
+  if (/^(SCRIPT|STYLE|TEMPLATE|LINK|META|NOSCRIPT)$/.test(el.tagName) || el.matches(LAYER_CHROME)) return;
+  if (el.hasAttribute("inert") && !el.hasAttribute("data-layer-inert")) return; // someone else's
+  if (!el.querySelector(LAYER_CHROME)) { want.add(el); return; }
+  for (const c of el.children) layerMark(c, want);
+}
+function syncLayerInert() {
+  const layers = [...document.querySelectorAll(".modal-overlay.open")];
+  const keep = new Set();
+  for (const l of layers) for (let n = l; n && n !== document.body; n = n.parentElement) keep.add(n);
+  const want = new Set();
+  for (const l of layers) {
+    for (let n = l; n && n !== document.body && n.parentElement; n = n.parentElement) {
+      for (const sib of n.parentElement.children) {
+        if (sib === n || keep.has(sib) || want.has(sib)) continue;
+        if (sib.classList.contains("modal-overlay")) continue;
+        layerMark(sib, want);
+      }
+    }
+  }
+  for (const el of document.querySelectorAll("[data-layer-inert]")) {
+    if (!want.has(el)) { el.removeAttribute("inert"); el.removeAttribute("data-layer-inert"); }
+  }
+  for (const el of want) {
+    if (!el.hasAttribute("data-layer-inert")) { el.setAttribute("inert", ""); el.setAttribute("data-layer-inert", ""); }
+  }
+}
+window.syncLayerInert = syncLayerInert;
+(function focusThroughStaleInert() {
+  const native = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (opts) {
+    try { if (this.closest && this.closest("[data-layer-inert]")) syncLayerInert(); } catch (e) { /* focus anyway */ }
+    return native.call(this, opts);
+  };
+})();
+try {
+  new MutationObserver(syncLayerInert).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+} catch (e) { /* no observer: the Tab trap still keeps focus in the sheet */ }
 init();

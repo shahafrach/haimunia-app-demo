@@ -118,10 +118,17 @@ check(
 // ---- Control: prove these hit-tests can actually fail ----
 // Re-creates the pre-fix rule live and re-runs the exact same two hit-tests.
 // If they do not now fail, this script has stopped proving anything.
+// BL-02: while a dialog is open, the header and #bottomNavWrap are inert, and an inert element takes no part in
+// hit-testing, so the old z-index:1 no longer eats the tap by itself. The control measures the stacking alone: it
+// lifts BL-02's marks (data-layer-inert) for the measurement and puts them back after.
 await page.evaluate(() => {
+  document.querySelectorAll("[data-layer-inert]").forEach((el) => el.removeAttribute("inert"));
   const style = document.createElement("style");
   style.id = "__preFixStackingControl";
-  style.textContent = "body[data-scene] main{ position:relative; z-index:1; }";
+  // BL-70: the header is in normal flow now (the photo hero is gone), so the control also
+  // puts back the old classic header, positioned over the page at z-index 20, which is
+  // what main's z-index:1 used to trap the backdrop under.
+  style.textContent = "body[data-scene] main{ position:relative; z-index:1; } .header{ position:absolute; z-index:20; inset-block-start:0; inset-inline:0; }";
   document.head.appendChild(style);
 });
 await page.waitForTimeout(50);
@@ -139,7 +146,10 @@ check(
   bottomHitBroken.owned ? "still reachable — this check can no longer detect the bug it guards" : `topmost is now ${bottomHitBroken.topDesc}`,
 );
 
-await page.evaluate(() => document.getElementById("__preFixStackingControl")?.remove());
+await page.evaluate(() => {
+  document.getElementById("__preFixStackingControl")?.remove();
+  document.querySelectorAll("[data-layer-inert]").forEach((el) => el.setAttribute("inert", ""));
+});
 await page.waitForTimeout(50);
 
 // Sanity: the dialog still closes normally after all this style poking.

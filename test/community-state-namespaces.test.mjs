@@ -33,6 +33,9 @@ const ROOT_SCALARS = [
   // "did the last fetch of profile/redemption fail", read only by the join
   // funnel that already reads profile/redemption directly.
   "profileLoadError", "redemptionLoadError",
+  // BL-07: has the first getSession() answered? Session core: until it has, no screen may tell a member they have
+  // no circle (Home, Circle, Me).
+  "sessionChecked",
 ];
 
 function readStateLiteral() {

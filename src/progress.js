@@ -319,11 +319,47 @@
     return null;
   }
 
+  // ---- Home's living header (BL-70) -------------------------------------------------------
+  /**
+   * The greeting for the hour on the member's clock. Night runs past midnight to five.
+   * @param {number} hour 0..23
+   */
+  function greetingFor(hour) {
+    const h = Math.floor(Number(hour)) % 24;
+    if (h >= 5 && h < 12) return "בוקר טוב";
+    if (h >= 12 && h < 17) return "צהריים טובים";
+    if (h >= 17 && h < 22) return "ערב טוב";
+    return "לילה טוב";
+  }
+
+  /**
+   * The barbell on Home: one plate per workout this week, up to the target. The rest of the
+   * target is drawn as empty slots. An empty bar is a calm state (a new week), never a warning,
+   * and the line under it says what is next, never "0 of N".
+   * @param {number} done workouts this week
+   * @param {number} target the weekly target (the default of 3 when none is set)
+   * @param {boolean} [paused]
+   */
+  function barbellLoad(done, target, paused) {
+    const t = Math.max(1, Math.floor(num(target)) || 1);
+    const d = Math.max(0, Math.floor(num(done)));
+    const plates = Math.min(d, t);
+    const left = t - plates;
+    let line;
+    if (paused) line = "בהפסקה. המוט מחכה לך בלי לחץ";
+    else if (d >= t) line = "המוט מלא, היעד השבועי הושג";
+    else if (d === 0) line = "שבוע חדש, המוט מחכה לצלחת הראשונה";
+    else line = left === 1 ? "עוד אימון אחד והמוט מלא" : `עוד ${left} אימונים והמוט מלא`;
+    const label = paused ? "מוט בהפסקה" : d === 0 ? "מוט ריק, שבוע חדש" : plates === 1 ? "על המוט צלחת אחת" : `על המוט ${plates} צלחות`;
+    return { plates, slots: t, left, full: d >= t, line, label };
+  }
+
   const api = {
     weekDigest, digestLines,
     E1RM_MAX_REPS, epley, e1rmEligible, e1rmSeries, percentImprovement, repMaxPrs,
     weekStartOf, addDays, daysInWeek, weeksYear, ringCopy, topSet, compareToLast, workoutMoment, splitBenchmarkAttempts,
     pickNextUp,
+    greetingFor, barbellLoad,
   };
   if (typeof window !== "undefined") /** @type {any} */ (window).BoxLogProgress = Object.freeze(api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
