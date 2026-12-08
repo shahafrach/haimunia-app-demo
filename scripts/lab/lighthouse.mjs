@@ -14,7 +14,7 @@ import { chromium } from "playwright";
 import { ARTIFACTS_DIR, CLUB_DIR, assertLocalOnly } from "./lib/env.mjs";
 import { serveApp } from "./lib/server.mjs";
 
-assertLocalOnly();
+assertLocalOnly(["club", "old"]); // BL-40: Lighthouse judges the club build only; the club job has no BOX-LOG checkout.
 const PORT = 4175, DEBUG_PORT = 9333, LIMIT_MS = 5 * 60 * 1000;
 const served = await serveApp(CLUB_DIR, PORT, { kind: "club", direct: true });
 fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });

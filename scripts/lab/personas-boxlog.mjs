@@ -292,7 +292,8 @@ export async function P(E) {
   if (E.deviceKey !== "webkit") await run.screen(page, "offline-after-reload");
   await app.ctx.setOffline(false);
   await app.ctx.close();
-  return { expectConsole: [OFFLINE, SW_UNROUTED] };
+  // Playwright's WebKit fails the service worker's own fetch of sw.js while offline ("internal error"), as club F found.
+  return { expectConsole: [OFFLINE, SW_UNROUTED, /WebKit encountered an internal error @ localhost:\d+\/sw\.js/] };
 }
 
 // ---- Q: a version update ------------------------------------------------------------------------------------------------

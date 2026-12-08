@@ -7,6 +7,12 @@
 //   axe       an axe-core WCAG 2.2 AA violation (BL-21)
 //   small     a control under 44x44 px (BL-21; BL-20 lays the ground)
 //   sideways  sideways scroll (BL-21)
+// Console lines a row owns, by pattern. WebKit logs BOX-LOG's interactive-widget viewport key as unknown on every
+// page (as it did for the club's older builds); BL-01 drops that key.
+export const OPEN_CONSOLE = Object.freeze([
+  [/Viewport argument key "interactive-widget" not recognized/, "BL-01"],
+]);
+
 export const OPEN_ROWS = Object.freeze({
   tabbar: "BL-01",
   axe: "BL-21",

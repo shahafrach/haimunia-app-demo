@@ -46,6 +46,9 @@ test("openRowsOf: a run is OPEN only when an open row owns every failure", () =>
   assert.equal(openRowsOf(run({ screens: [screen({ error: "axe did not load" })] })), null);
   // Nothing failed: not OPEN either (the caller only asks for a failed run).
   assert.equal(openRowsOf(run()), null);
+  // A console line is OPEN only when a row owns it (WebKit's interactive-widget warning: BL-01).
+  assert.deepEqual(openRowsOf(run({ console: ['Viewport argument key "interactive-widget" not recognized and ignored. @ localhost:4175/'], screens: [screen({ axe: [{}] })] })), ["BL-01", "BL-21"]);
+  assert.equal(openRowsOf(run({ console: ["Failed to load resource: 409 (Conflict) @ x/rest/v1/analytics_events"] })), null);
   // Once a row merges and its line is deleted, the same failure is a FAIL.
   assert.equal(openRowsOf(run({ screens: [screen({ tabbarBad: true })] }), { axe: "BL-21" }), null);
 });

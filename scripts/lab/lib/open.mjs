@@ -1,12 +1,17 @@
 // BL-40: what makes a BOX-LOG run OPEN or SKIP. Pure (no Playwright, no axe), so test/lab-boxlog.test.mjs can feed it.
 import fs from "node:fs";
 import path from "node:path";
-import { OPEN_ROWS } from "../open-rows.mjs";
+import { OPEN_CONSOLE, OPEN_ROWS } from "../open-rows.mjs";
 
 /** The open rows that own every failure of a run, or null if any failure is not owned by one. */
-export function openRowsOf(r, openRows = OPEN_ROWS) {
-  if (r.steps.some((s) => !s.ok && !s.skipped) || r.console.length || r.forbidden.length || r.unexpectedProbes.length) return null;
+export function openRowsOf(r, openRows = OPEN_ROWS, openConsole = OPEN_CONSOLE) {
+  if (r.steps.some((s) => !s.ok && !s.skipped) || r.forbidden.length || r.unexpectedProbes.length) return null;
   const rows = new Set();
+  for (const line of r.console) {
+    const hit = openConsole.find(([re]) => re.test(line));
+    if (!hit) return null;
+    rows.add(hit[1]);
+  }
   for (const s of r.screens.filter((x) => !x.ok)) {
     if (s.error) return null;
     const kinds = [];

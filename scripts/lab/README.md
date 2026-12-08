@@ -41,7 +41,8 @@ checked at the device's width and at 320, 375 and 390 px. Every BOX-LOG run
 checks that no request carried body weight.
 
 **OPEN and SKIP.** A BOX-LOG run whose every failure is a screen check owned by an open queue row
-(`open-rows.mjs`: tab bar BL-01; axe, 44 px, sideways scroll BL-21) is **OPEN**: red in every count and named with
+(`open-rows.mjs`: tab bar and WebKit's "interactive-widget not recognized" console line BL-01; axe, 44 px, sideways
+scroll BL-21) is **OPEN**: red in every count and named with
 the row, but not the workflow's failure, so the nightly alert stays about regressions. **Delete a row's line in
 `open-rows.mjs` when the row merges.** A persona that needs an unmerged row is **SKIP** with the row's ID. Any other
 failure is FAIL.
