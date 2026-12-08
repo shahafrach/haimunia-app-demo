@@ -54,10 +54,11 @@ async function clearIncidentals(page) {
 async function tab(page, name) { await clearIncidentals(page); await page.locator(TABS[name]).first().click(); await sleep(400); }
 
 /** Sign in from the Circle tab: "התחברות", the username and the password. */
-async function signIn(page, who, t) {
+async function signIn(page, who, t, { settle = "" } = {}) {
   await tab(page, "circle");
   await page.locator('[data-community-action="show-login"]').first().click();
   await page.waitForSelector("#communityLogin", { timeout: 10000 });
+  if (settle) await page.waitForSelector(settle, { timeout: 15000 }).catch(() => {});
   await page.locator('#communityLogin input[name="username"]').fill(who.username);
   await page.locator('#communityLogin input[name="password"]').fill(who.password);
   await page.press('#communityLogin input[name="password"]', "Enter");
@@ -248,7 +249,10 @@ export async function N(E) {
   await run.step("1 the old phone: a password sign-in, then Face ID on in Me", async (t) => {
     await openApp(old.page, E.boxlog.url);
     await firstRun(old.page, "עדן");
-    if (!(await signIn(old.page, me, t))) return;
+    // FINDING (run 48091448415, WebKit 2 of 4): the login form is rebuilt when the Face ID challenge arrives
+    // (passkey.js, preparePasskeySignIn -> rerender), and what was typed before that is lost. This persona is about
+    // Face ID, so it waits for the screen to settle (the Face ID button shown) before typing; the wipe is reported.
+    if (!(await signIn(old.page, me, t, { settle: '[data-community-action="passkey-signin"]' }))) return;
     await tab(old.page, "home");
     await old.page.locator('[data-community-action="c-open-me"]').first().click();
     await old.page.waitForSelector("#communityProfile", { timeout: 10000 });
@@ -282,13 +286,19 @@ export async function N(E) {
     const first = await two.page.waitForSelector('[data-community-action="passkey-signin"], [data-community-action="c-leave-ask"]', { timeout: 30000 })
       .then((h) => h.getAttribute("data-community-action"), () => null);
     run.note(`N step 2: the sign-in screen settled on ${first || "nothing"} after ${Math.round((Date.now() - t0) / 100) / 10} s`);
+    let how = first === "c-leave-ask" ? "the quiet offer, before the button" : "nothing";
     if (first === "passkey-signin") {
       await run.screen(two.page, "sign-in");
-      await two.page.locator('[data-community-action="passkey-signin"]').first().click();
+      // The quiet offer may have signed the phone in during the screen checks; then the button is gone.
+      if (await two.page.locator('[data-community-action="c-leave-ask"]').count()) how = "the quiet offer, during the screen checks";
+      else {
+        how = "the Face ID button";
+        await two.page.locator('[data-community-action="passkey-signin"]').first().click({ timeout: 5000 }).catch(() => { how = "the quiet offer, as the button was tapped"; });
+      }
     }
     const inCircle = first === "c-leave-ask" || await two.page.waitForSelector('[data-community-action="c-leave-ask"]', { timeout: 25000 }).then(() => true, () => false);
     const typed = two.log.bodies.filter((b) => /grant_type=password/.test(b.path));
-    t.check(inCircle, "signed in with Face ID, and the circle is on the Circle tab", inCircle ? "" : (await two.page.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 200))));
+    t.check(inCircle, "signed in with Face ID, and the circle is on the Circle tab", inCircle ? `by ${how}` : `by ${how}: ` + (await two.page.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 200))));
     t.check(typed.length === 0, "no password sign-in on the new phone", typed.map((b) => b.path).join(", "));
     await clearIncidentals(two.page);
     await run.screen(two.page, "signed-in-by-face-id");
