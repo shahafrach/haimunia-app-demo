@@ -210,3 +210,49 @@ test("sign-up: one Face ID button right after the recovery code, live only once 
   assert.ok(window.document.querySelector('[data-community-action="recovery-continue"]'), "and the member continues from the same screen");
   void ME;
 });
+
+// BL-60 (lab persona N, PR 216): the challenge arrives after the member started typing. The repaint that shows
+// the Face ID button must keep the username, the password, the focused field and its caret.
+test("login: a challenge that arrives late keeps what was typed, the focus and the caret", async () => {
+  const mock = member();
+  const window = await bootCommunity(mock, { syncEnabled: false });
+  const log = webauthn(window, mock, { conditional: false });
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const start = mock.client.auth._startPasskeyAuthentication;
+  mock.client.auth._startPasskeyAuthentication = async (o) => { await gate; return start(o); };
+  window.document.getElementById("tabCommunityBtn").click();
+  await openCommunityLogin(window);
+  assert.equal(window.document.querySelector('[data-passkey-signin="ready"]'), null, "no button before the challenge");
+  // Let boot's own timers settle (the first-run sheet focuses its field 50 ms after it opens).
+  await new Promise((r) => setTimeout(r, 120));
+
+  const form = window.document.getElementById("communityLogin");
+  form.elements.username.value = "dana";
+  form.elements.password.value = "Abcdefgh12";
+  form.elements.password.focus();
+  form.elements.password.setSelectionRange(3, 3);
+
+  release();
+  await waitFor(() => !!window.document.querySelector('[data-passkey-signin="ready"]'), 4000);
+  const after = window.document.getElementById("communityLogin");
+  assert.notEqual(after, form, "the form was rebuilt by the repaint");
+  assert.equal(after.elements.username.value, "dana", "the username survives");
+  assert.equal(after.elements.password.value, "Abcdefgh12", "the password survives");
+  assert.equal(window.document.activeElement, after.elements.password, "the password field keeps the focus");
+  assert.equal(after.elements.password.selectionStart, 3, "and the caret");
+  assert.ok(kinds(log).includes("auth-options"));
+});
+
+test("login: a cancelled Face ID keeps the typed username", async () => {
+  const mock = member();
+  const window = await bootCommunity(mock, { syncEnabled: false });
+  webauthn(window, mock, { cancel: true, conditional: false });
+  window.document.getElementById("tabCommunityBtn").click();
+  await openCommunityLogin(window);
+  await waitFor(() => !!window.document.querySelector('[data-passkey-signin="ready"]'), 4000);
+  window.document.getElementById("communityLogin").elements.username.value = "dana";
+  window.document.querySelector('[data-passkey-signin="ready"]').click();
+  await waitFor(() => !!window.document.querySelector("[data-passkey-error]"), 4000);
+  assert.equal(window.document.getElementById("communityLogin").elements.username.value, "dana");
+});

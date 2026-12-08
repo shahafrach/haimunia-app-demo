@@ -96,6 +96,34 @@
       response: { attestationObject: passkeyBufToB64u(r.attestationObject), clientDataJSON: passkeyBufToB64u(r.clientDataJSON) } };
   }
 
+  // ---- BL-60: a repaint that keeps what the member typed ---------------------------------------------------
+  // Every answer here arrives on its own time (the challenge, a cancelled or failed ceremony) and repaints the
+  // whole tab. The login, recovery and re-auth forms are rebuilt from markup, so a username or password typed
+  // before the answer landed was wiped (lab persona N, PR 216). The values, the focused field and its caret are
+  // taken before the repaint and put back after it, with the helpers setFieldErrors already uses (cloud.js).
+  const PASSKEY_KEPT_FORMS = ["communityLogin", "communityRecover", "communityPasskeyReauth"];
+  function passkeyRerender() {
+    const kept = [];
+    for (const id of PASSKEY_KEPT_FORMS) {
+      const form = document.getElementById(id);
+      if (form) kept.push([id, captureFormValues(form)]);
+    }
+    const active = /** @type {any} */ (document.activeElement);
+    const focusForm = active && active.form && PASSKEY_KEPT_FORMS.indexOf(active.form.id) >= 0 ? active.form.id : "";
+    const focusName = focusForm ? String(active.name || "") : "";
+    let caret = null;
+    try { if (focusName) caret = [active.selectionStart, active.selectionEnd]; } catch (e) { caret = null; }
+    rerender();
+    // rerender() is synchronous, so the rebuilt forms are already in the DOM.
+    for (const [id, snapshot] of kept) restoreFormValues(id, snapshot);
+    if (!focusName) return;
+    const form = /** @type {any} */ (document.getElementById(focusForm));
+    const el = form && form.elements ? form.elements[focusName] : null;
+    if (!el || typeof el.focus !== "function") return;
+    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+    try { if (caret && caret[0] != null) el.setSelectionRange(caret[0], caret[1]); } catch (e) { /* not a text field */ }
+  }
+
   // ---- Sign-in ------------------------------------------------------------------------------------------
 
   /** Fetches a sign-in challenge ahead of the tap (good for two minutes), then repaints so the button shows. */
@@ -111,7 +139,7 @@
       p.at = Date.now();
     } catch (e) { p.prep = null; }
     finally { p.loading = false; }
-    if (!had && p.prep && passkeySignInScreenOpen()) rerender();
+    if (!had && p.prep && passkeySignInScreenOpen()) passkeyRerender();
     else startConditionalPasskey();
   }
 
@@ -154,16 +182,16 @@
     const p = passkeySignIn;
     if (p.busy) return;
     const prep = p.prep;
-    if (!prep || !passkeyAuthSplit()) { p.error = passkeyErrorText(null); rerender(); return; }
+    if (!prep || !passkeyAuthSplit()) { p.error = passkeyErrorText(null); passkeyRerender(); return; }
     abortConditionalPasskey();
     let req;
     try { req = navigator.credentials.get({ publicKey: passkeyRequestOptions(prep.options) }); }
-    catch (e) { p.error = passkeyErrorText(e); rerender(); return; }
+    catch (e) { p.error = passkeyErrorText(e); passkeyRerender(); return; }
     p.prep = null;
     p.busy = true; p.error = "";
-    rerender();
+    passkeyRerender();
     Promise.resolve(req).then((cred) => finishPasskeySignIn(cred, prep), (e) => {
-      p.busy = false; p.error = passkeyErrorText(e); rerender();
+      p.busy = false; p.error = passkeyErrorText(e); passkeyRerender();
       setTimeout(preparePasskeySignIn, 0);
     });
   }
@@ -181,9 +209,9 @@
       p.busy = false;
       markFreshSignIn();
       state.ui.gateView = "";
-      rerender();
+      passkeyRerender();
     } catch (e) {
-      p.busy = false; p.error = passkeyErrorText(e); rerender();
+      p.busy = false; p.error = passkeyErrorText(e); passkeyRerender();
       setTimeout(preparePasskeySignIn, 0);
     }
   }
@@ -220,7 +248,7 @@
       g.at = Date.now();
     } catch (e) { g.prep = null; }
     finally { g.loading = false; }
-    if (!had && g.prep) rerender();
+    if (!had && g.prep) passkeyRerender();
   }
 
   function passkeyLabel() {
@@ -233,23 +261,23 @@
     const g = passkeyEnroll;
     if (g.busy) return;
     const prep = g.prep;
-    if (!prep || !passkeyFresh()) { g.error = passkeyName() + " לא הופעל. נסו שוב."; rerender(); return; }
+    if (!prep || !passkeyFresh()) { g.error = passkeyName() + " לא הופעל. נסו שוב."; passkeyRerender(); return; }
     let req;
     try { req = navigator.credentials.create({ publicKey: passkeyCreationOptions(prep.options, passkeyLabel()) }); }
-    catch (e) { g.prep = null; g.error = passkeyName() + " לא הופעל. אפשר לנסות שוב."; rerender(); setTimeout(preparePasskeyEnroll, 0); return; }
+    catch (e) { g.prep = null; g.error = passkeyName() + " לא הופעל. אפשר לנסות שוב."; passkeyRerender(); setTimeout(preparePasskeyEnroll, 0); return; }
     g.prep = null;
     g.busy = true; g.error = "";
-    rerender();
+    passkeyRerender();
     Promise.resolve(req).then((cred) => {
       if (!cred) throw new Error("NotAllowedError");
       return client.auth._verifyPasskeyRegistration({ challengeId: prep.challenge_id, credential: passkeyAttestationJSON(cred) });
     }).then((r) => {
       if (r && r.error) throw r.error;
       g.busy = false; g.done = true; g.error = "";
-      rerender();
+      passkeyRerender();
     }, () => {
       g.busy = false; g.error = passkeyName() + " לא הופעל. אפשר לנסות שוב, והסיסמה ממשיכה לעבוד.";
-      rerender();
+      passkeyRerender();
       setTimeout(preparePasskeyEnroll, 0);
     });
   }
@@ -300,7 +328,7 @@
     setFieldErrors("communityPasskeyReauth", {});
     g.reauthOpen = false;
     markFreshSignIn();
-    rerender();
+    passkeyRerender();
     preparePasskeyEnroll();
   }
 
@@ -314,8 +342,8 @@
     switch (action) {
       case "passkey-signin": doPasskeySignIn(); return true;
       case "passkey-enroll": doPasskeyEnroll(); return true;
-      case "passkey-reauth-open": passkeyEnroll.reauthOpen = true; passkeyEnroll.error = ""; rerender(); return true;
-      case "passkey-reauth-cancel": passkeyEnroll.reauthOpen = false; setFieldErrors("communityPasskeyReauth", {}); rerender(); return true;
+      case "passkey-reauth-open": passkeyEnroll.reauthOpen = true; passkeyEnroll.error = ""; passkeyRerender(); return true;
+      case "passkey-reauth-cancel": passkeyEnroll.reauthOpen = false; setFieldErrors("communityPasskeyReauth", {}); passkeyRerender(); return true;
       default: return false;
     }
   }
