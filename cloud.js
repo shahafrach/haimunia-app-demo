@@ -94,6 +94,9 @@
     configured, client, user: null, profile: null, redemption: null,
     // Launch-readiness audit, CQ-006 - see loadProfile()/loadRedemption().
     profileLoadError: false, redemptionLoadError: false,
+    // BL-07: false until the first getSession() has answered. Before that the device does not know whether a member
+    // is signed in, and nothing may tell them they have no circle (Home, Circle, Me).
+    sessionChecked: false,
     syncEnabled: localStorage.getItem("haimunia-demo:cloudSyncEnabled") === "1",
     signupStarted: false,
     // COMM-331. Guards ensureCommunityDataLoaded()'s feed/streaks/
@@ -2699,7 +2702,7 @@
         state.posts.held = [];
         state.posts.openMenu = null;
         state.posts.captionEdit = null; state.posts.prPrompt = null;
-        resetSharePromptQueue(); resetCirclesState();
+        resetSharePromptQueue(); resetCirclesState(); clearHomeCirclesHint();
         state.posts.partners = {}; state.posts.partnersPanel = null;
         sharingReset();
         state.engagement.reactions = {};

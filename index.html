@@ -304,6 +304,10 @@
   .save-btn{ width:100%; max-width:448px; background:var(--btn-primary-bg); color:var(--btn-primary-fg); font-weight:800; font-size:var(--text-title); padding:16px 0; border-radius:var(--radius-card); display:flex; align-items:center; justify-content:center; gap:var(--space-sm); min-height:52px; box-shadow:var(--shadow-1); transition:transform var(--motion-fast) var(--ease-standard), opacity var(--motion-fast); }
   .save-btn:active{ opacity:.88; transform:scale(.985); }
   .save-btn.is-saved{ background:var(--color-success); color:var(--color-bg); }
+  /* BL-07: the Home circles card's place while the member's circles load. The "no circle" card's own sentence and
+     chips, drawn from data-text and hidden, so the reserve wraps exactly like the card at any width and text size,
+     and nothing in it is text a reader or a screen reader meets. */
+  .home-circles-reserve::before{ content:attr(data-text); visibility:hidden; }
   .chip-btn{ display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:9px var(--space-md); min-height:44px; border-radius:var(--radius-control); border:1px solid var(--color-border-strong); background:var(--color-surface-sunken); color:var(--color-text); font-weight:700; font-size:var(--text-label); white-space:nowrap; }
   .chip-btn.primary{ background:var(--btn-primary-bg); color:var(--btn-primary-fg); border-color:var(--btn-primary-bg); }
   .chip-btn.selected{ border-color:var(--color-accent); border-width:2px; color:var(--color-accent); }
