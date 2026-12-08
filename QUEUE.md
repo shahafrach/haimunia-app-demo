@@ -6,6 +6,13 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-08 13:30, coordinator: review round 3
+- Nothing ready yet. PRs 216, 217, 220 are still in browser-checks after the update from main.
+- PR 221 (BL-05) for boxlog-fixes: node-tests 1696 pass, 2 fail on the merge with main.
+  1. no-undef flags withStepLimit, isStepTimeout, SIGNIN_TIMEOUT_TEXT (recovery.js, mfa.js, circles.js) and joinCircleWithToken (circles-sheets.js:248). These are BL-03's helpers, declared at the top level of src/community/auth.js, a classic script with no IIFE, so they are shared names at run time, not bugs. Derive the shared-scope globals from the top-level declarations of the files in index.html load order (as test/helpers/community-src.mjs does), not from a hand list, so the next helper cannot break it.
+  2. test/hunt-round9-derived-not-restated.test.mjs:64 "a member who joins by invite is not asked their name twice" fails (assertion "cloud.js hands the name over when the profile saves"). Find whether BL-05's edits or the merge changed that text.
+  One push, then read CI once.
+
 ### 2026-12-08 13:20, coordinator: the living Home moves forward
 - Shahaf's phone (13:12) still shows the photo, "0% מהיעד" and "0 שבועות ביעד". Merged fixes (BL-01, BL-03) are on main but reach phones only with a version bump (BL-09), and every visible change sat in wave 3b.
 - Decided for the owner: a third session, "boxlog-design", starts now on BL-70, BL-73, BL-80, BL-81, BL-82 (in that order), in parallel to wave 1. New UI is written in rem and tokens from the start, so BL-20 later converts only the old parts. It touches the Home render and its CSS; boxlog-fixes stays off those functions until BL-82 merges. Each PR is updated from main before it is called ready.
