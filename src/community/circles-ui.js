@@ -312,7 +312,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     return `<div class="num-tiles${withCircle ? "" : " num-tiles--two"}" data-home-numbers="1">
       ${tile("progress", "barbell", week, "אימונים השבוע")}
       ${tile("pr", "kettlebell", sum.prsThisMonth, "שיאים החודש")}
-      ${withCircle ? tile("violet", "shoes", togetherDaysThisMonth(), "ימים יחד החודש") : ""}</div>`;
+      ${withCircle ? tile("violet", "pair", togetherDaysThisMonth(), "ימים יחד החודש") : ""}</div>`;
   }
 
   // ---- "הבא בתור" (BL-80) --------------------------------------------------------------
@@ -513,24 +513,16 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   // Date and time, a greeting for the hour with the member's name, one promise line, and a
   // drawn barbell that takes one plate per workout this week, up to the target. An empty bar
   // on Sunday is calm. Colors are classes over tokens (index.html, .bb-*), never literals.
+  // The bar is the Iron Ledger drawing (BoxLogArt.bar, src/art.js, BL-92). A plate that was
+  // added since the last render lands (.il-plate--new).
   let lastBarbellPlates = null;
   function barbellSvg(load) {
-    const sleeve = 52, slot = Math.min(11, sleeve / load.slots), w = Math.max(2, slot - 2);
     const grow = lastBarbellPlates != null && load.plates > lastBarbellPlates;
-    let plates = "";
-    for (let i = 0; i < load.slots; i++) {
-      const on = i < load.plates;
-      const cls = on ? `bb-plate bb-plate--${i % 4}${grow && i === load.plates - 1 ? " bb-plate--new" : ""}` : "bb-slot";
-      const xl = (58 - (i + 1) * slot + 1).toFixed(2), xr = (182 + i * slot + 1).toFixed(2);
-      plates += `<rect class="${cls}" x="${xl}" y="8" width="${w.toFixed(2)}" height="56" rx="2"/><rect class="${cls}" x="${xr}" y="8" width="${w.toFixed(2)}" height="56" rx="2"/>`;
-    }
     lastBarbellPlates = load.plates;
-    return `<svg class="home-barbell__art" viewBox="0 0 240 72" role="img" aria-label="${esc(load.label)}">
-      <rect class="bb-sleeve" x="2" y="32" width="56" height="8" rx="2"/><rect class="bb-sleeve" x="182" y="32" width="56" height="8" rx="2"/>
-      <rect class="bb-shaft" x="64" y="34" width="112" height="4" rx="2"/>
-      <rect class="bb-collar" x="58" y="24" width="6" height="24" rx="1.5"/><rect class="bb-collar" x="176" y="24" width="6" height="24" rx="1.5"/>
-      ${plates}</svg>`;
+    if (!window.BoxLogArt || typeof window.BoxLogArt.bar !== "function") return "";
+    return window.BoxLogArt.bar({ n: load.plates, max: load.slots, newIdx: grow ? load.plates - 1 : -1, label: load.label, cls: "home-barbell__art" });
   }
+
   function homeIntroHtml(sum) {
     const signedIn = homeSignedIn();
     const p = state.profile || {};

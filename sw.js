@@ -96,6 +96,8 @@ const OPTIONAL_ASSETS = [
   "./icon-192.png",
   "./icon-512.png",
   "./icon-192-maskable.png",
+  "./apple-touch-icon.png",
+  "./assets/app-icon.svg",
   "./icon-512-maskable.png",
   "./assets/fonts/karantina-hebrew-700.woff2",
   "./assets/fonts/karantina-latin-700.woff2",
