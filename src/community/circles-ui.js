@@ -93,6 +93,11 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     if (inApp && !state.circles.list.length) return inApp;
     const j = state.circles.join;
     const inAny = state.circles.list.length > 0;
+    // BL-07 (club Q-79): until the stored session is read, the device does not know who is here. A member must not
+    // see the sign-up pitch ("יש לי קישור הזמנה") flash on Circle or Me while their session loads.
+    if (client && !state.sessionChecked) {
+      return gateCard(`<div data-gate-pending="1" style="font-weight:800;font-size:18px;margin-bottom:6px;">טוענים את המעגלים…</div><div style="color:var(--color-text-muted);font-size:13px;">שנייה אחת.</div>`);
+    }
     if (!state.user || (state.user.is_anonymous && !state.signupStarted && !state.redemption && !inAny)) {
       // An invite link opened by someone with no session: say what they were
       // invited to and give both doors (join, or "I already have an account").
@@ -320,24 +325,48 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
 
   // Circles on Home: one compact card. The full gate, feed, week and invites are on the
   // Circle tab.
+  // BL-07 (club Q-79): what Home knows about the member's circles. "list" and "none" come from this session's own
+  // load (the profile loads before it); "signed-out" once the session check says no member is here, or the member has
+  // not finished signing up; otherwise "unknown" (the session, the profile or the list is still loading, a two-step
+  // code is owed, or the load failed). Create and join show only for "none" and "signed-out".
+  const HOME_NO_CIRCLE_LINE = "עוד אין לך מעגל. אפשר ליצור אחד או להצטרף עם קישור.";
+  function homeCirclesState() {
+    if (!state.sessionChecked) return "unknown";
+    if (!state.user || state.user.is_anonymous) return "signed-out";
+    if (!state.circles.loaded) return "unknown";
+    if (!homeSignedIn()) return "signed-out";
+    return state.circles.list.length ? "list" : "none";
+  }
   function homeCirclesCardHtml() {
     if (!configured) return "";
-    const list = state.circles.list;
+    const known = homeCirclesState();
+    // Unknown: the last list this device saw, or the card's place kept empty (the height of the "no circle" card, so
+    // nothing jumps when the answer comes). Never the create/join doors.
+    const hinted = known === "unknown" ? readHomeCirclesHint() : null;
+    const list = known === "list" ? state.circles.list : (hinted || []);
     const head = sectionHead("var(--color-accent)", "המעגלים שלי");
-    if (homeSignedIn() && list.length) {
-      const rows = list.map((c) => `<button class="log-row" data-community-action="c-open-circle" data-id="${esc(c.id)}" style="width:100%;text-align:inherit;">
+    if (known === "unknown" && !list.length) {
+      return `<div class="ach-section" data-home-circles="pending" aria-busy="true" style="margin-top:6px;">${head}<div aria-hidden="true"><div class="home-circles-reserve" data-text="${esc(HOME_NO_CIRCLE_LINE)}" style="font-size:13.5px;line-height:1.6;"></div>
+      <div class="chip-row" style="margin-top:10px;"><span class="chip-btn home-circles-reserve" data-text="יצירת מעגל" style="visibility:hidden;"></span><span class="chip-btn home-circles-reserve" data-text="הצטרפות עם קישור" style="visibility:hidden;"></span></div></div></div>`;
+    }
+    if (list.length) {
+      // A hinted row opens the Circle tab, which waits for the real list; nothing acts on a circle not loaded yet.
+      const live = known === "list";
+      const open = (c) => (live ? `data-community-action="c-open-circle" data-id="${esc(c.id)}"` : `data-action="switch-tab" data-tab="community"`);
+      const rows = list.map((c) => `<button class="log-row" ${open(c)} style="width:100%;text-align:inherit;">
         <span style="display:flex;gap:10px;align-items:center;min-width:0;"><span aria-hidden="true" style="font-size:22px;">${esc(c.emoji)}</span><span style="min-width:0;"><span style="font-weight:700;">${bidiText(c.name)}</span><span style="display:block;color:var(--color-text-muted);font-size:12px;">${esc(c.type === "couple" ? "זוג" : "חברים")}${c.role === "owner" && c.type !== "couple" ? " · בעלות" : ""}</span></span></span>
         <span style="color:var(--color-text-muted);transform:scaleX(-1);display:inline-flex;" aria-hidden="true">${ICONS_CHEVRON()}</span></button>`).join("");
-      return `<div class="ach-section" data-home-circles="list" style="margin-top:6px;">${head}<div class="log-list">${rows}</div>${homeRecentPostsHtml()}
-        <div class="chip-row" style="margin-top:10px;"><button class="chip-btn" data-community-action="c-create-open">יצירת מעגל</button><button class="chip-btn" data-community-action="c-join-open">הצטרפות עם קישור</button></div></div>`;
+      const wait = live ? "" : " disabled";
+      return `<div class="ach-section" data-home-circles="${live ? "list" : "hint"}" style="margin-top:6px;">${head}<div class="log-list">${rows}</div>${live ? homeRecentPostsHtml() : ""}
+        <div class="chip-row" style="margin-top:10px;"><button class="chip-btn" data-community-action="c-create-open"${wait}>יצירת מעגל</button><button class="chip-btn" data-community-action="c-join-open"${wait}>הצטרפות עם קישור</button></div></div>`;
     }
     // No account, or no circle yet: one line and the two doors. Signed out, both go to
     // the Circle tab, which has the sign-up and login screens; signed in, they open the
     // create and join sheets right here.
-    const here = homeSignedIn();
+    const here = known === "none";
     const create = here ? `data-community-action="c-create-open"` : `data-action="switch-tab" data-tab="community"`;
     const join = here ? `data-community-action="c-join-open"` : `data-action="switch-tab" data-tab="community"`;
-    const line = here ? "עוד אין לך מעגל. אפשר ליצור אחד או להצטרף עם קישור." : "מעגל הוא קבוצה קטנה של חברים שרואים זה את האימונים של זה.";
+    const line = here ? HOME_NO_CIRCLE_LINE : "מעגל הוא קבוצה קטנה של חברים שרואים זה את האימונים של זה.";
     return `<div class="ach-section" data-home-circles="none" style="margin-top:6px;">${head}<div style="color:var(--color-text-muted);font-size:13.5px;line-height:1.6;">${bidiText(line)}</div>
       <div class="chip-row" style="margin-top:10px;"><button class="chip-btn" ${create}>יצירת מעגל</button><button class="chip-btn" ${join}>הצטרפות עם קישור</button></div></div>`;
   }

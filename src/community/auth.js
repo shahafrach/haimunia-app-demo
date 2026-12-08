@@ -29,7 +29,8 @@
 
   async function refreshSession() {
     if (!client) return;
-    const { data } = await client.auth.getSession();
+    let data;
+    try { ({ data } = await client.auth.getSession()); } finally { state.sessionChecked = true; }
     state.user = data.session ? data.session.user : null;
     // A password-only session of a member with two-step login loads nothing until the code is proven
     // (the database refuses it anyway); the auth handler in cloud.js loads the account after the code.
