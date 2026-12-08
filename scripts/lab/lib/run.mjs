@@ -8,7 +8,8 @@
 // the viewport's bottom after a resize (100px short and back), a keyboard close (300px short, then focusout) and a
 // resume (visibilitychange and pageshow). A failure that belongs to a queue row still open (open-rows.mjs) makes the
 // run OPEN, not PASS: red in every count, named with its row, and not the workflow's failure until the row merges.
-// A persona that needs an unmerged row is SKIP with the row's ID.
+// A persona that needs an unmerged row is SKIP with the row's ID. BOX-LOG screens are also checked for sideways
+// scroll at 320, 375 and 390 px wide (NARROW_WIDTHS), the viewport put back after.
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -111,7 +112,12 @@ export class Run {
       }
       if (axe.error) rec.error = axe.error; else rec.axe = axe.violations;
       await page.screenshot({ path: path.join(this.outDir, file), animations: "disabled", caret: "hide" }).catch(() => { rec.file = null; });
-      if (tabbar) rec.tabbar = await tabbarAfterResize(page);
+      if (tabbar) {
+        // BL-40 (coordinator, 2026-12-08): no sideways scroll at 320, 375 and 390 px wide too, not only the device's width.
+        rec.narrow = await sidewaysAtWidths(page, NARROW_WIDTHS);
+        if (rec.narrow.length) { rec.sideways = true; rec.sidewaysDetail = [rec.sidewaysDetail, "at " + rec.narrow.join(", ")].filter(Boolean).join("; "); }
+        rec.tabbar = await tabbarAfterResize(page);
+      }
     } catch (e) {
       rec.error = String(e.message || e).slice(0, 300);
     }
@@ -164,6 +170,26 @@ export class Run {
       seconds: this.seconds, steps: this.steps, screens: this.screens, notes: this.notes, console: this.console, forbidden: this.forbidden,
       probes: this.probes, unexpectedProbes: this.unexpectedProbes, http: this.http, usage: this.usage };
   }
+}
+
+export const NARROW_WIDTHS = [320, 375, 390];
+
+/** BL-40: the widths (of `widths`) at which the page scrolls sideways, as "320px 412>320". The viewport is put back. */
+export async function sidewaysAtWidths(page, widths) {
+  const full = page.viewportSize();
+  const bad = [];
+  try {
+    for (const w of widths) {
+      await page.setViewportSize({ width: w, height: full.height });
+      await new Promise((r) => setTimeout(r, 250));
+      const f = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+      if (f.sw > f.cw + 1) bad.push(`${w}px ${f.sw}>${f.cw}`);
+    }
+  } finally {
+    await page.setViewportSize(full);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return bad;
 }
 
 /**
