@@ -1,3 +1,21 @@
+## Wave 1: steadier app, living Home — 2026-12-08
+
+Wave 1 of the BOX-LOG plan (`QUEUE.md` on branch `coord-boxlog`, copied to `docs/boxlog/QUEUE.md`). Eleven branches merged since the BL-00 base (#209): #215, #217 to #225, #228, plus this release. App version **5.0.3 → 5.1.0**. No migration in this wave.
+
+- **Since 5.0.3, backend and tooling (#146 to #207):** two-step login with an authenticator app (#148), Home port batch 2: push triggers, weekly digest, feedback inbox (#149), the four fix-plan phases (#157 to #160), the club backend and its security fixes (#163 to #192), the `apply-migrations` workflow (#150, #151), the lab of personas on a local stack (#202 to #205) and ESLint no-undef over scripts (#207). Merged to `main` without a version bump, so installed phones get the app-side parts with this release.
+- **Tab bar (BL-01, #215):** on an installed phone the tab bar stays on the screen's bottom edge, also after the keyboard closes and after the app returns from the background. `#appShell` is the scroller; the bottom stack is placed from the top of the screen and moved down by the screen's height less its own. Browser tabs are unchanged.
+- **Sheets (BL-02, #217):** while a sheet or dialog is open, the page behind it is inert: no tap, no keyboard focus, not read by VoiceOver or TalkBack. The update banner, the toast dock and live regions stay live. Focus still returns to the control that opened the sheet.
+- **Sign-in (BL-03, #219):** no sign-in step waits on the network for more than 15 seconds. After that the screen says "החיבור לוקח יותר מדי זמן. בדקו את האינטרנט ונסו שוב." and the step can be tried again; joining keeps the link for a one-tap "נסו שוב"; "forgot password" no longer reads a timeout as wrong details.
+- **Network (BL-04, #220):** a request that hits a busy server (503) is tried once more after 1.5 s before an error shows. Reads and safe writes are also retried once after a dropped connection.
+- **Internal (BL-05, #221):** an undefined-name check covers every app script, with the shared names derived from the scripts in load order. It removed a dead "privacy settings" action and fixed a latent error in profile save.
+- **Dates (BL-06, #222):** the week-streak achievements count Sunday-to-Saturday weeks, like the weekly ring; "last 14 days" no longer drops a day after the spring clock change; a post written after midnight gets that day's date. Date tests run on a fixed clock.
+- **Home (BL-07, #223):** Home no longer shows "no circle yet" while your circles are loading: it shows your circles from last time, or waits quietly. Circle and Me no longer flash the sign-up screen while the app checks who is signed in.
+- **Dependencies (BL-08, #225):** every dependency pinned to an exact version, with a guard test; setup-node 7.2.0, claude-code-action 1.0.293, jsdom 31.0.1, ESLint 10.16.0, axe-core 4.14.1, Playwright 1.65.2; supabase-js stays at 2.118.0 until it is re-vendored. The "skip to content" link no longer covers the menu button at large text sizes.
+- **Analytics (BL-16, #228):** two open tabs no longer log 409 or 401 errors from analytics. A guest's events are recorded without an id until a profile exists, and a queued event is sent once, not once per tab.
+- **Home comes alive (BL-70, #224):** Home opens on the date, a greeting for the time of day with your name, and a drawn barbell that takes a plate for each workout this week until the weekly target is full. The large photos are gone from every tab. The medal button says "מדליות".
+- **Lab (BL-41, #218):** an hourly check alerts when the lab has not completed a run on `main` in 26 hours, and when it cannot check.
+- **Release (BL-09):** the two "last sheet closed" observers (BL-01, BL-02) are one, with a guard test and a Chrome case for the last sheet closing alone.
+
 ## Weekly target per circle — 2026-11-07
 
 One branch merged since 5.0.2 (#144): #145. App version **5.0.2 → 5.0.3**. One
