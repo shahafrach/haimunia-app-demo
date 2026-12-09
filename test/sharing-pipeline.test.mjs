@@ -201,7 +201,7 @@ test("the week view has a share button that shares the card built from circle_we
   const mock = createCirclesMock({ circles: [hideWeights], week: ROWS });
   const window = await bootCircle(mock);
   const calls = stubCards(window);
-  click(window, '[data-community-action="c-section"][data-section="week"]');
+  // מעגלים reads the week on open (BL-105); its card button sits under "השבוע שלנו".
   await waitFor(() => !!window.document.querySelector('[data-week-card="ready"]'), 4000);
   assert.equal(calls.week.length, 1);
   assert.equal(calls.week[0].circleName, "החבר'ה");
@@ -217,8 +217,7 @@ test("a week nobody shares anything in has no card button", async () => {
   const mock = createCirclesMock({ circles: [hideWeights], week: [ROWS[2]] });
   const window = await bootCircle(mock);
   stubCards(window);
-  click(window, '[data-community-action="c-section"][data-section="week"]');
-  await waitFor(() => !!window.document.querySelector("[data-week-member]"), 4000);
+  await waitFor(() => mock.callsTo("circle_week").length >= 1 && !!window.document.querySelector('[data-circle-week="ours"]'), 4000);
   await tick(50);
   assert.equal(window.document.querySelector("[data-week-card]"), null);
 });
@@ -393,12 +392,12 @@ test("on Android with a held install prompt the native prompt is offered, and us
 
 // ---- the invite message on the wire -----------------------------------------------------------
 
-test("sharing an invite sends a message naming the circle and the inviter, seven days, and the token only after #", async () => {
+test("sharing an invite sends a message naming the circle and the inviter, seven days, and the code only after #", async () => {
   const mock = createCirclesMock({ circles: [membership({ name: "הריצה של שישי" })] });
   const window = await bootCircle(mock);
   const shared = [];
   window.navigator.share = async (data) => { shared.push(data); };
-  click(window, '[data-community-action="c-invite-open"]');
+  window.document.querySelector('[data-community-action="c-gear-open"]').click();
   await waitFor(() => !!window.document.getElementById("circleInvite"), 4000);
   window.document.getElementById("circleInvite").dispatchEvent(new window.Event("submit", { cancelable: true, bubbles: true }));
   await waitFor(() => !!window.document.getElementById("circleInviteLink"), 4000);
@@ -408,7 +407,7 @@ test("sharing an invite sends a message naming the circle and the inviter, seven
   assert.match(shared[0].text, /אני/, "the inviter's display name");
   assert.match(shared[0].text, /7 ימים/);
   assert.ok(!shared[0].text.includes(TOKEN));
-  assert.equal(new URL(shared[0].url).hash, "#invite=" + TOKEN);
+  assert.equal(new URL(shared[0].url).hash, "#j=BX4M9TQ2", "the short link with the code (BL-12b)");
   assert.equal(new URL(shared[0].url).search, "");
 });
 

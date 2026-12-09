@@ -315,8 +315,14 @@ async function runCloudMemberDialogs(browser) {
 
   // The circle sheets (create, join, share, settings) are one registered
   // dialog, circleSheet. Back must close it and must not create anything.
-  // BL-102: with a circle, "new circle" is on מעגלים (the switcher's +), no longer on Home.
+  // BL-105: with a circle, "new circle" is in the switcher (the circle's name on מעגלים); the gear
+  // sheet is the same registered dialog.
   await page.evaluate(() => window.switchAppTab("community"));
+  await page.waitForSelector('[data-community-action="c-gear-open"]', { timeout: 5000 });
+  await page.click('[data-community-action="c-gear-open"]');
+  await page.waitForSelector('[data-cloud-dialog="circleSheet"]', { timeout: 5000 });
+  await checkBackCloses(page, "circleSheet (gear)", '[data-cloud-dialog="circleSheet"]');
+  await page.click('[data-community-action="c-switch-open"]');
   await page.waitForSelector('[data-community-action="c-create-open"]', { timeout: 5000 });
   const circlesBefore = await page.evaluate(() => (window.__mock.db.circle_members || []).length);
   await page.click('[data-community-action="c-create-open"]');

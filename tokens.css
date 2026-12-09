@@ -127,6 +127,8 @@
   --color-focus:var(--color-accent);
   --color-scrim:color-mix(in srgb, var(--p-scrim) 36%, transparent);
   --color-celebrate:var(--color-accent-soft);
+  /* A QR code is dark on white in both themes, so every camera reads it (BL-105). */
+  --color-qr-bg:var(--p-white); --color-qr-ink:var(--p-black);
   --color-glass-card:color-mix(in srgb, var(--color-surface) 72%, transparent);
   --color-glass-bar:color-mix(in srgb, var(--color-surface) 88%, transparent);
   --color-glass-sheet:color-mix(in srgb, var(--color-surface) 90%, transparent);

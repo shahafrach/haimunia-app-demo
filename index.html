@@ -797,6 +797,127 @@
   .notif-group-body{ padding-inline-start:var(--space-sm); }
   #notificationsOverlay .modal-sheet{ background:var(--sheet-bg); }
 
+/* ---- מעגלים (BL-105, S4 proto "viewCircles") ----------------------------------------------
+   The circle's name is the switcher, the gear opens its sheet. "השבוע שלנו" is the hero: seven
+   columns, member avatars on their tints, joined when they trained together, a moon for my rest
+   day. Then three numbers, the calm challenge card and the feed. rem type, tokens only, logical
+   properties, every control 44px or more; at 200% text it reflows (columns keep their avatars). */
+  .c4-head{ flex-direction:row !important; align-items:center; justify-content:space-between; gap:10px; }
+  .c4-head .scene-page__title{ min-width:0; margin:0; font-size:1.625rem; }
+  .cswitch{ display:inline-flex; align-items:center; gap:8px; min-height:48px; max-width:100%; text-align:start; color:var(--color-text); font:inherit; }
+  .cswitch .t{ min-width:0; overflow-wrap:anywhere; }
+  .cswitch svg{ width:22px; height:22px; flex:none; color:var(--color-text-muted); }
+  .c4-gear{ width:44px; height:44px; flex:none; display:grid; place-items:center; border-radius:var(--radius-pill); background:var(--color-surface); box-shadow:var(--shadow-1); color:var(--color-text); }
+  .c4-gear svg{ width:24px; height:24px; }
+  .c4-sub{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:4px 0 0; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
+  .c4-welcome{ margin:8px 0 0; font-size:0.9375rem; line-height:1.55; }
+  .stack{ display:inline-flex; flex:none; }
+  .stack .av{ width:24px; height:24px; font-size:0.8125rem; box-shadow:0 0 0 2px var(--color-bg); }
+  .stack .av + .av{ margin-inline-start:-8px; }
+  .av--sun{ background:var(--color-tint-sun); color:var(--color-tint-sun-ink); }
+  .av--sky{ background:var(--color-tint-sky); color:var(--color-tint-sky-ink); }
+  .av--sage{ background:var(--color-tint-sage); color:var(--color-tint-sage-ink); }
+  .av--lilac{ background:var(--color-tint-lilac); color:var(--color-tint-lilac-ink); }
+  .av--lg{ width:40px; height:40px; font-size:1.25rem; }
+  .av--more{ font-family:var(--font-display); font-weight:600; font-size:0.75rem; color:var(--color-text-muted); }
+  .c4-eyebrow{ margin:0; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
+  .c4-ours{ position:relative; margin-top:16px; padding:18px; border-radius:var(--radius-large); background:var(--color-surface); box-shadow:var(--shadow-2); }
+  .c4-ours h2{ margin:2px 0 0; font-family:var(--font-display); font-weight:600; font-size:1.3125rem; line-height:1.25; }
+  .c4-wk{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:6px; margin:16px 0 4px; }
+  .c4-day{ display:flex; flex-direction:column; align-items:center; gap:6px; min-width:0; }
+  .c4-day .dl{ font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); white-space:nowrap; }
+  .c4-day .col{ width:100%; min-height:118px; border-radius:16px; background:var(--color-surface-2); display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:5px; padding:6px 0 8px; }
+  .c4-day.is-today .col{ background:var(--color-accent-soft); box-shadow:inset 0 0 0 2px var(--color-accent); }
+  .c4-day.is-today .dl{ color:var(--color-accent); }
+  .c4-day.is-future .col{ background:transparent; box-shadow:inset 0 0 0 1.5px var(--color-hair); }
+  .c4-day .col .av{ box-shadow:0 0 0 2px var(--color-surface); }
+  /* An avatar is a picture: its emoji is sized from the circle, not the text size, so it stays inside at 200%. */
+  .c4-day .av, .c4-sub .av{ font-size:16px; } .stack .av, .c4-legend .av{ font-size:13px !important; } .av--lg{ font-size:22px !important; }
+  .joined{ display:flex; flex-direction:column; align-items:center; border-radius:var(--radius-pill); padding:3px; background:var(--color-surface); box-shadow:var(--shadow-1); }
+  .joined .av{ box-shadow:none !important; }
+  .joined .av + .av{ margin-top:-6px; }
+  .moon{ width:30px; height:30px; display:grid; place-items:center; border-radius:var(--radius-pill); border:1.5px dashed var(--color-line); color:var(--color-text-muted); }
+  .moon svg{ width:16px; height:16px; }
+  .c4-legend{ display:flex; flex-wrap:wrap; gap:6px 14px; margin:12px 0 2px; color:var(--color-text-muted); font-size:0.9375rem; font-weight:600; }
+  .c4-legend > span{ display:inline-flex; align-items:center; gap:6px; }
+  .c4-legend .av{ width:24px; height:24px; font-size:0.8125rem; }
+  .c4-legend svg{ width:18px; height:18px; }
+  .c4-stats{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(5.5rem, 100%), 1fr)); gap:10px; margin-top:14px; padding-top:14px; border-top:1px solid var(--color-hair); }
+  .c4-stat b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1.5rem; line-height:1.2; }
+  .c4-stat > span{ display:block; font-size:0.875rem; font-weight:600; line-height:1.3; color:var(--color-text-muted); }
+  .c4-sec{ margin-top:30px; }
+  .c4-calm{ display:flex; gap:14px; align-items:flex-start; padding:16px; border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-1); }
+  .c4-calm__body{ flex:1; min-width:0; }
+  .c4-calm h2{ margin:2px 0; font-family:var(--font-display); font-weight:600; font-size:1.1875rem; }
+  .c4-calm__text{ margin:0; font-size:0.9375rem; line-height:1.45; color:var(--color-text-muted); }
+  .c4-done{ margin:8px 0 0; font-weight:600; }
+  .c4-link{ padding-inline:0; color:var(--color-accent); font-weight:700; text-decoration:none; font-size:0.9375rem; }
+  .c4-challenge-open{ margin-top:12px; }
+  .c4-feed .sec-h h2{ margin:0; font-family:var(--font-display); font-weight:600; font-size:1.1875rem; }
+  .c4-feed .log-list{ display:flex; flex-direction:column; gap:12px; }
+  .c4-feed .post-card{ margin:0; padding:16px; border:0; border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-1); }
+  .c4-feed .post-card[data-post-type="POST_PR"], .c4-feed .post-card[data-post-type="POST_ACHIEVEMENT"]{ border-top:0; }
+  .c4-feed .post-author{ font-family:var(--font-display); font-weight:600; font-size:1rem; }
+  .c4-feed .post-time{ font-size:0.875rem; font-weight:600; }
+  .c4-feed .post-title{ font-family:var(--font-display); font-weight:600; font-size:1.25rem; margin:0 0 6px; }
+  .c4-feed .post-actions{ gap:8px; }
+  .c4-feed .reaction-pill{ min-height:44px; min-width:60px; padding:0 12px; border:0; border-radius:22px; background:var(--color-surface-2); color:var(--color-text); font-weight:700; }
+  .c4-feed .reaction-pill.is-mine{ background:var(--color-accent-soft); color:var(--color-accent-soft-ink); box-shadow:inset 0 0 0 1.5px var(--color-accent); }
+  .c4-feed .reaction-summary{ font-size:0.875rem; }
+  .c4-feed .post-menu-wrap > .chip-btn{ width:44px; min-width:44px; height:44px; padding:0; border:0; border-radius:var(--radius-pill); background:transparent; color:var(--color-text-muted); font-size:1.25rem; }
+  .c4-feed .post-type-tag{ padding:2px 10px; font-size:0.8125rem; font-weight:700; letter-spacing:0; }
+  .c4-feed .post-card .log-list{ gap:0; }
+  .c4-feed .post-card .log-row{ margin:0; padding:6px 0; min-height:0; border:0; border-bottom:1px solid var(--color-hair); border-radius:0; background:transparent; box-shadow:none; font-size:0.9375rem; }
+  .c4-feed .post-card .log-row:last-child{ border-bottom:0; }
+  .c4-feed .post-card .pr-badge{ font-size:0.75rem; }
+  .c4-joinform{ margin-top:14px; text-align:start; }
+  .c4-joinform .primary-btn{ margin-top:12px; }
+  .c4-feed .empty, .c4 .empty{ padding:22px 16px; border:1.5px dashed var(--color-hair); border-radius:var(--radius-card); font-weight:600; font-size:0.9375rem; }
+  .c4-invite{ margin-top:26px; padding:22px 18px; text-align:center; border-radius:var(--radius-card); }
+  .c4-invite h2{ margin:0; font-family:var(--font-display); font-weight:600; font-size:1.3125rem; }
+  .c4-invite__text{ margin:6px 0 0; font-size:1rem; line-height:1.55; color:var(--color-text-muted); }
+  .c4-art{ position:relative; width:120px; height:76px; margin:0 auto 12px; }
+  .c4-art span{ position:absolute; top:6px; width:62px; height:62px; border-radius:var(--radius-pill); }
+  .c4-art span:first-child{ inset-inline-start:12px; background:var(--color-tint-sun); }
+  .c4-art span:last-child{ inset-inline-end:12px; background:var(--color-tint-sky); opacity:.85; }
+  .c4-btns{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); gap:10px; margin-top:14px; }
+  .c4-btns .primary-btn{ margin-top:0; }
+  .c4-secondary{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:52px; margin-top:10px; padding:0 12px; border-radius:16px; background:var(--color-surface-2); color:var(--color-text); font-weight:700; font-size:1rem; }
+  .c4-btns .c4-secondary{ margin-top:0; }
+  .c4-secondary svg, .primary-btn svg{ width:20px; height:20px; flex:none; }
+  .c4-foot{ margin:16px 0 0; text-align:center; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
+  /* The gear and switcher sheets. */
+  .c4-group-h{ margin:22px 6px 8px; font-weight:700; font-size:0.875rem; color:var(--color-text-muted); }
+  .c4-note{ margin:8px 6px 0; font-size:0.9375rem; line-height:1.45; color:var(--color-text-muted); }
+  .c4-rows{ border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-1); overflow:hidden; }
+  .c4-row{ display:flex; align-items:center; gap:12px; width:100%; min-height:60px; padding:10px 16px; text-align:start; border-bottom:1px solid var(--color-hair); color:var(--color-text); }
+  .c4-rows .c4-row:last-child{ border-bottom:0; }
+  .c4-row--btn{ font:inherit; }
+  .c4-row--btn > svg{ width:20px; height:20px; flex:none; color:var(--color-text-muted); }
+  .c4-row__main{ flex:1; min-width:0; line-height:1.35; }
+  .c4-row__main b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1rem; }
+  .c4-row__main > span{ font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
+  .modal-sheet > div > .c4-row--btn{ margin-top:12px; border-radius:var(--radius-card); background:var(--color-surface-2); border-bottom:0; }
+  .c4-tag{ display:inline-flex; align-items:center; padding:2px 10px; border-radius:var(--radius-pill); background:var(--color-accent-soft); color:var(--color-accent-soft-ink); font-weight:700; font-size:0.8125rem; line-height:1.6; }
+  .c4-invite-card{ text-align:center; padding:16px; border-radius:var(--radius-card); background:var(--color-surface-2); box-shadow:none; border:0; }
+  .c4-invite-card .primary-btn{ margin-top:12px; }
+  .c4-code{ margin:6px 0; font-family:var(--font-display); font-weight:600; font-size:min(2rem, 10vw); letter-spacing:.12em; text-align:center; white-space:nowrap; }
+  .c4-qr{ display:block; width:180px; height:180px; margin:12px auto; border-radius:14px; }
+  .c4-qr__bg{ fill:var(--color-qr-bg); } .c4-qr__ink{ fill:var(--color-qr-ink); }
+  .c4-linkfield{ margin-top:12px; text-align:start; }
+  .c4-more{ margin:10px 0 0; text-align:start; }
+  .c4-more summary{ min-height:44px; display:flex; align-items:center; font-weight:700; color:var(--color-text-muted); cursor:pointer; }
+  .c4-stepper{ display:grid; grid-template-columns:52px 1fr 52px; align-items:center; padding:6px; border-radius:18px; background:var(--color-surface-2); }
+  .c4-stepper > button{ width:52px; height:52px; border-radius:14px; display:grid; place-items:center; background:var(--color-surface); box-shadow:var(--shadow-1); color:var(--color-text); }
+  .c4-stepper > button:disabled{ opacity:.45; }
+  .c4-stepper > button svg{ width:22px; height:22px; }
+  .c4-stepper__val{ text-align:center; min-width:0; }
+  .c4-stepper__val .num{ font-family:var(--font-display); font-size:1.875rem; font-weight:600; line-height:1.1; }
+  .c4-stepper__val small{ display:block; font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); }
+  .c4-danger{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:52px; margin-top:22px; border-radius:16px; border:1.5px solid var(--color-danger); color:var(--color-danger); font-weight:700; }
+  .c4-danger svg{ width:20px; height:20px; }
+  .c4-error p{ margin:0 0 10px; color:var(--color-text-muted); }
+
 /* ---- Celebration dialog (badges and the first log) -------------------------------------- */
   .celebration-stars{ position:absolute; inset:0; pointer-events:none; overflow:hidden; }
   .cstar{ position:absolute; opacity:.35; }
@@ -1330,6 +1451,9 @@
 <script defer src="./src/community/circles.js"></script>
 <script defer src="./src/community/circles-ui.js"></script>
 <script defer src="./src/community/circles-sheets.js"></script>
+<!-- The QR of a circle invite (BL-105, BL-12b): qrcode-generator 1.4.4, MIT, vendored unchanged
+     (vendor/qrcode.LICENSE). It defines the global qrcode(); the gear sheet draws no QR without it. -->
+<script defer src="./vendor/qrcode.js"></script>
 <!-- Share cards in the PR prompt and the week view, the in-app browser screen, the install steps. -->
 <script defer src="./src/community/sharing.js"></script>
 <script defer src="./src/share-cards.js"></script>
