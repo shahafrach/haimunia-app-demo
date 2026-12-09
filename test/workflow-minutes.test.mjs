@@ -222,7 +222,8 @@ test("e2e.yml runs only when its tests, itself or the schema change, and on dema
 // Q-71: lab.yml boots Docker, a Supabase stack and two browsers. Nightly, on demand, and when the lab itself changes.
 test("lab.yml runs nightly, on demand, and only when the lab or itself changes; never on push; bounded", () => {
   const labYml = fs.readFileSync(path.join(root, ".github/workflows/lab.yml"), "utf8");
-  assert.match(labYml, /^ {2}workflow_dispatch: \{\}$/m, "lab.yml must be runnable on demand");
+  // BL-62: on demand, optionally with boxlog_ref (the BOX-LOG ref to serve, default main).
+  assert.match(labYml, /^ {2}workflow_dispatch:(?: \{\})?$/m, "lab.yml must be runnable on demand");
   assert.match(labYml, /^ {2}schedule:\n(?: {4}#.*\n)* {4}- cron: "17 0 \* \* \*"$/m, "nightly at 00:17 UTC");
   assert.doesNotMatch(labYml, /^ {2}push:/m, "lab.yml must not run on push");
   const at = labYml.indexOf("  pull_request:");

@@ -112,11 +112,15 @@
   let markedActive = false;
   async function loadNotifUnread() {
     if (!state.user || !client) return;
+    // BL-62: a tab that wakes reads only with the member's session, through the one read helper (auth.js, memberRead).
+    if (!(await memberSession()) || !state.user) return;
     if (!markedActive && !state.user.is_anonymous) {
       markedActive = true;
       try { Promise.resolve(client.rpc("mark_active")).catch(() => undefined); } catch (e) { /* best effort */ }
     }
-    const { data, error } = await client.rpc("notif_unread_count");
+    const res = await memberRead(() => client.rpc("notif_unread_count"));
+    if (!res) return;
+    const { data, error } = res;
     if (!error) { state.notif.unread = Number(data) || 0; state.notif.unreadLoaded = true; rerender(); }
   }
 

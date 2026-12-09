@@ -2799,6 +2799,8 @@
   if (client) {
     client.auth.onAuthStateChange((_event, session) => {
       state.user = session ? session.user : null;
+      // BL-62: member reads waiting for the library's session go on now (src/community/auth.js).
+      memberSessionArrived(session);
       if (state.user) {
         // Two-step login: nothing loads for a password-only session. MFA_CHALLENGE_VERIFIED comes back here.
         mfaCheck().then((pending) => {

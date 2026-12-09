@@ -93,12 +93,15 @@ async function assertDialogContract(window, key, opener, close) {
   assert.equal(dlg.getAttribute("role"), "dialog", `${key}: role="dialog"`);
   assert.equal(dlg.getAttribute("aria-modal"), "true", `${key}: aria-modal="true"`);
 
-  // focus moved into the dialog on open
-  await waitFor(() => dlg.contains(window.document.activeElement), 3000);
-  assert.ok(dlg.contains(window.document.activeElement), `${key}: focus is inside the dialog on open`);
+  // focus moved into the dialog on open. Read the dialog live: a background load that lands after it opened (for
+  // example the unread count, which since BL-62 waits for the library's session) rebuilds it, and the app puts
+  // focus back inside the new node (syncCloudDialogFocus), not inside the one captured above.
+  const live = () => window.document.querySelector(sel);
+  await waitFor(() => live() && live().contains(window.document.activeElement), 3000);
+  assert.ok(live().contains(window.document.activeElement), `${key}: focus is inside the dialog on open`);
 
   // focus is trapped
-  const f = focusables(dlg);
+  const f = focusables(live());
   assert.ok(f.length >= 2, `${key}: at least two focusable controls to cycle (${f.length})`);
   const first = f[0];
   const last = f[f.length - 1];

@@ -118,23 +118,100 @@
   // in flight, or when this tab woke with a token the server already counts as expired. The answer is the same
   // either way: ask the library for a fresh session once, then read once more. Any other error, or a second
   // 401, is the caller's as before (the load-error flag).
+  // BL-62: "JWT issued at future" (PGRST303) is a clock gap between the auth server and the API, not a bad
+  // session: the same token is accepted a moment later. The lab measured the gap at 2 s or more, so no fixed wait
+  // fits; the READ is repeated with bounded backoff (0.5, 1, 2, 4 s; four retries at most), never a write, and
+  // gives up with one console line per page. window.CLOCK_SKEW_BACKOFF_MS shortens the waits for tests only.
+  const CLOCK_SKEW_BACKOFF_MS = [500, 1000, 2000, 4000];
+  let clockSkewGaveUpLogged = false;
+  function isIssuedAtFuture(res) {
+    return !!(res && res.error && res.error.code === "PGRST303");
+  }
+  async function readThroughClockSkew(read) {
+    let res = await read();
+    if (!isIssuedAtFuture(res)) return res;
+    const waits = Array.isArray(window.CLOCK_SKEW_BACKOFF_MS) ? window.CLOCK_SKEW_BACKOFF_MS : CLOCK_SKEW_BACKOFF_MS;
+    for (const wait of waits) {
+      await new Promise((r) => setTimeout(r, wait));
+      if (!state.user) return res;
+      res = await read();
+      if (!isIssuedAtFuture(res)) return res;
+    }
+    if (!clockSkewGaveUpLogged) {
+      clockSkewGaveUpLogged = true;
+      try { console.warn("[BL-62] a read kept getting 'JWT issued at future' after " + waits.length + " retries; gave up"); } catch (e) { /* no console */ }
+    }
+    return res;
+  }
   async function readAfterRefreshOn401(read) {
-    const first = await read();
-    if (!first || !first.error || !isAuth401(first)) return first;
+    const first = await readThroughClockSkew(read);
+    if (!first || !first.error || !isAuth401(first) || isIssuedAtFuture(first)) return first;
     // (undefined): the stored session, as with no argument. Written out so this line does not read as the
     // app's own refreshSession() call that test/community-backup-sync.test.mjs anchors on.
     try { await client.auth.refreshSession(undefined); } catch (e) { return first; }
     if (!state.user) return first; // the refresh ended the session: SIGNED_OUT handles it
-    return read();
+    return readThroughClockSkew(read);
   }
+  // Published for tests (test/bl62-member-reads-wait-for-session.test.mjs); the app calls it through memberRead.
+  window.readAfterRefreshOn401 = readAfterRefreshOn401;
   function isAuth401(res) {
     const e = res.error || {};
     return res.status === 401 || e.status === 401 || e.code === "PGRST301" || e.code === "PGRST303";
   }
+  // ---- BL-62: a member read goes out only with the member's own session -----------------------------------
+  // Lab persona R (two tabs), measured with BL-62 step 1 (PR 247):
+  //   WebKit:   the boot read of invite_redemptions went out with the PUBLISHABLE key. The app already knew the
+  //             user (an auth event had set state.user) while supabase-js, still settling in this tab, returned no
+  //             session, so the request ran as anon: 42501, which PostgREST answers 401.
+  //   Chromium: a token issued that instant was refused, "JWT issued at future" (PGRST303): the auth server's
+  //             clock was a little ahead of the API's.
+  // So a member read first asks the library for the session. None yet while the app believes someone is signed
+  // in: wait for the next auth event that carries one (memberSessionArrived, called by cloud.js), up to 5 s, and
+  // send nothing in the meantime. One promise is shared by every read that asks at the same time. A fresh token
+  // the API still counts as "issued at future" is handled per read (readThroughClockSkew), not by a fixed wait.
+  const MEMBER_SESSION_WAIT_MS = 5000;
+  let memberSessionWaiters = [];
+  let memberSessionPending = null;
+  /** cloud.js's auth handler: a session arrived; every read waiting for one goes on. */
+  function memberSessionArrived(session) {
+    if (!session) return;
+    const waiting = memberSessionWaiters;
+    memberSessionWaiters = [];
+    for (const go of waiting) go();
+  }
+  async function librarySession() {
+    try {
+      const r = await client.auth.getSession();
+      return (r && r.data && r.data.session) || null;
+    } catch (e) { return null; }
+  }
+  async function settleMemberSession() {
+    let s = await librarySession();
+    if (!s && state.user) {
+      await new Promise((go) => { memberSessionWaiters.push(go); setTimeout(go, MEMBER_SESSION_WAIT_MS); });
+      s = await librarySession();
+    }
+    if (!s || !state.user || (s.user && s.user.id !== state.user.id)) return null;
+    return s;
+  }
+  /** The member's session as the library holds it, or null: then the read is not sent at all. */
+  function memberSession() {
+    if (!client || !state.user) return Promise.resolve(null);
+    if (!memberSessionPending) memberSessionPending = settleMemberSession().finally(() => { memberSessionPending = null; });
+    return memberSessionPending;
+  }
+  /** A member-only read: sent only with the member's session, through the clock-skew backoff and BL-61's one
+   * refresh on 401 (BL-62). Null when not sent. */
+  async function memberRead(read) {
+    if (!(await memberSession())) return null;
+    return readAfterRefreshOn401(read);
+  }
   async function loadProfile() {
     if (!state.user) return;
     const uid = state.user.id;
-    const { data, error } = await readAfterRefreshOn401(() => client.from("profiles").select(PROFILE_COLUMNS).eq("id", uid).maybeSingle());
+    const res = await memberRead(() => client.from("profiles").select(PROFILE_COLUMNS).eq("id", uid).maybeSingle());
+    if (!res || !state.user || state.user.id !== uid) return;
+    const { data, error } = res;
     state.profileLoadError = !!error;
     if (error) return;
     state.profile = data || null;
@@ -148,7 +225,9 @@
   async function loadRedemption() {
     if (!state.user) return;
     const uid = state.user.id;
-    const { data, error } = await readAfterRefreshOn401(() => client.from("invite_redemptions").select("invite_id,role,redeemed_at").eq("user_id", uid).maybeSingle());
+    const res = await memberRead(() => client.from("invite_redemptions").select("invite_id,role,redeemed_at").eq("user_id", uid).maybeSingle());
+    if (!res || !state.user || state.user.id !== uid) return;
+    const { data, error } = res;
     state.redemptionLoadError = !!error;
     if (error) return;
     state.redemption = data || null;
