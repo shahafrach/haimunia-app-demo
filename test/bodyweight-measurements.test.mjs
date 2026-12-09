@@ -203,9 +203,13 @@ test("tapping delete on a measure type asks for confirmation, names it and its m
   const toastBtn = window.document.querySelector('[data-action="toast-action"]');
   assert.ok(toastBtn, "a confirmed delete offers an undo, matching every other destructive action in this app");
   toastBtn.click();
-  await new Promise((r) => setTimeout(r, 0)); // restoreMeasureType() is async
-
-  const restoredType = (await window.dbLoadMeasureTypes()).find((t) => t.id === type.id);
+  // restoreMeasureType() is async and, since BL-63, first removes the
+  // tombstones before the re-put: wait for the type to land (bounded).
+  let restoredType;
+  for (let i = 0; i < 50 && !restoredType; i++) {
+    await new Promise((r) => setTimeout(r, 10));
+    restoredType = (await window.dbLoadMeasureTypes()).find((t) => t.id === type.id);
+  }
   assert.ok(restoredType, "undo restores the type");
   assert.equal(restoredType.name, "Test Waist");
   assert.ok((await window.dbLoadMeasurements()).some((e) => e.typeId === type.id), "and restores its measurement, not just the type");
