@@ -397,6 +397,10 @@ export async function R(E) {
   const { run } = E;
   const app = run.track(await openContext(E.browser, E.deviceKey, { ...E.combo, installed: false, passkey: "none" }));
   const one1 = app.page;
+  // BL-63: tab 1's boot pull and outbox flush are held about 2 s, so the server's older copy of the set can reach
+  // tab 1 after tab 2 deleted it (the race the lab found in PR 248). Delete wins: it must not come back. fallback()
+  // hands the request on to the context's own route (lib/device.mjs), which serves it from the local stack.
+  await one1.route(/\/rest\/v1\/private_records/, async (route) => { await sleep(2000); await route.fallback(); });
   let two;
   await run.step("1 a set in tab 1, seen in tab 2", async (t) => {
     await openApp(one1, E.boxlog.url);
@@ -430,6 +434,16 @@ export async function R(E) {
     t.check(await count(two) === 0, "the deleted set did not come back", `tab 2 after reload: ${await count(two)} entries`);
   });
   await run.screen(two, "after");
+  await run.step("3 a third tab, opened after tab 1's held pull and flush land, shows the set gone (BL-63)", async (t) => {
+    await sleep(2500);
+    const three = await app.newPage();
+    await openApp(three, E.boxlog.url);
+    await sleep(2500);
+    await three.reload({ waitUntil: "domcontentloaded" });
+    await three.waitForSelector("#app", { state: "visible" });
+    await sleep(500);
+    t.check(await count(three) === 0, "the deleted set stays gone in a reloaded third tab", `tab 3 after reload: ${await count(three)} entries`);
+  });
   await app.ctx.close();
   return {};
 }

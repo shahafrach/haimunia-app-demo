@@ -33,7 +33,15 @@ on:
     paths:
       - 'scripts/lab/**'
       - '.github/workflows/lab.yml'
-  workflow_dispatch: {}
+  # BL-62: a run by hand may serve BOX-LOG from another ref (a PR's branch) to test an app fix; nightly and
+  # pull_request runs keep main.
+  workflow_dispatch:
+    inputs:
+      boxlog_ref:
+        description: "BOX-LOG ref to serve (default main)"
+        required: false
+        default: main
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -55,7 +63,7 @@ jobs:
       # branch, and back to main before this workflow is merged.
       LAB_CLUB_REF: main
       LAB_OLD_REF: main
-      LAB_BOXLOG_REF: main
+      LAB_BOXLOG_REF: ${{ inputs.boxlog_ref || 'main' }}
       LAB_CLUB_DIR: ${{ github.workspace }}/_apps/haimunia-club
       LAB_OLD_DIR: ${{ github.workspace }}/_apps/haimunia-app
       LAB_BOXLOG_DIR: ${{ github.workspace }}/_apps/box-log

@@ -92,7 +92,8 @@ function newDom(url, opts = {}) {
   // of the run on another day, which is how date-bound tests are found.
   if (opts.now !== undefined && opts.now !== "") pinClock(window, opts.now);
   else if (TEST_OFFSET !== null) pinOffset(window, TEST_OFFSET);
-  window.indexedDB = new FDBFactory();
+  // opts.indexedDB: one factory shared by two windows = two tabs of one origin (BL-63).
+  window.indexedDB = opts.indexedDB || new FDBFactory();
   window.IDBKeyRange = FDBKeyRange;
   // A test about where the app runs (an in-app browser, iOS Safari) passes
   // `userAgent`; every other caller keeps jsdom's own.
@@ -509,3 +510,6 @@ export async function unlockAdminPanel(window, email) {
   await waitFor(() => !window.document.getElementById("panelUnlock"), 4000);
   return true;
 }
+
+// BL-63: a test that boots two tabs of one origin passes one of these to both as opts.indexedDB.
+export function sharedIndexedDB() { return new FDBFactory(); }

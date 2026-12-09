@@ -2455,6 +2455,8 @@ async function saveSet(sanityConfirmed) {
   // mutation or celebration decision means a failed save has NO visible
   // side effect beyond the existing storage-error banner - never a
   // celebration for a set that doesn't exist.
+  // BL-63: an edit to a set deleted since this tab loaded it is not saved (delete wins).
+  if (existing && await deletedLocallySince("strength_entry", existing.id, recordLastChange(existing))) { dropDeletedElsewhere("set", existing.id); return; }
   try { await dbPut(entry); storageOK = true; } catch (e) { noteStorageError(e); render(); return; }
   // Three separate gates stand between "the arithmetic says record" and a
   // full-screen card, all from the same finding: praise that costs nothing
@@ -2654,6 +2656,15 @@ async function applyRemotePrivateRecord(row) {
     : row.record_type === "measurement" ? sanitizeMeasurement(payload) : null;
   if (!deleted && !clean) return;
   if (!deleted && clean && !shouldApplyRemote(row.record_type, row.record_id, isFinite(clean.updatedAt) ? clean.updatedAt : clean.ts)) return;
+  // BL-63: delete wins. A live copy of a record this device deleted applies
+  // only if its last change is newer than the tombstone. The device-authored
+  // stamp decides when the payload has one; the server's updated_at only for
+  // the types that carry none (movement, custom_wod, measure_type).
+  if (!deleted && clean) {
+    const stamp = recordLastChange(clean);
+    const remoteChange = stamp !== null ? stamp : Date.parse(row.updated_at);
+    if (await deletedLocallySince(row.record_type, row.record_id, remoteChange)) return;
+  }
   const key = `${row.record_type}:${row.record_id}`;
   syncApplyingRemote.add(key);
   try {
@@ -2966,11 +2977,40 @@ function renderToastBar() {
 // SAME entry within the same moment) — much narrower than "stale for the
 // rest of the session." Falls back to the in-memory copy if the disk read
 // fails or somehow doesn't have it (should not normally happen).
+// BL-63: DELETE WINS (lab persona R, two tabs on one IndexedDB). Every local
+// delete writes a tombstone in its own transaction (src/db.js dbTombstone). A
+// copy whose last change is not newer than the tombstone is stale: edit open
+// and edit save refuse it, the tab drops it and says so, and nothing is
+// written. A failed tombstone read changes nothing.
+function recordLastChange(rec) {
+  if (!rec) return null;
+  const stamps = [rec.updatedAt, rec.ts].filter((v) => typeof v === "number" && isFinite(v));
+  return stamps.length ? Math.max(...stamps) : null;
+}
+async function deletedLocallySince(recordType, id, lastChange) {
+  let tomb = null;
+  try { tomb = await dbGetDeletion(recordType, id); } catch (e) { return false; }
+  if (!tomb || !isFinite(tomb.deletedAt)) return false;
+  return !(typeof lastChange === "number" && isFinite(lastChange) && lastChange > tomb.deletedAt);
+}
+const DELETED_ELSEWHERE_TOAST = "הרישום הזה כבר נמחק, ולכן אי אפשר לערוך אותו.";
+function dropDeletedElsewhere(kind, id) {
+  if (kind === "wod") {
+    wodEntries = wodEntries.filter((e) => e.id !== id);
+    if (editingWodEntryId === id) { editingWodEntryId = null; wodLogDate = todayISO(); wodLogDateExplicitlyChosen = false; }
+  } else {
+    entries = entries.filter((e) => e.id !== id);
+    if (editingEntryId === id) { editingEntryId = null; logDate = todayISO(); logDateExplicitlyChosen = false; }
+  }
+  showToast(DELETED_ELSEWHERE_TOAST);
+  render();
+}
 async function startEditEntry(id) {
   let entry = entries.find((e) => e.id === id);
   if (!entry) return;
   try {
     const fresh = (await dbLoadAll()).find((e) => e.id === id);
+    if (await deletedLocallySince("strength_entry", id, recordLastChange(fresh || entry))) { dropDeletedElsewhere("set", id); return; }
     if (fresh) {
       entry = fresh;
       // Self-heals the in-memory copy too, so History/Calendar reflect the
@@ -3036,7 +3076,13 @@ async function deleteEntry(id) {
 }
 // Same insert-and-resort shape saveSet() uses, so a restored row lands back
 // in exactly the position it was deleted from.
+// BL-63: undo removes the tombstone FIRST, then re-puts with a fresh
+// last-modified stamp, so the restore is newer than the delete everywhere: in
+// this tab's own check, on another device's pull, and on the server
+// (private_records_reject_stale_write and private_records_delete_wins).
 async function restoreEntry(entry) {
+  try { await dbRemoveDeletion("strength_entry", entry.id); } catch (e) { noteStorageError(e); }
+  entry = { ...entry, updatedAt: Date.now() };
   entries = entries.filter((e) => e.id !== entry.id);
   entries.unshift(entry);
   entries.sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -3146,6 +3192,12 @@ async function deleteMeasureType(id) {
 // Mirrors restoreEntry(): a plain re-put of the type and its measurements,
 // already held in memory, back into the same collections.
 async function restoreMeasureType(type, removedEntries) {
+  // BL-63: tombstones first, then the re-put (see restoreEntry). Measurements restamp ts on every save.
+  try {
+    await dbRemoveDeletion("measure_type", type.id);
+    for (const e of removedEntries) await dbRemoveDeletion("measurement", e.id);
+  } catch (e) { noteStorageError(e); }
+  removedEntries = removedEntries.map((e) => ({ ...e, ts: Date.now() }));
   measureTypes = measureTypes.filter((t) => t.id !== type.id);
   measureTypes.push(type);
   measureEntries = measureEntries.filter((e) => e.typeId !== type.id);
@@ -3215,6 +3267,8 @@ async function deleteMeasurementEntry(id) {
 }
 // Same insert-and-resort shape restoreEntry() uses for a logged set.
 async function restoreMeasurementEntry(entry) {
+  try { await dbRemoveDeletion("measurement", entry.id); } catch (e) { noteStorageError(e); } // BL-63, see restoreEntry
+  entry = { ...entry, ts: Date.now() };
   measureEntries = measureEntries.filter((e) => e.id !== entry.id);
   measureEntries.unshift(entry);
   try { await dbPutMeasurement(entry); storageOK = true; } catch (e) { noteStorageError(e); }
@@ -3884,6 +3938,7 @@ async function clearAllData() {
     // backup on afterward. HaimuniaOutbox.clearAll() already existed for
     // the Community store and was simply never called from here.
     await dbClearSyncOutbox();
+    await dbClearDeletions(); // BL-63: tombstones are ids and times only, but "delete everything" means everything
     if (window.HaimuniaOutbox) await window.HaimuniaOutbox.clearAll().catch(() => {});
     // "delete everything" must also drop the stored name and export marker.
     await dbClearSettings();
@@ -4618,6 +4673,8 @@ async function saveWod(sanityConfirmed) {
   // Live bug hunt (2026-09-11): same write-before-mutate fix as saveSet()
   // above - a failed write must have no visible side effect (no PR flash,
   // no first-log celebration for a WOD entry that doesn't exist on disk).
+  // BL-63: the same rule for a workout entry (delete wins).
+  if (existing && await deletedLocallySince("wod_entry", existing.id, recordLastChange(existing))) { dropDeletedElsewhere("wod", existing.id); return; }
   try { await dbPutWodEntry(entry); storageOK = true; } catch (e) { noteStorageError(e); render(); return; }
   wodEntries = wodEntries.filter((e) => e.id !== entry.id);
   wodEntries.unshift(entry);
@@ -4678,6 +4735,7 @@ async function startEditWodEntry(id) {
   if (!entry) return;
   try {
     const fresh = (await dbLoadWodEntries()).find((e) => e.id === id);
+    if (await deletedLocallySince("wod_entry", id, recordLastChange(fresh || entry))) { dropDeletedElsewhere("wod", id); return; } // BL-63
     if (fresh) {
       entry = fresh;
       const idx = wodEntries.findIndex((e) => e.id === id);
@@ -4762,6 +4820,8 @@ async function restoreWodEntry(entry) {
     render(); // showToast() only stores the pending toast - render() is what actually paints it
     return;
   }
+  try { await dbRemoveDeletion("wod_entry", entry.id); } catch (e) { noteStorageError(e); } // BL-63, see restoreEntry
+  entry = { ...entry, updatedAt: Date.now() };
   wodEntries = wodEntries.filter((e) => e.id !== entry.id);
   wodEntries.unshift(entry);
   wodEntries.sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -8878,6 +8938,8 @@ async function init() {
   }
   document.getElementById("dateLabel").textContent = new Date().toLocaleDateString("he-IL", { weekday: "short", day: "numeric", month: "short" });
   await reloadFromDb();
+  // BL-63: tombstones older than 90 days go. Not awaited: nothing at boot reads them.
+  dbPruneDeletions().catch(() => {});
   // Before the first render, and before cloud.js has a session to read the
   // live catalogue with — see loadCachedClubWods() for why the offline case
   // is the one that matters.

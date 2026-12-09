@@ -254,8 +254,12 @@ test("tapping delete on a single measurement entry asks for confirmation, names 
   const toastBtn = window.document.querySelector('[data-action="toast-action"]');
   assert.ok(toastBtn, "a confirmed delete offers an undo, matching every other destructive action in this app");
   toastBtn.click();
-  await new Promise((r) => setTimeout(r, 0));
-  const restored = (await window.dbLoadMeasurements()).find((e) => e.id === entry.id);
+  // BL-63: undo removes the tombstone before it re-puts, one IndexedDB transaction more than a single tick.
+  let restored = null;
+  for (let i = 0; i < 50 && !restored; i++) {
+    await new Promise((r) => setTimeout(r, 10));
+    restored = (await window.dbLoadMeasurements()).find((e) => e.id === entry.id);
+  }
   assert.ok(restored, "undo restores the exact measurement");
   assert.equal(restored.value, 82.5);
 });
