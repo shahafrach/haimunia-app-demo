@@ -102,10 +102,12 @@ async function logSetOn(page, date) {
   await page.waitForTimeout(300);
   await dismissCelebrationIfOpen(page);
 }
+// Local dates: the app's "today" is local, and a UTC date is yesterday between 00:00 and 02:00 in Israel.
+const localIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const isoDaysAgo = (n) => {
   const d = new Date();
   d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
+  return localIso(d);
 };
 
 const target = await resolveTarget();
@@ -143,7 +145,7 @@ check(
 
 await selectMovement(page, "Strict");
 await page.waitForSelector("#bottomBarBtn", { state: "visible", timeout: 5000 });
-await logSetOn(page, new Date().toISOString().slice(0, 10));
+await logSetOn(page, localIso(new Date()));
 await dismissFirstLogArrival(page);
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.waitForTimeout(200);

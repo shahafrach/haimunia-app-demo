@@ -46,7 +46,8 @@ for (const [width, theme, scale] of RUNS) {
   await dismissWelcomeModal(page);
   // A PR this month (four sets of one lift, the last one heavier) and a workout today.
   await page.evaluate(async () => {
-    const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+    // Local dates, as the app's "today" is local (a UTC date is yesterday after midnight in Israel).
+    const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
     const rows = [[60, 3], [60, 2], [60, 1], [70, 0]];
     let i = 0;
     for (const [w, ago] of rows) { await window.dbPut({ id: "d-" + i, ts: Date.now() - ago * 86400000 - i, updatedAt: Date.now(), exerciseId: "back-squat", type: "reps", weight: w, reps: 5, sets: 1, date: day(ago), isPR: false, est1RM: 0, durationSeconds: 0, groupId: null, blockLabel: "" }); i++; }
