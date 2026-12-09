@@ -1572,7 +1572,8 @@ function donePrFor(entry, model) {
 }
 function doneCirclesHtml(m) {
   const day = m.entry ? m.entry.date : m.date;
-  const list = typeof window.communityDoneCircles === "function" ? window.communityDoneCircles(day) : null;
+  // With a record, the chips also carry the record's share (the circles that take records start ticked).
+  const list = typeof window.communityDoneCircles === "function" ? window.communityDoneCircles(day, !!m.donePr || !!m.prs[0]) : null;
   if (!list || !list.length) return `<p class="done-note">נשמר אצלכם. כשיהיה מעגל, הוא יראה מכאן והלאה.</p>`;
   if (list.length === 1) return `<p class="done-note">יופיע ב${bidiText(list[0].name)}.</p>`;
   return `<p class="done-gl" id="doneCirclesLabel">יופיע אצל</p><div class="cchips" role="group" aria-labelledby="doneCirclesLabel">${list.map((c) => `<button type="button" class="cchip" data-action="done-circle" data-id="${esc(c.id)}" data-day="${esc(day)}" aria-pressed="${c.on ? "true" : "false"}"><span class="cchip__ck" aria-hidden="true">${c.on ? DONE_ICONS.check : ""}</span>${c.emoji ? `<span aria-hidden="true">${esc(c.emoji)}</span>` : ""}${bidiText(c.name)}</button>`).join("")}</div>`;
@@ -1627,6 +1628,11 @@ function renderMomentActions(m) {
   const canShare = typeof window.communityMomentPrFile === "function" && (!!m.entry || !!m.prs[0] || !!m.wodPr);
   const undo = m.entry ? `<button type="button" class="rest-link" data-action="done-undo">ביטול הרישום</button>` : "";
   return `<div class="row-btns">${canShare ? `<button type="button" class="secondary-btn" data-action="done-share">${DONE_ICONS.wa}וואטסאפ</button>` : ""}<button type="button" class="primary-btn" data-action="close-moment">סיום</button></div>${undo}`;
+}
+// Is this a save from Home's card, with the done screen open for it? Then the done screen's chips
+// are the only share prompt (BL-103). A save from the full log keeps the circles' own prompts.
+function doneScreenFor(entryId) {
+  return homeSaveInFlight && !!(momentState && momentState.model && momentState.model.entry && momentState.model.entry.id === entryId);
 }
 function paintMoment() {
   if (!momentState) return;
@@ -2327,6 +2333,9 @@ function emitCommunityPrCreated(entry, mov, detail) {
   };
   if (prevResult) record.previous_result = prevResult;
   if (improvement) record.improvement = improvement;
+  // BL-103: when this save came from Home's card, the done screen's circle chips are the one share
+  // prompt. The record waits there and goes to the ticked circles on "סיום"; the old prompt stays shut.
+  if (doneScreenFor(entry.id)) { record.viaDone = true; momentState.prRecord = record; }
   communityPrEmitted.add(entry.id);
   try { bus.emit(events.PR_CREATED, { record }); } catch (e) { /* bus dropped it */ }
 }
@@ -4289,7 +4298,8 @@ window.communityDayItemFor = communityDayItemFor;
 // identifier here would be a ReferenceError in the middle of a save.
 function offerCommunityWorkoutShare(type, id, isEdit) {
   if (typeof window.postWorkoutToCircles !== "function") return;
-  try { window.postWorkoutToCircles(type, id, { refreshOnly: !!isEdit }); } catch (e) { /* the community layer owns its own failures; a save never fails for one */ }
+  // quiet: the done screen is up for this save and says where it goes, so no "shared" bar too (BL-103).
+  try { window.postWorkoutToCircles(type, id, { refreshOnly: !!isEdit, quiet: doneScreenFor(id) }); } catch (e) { /* the community layer owns its own failures; a save never fails for one */ }
 }
 // A deleted set changes the day it was on: the circles that hold that day's
 // summary get the shorter one, or lose it when nothing is left.
@@ -8760,7 +8770,14 @@ document.addEventListener("click", (e) => {
   else if (action === "save-set") { saveSet(); }
   else if (action === "set-bar-weight") { setBarWeight(+el.dataset.kg); }
   else if (action === "set-theme") { setThemePref(el.dataset.pref); }
-  else if (action === "close-moment") { closeMoment(); }
+  else if (action === "close-moment") {
+    // "סיום" confirms the chips: a record held for this save goes to the ticked circles (BL-103).
+    // Any other way out (back, Escape) shares nothing, as the old prompt's dismiss did.
+    const held = momentState && momentState.prRecord;
+    const day = held && momentState.model.entry ? momentState.model.entry.date : null;
+    closeMoment();
+    if (held && typeof window.communitySharePrFromDone === "function") window.communitySharePrFromDone(held, day);
+  }
   else if (action === "progress-lift") { progressLiftId = el.dataset.id; render(); }
   else if (action === "done-share") { if (momentState) { momentState.step = "share"; paintMoment(); setTimeout(() => { const i = document.getElementById("doneShareLine"); if (i) i.focus(); }, 50); } }
   else if (action === "done-share-back") { if (momentState) { const i = document.getElementById("doneShareLine"); if (i) momentState.line = String(i.value || "").trim().slice(0, 80); momentState.step = "done"; momentState.share = "none"; paintMoment(); } }
@@ -8769,7 +8786,7 @@ document.addEventListener("click", (e) => {
   else if (action === "done-circle") {
     if (typeof window.communityDoneToggle === "function") {
       el.setAttribute("aria-pressed", el.getAttribute("aria-pressed") === "true" ? "false" : "true");
-      Promise.resolve(window.communityDoneToggle(el.dataset.day, el.dataset.id)).then(() => { if (momentState) paintMoment(); });
+      Promise.resolve(window.communityDoneToggle(el.dataset.day, el.dataset.id, el.getAttribute("aria-pressed") === "true")).then(() => { if (momentState) paintMoment(); });
     }
   }
   else if (action === "open-moment") { openWorkoutMoment(buildMomentModel(logDate === todayISO() ? todayISO() : logDate), { manual: true }); }

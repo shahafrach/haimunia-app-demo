@@ -640,8 +640,10 @@
     }
     if (refreshOnly) return;
     const sent = rows.map((r) => circleName(r.club_id)).filter(Boolean);
-    showShareBar({ day: item.day, title: item.lines.length === 1 ? item.lines[0].title : "האימון", names: sent, queued: result.queued });
     track(A.WORKOUT_SHARED, { source_type: type, circles: rows.length });
+    // BL-103: the done screen is up for this save and already says where it goes.
+    if (opts && opts.quiet) return;
+    showShareBar({ day: item.day, title: item.lines.length === 1 ? item.lines[0].title : "האימון", names: sent, queued: result.queued });
   }
   window.postWorkoutToCircles = postWorkoutToCircles;
   // The ids of the member's circles, for the rest of the app (and for tests,
@@ -744,21 +746,33 @@
   // Which circles will see this day: the member's own settings and skips, the same rule
   // postWorkoutToCircles() uses. A tap moves one circle in or out, through the same skips and
   // the same post writes and deletes as the share sheet (applySharePick above).
-  window.communityDoneCircles = function (day) {
+  // Circles the member ticked by hand on the done screen this session, per day: they stay ticked
+  // even where the circle's own settings would not send the day (the share sheet's rule).
+  const doneForced = {};
+  // withPr: a record rides on the same chips, so a circle that takes records starts ticked too
+  // (the old PR prompt's default), unless the member moved it out for this day.
+  window.communityDoneCircles = function (day, withPr) {
     if (!client || !state.user || !inCircles() || !day) return [];
-    const auto = new Set(CIRCLES.defaultWorkoutCircles(state.circles.list, skipsFor(day)).map((c) => c.id));
+    const skips = skipsFor(day);
+    const auto = new Set(CIRCLES.defaultWorkoutCircles(state.circles.list, skips).map((c) => c.id));
+    if (withPr) for (const c of state.circles.list) if (!skips.includes(c.id) && CIRCLES.effectiveDefaults(c).share_prs) auto.add(c.id);
+    for (const id of doneForced[day] || []) if (!skips.includes(id)) auto.add(id);
     return state.circles.list.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji || "", on: auto.has(c.id) }));
   };
-  window.communityDoneToggle = async function (day, clubId) {
+  // isOn: what the chip showed before the tap (the screen's own state, which may include a record's default).
+  window.communityDoneToggle = async function (day, clubId, isOn) {
     const c = circleById(clubId);
     if (!client || !state.user || !c || !day) return;
-    const on = CIRCLES.defaultWorkoutCircles(state.circles.list, skipsFor(day)).some((x) => x.id === clubId);
+    const on = typeof isOn === "boolean" ? isOn : CIRCLES.defaultWorkoutCircles(state.circles.list, skipsFor(day)).some((x) => x.id === clubId);
+    const forced = doneForced[day] || (doneForced[day] = new Set());
     if (on) {
+      forced.delete(clubId);
       setSkip(day, clubId, true);
       const posted = await postedCircleIds(day);
       const mine = (posted || []).find((x) => x.club_id === clubId);
       if (mine) { const { error } = await client.rpc("post_delete", { post_id: mine.id }); if (error) { setSkip(day, clubId, false); setMessage(failText("השינוי לא הושלם", error)); } }
     } else {
+      forced.add(clubId);
       setSkip(day, clubId, false);
       const summary = typeof window.communityDaySummary === "function" ? window.communityDaySummary(day) : null;
       const row = summary && summary.lines.length ? CIRCLES.workoutPostRow(summary, c, Object.assign({}, CIRCLES.effectiveDefaults(c), { share_workouts: true }), state.user.id) : null;

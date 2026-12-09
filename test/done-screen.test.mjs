@@ -102,3 +102,29 @@ test("a save from the full log keeps the quiet check unless it made a record", a
   await window.saveSet();
   assert.equal(isOpen(window), false);
 });
+
+test("a record from Home's card in a circle: the chips are the only share prompt, and סיום shares it there", async () => {
+  const { createCirclesMock, membership } = await import("./helpers/circles.mjs");
+  const window = await bootCommunity(createCirclesMock({ circles: [membership()] }), { syncEnabled: false });
+  await waitFor(() => typeof window.isCommunitySignedIn === "function" && window.isCommunitySignedIn() && window.communityCircleIds().length > 0, 4000);
+  let i = 0;
+  for (const [w, ago] of [[90, 21], [95, 14], [100, 7]]) {
+    await window.dbPut({ id: "c-" + i, ts: Date.now() - (ago + 1) * 86400000 - i, updatedAt: Date.now(), exerciseId: "back-squat", type: "reps", weight: w, reps: 5, sets: 3, isPR: false, est1RM: Math.round(w * (1 + 5 / 30) * 10) / 10, durationSeconds: 0, groupId: null, blockLabel: "", date: daysAgo(ago) });
+    i++;
+  }
+  await window.reloadFromDb();
+  window.document.getElementById("tabHomeBtn").click();
+  await waitFor(() => !!$(window, "[data-home-composer]"), 4000);
+  const shared = [];
+  const real = window.communitySharePrFromDone;
+  window.communitySharePrFromDone = (rec, day) => { shared.push({ rec, day }); return real(rec, day); };
+  await saveFromCard(window, 1);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal($(window, '[data-cloud-dialog="prPrompt"]'), null, "no old 'לשתף עם המעגלים?' sheet");
+  assert.equal($(window, "[data-share-bar]"), null, "no 'shared' bar either");
+  assert.match($(window, ".done-note").textContent, /יופיע ב/, "the done screen says where it goes");
+  click(window, '[data-action="close-moment"]');
+  await waitFor(() => shared.length === 1, 2000);
+  assert.equal(shared[0].rec.viaDone, true);
+  assert.equal(shared[0].day, daysAgo(0));
+});
