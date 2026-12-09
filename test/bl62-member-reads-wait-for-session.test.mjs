@@ -69,7 +69,7 @@ test("BL-62: tab 2 knows the user before its library has a session; no member re
   assert.deepEqual(tab.publishable, [], "zero member reads with the publishable key, before or after");
 });
 
-test("BL-62: a token issued this instant: the first member read waits until one second past its iat", async () => {
+test("BL-62: a token issued this instant: the first member read waits until two seconds past its iat", async () => {
   const mock = member();
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const iat = Math.floor(Date.now() / 1000);
@@ -81,8 +81,8 @@ test("BL-62: a token issued this instant: the first member read waits until one 
   mock.client.from = (t) => { if (t === "invite_redemptions") reads.push(Date.now()); return from(t); };
   await bootCommunity(mock, { syncEnabled: false });
   await waitFor(() => reads.length >= 1, 5000);
-  assert.ok(reads[0] >= iat * 1000 + 1000 - 5, `the read left ${reads[0] - iat * 1000} ms after iat (>= 1000)`);
-  assert.ok(reads[0] - iat * 1000 <= 1000 + 3000 + 500, "and never more than the 3 s cap later");
+  assert.ok(reads[0] >= iat * 1000 + 2000 - 5, `the read left ${reads[0] - iat * 1000} ms after iat (>= 2000)`);
+  assert.ok(reads[0] - Date.now() <= 0 && reads[0] - iat * 1000 <= 3000 + 1500, "and never more than the 3 s cap after the session was read");
 });
 
 test("BL-62: PGRST303 (JWT issued at future) is read again once after 1 s, without a refresh", async () => {
