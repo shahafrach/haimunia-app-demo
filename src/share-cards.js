@@ -26,11 +26,17 @@
   // ---- Constants: the one place to change look and feel -------------------
   const CARD = Object.freeze({ WIDTH: 1080, HEIGHT: 1350, PAD: 84, MIME: "image/png" });
 
-  // IBM Plex Sans Hebrew for everything (tokens.css --font-body, BL-90; Heebo
-  // retired). Its figures are tabular, so numbers need no second family. The
-  // brand's number-first card (Karantina, treated photo) is BL-96.
+  // IBM Plex Sans Hebrew for text (tokens.css --font-body, BL-90). The PR card is the brand's
+  // number-first card (BL-96): the number in Karantina on the treated plate photo, always in
+  // the dark theme (brand board, "share card"), the slogan by hand in Gveret Levin.
   const FONT_SANS = '"IBM Plex Sans Hebrew", system-ui, sans-serif';
   const FONT_MONO = FONT_SANS;
+  const FONT_DISPLAY = '"Karantina", "IBM Plex Sans Hebrew", sans-serif';
+  const FONT_HAND = '"Gveret Levin", "IBM Plex Sans Hebrew", cursive';
+  // The treated photo, same origin and precached (sw.js); loaded by ensureFonts() before a draw.
+  const SHARE_PHOTO = "./assets/photos/plate-dark.webp";
+  /** @type {HTMLImageElement|null} */
+  let sharePhoto = null;
 
   // Design tokens read at render time, so a card is drawn in the member's own
   // theme. Keys are the names the painters use; values are the
@@ -46,6 +52,8 @@
     accentFill: ["--color-accent-fill", "Highlight"],
     onAccent: ["--color-on-accent", "HighlightText"],
     pr: ["--color-pr", "CanvasText"],
+    onPhoto: ["--color-on-photo", "CanvasText"],
+    plateEdge: ["--color-plate-edge", "CanvasText"],
     progress: ["--color-progress", "Highlight"],
     success: ["--color-success", "Highlight"],
   });
@@ -235,14 +243,15 @@
    * unresolved (light-dark(...), color-mix(...)), so each is resolved the way
    * the page resolves it: through a probe element's computed color.
    */
-  function readColors() {
+  /** @param {"dark"} [scheme] the PR card is always dark: light-dark() then resolves to its dark half */
+  function readColors(scheme) {
     /** @type {Record<string, string>} */
     const out = {};
     let probe = null;
     try {
       if (typeof document !== "undefined" && document.body && typeof getComputedStyle === "function") {
         probe = document.createElement("span");
-        probe.style.cssText = "position:absolute;visibility:hidden;width:0;height:0";
+        probe.style.cssText = "position:absolute;visibility:hidden;width:0;height:0" + (scheme === "dark" ? ";color-scheme:dark" : "");
         document.body.appendChild(probe);
       }
     } catch (e) { probe = null; }
@@ -292,18 +301,9 @@
     ctx.arcTo(x, y, x + w, y, rr);
     ctx.closePath();
   }
-  /** Small BOX-LOG mark: a rounded box outline and the wordmark, right-aligned at x. @param {CanvasRenderingContext2D} ctx @param {Record<string,string>} c */
+  /** The BOX-LOG wordmark (BL-96: the brand's, drawn by drawWordmark below), right-aligned at x. @param {CanvasRenderingContext2D} ctx @param {Record<string,string>} c */
   function drawMark(ctx, c, x, baseline, size) {
-    ctx.textAlign = "right";
-    ctx.fillStyle = c.accent;
-    ctx.font = `800 ${size}px ${FONT_SANS}`;
-    ctx.fillText(MARK_TEXT, x, baseline);
-    const w = ctx.measureText(MARK_TEXT).width;
-    const s = size * 0.82;
-    ctx.strokeStyle = c.accent;
-    ctx.lineWidth = Math.max(3, size / 10);
-    roundRect(ctx, x - w - 16 - s, baseline - s + 2, s, s, s * 0.22);
-    ctx.stroke();
+    drawWordmark(ctx, Object.assign({}, c, { onPhoto: c.text }), x, baseline, Math.round(size * 1.6));
   }
   /** Ground, accent rule, mark, kind chip. @param {CanvasRenderingContext2D} ctx @param {Record<string,string>} c @param {string} chip */
   function drawFrame(ctx, c, chip) {
@@ -317,7 +317,7 @@
     const chipText = isolate(chip);
     const chipW = ctx.measureText(chipText).width + 52;
     ctx.fillStyle = c.accentFill;
-    roundRect(ctx, PAD, 74, chipW, 52, 26);
+    roundRect(ctx, PAD, 74, chipW, 52, 4);
     ctx.fill();
     ctx.fillStyle = c.onAccent;
     ctx.textAlign = "center";
@@ -336,73 +336,121 @@
     }
   }
 
-  // ---- renderPrCard -------------------------------------------------------
+  // ---- renderPrCard (Iron Ledger, BL-96) -------------------------------------
+  // The number first: the new best in Karantina (the absolute weight only when the member
+  // allows it, else the improvement), the old line broken under it, the lift, who, the date,
+  // the mark and "הברזל זוכר." by hand. Dark always, on the treated plate photo; text on the
+  // photo is the on-photo chalk, measured against the photo's worst pixel (photos-contrast).
+  /** The mark for a card: BOX, a short hot bar slanted 16 degrees, LOG. @param {CanvasRenderingContext2D} ctx @param {Record<string,string>} c */
+  function drawWordmark(ctx, c, xRight, baseline, size) {
+    ctx.save();
+    ctx.direction = "ltr";
+    ctx.textAlign = "right";
+    ctx.font = `700 ${size}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = c.onPhoto;
+    const log = "LOG", box = "BOX";
+    const wLog = ctx.measureText(log).width, gap = size * 0.12, bar = size * 0.5;
+    ctx.fillText(log, xRight, baseline);
+    const barRight = xRight - wLog - gap;
+    ctx.save();
+    ctx.translate(barRight - bar / 2, baseline - size * 0.36);
+    ctx.rotate(-16 * Math.PI / 180);
+    ctx.fillStyle = c.accentFill;
+    ctx.fillRect(-bar / 2, -size * 0.07, bar, size * 0.14);
+    ctx.restore();
+    ctx.fillText(box, barRight - bar - gap, baseline);
+    ctx.restore();
+  }
   /** @param {PrData} data @returns {HTMLCanvasElement} */
   function renderPrCard(data) {
     const L = buildPrLayout(data);
-    const c = readColors();
+    const c = readColors("dark");
     const { canvas, ctx } = newCanvas();
-    const { WIDTH: W, PAD } = CARD;
+    const { WIDTH: W, HEIGHT: H, PAD } = CARD;
     const cx = W / 2, maxW = W - PAD * 2;
-    drawFrame(ctx, c, L.kind === "lift" || L.kind === "benchmark" ? "★ " + L.chip : L.chip);
-
+    ctx.fillStyle = c.bg;
+    ctx.fillRect(0, 0, W, H);
+    // The photo floor, cover-fitted to the top 70%, fading hard into the iron.
+    const floorH = Math.round(H * 0.7);
+    if (sharePhoto && sharePhoto.naturalWidth) {
+      const r = Math.max(W / sharePhoto.naturalWidth, floorH / sharePhoto.naturalHeight);
+      const w = sharePhoto.naturalWidth * r, h = sharePhoto.naturalHeight * r;
+      ctx.drawImage(sharePhoto, (W - w) * 0.6, (floorH - h) / 2, w, h);
+      const g = ctx.createLinearGradient(0, floorH * 0.5, 0, floorH);
+      g.addColorStop(0, "transparent");
+      g.addColorStop(1, c.bg);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, floorH);
+    }
+    drawWordmark(ctx, c, W - PAD, 120, 64);
+    // The kind, as the stamp: hot iron outline, Karantina.
+    ctx.save();
+    ctx.translate(PAD + 150, 104);
+    ctx.rotate(-7 * Math.PI / 180);
+    ctx.font = `700 54px ${FONT_DISPLAY}`;
     ctx.textAlign = "center";
-    ctx.font = `400 150px ${FONT_SANS}`;
-    ctx.fillStyle = c.text;
-    if (L.member.emoji) ctx.fillText(L.member.emoji, cx, 400);
+    const stamp = isolate(L.kind === "benchmark" ? L.chip : "שיא חדש");
+    const sw = ctx.measureText(stamp).width + 44;
+    ctx.fillStyle = c.bg;
+    ctx.fillRect(-sw / 2, -50, sw, 72);
+    ctx.strokeStyle = c.accentFill;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(-sw / 2, -50, sw, 72);
+    ctx.fillStyle = c.accentFill;
+    ctx.fillText(stamp, 0, 8);
+    ctx.restore();
 
-    ctx.fillStyle = c.text;
-    ctx.font = `800 60px ${FONT_SANS}`;
-    ctx.fillText(fitText(ctx, isolate(L.member.name), maxW), cx, 500);
-
-    ctx.fillStyle = c.muted;
-    ctx.font = `600 38px ${FONT_SANS}`;
-    ctx.fillText(L.kind === "benchmark" ? "סיימ/ה בנצ'מרק" : "שבר/ה שיא אישי", cx, 566);
-
-    ctx.fillStyle = c.text;
-    ctx.font = `800 78px ${FONT_SANS}`;
-    ctx.fillText(fitText(ctx, prose(L.title), maxW), cx, 690);
-
-    // Hero: the improvement (lift) or the result (benchmark), mono, energy.
-    const heroText = L.kind === "lift" && L.hero.startsWith("+") ? ltr(L.hero) : isolate(L.hero);
-    const heroFont = (/** @type {number} */ px) => `800 ${px}px ${FONT_MONO}`;
-    const px = fitSize(ctx, heroText, 230, maxW, heroFont);
-    ctx.font = heroFont(px);
-    ctx.fillStyle = c.pr;
-    ctx.fillText(heroText, cx, 900);
-
-    if (L.heroLabel) {
-      ctx.fillStyle = c.muted;
-      ctx.font = `600 38px ${FONT_SANS}`;
-      ctx.fillText(L.heroLabel, cx, 970);
+    // The number first.
+    const bigText = L.weightText ? ltr(L.weightText) : (L.kind === "lift" && L.hero.startsWith("+") ? ltr(L.hero) : isolate(L.hero));
+    const bigFont = (/** @type {number} */ px) => `700 ${px}px ${FONT_DISPLAY}`;
+    const px = fitSize(ctx, bigText, 300, maxW, bigFont);
+    ctx.font = bigFont(px);
+    ctx.textAlign = "center";
+    ctx.fillStyle = c.onPhoto;
+    ctx.fillText(bigText, cx, 640);
+    // The old line, broken where the number went through it.
+    ctx.fillStyle = c.onPhoto;
+    ctx.save(); ctx.translate(W - PAD, 470); ctx.rotate(-9 * Math.PI / 180); ctx.fillRect(-W * 0.26, 0, W * 0.26, 8); ctx.restore();
+    ctx.save(); ctx.translate(PAD, 470); ctx.rotate(9 * Math.PI / 180); ctx.fillRect(0, 0, W * 0.26, 8); ctx.restore();
+    if (L.weightText && L.hero) {
+      // the improvement as the hot chip beside the number's words
+      ctx.font = `700 64px ${FONT_DISPLAY}`;
+      const t = L.hero.startsWith("+") ? ltr(L.hero) : isolate(L.hero);
+      const tw = ctx.measureText(t).width + 40;
+      ctx.fillStyle = c.accentFill;
+      ctx.fillRect(cx - tw / 2, 690, tw, 86);
+      ctx.fillStyle = c.onAccent;
+      ctx.fillText(t, cx, 760);
+    } else if (L.heroLabel) {
+      ctx.font = `600 40px ${FONT_SANS}`;
+      ctx.fillStyle = c.text;
+      ctx.fillText(L.heroLabel, cx, 740);
     }
+    // The lift, then who.
+    ctx.fillStyle = c.text;
+    ctx.font = `700 96px ${FONT_DISPLAY}`;
+    ctx.fillText(fitText(ctx, prose(L.title), maxW), cx, 900);
+    ctx.font = `600 44px ${FONT_SANS}`;
+    ctx.fillStyle = c.text;
+    const who = [L.member.emoji, L.member.name].filter(Boolean).join(" ");
+    if (who) ctx.fillText(fitText(ctx, isolate(who), maxW), cx, 980);
     if (L.badge) {
-      ctx.font = `800 40px ${FONT_SANS}`;
-      const t = isolate(L.badge);
-      const bw = ctx.measureText(t).width + 72;
-      ctx.fillStyle = c.surface;
-      roundRect(ctx, cx - bw / 2, 1000, bw, 70, 35);
-      ctx.fill();
-      ctx.strokeStyle = c.border;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = c.accent;
-      ctx.fillText(t, cx, 1049);
+      ctx.font = `600 36px ${FONT_SANS}`;
+      ctx.fillStyle = c.muted;
+      ctx.fillText(isolate(L.badge), cx, 1040);
     }
-    if (L.weightText) {
-      ctx.font = `700 52px ${FONT_MONO}`;
-      const t = ltr(L.weightText);
-      const bw = Math.min(maxW, ctx.measureText(t).width + 96);
-      ctx.fillStyle = c.surface;
-      roundRect(ctx, cx - bw / 2, 1030, bw, 100, 26);
-      ctx.fill();
-      ctx.strokeStyle = c.border;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = c.accent;
-      ctx.fillText(t, cx, 1098);
+    // The slogan by hand, the date, a steel rule.
+    ctx.font = `400 64px ${FONT_HAND}`;
+    ctx.fillStyle = c.text;
+    ctx.fillText("הברזל זוכר.", cx, 1150);
+    ctx.fillStyle = c.border;
+    ctx.fillRect(PAD, H - 140, W - PAD * 2, 3);
+    if (L.dateText) {
+      ctx.textAlign = "left";
+      ctx.fillStyle = c.muted;
+      ctx.font = `500 30px ${FONT_MONO}`;
+      ctx.fillText(ltr(L.dateText), PAD, H - 80);
     }
-    drawFooter(ctx, c, L.dateText);
     return canvas;
   }
 
@@ -548,8 +596,17 @@
   /** Warm the webfonts the cards use; a canvas paints only what is already loaded. */
   async function ensureFonts() {
     if (typeof document === "undefined" || !document.fonts || typeof document.fonts.load !== "function") return;
-    const faces = ['700 60px "IBM Plex Sans Hebrew"', '600 38px "IBM Plex Sans Hebrew"', '400 32px "IBM Plex Sans Hebrew"', '500 28px "IBM Plex Sans Hebrew"'];
-    try { await Promise.all(faces.map((f) => document.fonts.load(f, "אב0123"))); } catch (e) { /* fallback face */ }
+    const faces = ['700 60px "IBM Plex Sans Hebrew"', '600 38px "IBM Plex Sans Hebrew"', '400 32px "IBM Plex Sans Hebrew"', '500 28px "IBM Plex Sans Hebrew"', '700 96px "Karantina"', '400 64px "Gveret Levin"'];
+    try { await Promise.all(faces.map((f) => document.fonts.load(f, "אב0123BOXLOG"))); } catch (e) { /* fallback face */ }
+    // The card's photo: same origin, precached; a card without it is still a whole card.
+    if (!sharePhoto && typeof Image === "function") {
+      try {
+        const img = new Image();
+        img.decoding = "async";
+        await new Promise((resolve) => { img.onload = resolve; img.onerror = resolve; img.src = SHARE_PHOTO; });
+        if (img.naturalWidth) sharePhoto = img;
+      } catch (e) { /* no photo: the iron ground alone */ }
+    }
   }
 
   const api = { renderPrCard, renderWeekCard, shareCard };

@@ -28,7 +28,7 @@
   // screens that are full pages rather than a card.
   function uiToastHtml() {
     return state.ui.message
-      ? `<div role="status" aria-live="polite" data-dock="1" style="position:fixed;left:0;right:0;bottom:calc(var(--bottom-nav-reserve) - 108px);display:flex;justify-content:center;padding:0 16px;z-index:60;pointer-events:none;"><div style="max-width:448px;background:var(--color-surface);border:1px solid var(--color-accent);color:var(--color-accent);border-radius:14px;padding:11px 16px;font-size:13px;font-weight:700;line-height:1.45;box-shadow:var(--card-shadow);text-align:center;">${esc(state.ui.message)}</div></div>`
+      ? `<div class="toast toast--circle" role="status" aria-live="polite" data-dock="1"><div class="toast__card toast__card--text">${esc(state.ui.message)}</div></div>`
       : "";
   }
   // One page frame for Home, Circle and Me.
@@ -351,15 +351,16 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   const homeSh = (h2, small) => `<div class="home-sh">${h2}${small ? `<span class="home-sh__small">${bidiText(small)}</span>` : ""}</div>`;
 
   // [מתחילים] and [היום מנוחה] as equals. Rest is logged on this device and keeps the week calm;
-  // it is never a miss. The rest button is a toggle (aria-pressed); a day with sets is a training day.
+  // it is never a miss. The rest button is a toggle (aria-pressed).
   function homeActionsHtml(sum) {
+    // Both buttons, always, side by side (the brand board): start is hot iron, rest an ink outline
+    // that fills when pressed. A day with sets can still be marked rest (a short session, then
+    // done); the week strip counts it as trained, never as a miss either way.
     const today = nextUpToday();
-    const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
-    const trained = days.includes(today);
-    const rest = !trained && isRestDay(today);
+    const rest = isRestDay(today);
     const start = `<button class="chip-btn primary home-act home-act--go home-log-cta" data-action="switch-tab" data-tab="add">${sum && sum.hasData ? "מתחילים" : "רישום האימון הראשון"}</button>`;
-    const restBtn = trained ? "" : `<button class="chip-btn home-act home-act--rest" data-community-action="c-next-home-rest" aria-pressed="${rest}">${rest ? "היום מנוחה ✓" : "היום מנוחה"}</button>`;
-    return `<div class="home-actions${trained ? " home-actions--one" : ""}">${start}${restBtn}</div>`;
+    const restBtn = `<button class="chip-btn home-act home-act--rest" data-community-action="c-next-home-rest" aria-pressed="${rest}">${rest ? "היום מנוחה ✓" : "היום מנוחה"}</button>`;
+    return `<div class="home-actions">${start}${restBtn}</div>`;
   }
 
   // The whiteboard: today's lifts with an X per logged set. Before the first set today it holds

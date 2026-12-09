@@ -2943,10 +2943,10 @@ function renderToastBar() {
   // card itself, so it never eats a tap meant for the content underneath.
   // role="status" so a screen reader hears it without focus being yanked
   // out of the list being edited.
-  return `<div id="appToastBar" role="status" aria-live="polite" style="display:flex; justify-content:center; padding:0 16px; pointer-events:none;">
-      <div class="flex items-center gap-10" style="pointer-events:auto; width:100%; max-width:420px; min-height:56px; background:var(--color-surface); border:1px solid var(--color-accent); border-radius:14px; padding:10px 10px 10px 14px; box-shadow:var(--shadow-2);">
-        <span style="flex:1; min-width:0; color:var(--color-text); font-size:13px; font-weight:700;">${bidiText(pendingToast.label)}</span>
-        ${pendingToast.action ? `<button class="chip-btn" data-action="toast-action">${esc(pendingToast.action.label)}</button>` : ""}
+  return `<div id="appToastBar" class="toast" role="status" aria-live="polite">
+      <div class="toast__card">
+        <span class="toast__text">${bidiText(pendingToast.label)}</span>
+        ${pendingToast.action ? `<button class="chip-btn toast__act" data-action="toast-action">${esc(pendingToast.action.label)}</button>` : ""}
       </div>
     </div>`;
 }
@@ -6266,10 +6266,11 @@ function benchmarkSectionHtml() {
 // right to left (oldest at the right edge), a PR is a ringed dot with a star and
 // the word "שיא", and a quiet stretch is an empty outline, never a warning.
 let progressLiftId = null;
-function weekRingSvg(copy) {
-  const C = 326.73;
-  return `<div class="week-ring" role="img" aria-label="${esc(copy.title + ", " + copy.sub)}">
-      <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="52" stroke-width="12"/><circle class="ring-fill" cx="60" cy="60" r="52" stroke-width="12" stroke-dasharray="${C}" stroke-dashoffset="${(C * (1 - copy.fraction)).toFixed(2)}"/></svg>
+// The week as the bar (BL-96: the ring left with the brand; Home and the moment draw the same).
+function weekRingSvg(copy, done, target) {
+  const bar = window.BoxLogArt && typeof window.BoxLogArt.bar === "function"
+    ? window.BoxLogArt.bar({ n: Math.min(done || 0, target || 1), max: Math.max(1, target || 1), cls: "week-bar-art" }) : "";
+  return `<div class="week-ring week-ring--bar" role="img" aria-label="${esc(copy.title + ", " + copy.sub)}">${bar}
       <div class="week-ring-label"><span class="big num">${esc(copy.big)}</span><span class="small">${esc(copy.small)}</span></div>
     </div>`;
 }
@@ -6292,7 +6293,7 @@ function renderWeeksSection() {
   return `<section class="progress-section" aria-labelledby="progWeeks">
     <div class="progress-head"><h2 class="progress-title" id="progWeeks">שבועות ביעד</h2><span class="progress-note">52 השבועות האחרונים</span></div>
     <div class="chart-card">
-      <div class="week-card">${weekRingSvg(copy)}
+      <div class="week-card week-card--bar">${weekRingSvg(copy, BoxLogProgress.daysInWeek(days, BoxLogProgress.weekStartOf(todayISO())), target)}
         <div style="min-width:0;"><div class="moment-week-title">${esc(copy.title)}</div><div class="moment-week-sub">${esc(copy.sub)}</div>
           <div style="margin-top:10px;font-weight:800;"><bdi class="num">${esc(metLabel)}</bdi></div>
           <div class="moment-week-sub">${year.bestRun > 0 ? `הרצף הארוך ביותר: <bdi class="num">${year.bestRun}</bdi>` : "כל שבוע ביעד נספר, ושום דבר לא מתאפס"}</div></div>

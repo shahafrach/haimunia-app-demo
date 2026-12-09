@@ -22,8 +22,8 @@
 <meta name="referrer" content="no-referrer" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>מדיניות פרטיות – BOX-LOG</title>
-<meta name="theme-color" content="#F6F3EC" media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content="#141312" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#E9E5DD" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0B0A09" media="(prefers-color-scheme: dark)" />
 <link rel="icon" href="./icon-192.png" />
 <link rel="stylesheet" href="./tokens.css" />
 <style>
@@ -36,14 +36,22 @@
   .page-wrap{ max-width:640px; margin:0 auto; padding:24px var(--space-md) calc(env(safe-area-inset-bottom,0px) + 40px); }
   .header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; gap:12px; }
   .header-logo{ display:inline-flex; align-items:center; gap:var(--space-sm); font-weight:800; font-size:var(--text-title); letter-spacing:.04em; direction:ltr; }
-  .header-logo svg{ width:28px; height:28px; stroke:var(--color-accent); fill:none; }
+  /* Iron Ledger (BL-96): the mark, the wordmark, Karantina titles, 4px corners. */
+  .header-logo{ flex-direction:row-reverse; }
+  .legal-mark{ width:28px; height:28px; color:var(--color-text); }
+  .legal-mark__tile{ fill:currentColor; } .legal-mark__cut{ fill:var(--color-bg); } .legal-mark__hot{ fill:var(--color-accent-fill); }
+  .legal-mark__bar{ fill:var(--color-bg); stroke:currentColor; stroke-width:2.2; }
+  .legal-wm{ display:inline-flex; align-items:center; gap:.12em; font-family:var(--font-display); font-weight:700; font-size:1.75rem; line-height:1; }
+  .legal-wm i{ display:inline-block; width:.55em; height:.16em; background:var(--color-accent-fill); rotate:-16deg; }
+  .page-title, .chart-card h2{ font-family:var(--font-display); font-weight:700; letter-spacing:.01em; }
+  .chart-card h2{ font-size:1.625rem; line-height:1; }
   .back-link{ color:var(--color-text-muted); font-size:var(--text-caption); font-weight:700; text-decoration:underline; white-space:nowrap; display:inline-flex; align-items:center; min-height:44px; min-width:44px; }
   .page-title{ font-weight:800; font-size:var(--text-display); color:var(--color-text); margin-bottom:6px; }
   .updated-note{ color:var(--color-text-muted); font-size:var(--text-caption); margin-bottom:var(--space-lg); }
   .intro{ font-size:var(--text-label); line-height:1.6; color:var(--color-text); margin-bottom:var(--space-lg); }
 
   /* One .chart-card per policy section, the same card as index.html's. */
-  .chart-card{ background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-sheet); padding:var(--space-md); margin-bottom:var(--space-md); box-shadow:var(--card-shadow); }
+  .chart-card{ background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-sheet); padding:var(--space-md); margin-bottom:var(--space-md); box-shadow:none; }
   .chart-card h2{ font-size:var(--text-body); font-weight:800; color:var(--color-text); margin-bottom:var(--space-sm); }
   .chart-card p{ font-size:var(--text-label); line-height:1.6; color:var(--color-text); margin:0 0 10px; }
   .chart-card p:last-child{ margin-bottom:0; }
@@ -59,7 +67,7 @@
 <body>
 <div class="page-wrap">
   <header class="header">
-    <span class="header-logo" aria-hidden="true"><svg viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="50" height="50" rx="11"/><path d="M19 24l5.5 5.5L34 18"/><path d="M40 26h6"/><path d="M19 42h27"/></g></svg>BOX-LOG</span>
+    <span class="header-logo" aria-hidden="true"><svg class="legal-mark" viewBox="0 0 64 64"><rect class="legal-mark__tile" x="1" y="1" width="62" height="62" rx="6"/><rect class="legal-mark__cut" x="12" y="19" width="7" height="26" rx="1.5"/><rect class="legal-mark__cut" x="21" y="13" width="7" height="38" rx="1.5"/><rect class="legal-mark__hot" x="36" y="13" width="7" height="38" rx="1.5"/><rect class="legal-mark__cut" x="45" y="19" width="7" height="26" rx="1.5"/><rect class="legal-mark__bar" x="4" y="29" width="56" height="6" rx="1.5" transform="rotate(-16 32 32)"/></svg><span class="legal-wm">BOX<i></i>LOG</span></span>
     <a class="back-link" href="./index.html">חזרה לאפליקציה</a>
   </header>
 

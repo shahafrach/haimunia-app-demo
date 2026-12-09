@@ -61,7 +61,7 @@
   --p-violet-700:#6D3FC0; --p-violet-300:#B79CF0;
   --p-space-1:4px; --p-space-2:8px; --p-space-3:12px; --p-space-4:16px; --p-space-5:20px; --p-space-6:24px; --p-space-7:32px; --p-space-8:48px;
   /* Iron is cut, not rounded: 4px for controls and cards, a little more for a sheet's top. */
-  --p-radius-1:2px; --p-radius-2:4px; --p-radius-3:4px; --p-radius-4:12px; --p-radius-full:999px;
+  --p-radius-1:2px; --p-radius-2:4px; --p-radius-3:4px; --p-radius-4:4px; --p-radius-full:999px;
   /* The type scale, in rem so the member's text size reaches every step. */
   --p-t-1:.75rem; --p-t-2:.875rem; --p-t-3:1rem; --p-t-4:1.25rem; --p-t-5:1.75rem; --p-t-6:2.75rem; --p-t-7:4.5rem; --p-t-8:7.5rem; --p-t-9:11rem;
   --p-duration-1:120ms; --p-duration-2:220ms; --p-duration-3:400ms; --p-duration-4:700ms;

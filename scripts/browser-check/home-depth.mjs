@@ -74,6 +74,7 @@ for (const width of [390, 320]) for (const theme of ["light", "dark"]) {
   check(`${label}: the week count is huge Karantina (${m.big}, ${m.bigSize}px)`, m.bigSize >= 100 && /Karantina/.test(m.bigFont) && m.big !== "0", JSON.stringify([m.big, m.bigSize, m.bigFont]));
   check(`${label}: the bar carries one plate a side per workout this week`, m.plates >= 1, String(m.plates));
   check(`${label}: the whiteboard shows today with an X per logged set, by hand`, m.board === "today" && m.crosses >= 1 && /Gveret Levin/.test(m.boardFont), JSON.stringify([m.board, m.crosses, m.boardFont]));
+  check(`${label}: [מתחילים] and [היום מנוחה] side by side, also on a day with sets`, await page.evaluate(() => { const g = document.querySelector('.home-act--go'), r = document.querySelector('.home-act--rest'); return !!g && !!r && Math.abs(g.getBoundingClientRect().top - r.getBoundingClientRect().top) < 2; }));
   check(`${label}: the week strip has seven days`, m.days === 7, String(m.days));
   check(`${label}: no card stack left (BL-82 tiles and warm cards are gone)`, m.cards === 0, String(m.cards));
   check(`${label}: every Home control is 44px or more`, m.small.length === 0, m.small.slice(0, 4).join(", "));

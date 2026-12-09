@@ -159,6 +159,10 @@
   .header-logo .il-mark{ width:26px; height:26px; }
   /* Capped by the viewport too, so at 320px the logo keeps clear of the menu and medals buttons. */
   .header-logo .il-wm{ font-size:min(calc(var(--text-chrome-logo) * 1.4), 5.9vw); }
+  /* On the narrowest phones the medals chip (its label stays visible, BL-70) and the menu leave
+     the logo too little room once text is enlarged: the mark stands alone there (the brand board
+     allows the symbol alone from 24px), and the wordmark returns from 22.5rem up (BL-96). */
+  @media (max-width: 22.5rem){ .header-logo .il-wm{ display:none; } }
   #navMenuBtn, #notificationsBellBtn{ position:relative; }
   /* BL-70: the medals button says what it is, in words beside the icon. */
   .header #medalsBtn{ width:auto; min-width:44px; gap:var(--space-xs); padding-inline:0.75rem; font-weight:700; font-size:var(--text-chrome-label); white-space:nowrap; }
@@ -232,7 +236,6 @@
   .chip-btn.home-act--go{ flex:1.6; }
   .chip-btn.home-act--rest{ border-width:2.5px; border-color:var(--color-text); color:var(--color-text); background:transparent; }
   .chip-btn.home-act--rest[aria-pressed="true"]{ background:var(--color-text); color:var(--color-bg); }
-  .home-actions--one .chip-btn.home-act--go{ flex:1; }
   /* Section heads: Karantina, a dry note beside it. */
   .home-sh{ display:flex; justify-content:space-between; align-items:baseline; gap:var(--space-sm); flex-wrap:wrap; margin:0.5rem 0 0.625rem; }
   .home-sh__title{ margin:0; font-family:var(--font-display); font-weight:700; font-size:1.875rem; line-height:1; }
@@ -894,6 +897,46 @@
   @media (prefers-reduced-motion: no-preference){ .celebration-sheet { animation:celebrationPop var(--motion-base) var(--ease-spring); } }
   @keyframes celebrationPop { 0%{ transform:scale(.85); opacity:0; } 100%{ transform:scale(1); opacity:1; } }
 
+/* ---- Every other screen in Iron Ledger (BL-96) -----------------------------------------------
+   One pass over the shared pieces, so Progress, Calendar, the library, Me and Settings, every
+   sheet and confirm, the welcome, sign-in and recovery, the banners and the toasts read as the
+   same brand as Home, the Log and the Circle: Karantina heads with no colored dot, 4px corners
+   (the sheet radius token), flat surfaces with a hairline instead of shadows and soft gradients,
+   tabs as an underline, numbers in Karantina, the toast in ink on the page color. Components
+   keep their own classes; this block only overrides how they look, and comes last for that. */
+  .ach-section-dot{ display:none; }
+  .ach-section-title, .progress-title, .modal-title, .scene-sheet-title{ font-family:var(--font-display); font-weight:700; font-size:1.875rem; line-height:1; letter-spacing:.01em; }
+  .ach-section-head{ margin-bottom:0.75rem; }
+  .section-label{ font-size:0.8125rem; letter-spacing:.04em; }
+  .chart-card, .pr-item, .stat-card, .log-row{ box-shadow:none; }
+  .chart-card{ border:1.5px solid var(--color-hair); background:var(--card-bg); }
+  .stat-value, .e1rm-value, .pr-pct, .week-ring-label .big{ font-family:var(--font-display); font-weight:700; font-variant-numeric:tabular-nums; line-height:1; }
+  .stat-value{ font-size:2rem; }
+  .stat-hero .stat-value{ font-size:2.25rem; }
+  .e1rm-value{ font-size:2.5rem; }
+  .pr-pct{ font-size:1.5rem; color:var(--color-accent); }
+  .pr-badge{ border-radius:3px; border:2px solid var(--color-accent); background:transparent; color:var(--color-accent); font-family:var(--font-display); font-weight:700; padding:2px 8px; }
+  .subtabbar{ background:none; border:0; border-bottom:2px solid var(--color-line); border-radius:0; padding:0; gap:0; }
+  .subtabbtn{ border-radius:0; margin-bottom:-2px; border-bottom:4px solid transparent; }
+  .subtabbtn.active{ background:none; box-shadow:none; border:0; border-bottom:4px solid var(--color-accent-fill); color:var(--color-text); }
+  .week-ring--bar{ width:auto; height:auto; flex:1 1 12rem; min-width:0; display:flex; flex-direction:column; align-items:center; }
+  .week-ring--bar .week-ring-label{ position:static; flex-direction:row; align-items:baseline; gap:0.5rem; }
+  .week-ring--bar .week-ring-label .big{ font-size:3rem; }
+  .week-card--bar{ flex-wrap:wrap; }
+  .week-ring--bar .il-bar{ transform:none; width:100%; height:auto; max-width:16rem; }
+  .cal-cell.today .cal-daynum{ box-shadow:none; text-decoration:underline 2px; text-underline-offset:4px; color:var(--color-text); }
+  .modal-sheet{ border-top-left-radius:var(--radius-sheet); border-top-right-radius:var(--radius-sheet); }
+  /* The toast: ink on the page color, square, above the bar (both the app's and the circle's). */
+  .toast{ display:flex; justify-content:center; padding:0 1rem; pointer-events:none; }
+  .toast--circle{ position:fixed; left:0; right:0; bottom:calc(var(--bottom-nav-reserve) - 108px); z-index:60; }
+  .toast__card{ display:flex; align-items:center; gap:0.625rem; pointer-events:auto; width:100%; max-width:420px; min-height:56px; padding:0.625rem 0.625rem 0.625rem 0.875rem; background:var(--color-text); color:var(--color-bg); border-radius:var(--radius-control); }
+  .toast__card--text{ justify-content:center; text-align:center; font-size:0.875rem; font-weight:600; line-height:1.45; padding:0.75rem 1rem; }
+  .toast__text{ flex:1; min-width:0; font-size:0.875rem; font-weight:600; line-height:1.4; }
+  .chip-btn.toast__act{ background:var(--color-bg); color:var(--color-text); border-color:var(--color-bg); }
+  /* The welcome: the slogan under the title, by hand. */
+  .welcome-slogan{ margin:0.5rem 0 0; font-family:var(--font-hand); font-size:1.75rem; line-height:1; color:var(--color-on-photo); }
+  /* The update banner keeps its own markup; it takes the brand's type. */
+  #updateBanner{ font-family:var(--font-display); font-weight:700; font-size:1.25rem; letter-spacing:.02em; }
 /* ---- Avatars and misc ------------------------------------------------------------------- */
   .settings-club-edge{ display:none; }
   @media print { html { background:var(--shine); } body { visibility:hidden; background:var(--shine); } }
@@ -1377,6 +1420,7 @@
   <div class="modal-sheet scene-page scene-page--history welcome-scene">
     <div class="scene-page__intro photo-floor photo-floor--grip">
       <h2 id="welcomeTitle" class="scene-page__title">ברוכים הבאים!</h2>
+      <p class="welcome-slogan" lang="he">הברזל זוכר.</p>
       <p class="scene-page__subtitle">מתעדים אימונים שהושלמו, רואים התקדמות ונשארים מחוברים.</p>
     </div>
     <div class="scene-sheet" style="text-align:center;">
