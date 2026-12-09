@@ -126,7 +126,7 @@
    "5+12" in reading order inside Hebrew text. */
   /* Iron Ledger's display voice (BL-90): Karantina 700 for page titles and the hero numbers,
      narrow and heavy, a touch larger because it is condensed. Plex stays for everything else. */
-  .scene-page__title, .home-intro__greeting, .week-ring-label .big, .moment-pr-value, .num-tile__n, .celebration-title, .e1rm-value, .display-num{ font-family:var(--font-display); font-weight:700; letter-spacing:.01em; }
+  .scene-page__title, .home-intro__greeting, .week-ring-label .big, .moment-pr-value, .celebration-title, .e1rm-value, .display-num{ font-family:var(--font-display); font-weight:700; letter-spacing:.01em; }
   .scene-page__title, .home-intro__greeting{ font-size:var(--p-t-6); line-height:.95; }
   .mono, .num, .tnum{ font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; direction:ltr; unicode-bidi:isolate; }
   bdi{ font-variant-numeric:tabular-nums; }
@@ -196,60 +196,107 @@
   .photo-floor::before, .photo-floor::after{ content:""; position:absolute; z-index:-1; inset-block-start:calc(-1 * var(--floor-reach)); inset-block-end:0; inset-inline:calc(-1 * var(--page-inline)); pointer-events:none; }
   .photo-floor::before{ background:var(--color-photo-base) var(--floor-photo) center 30% / cover no-repeat; }
   .photo-floor::after{ background:linear-gradient(to bottom, transparent 55%, var(--color-bg) 100%); }
-  .photo-floor .home-intro__date, .photo-floor .home-intro__greeting, .photo-floor .home-intro__promise, .photo-floor .home-barbell__line{ color:var(--color-on-photo); }
+  .photo-floor .home-intro__date, .photo-floor .home-intro__greeting, .photo-floor .home-count, .photo-floor .home-ton{ color:var(--color-on-photo); }
   .home-intro.photo-floor{ --floor-reach:calc(max(env(safe-area-inset-top, 0px), 28px) + 12px + 56px + var(--space-md)); padding-block-end:var(--space-md); }
   #welcomeOverlay .scene-page__intro.photo-floor{ position:relative; --floor-reach:max(var(--space-lg), calc(env(safe-area-inset-top, 0px) + var(--space-md))); padding-block:clamp(6rem, 24svh, 12rem) var(--space-lg); }
   #welcomeOverlay .scene-page__intro.photo-floor .scene-page__subtitle{ color:var(--color-on-photo); }
-  /* "הבא בתור" on Home (BL-80): one card, the next step, two buttons. A soft accent edge on the
-     inline-start side; rem type and tokens only. */
-  .next-up{ margin:0 0 var(--space-md); padding:var(--space-md); border-radius:var(--radius-sheet); background:var(--card-bg); border:1px solid var(--card-border); border-inline-start:4px solid var(--color-accent-fill); box-shadow:var(--card-shadow); }
-  .next-up__label{ margin:0; font-size:0.75rem; font-weight:800; letter-spacing:.02em; color:var(--color-accent); }
-  .next-up__title{ margin:var(--space-xs) 0 0; font-size:1.125rem; font-weight:800; color:var(--color-text); overflow-wrap:anywhere; }
-  .next-up__sub{ margin:2px 0 0; font-size:0.875rem; color:var(--color-text-muted); }
-  .next-up__actions{ display:flex; flex-wrap:wrap; gap:var(--space-sm); margin-top:var(--space-md); }
-  .next-up__actions .chip-btn{ min-height:44px; min-width:44px; padding-inline:var(--space-md); font-size:0.9375rem; }
-  .next-up-rest{ display:flex; align-items:center; justify-content:space-between; gap:var(--space-sm); margin:0 0 var(--space-md); padding-inline:var(--space-xs); font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
-  .next-up-undo{ min-height:44px; min-width:44px; }
-  /* "מה קרה במעגל" on Home (BL-81): three lines, each a 44px+ button to the circle's feed. */
-  .happen{ margin:var(--space-sm) 0 var(--space-md); }
-  .happen__title{ margin:0 0 var(--space-sm); font-size:1.125rem; font-weight:800; color:var(--color-text); }
-  .happen__list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:var(--space-xs); }
-  .happen__row{ display:flex; align-items:center; gap:var(--space-sm); width:100%; min-height:52px; padding:var(--space-sm) 0.75rem; text-align:start; border-radius:var(--radius-control); background:var(--card-bg); border:1px solid var(--card-border); color:var(--color-text); font:inherit; }
-  .happen__avatar{ display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; width:2.25rem; height:2.25rem; border-radius:var(--radius-pill); background:var(--avatar-bg); font-size:1.125rem; }
-  .happen__text{ flex:1; min-width:0; font-size:0.9375rem; line-height:1.4; overflow-wrap:break-word; }
-  .happen__who{ font-weight:800; }
-  .happen__what{ color:var(--color-text-muted); }
-  .happen__time{ display:block; font-size:0.8125rem; color:var(--color-text-muted); }
-  .happen__empty{ margin:0; font-size:0.9375rem; color:var(--color-text-muted); }
-  /* Home's living header (BL-70): date and time, the greeting, one promise line, the barbell.
-     rem for type so the member's text size reaches it; colors are tokens only. */
-  .home-intro{ margin:0 0 var(--space-md); }
+  /* ---- Home in Iron Ledger (BL-93) -------------------------------------------------------
+     A floor, a board and lines, not a stack of cards. Karantina for numbers and heads, Plex for
+     text, Gveret Levin on the whiteboard only. rem type, tokens only, logical properties, every
+     control 44px or more. Matches brand/iron-ledger/proto.html, Home. */
+  .home-intro{ margin:0 0 var(--space-sm); }
   .home-intro__top{ display:flex; align-items:center; justify-content:space-between; gap:var(--space-sm); }
-  .home-intro__date{ margin:0; min-width:0; font-size:0.875rem; font-weight:600; color:var(--color-text-muted); }
+  .home-intro__date{ margin:0; min-width:0; font-size:0.875rem; font-weight:500; letter-spacing:.01em; }
   .home-intro__actions{ display:flex; align-items:center; gap:var(--space-sm); flex-shrink:0; }
-  .home-intro__avatar{ width:44px; height:44px; font-size:var(--text-avatar); background:var(--color-surface); border:1px solid var(--color-border); }
-  .home-intro__greeting{ margin:var(--space-xs) 0 0; font-size:2.125rem; line-height:1.15; font-weight:800; color:var(--color-text); overflow-wrap:anywhere; }
-  .home-intro__promise{ margin:var(--space-xs) 0 0; font-size:1rem; font-weight:600; color:var(--color-text-muted); }
-  .home-barbell{ margin-block-start:var(--space-md); }
-  .home-barbell__art{ display:block; width:100%; max-width:22rem; height:auto; margin-inline:auto; overflow:visible; }
-  .home-barbell__line{ margin:var(--space-xs) 0 0; text-align:center; font-size:0.9375rem; font-weight:700; color:var(--color-text); }
-  /* Kind numbers on Home's week card (BL-73): what is next, then the weeks met. rem type, tokens only. */
-  .home-week-next{ margin-top:var(--space-xs); font-size:0.9375rem; font-weight:700; color:var(--color-progress); }
-  .home-week-met{ margin-top:var(--space-xs); font-size:0.8125rem; color:var(--color-text-muted); }
-  /* Depth on surfaces (BL-82). Home's cards: a warm layer over the card surface and a soft mark
-     in the inline-end top corner in the card's domain color. Tokens only, logical properties. */
-  .mark-card{ position:relative; isolation:isolate; overflow:hidden; }
-  .mark-card::before{ content:""; position:absolute; z-index:-1; inset-block-start:-1.75rem; inset-inline-end:-1.75rem; width:5.5rem; height:5.5rem; border-radius:var(--radius-pill); background:var(--mark, var(--color-accent-fill)); opacity:.14; pointer-events:none; }
-  .mark--accent{ --mark:var(--color-accent-fill); } .mark--progress{ --mark:var(--color-progress); } .mark--pr{ --mark:var(--color-pr); } .mark--violet{ --mark:var(--color-violet); }
-  .chart-card.home-card{ background:linear-gradient(170deg, var(--color-surface-warm), var(--card-bg) 70%); }
-  .num-tiles{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--space-sm); margin:0 0 var(--space-md); }
-  .num-tiles--two{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
-  .num-tile{ display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:0.75rem; border-radius:var(--radius-card); background:linear-gradient(170deg, var(--color-surface-warm), var(--card-bg) 75%); border:1px solid var(--card-border); box-shadow:var(--card-shadow); min-width:0; }
-  .num-tile__n{ font-size:2.25rem; line-height:1.05; font-weight:800; font-variant-numeric:tabular-nums; }
-  .num-tile__n--progress{ color:var(--color-progress); } .num-tile__n--pr{ color:var(--color-pr); } .num-tile__n--violet{ color:var(--color-violet); }
-  .num-tile__label{ font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); overflow-wrap:break-word; max-width:100%; }
-  @media (max-width: 22rem){ .num-tiles{ grid-template-columns:repeat(2, minmax(0, 1fr)); } }
-  .home-art{ display:flex; justify-content:flex-start; margin-bottom:var(--space-xs); }
+  .home-intro__avatar{ width:44px; height:44px; font-size:var(--text-avatar); background:var(--color-surface); border:2px solid var(--color-on-photo); border-radius:var(--btn-radius); }
+  .home-intro__greeting{ margin:var(--space-xs) 0 0; font-size:2.875rem; line-height:.95; overflow-wrap:anywhere; }
+  .home-greet{ display:inline; min-height:44px; padding:0; border:0; background:none; font:inherit; color:inherit; text-align:start; cursor:pointer; }
+  .home-count-row{ display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--space-sm); margin-top:var(--space-xs); }
+  .home-count{ display:flex; flex-wrap:wrap; align-items:flex-end; gap:0 0.75rem; min-height:44px; padding:0; border:0; background:none; color:var(--color-on-photo); text-align:start; font:inherit; cursor:pointer; }
+  .home-count__big{ display:flex; align-items:flex-end; direction:ltr; font-family:var(--font-display); font-weight:700; line-height:.82; letter-spacing:-.01em; font-variant-numeric:tabular-nums; }
+  .home-count__n{ font-size:clamp(7.5rem, 40vw, 13.25rem); }
+  .home-count__of{ font-size:clamp(3rem, 15vw, 4.75rem); margin-inline-start:0.25rem; padding-bottom:0.375rem; }
+  .home-count__label{ display:flex; flex-direction:column; gap:0.25rem; padding-bottom:1.25rem; min-width:0; max-width:11rem; }
+  .home-count__label b{ font-family:var(--font-display); font-weight:700; font-size:1.875rem; line-height:.95; }
+  .home-week-next{ font-size:0.9375rem; font-weight:600; line-height:1.35; }
+  .home-week-met, .home-count__note{ font-size:0.8125rem; line-height:1.35; }
+  .home-count__set{ min-height:44px; color:var(--color-on-photo); text-decoration:underline; text-underline-offset:4px; }
+  .home-barbell{ margin:0.375rem calc(-1 * var(--space-sm)) 0; }
+  .home-barbell__btn{ display:block; width:100%; padding:0; border:0; background:none; border-radius:var(--btn-radius); cursor:pointer; }
+  .home-barbell__art{ max-width:30rem; margin-inline:auto; }
+  .home-ton{ display:flex; align-items:baseline; gap:0.5rem; min-height:44px; margin:0; padding:0.375rem var(--space-sm) 0; font-size:0.9375rem; font-weight:500; }
+  .home-ton__n{ font-family:var(--font-display); font-weight:700; font-size:1.875rem; line-height:1; }
+  /* The two first steps, as equals: hot iron, and an ink outline that fills when pressed. */
+  .home-actions{ display:flex; gap:0.625rem; margin:0 0 1.25rem; }
+  .chip-btn.home-act{ flex:1; min-height:56px; font-family:var(--font-display); font-weight:700; font-size:1.5rem; letter-spacing:.02em; }
+  .chip-btn.home-act--go{ flex:1.6; }
+  .chip-btn.home-act--rest{ border-width:2.5px; border-color:var(--color-text); color:var(--color-text); background:transparent; }
+  .chip-btn.home-act--rest[aria-pressed="true"]{ background:var(--color-text); color:var(--color-bg); }
+  .home-actions--one .chip-btn.home-act--go{ flex:1; }
+  /* Section heads: Karantina, a dry note beside it. */
+  .home-sh{ display:flex; justify-content:space-between; align-items:baseline; gap:var(--space-sm); flex-wrap:wrap; margin:0.5rem 0 0.625rem; }
+  .home-sh__title{ margin:0; font-family:var(--font-display); font-weight:700; font-size:1.875rem; line-height:1; }
+  .home-sh__small{ font-size:0.8125rem; font-weight:500; color:var(--color-text-muted); }
+  /* The whiteboard: paper (or dark board) between two steel rails, written by hand. */
+  .home-board{ position:relative; margin:0 calc(-1 * var(--page-inline)) 1.75rem; padding:0.75rem var(--page-inline) 0.875rem; background:var(--color-board); color:var(--color-board-ink); border-block:6px solid var(--color-steel-2); }
+  .home-board::after{ content:""; position:absolute; inset-inline:var(--page-inline); bottom:-0.875rem; height:0.5rem; background:var(--color-steel-2); border-radius:0 0 3px 3px; }
+  .home-board__head{ display:flex; justify-content:space-between; align-items:baseline; gap:var(--space-sm); }
+  .home-board__title{ margin:0; font-family:var(--font-hand); font-weight:400; font-size:2.125rem; line-height:1; }
+  .home-board__date{ font-family:var(--font-hand); font-size:1.375rem; color:var(--color-board-ink-2); }
+  .home-board__sub{ margin:0.125rem 0 0; font-size:0.8125rem; color:var(--color-board-ink-2); }
+  .home-board__rows{ list-style:none; margin:0; padding:0; }
+  .home-board__rows > li + li{ border-top:1.5px dashed var(--color-board-rule); }
+  .home-board__row{ display:flex; justify-content:space-between; align-items:center; gap:var(--space-sm); width:100%; min-height:56px; padding:0.375rem 0; border:0; background:none; color:inherit; text-align:start; font:inherit; cursor:pointer; }
+  .home-board__what{ min-width:0; }
+  .home-board__what b{ display:block; font-family:var(--font-hand); font-weight:400; font-size:1.75rem; line-height:1; overflow-wrap:anywhere; }
+  .home-board__what span{ display:block; font-size:0.8125rem; line-height:1.35; color:var(--color-board-ink-2); margin-top:0.25rem; }
+  .home-board__boxes{ display:flex; direction:ltr; flex-shrink:0; gap:0.125rem; }
+  .home-board__box{ display:grid; place-items:center; width:1.5rem; height:1.75rem; border-bottom:2px solid var(--color-board-ink-2); }
+  .home-board__box svg{ width:1.25rem; height:1.25rem; overflow:visible; }
+  .home-board__x{ fill:none; stroke:var(--color-accent-fill); stroke-width:3; stroke-linecap:round; }
+  /* The week: one column per day, height = iron moved. Full bleed so seven columns keep 44px at 320. */
+  .home-week{ margin:0 0 1.5rem; }
+  .home-week__cols{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:2px; align-items:stretch; height:7.5rem; margin-inline:calc(-1 * var(--page-inline) + 0.25rem); border-bottom:2px solid var(--color-line); }
+  .home-week__d{ display:flex; flex-direction:column; justify-content:flex-end; align-items:center; min-width:44px; height:100%; padding:0 0.125rem; border:0; background:none; color:var(--color-text); font:inherit; cursor:pointer; }
+  .home-week__d.is-future{ cursor:default; }
+  .home-week__t{ font-family:var(--font-display); font-weight:700; font-size:1.25rem; line-height:1; margin-bottom:0.25rem; }
+  .home-week__rest{ font-family:var(--font-hand); font-size:1.125rem; line-height:1; margin-bottom:0.25rem; }
+  .home-week__v{ display:block; width:100%; background:var(--color-plate); border:2px solid var(--color-plate-edge); border-bottom:0; }
+  .home-week__v[data-h="0"]{ border:0; }
+  .home-week__v.is-today{ background:repeating-linear-gradient(-45deg, var(--color-plate) 0 6px, var(--color-plate-edge) 6px 8px); }
+  .home-week__v.is-rest{ height:0; border:0; border-top:3px solid var(--color-text); }
+  .home-week__v[data-h="0"]{ height:0%; } .home-week__v[data-h="4"]{ height:4%; } .home-week__v[data-h="8"]{ height:8%; } .home-week__v[data-h="12"]{ height:12%; } .home-week__v[data-h="16"]{ height:16%; } .home-week__v[data-h="20"]{ height:20%; } .home-week__v[data-h="24"]{ height:24%; } .home-week__v[data-h="28"]{ height:28%; } .home-week__v[data-h="32"]{ height:32%; } .home-week__v[data-h="36"]{ height:36%; } .home-week__v[data-h="40"]{ height:40%; } .home-week__v[data-h="44"]{ height:44%; } .home-week__v[data-h="48"]{ height:48%; } .home-week__v[data-h="52"]{ height:52%; } .home-week__v[data-h="56"]{ height:56%; } .home-week__v[data-h="60"]{ height:60%; } .home-week__v[data-h="64"]{ height:64%; } .home-week__v[data-h="68"]{ height:68%; } .home-week__v[data-h="72"]{ height:72%; } .home-week__v[data-h="76"]{ height:76%; } .home-week__v[data-h="80"]{ height:80%; } .home-week__v[data-h="84"]{ height:84%; } .home-week__v[data-h="88"]{ height:88%; } .home-week__v[data-h="92"]{ height:92%; } .home-week__v[data-h="96"]{ height:96%; } .home-week__v[data-h="100"]{ height:100%; }
+  .home-week__days{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:2px; margin-inline:calc(-1 * var(--page-inline) + 0.25rem); padding-top:0.375rem; text-align:center; font-size:0.8125rem; font-weight:500; color:var(--color-text-muted); }
+  .home-week__days .is-now{ color:var(--color-text); font-weight:700; text-decoration:underline 2px; text-underline-offset:4px; }
+  /* Lines, not cards: the PRs, "מה קרה במעגל", "הבא בתור". */
+  .home-lines{ margin:0 0 1.25rem; }
+  .home-lines__list, .happen__list{ list-style:none; margin:0; padding:0; }
+  .home-line{ display:flex; align-items:center; gap:0.75rem; min-height:56px; padding:0.625rem 0; border-top:1.5px solid var(--color-hair); }
+  .home-line__tag{ flex:none; display:grid; place-items:center; min-width:44px; height:44px; padding-inline:0.25rem; border:2.5px solid var(--color-accent); color:var(--color-accent); border-radius:3px; font-family:var(--font-display); font-weight:700; font-size:1.25rem; }
+  .home-line__body{ flex:1; min-width:0; }
+  .home-line__body b{ display:block; font-weight:700; overflow-wrap:anywhere; }
+  .home-line__body span{ display:block; font-size:0.8125rem; color:var(--color-text-muted); }
+  .home-line__num{ font-family:var(--font-display); font-weight:700; font-size:1.75rem; color:var(--color-accent); }
+  .next-up{ margin:0 0 1.25rem; padding:0.875rem 0; border-block:2px solid var(--color-text); }
+  .next-up__label{ margin:0; font-size:0.8125rem; font-weight:700; letter-spacing:.02em; color:var(--color-accent); }
+  .next-up__title{ margin:0.25rem 0 0; font-family:var(--font-display); font-weight:700; font-size:1.75rem; line-height:1; color:var(--color-text); overflow-wrap:anywhere; }
+  .next-up__sub{ margin:0.25rem 0 0; font-size:0.875rem; color:var(--color-text-muted); }
+  .next-up__actions{ display:flex; flex-wrap:wrap; gap:var(--space-sm); margin-top:0.75rem; }
+  .next-up__actions .chip-btn{ min-height:44px; min-width:44px; padding-inline:var(--space-md); font-size:0.9375rem; }
+  .next-up-rest{ display:flex; align-items:center; justify-content:space-between; gap:var(--space-sm); margin:0 0 1.25rem; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
+  .next-up-undo{ min-height:44px; min-width:44px; }
+  .happen{ margin:0 0 1.25rem; }
+  .happen__row{ display:flex; align-items:center; gap:0.75rem; width:100%; min-height:56px; padding:0.75rem 0; text-align:start; border:0; border-top:1.5px solid var(--color-hair); background:none; color:var(--color-text); font:inherit; cursor:pointer; }
+  .happen__avatar{ display:grid; place-items:center; flex:none; width:44px; height:44px; border:2.5px solid var(--color-text); border-radius:3px; font-size:1.25rem; }
+  .happen__text{ flex:1; min-width:0; font-size:0.9375rem; line-height:1.35; overflow-wrap:break-word; }
+  .happen__who{ font-weight:700; }
+  .happen__time{ display:block; font-size:0.8125rem; color:var(--color-text-muted); margin-top:0.125rem; }
+  .happen__empty{ margin:0; padding:0.75rem 0; border-top:1.5px solid var(--color-hair); font-size:0.9375rem; color:var(--color-text-muted); }
+  .home-first{ margin:0 0 1.25rem; padding-top:0.5rem; border-top:1.5px solid var(--color-hair); }
+  .home-first__art{ margin-bottom:0.25rem; }
+  .home-first__title{ margin:0 0 0.375rem; font-family:var(--font-display); font-weight:700; font-size:1.875rem; line-height:1; }
+  .home-first__text{ margin:0; font-size:0.9375rem; line-height:1.6; }
+  @media (prefers-reduced-motion: reduce){ .home-act, .home-count, .home-barbell__btn{ transition:none; } }
   /* Iron Ledger drawings (src/art.js, BL-92): flat front, dark outline, plates in hot iron.
      Plain class selectors only (no descendant combinator), so the same rules reach a drawing
      used through <use> (the mark in the sprite below). Colors are tokens; nothing is a literal. */
@@ -696,9 +743,6 @@
   .bench-lvl{ display:inline-flex; align-items:center; gap:4px; font-size:var(--text-caption); font-weight:800; padding:2px 8px; border-radius:var(--radius-pill); border:1.5px solid var(--color-border-strong); }
   .bench-lvl.rx{ border-color:var(--color-success); color:var(--color-success); }
   .bench-lvl.scaled{ border-color:var(--color-warning); color:var(--color-warning); }
-  .home-log-cta{ display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; text-align:start; background:var(--color-accent-soft); border:1px solid var(--color-accent-fill); border-radius:var(--radius-sheet); padding:var(--space-md); margin-bottom:var(--space-md); }
-  .home-log-cta-title{ font-weight:800; font-size:var(--text-title); }
-  .home-log-cta-sub{ color:var(--color-text-muted); font-size:var(--text-label); margin-top:2px; }
   .home-last-pr{ display:flex; align-items:center; gap:12px; background:var(--pr-card-bg); border:2px solid var(--pr-card-edge); border-radius:var(--radius-sheet); padding:var(--space-md); margin-bottom:var(--space-md); }
 
 /* ---- Medals and achievements ------------------------------------------------------ */
