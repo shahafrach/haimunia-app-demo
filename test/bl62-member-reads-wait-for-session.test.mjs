@@ -69,26 +69,49 @@ test("BL-62: tab 2 knows the user before its library has a session; no member re
   assert.deepEqual(tab.publishable, [], "zero member reads with the publishable key, before or after");
 });
 
-test("BL-62: a token issued this instant: the first member read waits until one second past its iat", async () => {
+// Clock skew: the lab measured "JWT issued at future" on tokens 2 s old, so no fixed wait fits. A read that meets
+// PGRST303 is repeated with bounded backoff (0.5, 1, 2, 4 s in the app; shortened here), never a write.
+const PGRST303 = { data: null, error: { code: "PGRST303", message: "JWT issued at future" }, status: 401 };
+
+async function bootMember() {
   const mock = member();
-  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-  const iat = Math.floor(Date.now() / 1000);
-  const token = `${b64({ alg: "ES256" })}.${b64({ sub: "u1", role: "authenticated", iat, exp: iat + 600 })}.sig`;
-  const tab = secondTab(mock, { access_token: token });
-  tab.held = false;
-  const reads = [];
-  const from = mock.client.from;
-  mock.client.from = (t) => { if (t === "invite_redemptions") reads.push(Date.now()); return from(t); };
-  await bootCommunity(mock, { syncEnabled: false });
-  await waitFor(() => reads.length >= 1, 5000);
-  assert.ok(reads[0] >= iat * 1000 + 1000 - 5, `the read left ${reads[0] - iat * 1000} ms after iat (>= 1000)`);
-  assert.ok(reads[0] - iat * 1000 <= 1000 + 3000 + 500, "and never more than the 3 s cap later");
+  let refreshes = 0;
+  const refresh = mock.client.auth.refreshSession;
+  mock.client.auth.refreshSession = (...a) => { refreshes++; return refresh(...a); };
+  const window = await bootCommunity(mock, { syncEnabled: false });
+  window.CLOCK_SKEW_BACKOFF_MS = [5, 10, 20, 40];
+  return { window, refreshes: () => refreshes };
+}
+
+test("BL-62: a read that gets PGRST303 twice, then 200, succeeds through the backoff, with no refresh", async () => {
+  const { window, refreshes } = await bootMember();
+  const answers = [PGRST303, PGRST303, { data: [{ ok: 1 }], error: null, status: 200 }];
+  let calls = 0;
+  const before = refreshes();
+  const res = await window.readAfterRefreshOn401(() => Promise.resolve(answers[Math.min(calls++, answers.length - 1)]));
+  assert.equal(calls, 3, "three tries");
+  assert.equal(res.error, null);
+  assert.deepEqual(res.data, [{ ok: 1 }]);
+  assert.equal(refreshes() - before, 0, "a clock gap is not a bad session: no refresh");
 });
 
-test("BL-62: PGRST303 (JWT issued at future) is read again once after 1 s, without a refresh", async () => {
+test("BL-62: it gives up after four retries, returns the PGRST303, and logs once per page", async () => {
+  const { window } = await bootMember();
+  const warned = [];
+  const warn = window.console.warn;
+  window.console.warn = (...a) => { warned.push(a.join(" ")); };
+  let calls = 0;
+  const res = await window.readAfterRefreshOn401(() => { calls++; return Promise.resolve(PGRST303); });
+  assert.equal(calls, 5, "the first try and four retries");
+  assert.equal(res.error.code, "PGRST303");
+  await window.readAfterRefreshOn401(() => Promise.resolve(PGRST303));
+  window.console.warn = warn;
+  assert.equal(warned.filter((w) => w.includes("JWT issued at future")).length, 1, "one line per page, not one per read");
+});
+
+test("BL-62: the boot read of invite_redemptions rides through PGRST303 and the account loads", async () => {
   const mock = member();
   let tries = 0;
-  let refreshes = 0;
   const from = mock.client.from;
   mock.client.from = (t) => {
     const q = from(t);
@@ -100,21 +123,16 @@ test("BL-62: PGRST303 (JWT issued at future) is read again once after 1 s, witho
       c.eq = (...e) => {
         const d = eq(...e);
         const ms = d.maybeSingle.bind(d);
-        d.maybeSingle = () => (++tries === 1
-          ? Promise.resolve({ data: null, error: { code: "PGRST303", message: "JWT issued at future" }, status: 401 })
-          : ms());
+        d.maybeSingle = () => (++tries <= 2 ? Promise.resolve(PGRST303) : ms());
         return d;
       };
       return c;
     };
     return q;
   };
-  const refresh = mock.client.auth.refreshSession;
-  mock.client.auth.refreshSession = (...a) => { refreshes++; return refresh(...a); };
   const window = await bootCommunity(mock, { syncEnabled: false });
   window.document.getElementById("tabCommunityBtn").click();
-  await waitFor(() => tries >= 2, 4000);
-  assert.equal(refreshes, 0, "a clock gap is not a bad session: no refresh");
+  await waitFor(() => tries >= 3, 6000);
   await new Promise((r) => setTimeout(r, 100));
   assert.ok(!window.document.getElementById("content").textContent.includes("בעיה בטעינת החשבון"), "the account loads");
 });

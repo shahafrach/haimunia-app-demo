@@ -118,21 +118,42 @@
   // in flight, or when this tab woke with a token the server already counts as expired. The answer is the same
   // either way: ask the library for a fresh session once, then read once more. Any other error, or a second
   // 401, is the caller's as before (the load-error flag).
-  async function readAfterRefreshOn401(read) {
-    const first = await read();
-    if (!first || !first.error || !isAuth401(first)) return first;
-    // BL-62: "JWT issued at future" is a clock gap between the auth server and the API, not a bad session:
-    // the same token is good a moment later. One quiet retry after 1 s, no refresh.
-    if ((first.error || {}).code === "PGRST303") {
-      await new Promise((r) => setTimeout(r, 1000));
-      return state.user ? read() : first;
+  // BL-62: "JWT issued at future" (PGRST303) is a clock gap between the auth server and the API, not a bad
+  // session: the same token is accepted a moment later. The lab measured the gap at 2 s or more, so no fixed wait
+  // fits; the READ is repeated with bounded backoff (0.5, 1, 2, 4 s; four retries at most), never a write, and
+  // gives up with one console line per page. window.CLOCK_SKEW_BACKOFF_MS shortens the waits for tests only.
+  const CLOCK_SKEW_BACKOFF_MS = [500, 1000, 2000, 4000];
+  let clockSkewGaveUpLogged = false;
+  function isIssuedAtFuture(res) {
+    return !!(res && res.error && res.error.code === "PGRST303");
+  }
+  async function readThroughClockSkew(read) {
+    let res = await read();
+    if (!isIssuedAtFuture(res)) return res;
+    const waits = Array.isArray(window.CLOCK_SKEW_BACKOFF_MS) ? window.CLOCK_SKEW_BACKOFF_MS : CLOCK_SKEW_BACKOFF_MS;
+    for (const wait of waits) {
+      await new Promise((r) => setTimeout(r, wait));
+      if (!state.user) return res;
+      res = await read();
+      if (!isIssuedAtFuture(res)) return res;
     }
+    if (!clockSkewGaveUpLogged) {
+      clockSkewGaveUpLogged = true;
+      try { console.warn("[BL-62] a read kept getting 'JWT issued at future' after " + waits.length + " retries; gave up"); } catch (e) { /* no console */ }
+    }
+    return res;
+  }
+  async function readAfterRefreshOn401(read) {
+    const first = await readThroughClockSkew(read);
+    if (!first || !first.error || !isAuth401(first) || isIssuedAtFuture(first)) return first;
     // (undefined): the stored session, as with no argument. Written out so this line does not read as the
     // app's own refreshSession() call that test/community-backup-sync.test.mjs anchors on.
     try { await client.auth.refreshSession(undefined); } catch (e) { return first; }
     if (!state.user) return first; // the refresh ended the session: SIGNED_OUT handles it
-    return read();
+    return readThroughClockSkew(read);
   }
+  // Published for tests (test/bl62-member-reads-wait-for-session.test.mjs); the app calls it through memberRead.
+  window.readAfterRefreshOn401 = readAfterRefreshOn401;
   function isAuth401(res) {
     const e = res.error || {};
     return res.status === 401 || e.status === 401 || e.code === "PGRST301" || e.code === "PGRST303";
@@ -146,11 +167,9 @@
   //             clock was a little ahead of the API's.
   // So a member read first asks the library for the session. None yet while the app believes someone is signed
   // in: wait for the next auth event that carries one (memberSessionArrived, called by cloud.js), up to 5 s, and
-  // send nothing in the meantime. A token issued less than a second ago (by this clock): wait until one second
-  // past its iat, at most 3 s. One promise is shared by every read that asks at the same time.
+  // send nothing in the meantime. One promise is shared by every read that asks at the same time. A fresh token
+  // the API still counts as "issued at future" is handled per read (readThroughClockSkew), not by a fixed wait.
   const MEMBER_SESSION_WAIT_MS = 5000;
-  const MEMBER_IAT_GRACE_MS = 1000;
-  const MEMBER_IAT_CAP_MS = 3000;
   let memberSessionWaiters = [];
   let memberSessionPending = null;
   /** cloud.js's auth handler: a session arrived; every read waiting for one goes on. */
@@ -159,14 +178,6 @@
     const waiting = memberSessionWaiters;
     memberSessionWaiters = [];
     for (const go of waiting) go();
-  }
-  function tokenIatMs(token) {
-    const part = String(token || "").split(".")[1];
-    if (!part) return 0;
-    try {
-      const claims = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
-      return typeof claims.iat === "number" ? claims.iat * 1000 : 0;
-    } catch (e) { return 0; }
   }
   async function librarySession() {
     try {
@@ -181,9 +192,6 @@
       s = await librarySession();
     }
     if (!s || !state.user || (s.user && s.user.id !== state.user.id)) return null;
-    const iat = tokenIatMs(s.access_token);
-    const wait = iat ? Math.min(iat + MEMBER_IAT_GRACE_MS - Date.now(), MEMBER_IAT_CAP_MS) : 0;
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     return s;
   }
   /** The member's session as the library holds it, or null: then the read is not sent at all. */
@@ -192,7 +200,8 @@
     if (!memberSessionPending) memberSessionPending = settleMemberSession().finally(() => { memberSessionPending = null; });
     return memberSessionPending;
   }
-  /** A member-only read: sent only with the member's session (BL-62), retried as BL-61 says. Null when not sent. */
+  /** A member-only read: sent only with the member's session, through the clock-skew backoff and BL-61's one
+   * refresh on 401 (BL-62). Null when not sent. */
   async function memberRead(read) {
     if (!(await memberSession())) return null;
     return readAfterRefreshOn401(read);

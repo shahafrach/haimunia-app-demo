@@ -94,12 +94,14 @@
   const CLUB_COLUMNS = "id,name,type,emoji,mode,benchmark_enabled,invite_policy,welcome_line,benchmark,benchmark_month,created_by";
   async function loadMyCircles() {
     if (!client || !state.user) return;
-    // BL-62: only with the member's own session, never as anon (src/community/auth.js, memberSession).
-    if (!(await memberSession()) || !state.user) return;
+    // BL-62: only with the member's own session, through the one read helper (src/community/auth.js, memberRead).
+    const uid = state.user.id;
     state.circles.loading = true;
-    const { data, error } = await client.from("circle_members")
+    const res = await memberRead(() => client.from("circle_members")
       .select("club_id,role,joined_at,share_defaults,clubs(" + CLUB_COLUMNS + ")")
-      .eq("user_id", state.user.id).order("joined_at", { ascending: true });
+      .eq("user_id", uid).order("joined_at", { ascending: true }));
+    if (!res || !state.user || state.user.id !== uid) { state.circles.loading = false; return; }
+    const { data, error } = res;
     state.circles.loading = false;
     // A failed read must not turn "I am in three circles" into "I am in none":
     // the gate below would then send a member who is fine to the join screen.
