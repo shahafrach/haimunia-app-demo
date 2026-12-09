@@ -6,6 +6,12 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-09 08:50, coordinator: lab gap closed, a data finding
+- Found by the fixes agent: until PR 248 the lab served BOX-LOG from main on every run, so a PR's lab run tested main's app against the PR's database, never the PR's app. PR 248 adds a boxlog_ref input. Earlier PR lab results said nothing about those PRs' app code.
+- BL-62 (PR 248) removes every 4xx in the lab. New failure in its run, 1 of 8 R runs (WebKit): a set deleted in tab 2 came back after tab 1 edited its stale copy. Rule decided: delete wins; a stale edit never recreates a deleted set, locally or on the server. 248 waits for the fix and its test.
+- PR 247 (lab 4xx logging) green. PR 243 and 248 touch the same lines; the second to merge gets rebased.
+- Design PRs 245, 246, 249 wait for Shahaf's verdict on the preview (https://claude-bl-96-every-screen.box-log.pages.dev).
+
 ### 2026-12-09 07:45, coordinator: BL-15 fixed, two new rows
 - PR 243: the 400 came from the lab serving main's app against the branch's database, the same gap installed old apps would hit. BL-15 now keeps user_id one release, always null by trigger; dropping it is BL-15b. Insert-shape test added. Lab on 3464dbf: 0 analytics errors.
 - The two-tab 401 still logs once (BL-61 recovers it). Decided: the lab keeps it as owned by a new row, BL-62, which removes the 401 at its source. A logged 401 is never accepted as normal.
