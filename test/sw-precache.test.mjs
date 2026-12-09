@@ -76,25 +76,16 @@ test("every src/*.js file index.html loads is precached, required or optional", 
 
 test("optional assets still include every font and icon — nothing lost in the split", () => {
   const optionalBlock = sw.slice(sw.indexOf("const OPTIONAL_ASSETS"), sw.indexOf("const ASSETS ="));
-  for (const asset of ['"./manifest.json"', '"./vendor/supabase.js"', '"./assets/fonts/karantina-hebrew-700.woff2"', '"./assets/fonts/plex-hebrew-hebrew-400.woff2"', '"./assets/fonts/plex-hebrew-latin-400.woff2"', '"./assets/fonts/gveret-levin-hebrew-400.woff2"']) {
+  for (const asset of ['"./manifest.json"', '"./vendor/supabase.js"', '"./assets/fonts/rubik-hebrew-wght.woff2"', '"./assets/fonts/rubik-latin-wght.woff2"', '"./assets/fonts/assistant-hebrew-wght.woff2"', '"./assets/fonts/assistant-latin-wght.woff2"']) {
     assert.ok(optionalBlock.includes(asset), `${asset} must still be precached, just as optional`);
   }
 });
 
-test("every treated photo is referenced by tokens.css and precached; the old scene photos are gone (BL-91)", () => {
-  const all = [...sw.matchAll(/"(\.\/[^"]+)"/g)].map((m) => m[1]);
-  const tokensCss = fs.readFileSync(new URL("../tokens.css", import.meta.url), "utf8");
-  const used = new Set([...tokensCss.matchAll(/url\("(\.\/assets\/photos\/[^"]+)"/g)].map((m) => m[1]));
-  const onDisk = fs.readdirSync(new URL("../assets/photos/", import.meta.url)).filter((f) => f.endsWith(".webp")).map((f) => "./assets/photos/" + f);
-  assert.ok(onDisk.length >= 8, "four photos, each in a dark and a light treatment");
-  for (const f of onDisk) {
-    assert.ok(used.has(f), `${f} is in assets/photos but tokens.css never uses it`);
-    assert.ok(all.includes(f), `${f} is missing from the sw.js precache`);
-    assert.ok(fs.statSync(new URL("../" + f.slice(2), import.meta.url)).size <= 60 * 1024, `${f} is over 60 KB`);
-  }
-  for (const u of used) assert.ok(onDisk.includes(u), `${u} is used by tokens.css but not on disk`);
-  assert.ok(!fs.existsSync(new URL("../assets/scenes/", import.meta.url)) || fs.readdirSync(new URL("../assets/scenes/", import.meta.url)).length === 0, "assets/scenes is gone");
-  assert.ok(!/assets\/scenes\//.test(sw), "sw.js precaches no old scene photo");
+test("the Iron Ledger photos, drawings and fonts are gone and not precached (BL-100)", () => {
+  assert.ok(!fs.existsSync(new URL("../assets/photos/", import.meta.url)) || fs.readdirSync(new URL("../assets/photos/", import.meta.url)).length === 0, "assets/photos is gone");
+  assert.ok(!fs.existsSync(new URL("../src/art.js", import.meta.url)), "src/art.js is gone");
+  assert.ok(!/assets\/photos\/|src\/art\.js|karantina|plex-hebrew|gveret-levin|assets\/scenes\//.test(sw), "sw.js precaches nothing retired");
+  assert.ok(!/src\/art\.js/.test(html), "index.html loads no src/art.js");
 });
 
 test("every stylesheet, font and script index.html loads is precached", () => {
@@ -106,7 +97,7 @@ test("every stylesheet, font and script index.html loads is precached", () => {
   ];
   const tokensCss = fs.readFileSync(new URL("../tokens.css", import.meta.url), "utf8");
   wanted.push(...[...tokensCss.matchAll(/url\("(\.\/assets\/fonts\/[^"]+)"/g)].map((m) => m[1]));
-  assert.ok(wanted.includes("./tokens.css") && wanted.some((w) => /plex-hebrew-hebrew/.test(w)) && wanted.some((w) => /plex-hebrew-latin/.test(w)) && wanted.some((w) => /karantina/.test(w)) && wanted.some((w) => /gveret-levin/.test(w)));
+  assert.ok(wanted.includes("./tokens.css") && wanted.some((w) => /rubik-hebrew/.test(w)) && wanted.some((w) => /rubik-latin/.test(w)) && wanted.some((w) => /assistant-hebrew/.test(w)) && wanted.some((w) => /assistant-latin/.test(w)));
   // Every font file on disk is loaded by tokens.css: nothing shipped and unused, nothing retired left behind.
   const onDisk = fs.readdirSync(new URL("../assets/fonts/", import.meta.url)).filter((f) => f.endsWith(".woff2")).map((f) => "./assets/fonts/" + f);
   for (const f of onDisk) assert.ok(wanted.includes(f), `${f} is in assets/fonts but no @font-face loads it`);

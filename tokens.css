@@ -1,32 +1,23 @@
-/* Iron Ledger type (BL-90): three OFL faces from Fontsource, self-hosted in two subsets
-   each (Hebrew and Latin), so a Hebrew word fetches the Hebrew file and a digit the Latin
-   one. No third-party origin (font-src is 'self'). Every file is in sw.js OPTIONAL_ASSETS,
-   and its OFL text sits next to it in assets/fonts. The unicode-range values are the ones
-   the Fontsource builds ship.
-     Karantina 700            numbers and headlines (narrow, heavy, real Hebrew)
-     IBM Plex Sans Hebrew     400-700, body text and tabular figures
-     Gveret Levin 400         hand lettering: the whiteboard and the dry line only */
-@font-face{ font-family:"Karantina"; font-style:normal; font-weight:700; font-display:swap; src:url("./assets/fonts/karantina-hebrew-700.woff2") format("woff2"); unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F; }
-@font-face{ font-family:"Karantina"; font-style:normal; font-weight:700; font-display:swap; src:url("./assets/fonts/karantina-latin-700.woff2") format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face{ font-family:"IBM Plex Sans Hebrew"; font-style:normal; font-weight:400; font-display:swap; src:url("./assets/fonts/plex-hebrew-hebrew-400.woff2") format("woff2"); unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F; }
-@font-face{ font-family:"IBM Plex Sans Hebrew"; font-style:normal; font-weight:400; font-display:swap; src:url("./assets/fonts/plex-hebrew-latin-400.woff2") format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face{ font-family:"IBM Plex Sans Hebrew"; font-style:normal; font-weight:500; font-display:swap; src:url("./assets/fonts/plex-hebrew-hebrew-500.woff2") format("woff2"); unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F; }
-@font-face{ font-family:"IBM Plex Sans Hebrew"; font-style:normal; font-weight:500; font-display:swap; src:url("./assets/fonts/plex-hebrew-latin-500.woff2") format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face{ font-family:"IBM Plex Sans Hebrew"; font-style:normal; font-weight:600; font-display:swap; src:url("./assets/fonts/plex-hebrew-hebrew-600.woff2") format("woff2"); unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F; }
-@font-face{ font-family:"IBM Plex Sans Hebrew"; font-style:normal; font-weight:600; font-display:swap; src:url("./assets/fonts/plex-hebrew-latin-600.woff2") format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face{ font-family:"IBM Plex Sans Hebrew"; font-style:normal; font-weight:700 900; font-display:swap; src:url("./assets/fonts/plex-hebrew-hebrew-700.woff2") format("woff2"); unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F; }
-@font-face{ font-family:"IBM Plex Sans Hebrew"; font-style:normal; font-weight:700 900; font-display:swap; src:url("./assets/fonts/plex-hebrew-latin-700.woff2") format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face{ font-family:"Gveret Levin"; font-style:normal; font-weight:400; font-display:swap; src:url("./assets/fonts/gveret-levin-hebrew-400.woff2") format("woff2"); unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F; }
-@font-face{ font-family:"Gveret Levin"; font-style:normal; font-weight:400; font-display:swap; src:url("./assets/fonts/gveret-levin-latin-400.woff2") format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+/* S4 type (BL-100): two OFL faces from Fontsource (@fontsource-variable 5.3.1), self-hosted in
+   two subsets each (Hebrew and Latin), so a Hebrew word fetches the Hebrew file and a digit the
+   Latin one. Variable weight, one file per subset. No third-party origin (font-src is 'self').
+   Every file is in sw.js OPTIONAL_ASSETS, and its OFL text sits next to it in assets/fonts.
+   The unicode-range values are the ones the Fontsource builds ship.
+     Rubik 300-900       headlines and every number (brand/s4/ia.md, "Visual")
+     Assistant 200-800   body text */
+@font-face{ font-family:"Rubik"; font-style:normal; font-weight:300 900; font-display:swap; src:url("./assets/fonts/rubik-hebrew-wght.woff2") format("woff2"); unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F; }
+@font-face{ font-family:"Rubik"; font-style:normal; font-weight:300 900; font-display:swap; src:url("./assets/fonts/rubik-latin-wght.woff2") format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face{ font-family:"Assistant"; font-style:normal; font-weight:200 800; font-display:swap; src:url("./assets/fonts/assistant-hebrew-wght.woff2") format("woff2"); unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F; }
+@font-face{ font-family:"Assistant"; font-style:normal; font-weight:200 800; font-display:swap; src:url("./assets/fonts/assistant-latin-wght.woff2") format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 
 /* tokens:start
    THE ONLY PLACE A COLOR LITERAL MAY APPEAR (test/design-tokens-guard.test.mjs).
-   One brand, Iron Ledger (approved 2026-12-08; brand/iron-ledger on coord-boxlog):
-   iron, chalk and concrete, and one hot-iron accent. The five old palettes are retired
-   (docs/circles/decisions.md, 2026-12-08). Three tiers, one direction of reference:
+   One brand, S4 "log first, together" (approved 2026-12-09; brand/s4 on coord-boxlog, cobalt
+   accent): warm paper and white layered cards, ink, one cobalt accent, four member tints.
+   Iron Ledger (BL-90..BL-93) is retired. Three tiers, one direction of reference:
 
-     Tier 1  --p-*       raw values: the iron, concrete, chalk and hot-iron scales, status
-                         hues, space, radius, type and motion. Written once, no theme.
+     Tier 1  --p-*       raw values: paper, charcoal, cobalt, the member tints, status hues,
+                         space, radius, type and motion. Written once, no theme.
      Tier 2  --color-*   what rules use. A value that differs by theme is ONE declaration,
                          light-dark(light, dark); a derived one is color-mix().
      Tier 3  --btn-* --card-* --sheet-* --tab-* --ring-* ...   a component's own handles
@@ -36,160 +27,160 @@
    value for dark mode, and no per-theme block.
 
    test/design-contrast.test.mjs evaluates this block in both themes and fails below
-   WCAG 2.2 AA (text 4.5:1, UI parts 3:1). */
+   WCAG 2.2 AA (text 4.5:1, UI parts 3:1), over every pair in brand/s4/ia.md's table. */
 
 :root{
   color-scheme: light dark;
 
   /* ---- Tier 1: primitives ------------------------------------------------ */
   --p-white:#FFFFFF; --p-black:#000000;
-  /* Iron (the dark theme, the hero) */
-  --p-iron-990:#040404; --p-iron-950:#0B0A09; --p-iron-900:#151311; --p-iron-875:#1A1917; --p-iron-850:#1E1B18; --p-iron-800:#2A2622; --p-iron-750:#2B2723; --p-iron-700:#34302B;
-  --p-iron-600:#6F6860; --p-iron-400:#ABA398; --p-chalk-50:#F1EDE6;
-  /* Concrete, chalk and paper (the light theme, a full theme and not a second thought) */
-  --p-paper:#FBFAF7; --p-concrete-50:#FAF8F4; --p-concrete-100:#F6F3EE; --p-concrete-200:#E9E5DD; --p-concrete-300:#DAD4CA; --p-concrete-320:#D9D3C9; --p-concrete-350:#CEC7BC; --p-concrete-400:#CFC8BD;
-  --p-concrete-500:#847C72; --p-concrete-600:#8A857E; --p-concrete-700:#4F4841; --p-ink:#14110D;
-  /* Steel (the bar, the ring, progress) */
-  --p-steel-light:#C9C3BA; --p-steel-mid-dark:#8A837A; --p-steel-mid-light:#8E867C; --p-steel-dark:#5E574F;
-  /* Hot iron: the one accent */
-  --p-hot-400:#FF6E33; --p-hot-500:#FF5410; --p-hot-600:#E0480A; --p-hot-650:#D94408; --p-hot-700:#B53500; --p-hot-900:#3A1503; --p-hot-950:#1A0B04;
-  /* Status hues: errors and destructive actions, Rx/Scaled/Rx+, the circle's partner tone */
-  --p-red-700:#B3261E; --p-red-300:#FF8A80; --p-red-950:#2B0B09;
-  --p-green-700:#1F6B3A; --p-green-300:#5CBB74;
-  --p-amber-700:#7A5000; --p-amber-300:#E0B23C;
-  --p-blue-700:#1D4ED8; --p-blue-300:#7FA8FF;
-  --p-violet-700:#6D3FC0; --p-violet-300:#B79CF0;
+  /* Paper (the light theme, the hero): the top-of-screen tone, the page, cards, wells, lines */
+  --p-paper-top:#EDE4D8; --p-paper:#F6F2EC; --p-card:#FFFFFF; --p-paper-2:#F0EAE1; --p-paper-line:#E4DCD0; --p-paper-control:#8A8074;
+  --p-ink:#1D1915; --p-ink-2:#5C534A;
+  /* Charcoal (the dark theme, a full theme and not a second thought) */
+  --p-char-top:#221E18; --p-char:#15130F; --p-char-card:#1F1C18; --p-char-2:#2A2620; --p-char-line:#39342C; --p-char-control:#857B6E;
+  --p-chalk:#F3EEE6; --p-chalk-2:#B8AEA1;
+  /* Cobalt: the one accent */
+  --p-cobalt-100:#E7EAF8; --p-cobalt-200:#BCC6FF; --p-cobalt-300:#8FA1FF; --p-cobalt-700:#2D46C2; --p-cobalt-800:#22379E; --p-cobalt-900:#262B45; --p-cobalt-950:#0E1330;
+  /* Member tints (the same in both accents): a tint and the ink that reads on it */
+  --p-sun-l:#F8EACB; --p-sun-ink-l:#6E4D0E; --p-sun-d:#3A2D12; --p-sun-ink-d:#F1CF85;
+  --p-sky-l:#DFEAF4; --p-sky-ink-l:#2B5276; --p-sky-d:#1C2C3B; --p-sky-ink-d:#A9CBEB;
+  --p-sage-l:#E1EDE3; --p-sage-ink-l:#2E5A41; --p-sage-d:#1F3227; --p-sage-ink-d:#A9D7B8;
+  --p-lilac-l:#ECE4F4; --p-lilac-ink-l:#5B437F; --p-lilac-d:#2B2338; --p-lilac-ink-d:#CDB8EC;
+  /* Status: errors and destructive actions. The gain green is the sage ink. */
+  --p-red-700:#B42318; --p-red-300:#FF8F85;
+  /* Shadows are warm in the light theme; the scrim is the same warm dark */
+  --p-shadow-warm:#3C2814; --p-scrim:#14100A;
   --p-space-1:4px; --p-space-2:8px; --p-space-3:12px; --p-space-4:16px; --p-space-5:20px; --p-space-6:24px; --p-space-7:32px; --p-space-8:48px;
-  /* Iron is cut, not rounded: 4px for controls and cards, a little more for a sheet's top. */
-  --p-radius-1:2px; --p-radius-2:4px; --p-radius-3:4px; --p-radius-4:12px; --p-radius-full:999px;
+  /* Soft and round: 12 for small parts, 14 for controls, 18 for cards, 26 for the big cards, 28 for a sheet's top. */
+  --p-radius-1:12px; --p-radius-2:14px; --p-radius-3:18px; --p-radius-4:28px; --p-radius-5:26px; --p-radius-full:999px;
   /* The type scale, in rem so the member's text size reaches every step. */
   --p-t-1:.75rem; --p-t-2:.875rem; --p-t-3:1rem; --p-t-4:1.25rem; --p-t-5:1.75rem; --p-t-6:2.75rem; --p-t-7:4.5rem; --p-t-8:7.5rem; --p-t-9:11rem;
   --p-duration-1:120ms; --p-duration-2:220ms; --p-duration-3:400ms; --p-duration-4:700ms;
-  --p-ease-standard:cubic-bezier(.2,0,0,1); --p-ease-enter:cubic-bezier(.05,.7,.1,1); --p-ease-exit:cubic-bezier(.3,0,.8,.15); --p-ease-spring:cubic-bezier(.34,1.56,.64,1);
-  --p-ease-slam:cubic-bezier(.55,0,.9,.35); --p-ease-settle:cubic-bezier(.2,1.4,.4,1); --p-ease-out:cubic-bezier(.2,.8,.2,1);
+  --p-ease-standard:cubic-bezier(.2,.7,.2,1); --p-ease-enter:cubic-bezier(.05,.7,.1,1); --p-ease-exit:cubic-bezier(.3,0,.8,.15); --p-ease-spring:cubic-bezier(.34,1.56,.64,1);
+  --p-ease-out:cubic-bezier(.2,.8,.2,1);
 
   /* ---- Non-color semantic tokens ---------------------------------------- */
   --space-xs:var(--p-space-1); --space-sm:var(--p-space-2); --space-md:var(--p-space-4); --space-lg:var(--p-space-6); --space-xl:var(--p-space-7); --space-2xl:var(--p-space-8);
-  --radius-sm:var(--p-radius-1); --radius-control:var(--p-radius-2); --radius-card:var(--p-radius-3); --radius-sheet:var(--p-radius-4); --radius-pill:var(--p-radius-full);
-  --font-body:"IBM Plex Sans Hebrew", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  --font-display:"Karantina", "IBM Plex Sans Hebrew", Impact, sans-serif;
-  --font-hand:"Gveret Levin", "IBM Plex Sans Hebrew", cursive;
-  --text-caption:var(--p-t-1); --text-label:.8125rem; --text-body:var(--p-t-3); --text-title:1.125rem; --text-headline:1.375rem; --text-display:var(--p-t-5); --text-hero-number:3.25rem;
+  --radius-sm:var(--p-radius-1); --radius-control:var(--p-radius-2); --radius-card:var(--p-radius-3); --radius-sheet:var(--p-radius-4); --radius-large:var(--p-radius-5); --radius-pill:var(--p-radius-full);
+  --font-body:"Assistant", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-display:"Rubik", "Assistant", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --text-caption:var(--p-t-1); --text-label:.8125rem; --text-body:var(--p-t-3); --text-title:1.125rem; --text-headline:1.375rem; --text-display:1.875rem; --text-hero-number:2.75rem;
   /* The fixed chrome (header, tab bar) grows with the member's text size only up to the size it
-     was drawn at, so the four tabs and the header row never collide at 320px and 200%. The body
+     was drawn at, so the tabs and the header row never collide at 320px and 200%. The body
      of every screen has no cap. */
-  --text-chrome-label:min(.8125rem, 13px); --text-chrome-logo:min(1.125rem, 18px); --text-tab:min(.75rem, 12px); --text-avatar:min(1.375rem, 22px);
-  /* The brand's big steps, for the numbers that are the hero (Karantina). */
-  --text-number-sm:var(--p-t-5); --text-number-md:var(--p-t-6); --text-number-lg:var(--p-t-7); --text-number-xl:var(--p-t-8); --text-number-max:var(--p-t-9);
+  --text-chrome-label:min(.8125rem, 13px); --text-chrome-logo:min(1.125rem, 18px); --text-tab:min(.8125rem, 13px); --text-avatar:min(1.5rem, 24px);
+  /* The big steps, for the numbers that are the hero (Rubik). */
+  --text-number-sm:var(--p-t-5); --text-number-md:var(--p-t-6); --text-number-lg:3.25rem; --text-number-xl:var(--p-t-7); --text-number-max:var(--p-t-8);
   --motion-fast:var(--p-duration-1); --motion-base:var(--p-duration-2); --motion-slow:var(--p-duration-3); --motion-celebrate:var(--p-duration-4);
-  --ease-standard:var(--p-ease-standard); --ease-enter:var(--p-ease-enter); --ease-exit:var(--p-ease-exit); --ease-spring:var(--p-ease-spring);
-  --ease-slam:var(--p-ease-slam); --ease-settle:var(--p-ease-settle); --ease-out:var(--p-ease-out);
+  --ease-standard:var(--p-ease-standard); --ease-enter:var(--p-ease-enter); --ease-exit:var(--p-ease-exit); --ease-spring:var(--p-ease-spring); --ease-out:var(--p-ease-out);
   --text-scale:1.2;
   /* Room #app reserves for the fixed bottom stack, and the extra for the install dock. */
   --bottom-nav-reserve:200px; --install-dock-reserve:190px;
-  --page-inline:clamp(16px, 4.6vw, 24px);
-  --control-height:48px;
+  --page-inline:20px;
+  --control-height:50px;
   --hit-min:44px;
 
   /* ---- Tier 2: semantic colors. One declaration each. ---------------------- */
-  --color-bg:light-dark(var(--p-concrete-200), var(--p-iron-950));
-  --color-surface:light-dark(var(--p-concrete-100), var(--p-iron-900));
-  --color-surface-raised:light-dark(var(--p-concrete-50), var(--p-iron-850));
-  --color-surface-2:light-dark(var(--p-concrete-300), var(--p-iron-850));
-  --color-raise:light-dark(var(--p-concrete-400), var(--p-iron-800));
-  --color-text:light-dark(var(--p-ink), var(--p-chalk-50));
-  --color-text-muted:light-dark(var(--p-concrete-700), var(--p-iron-400));
-  --color-line:light-dark(var(--p-concrete-500), var(--p-iron-600));
-  --color-hair:light-dark(var(--p-concrete-350), var(--p-iron-750));
-  --color-accent:light-dark(var(--p-hot-700), var(--p-hot-400));
-  --color-accent-fill:light-dark(var(--p-hot-600), var(--p-hot-500));
-  --color-on-accent:light-dark(var(--p-ink), var(--p-iron-950));
-  --color-progress:light-dark(var(--p-steel-dark), var(--p-steel-light));
-  --color-plate:light-dark(var(--p-hot-650), var(--p-hot-500));
-  --color-plate-edge:light-dark(var(--p-hot-900), var(--p-hot-950));
-  --color-steel:light-dark(var(--p-steel-dark), var(--p-steel-light));
-  --color-steel-2:light-dark(var(--p-steel-mid-light), var(--p-steel-mid-dark));
-  --color-board:light-dark(var(--p-paper), var(--p-iron-875));
-  --color-board-rule:light-dark(var(--p-concrete-320), var(--p-iron-700));
-  --color-on-photo:light-dark(var(--p-ink), var(--p-chalk-50));
-  --color-photo-base:light-dark(var(--p-concrete-600), var(--p-iron-990));
+  --color-bg:light-dark(var(--p-paper), var(--p-char));
+  --color-bg-top:light-dark(var(--p-paper-top), var(--p-char-top));
+  --color-surface:light-dark(var(--p-card), var(--p-char-card));
+  --color-surface-raised:light-dark(var(--p-card), var(--p-char-card));
+  --color-surface-2:light-dark(var(--p-paper-2), var(--p-char-2));
+  --color-text:light-dark(var(--p-ink), var(--p-chalk));
+  --color-text-muted:light-dark(var(--p-ink-2), var(--p-chalk-2));
+  --color-line:light-dark(var(--p-paper-control), var(--p-char-control));
+  --color-hair:light-dark(var(--p-paper-line), var(--p-char-line));
+  --color-accent:light-dark(var(--p-cobalt-700), var(--p-cobalt-300));
+  --color-accent-fill:light-dark(var(--p-cobalt-700), var(--p-cobalt-300));
+  --color-on-accent:light-dark(var(--p-white), var(--p-cobalt-950));
+  --color-accent-soft:light-dark(var(--p-cobalt-100), var(--p-cobalt-900));
+  --color-accent-soft-ink:light-dark(var(--p-cobalt-800), var(--p-cobalt-200));
   --color-danger:light-dark(var(--p-red-700), var(--p-red-300));
-  --color-on-danger:light-dark(var(--p-white), var(--p-red-950));
-  --color-success:light-dark(var(--p-green-700), var(--p-green-300));
-  --color-warning:light-dark(var(--p-amber-700), var(--p-amber-300));
-  --color-info:light-dark(var(--p-blue-700), var(--p-blue-300));
-  --color-violet:light-dark(var(--p-violet-700), var(--p-violet-300));
-  --color-shadow:light-dark(color-mix(in srgb, var(--p-ink) 16%, transparent), color-mix(in srgb, var(--p-black) 60%, transparent));
-  --color-surface-sunken:color-mix(in srgb, var(--color-surface) 45%, var(--color-bg));
-  /* BL-82's warm layer: a breath of hot iron in the raised surface. In the contrast test's surfaces. */
-  --color-surface-warm:color-mix(in srgb, var(--color-accent-fill) 3%, var(--color-surface-raised));
+  --color-on-danger:light-dark(var(--p-white), var(--p-char));
+  --color-success:light-dark(var(--p-sage-ink-l), var(--p-sage-ink-d));
+  --color-warning:light-dark(var(--p-sun-ink-l), var(--p-sun-ink-d));
+  --color-info:light-dark(var(--p-sky-ink-l), var(--p-sky-ink-d));
+  --color-violet:light-dark(var(--p-lilac-ink-l), var(--p-lilac-ink-d));
+  --color-tint-sun:light-dark(var(--p-sun-l), var(--p-sun-d)); --color-tint-sun-ink:light-dark(var(--p-sun-ink-l), var(--p-sun-ink-d));
+  --color-tint-sky:light-dark(var(--p-sky-l), var(--p-sky-d)); --color-tint-sky-ink:light-dark(var(--p-sky-ink-l), var(--p-sky-ink-d));
+  --color-tint-sage:light-dark(var(--p-sage-l), var(--p-sage-d)); --color-tint-sage-ink:light-dark(var(--p-sage-ink-l), var(--p-sage-ink-d));
+  --color-tint-lilac:light-dark(var(--p-lilac-l), var(--p-lilac-d)); --color-tint-lilac-ink:light-dark(var(--p-lilac-ink-l), var(--p-lilac-ink-d));
+  /* Shadows: warm and soft on paper; in the dark theme a card is lifted by a line, not a shadow. */
+  --color-shadow-1:light-dark(color-mix(in srgb, var(--p-shadow-warm) 6%, transparent), transparent);
+  --color-shadow:light-dark(color-mix(in srgb, var(--p-shadow-warm) 9%, transparent), color-mix(in srgb, var(--p-black) 35%, transparent));
+  --color-shadow-3:light-dark(color-mix(in srgb, var(--p-shadow-warm) 16%, transparent), color-mix(in srgb, var(--p-black) 55%, transparent));
+  --color-shadow-ring:light-dark(transparent, var(--p-char-line));
+  --color-surface-sunken:var(--color-surface-2);
   --color-border:var(--color-hair);
   --color-border-strong:var(--color-line);
-  --color-accent-soft:color-mix(in srgb, var(--color-accent-fill) 7%, var(--color-surface-sunken));
-  --color-progress-track:color-mix(in srgb, var(--color-text) 12%, var(--color-surface));
-  /* A PR is the stamp: hot iron, always with a shape and a label, never color alone. */
+  --color-progress:var(--color-accent);
+  --color-progress-track:var(--color-surface-2);
+  /* A gain (a record's rise, a sparkline) is the sage ink, always with a number beside it. */
+  --color-gain:var(--color-success);
+  /* A PR is the accent on its soft wash, always with a shape and a label, never color alone. */
   --color-pr:var(--color-accent);
   --color-pr-fill:var(--color-accent-fill);
   --color-on-pr:var(--color-on-accent);
-  --color-pr-soft:color-mix(in srgb, var(--color-accent-fill) 7%, var(--color-surface-sunken));
+  --color-pr-soft:var(--color-accent-soft);
   --color-neutral-delta:var(--color-text-muted);
   --color-focus:var(--color-accent);
-  --color-board-ink:var(--color-text);
-  --color-board-ink-2:var(--color-text-muted);
-  --color-chalk-dust:color-mix(in srgb, var(--color-text) 70%, transparent);
-  --color-scrim:color-mix(in srgb, var(--p-black) 60%, transparent);
-  --color-celebrate:color-mix(in srgb, var(--color-pr-fill) 34%, var(--color-surface));
+  --color-scrim:color-mix(in srgb, var(--p-scrim) 36%, transparent);
+  --color-celebrate:var(--color-accent-soft);
   --color-glass-card:color-mix(in srgb, var(--color-surface) 72%, transparent);
-  --color-glass-bar:color-mix(in srgb, var(--color-surface) 82%, transparent);
-  --color-glass-sheet:color-mix(in srgb, var(--color-bg) 86%, transparent);
-  --shadow-1:0 1px 2px var(--color-shadow);
-  --shadow-2:0 10px 30px -12px var(--color-shadow);
+  --color-glass-bar:color-mix(in srgb, var(--color-surface) 88%, transparent);
+  --color-glass-sheet:color-mix(in srgb, var(--color-surface) 90%, transparent);
+  --shadow-1:0 0 0 1px var(--color-shadow-ring), 0 1px 2px var(--color-shadow-1), 0 2px 8px var(--color-shadow-1);
+  --shadow-2:0 0 0 1px var(--color-shadow-ring), 0 1px 2px var(--color-shadow-1), 0 10px 30px var(--color-shadow);
+  --shadow-3:0 0 0 1px var(--color-shadow-ring), 0 2px 4px var(--color-shadow-1), 0 24px 60px var(--color-shadow-3);
 
   /* ---- Tier 3: component handles. One button set, one card, one sheet, one bar. ---- */
-  /* Buttons: primary is hot iron on a plate edge; secondary is an ink outline; ghost is text
-     on nothing; danger is for destructive actions only. Every one is at least 44px tall. */
+  /* Buttons: primary is cobalt; secondary is a pill with a control-colored edge; ghost is
+     accent text on nothing; danger is for destructive actions only. Every one is at least 44px. */
   --btn-primary-bg:var(--color-accent-fill);
   --btn-primary-fg:var(--color-on-accent);
-  --btn-primary-edge:var(--color-plate-edge);
   --btn-secondary-bg:transparent;
   --btn-secondary-fg:var(--color-text);
-  --btn-secondary-border:var(--color-text);
+  --btn-secondary-border:var(--color-line);
   --btn-ghost-bg:transparent;
   --btn-ghost-fg:var(--color-accent);
   --btn-danger-bg:var(--color-danger);
   --btn-danger-fg:var(--color-on-danger);
-  --btn-radius:var(--radius-control);
+  --btn-radius:16px;
   --card-bg:var(--color-surface);
-  --card-border:var(--color-border);
+  --card-border:transparent;
   --card-radius:var(--radius-card);
-  --card-shadow:none;
-  --bar-bg:var(--color-surface);
-  --sheet-bg:var(--color-bg);
+  --card-shadow:var(--shadow-1);
+  --bar-bg:var(--color-glass-bar);
+  --bar-filter:blur(14px);
+  --sheet-bg:var(--color-surface);
   --header-bg:var(--color-bg);
   --header-fg:var(--color-text);
   --glass-filter:none;
-  --page-art:none;
-  --input-bg:var(--color-surface-sunken);
-  --input-border:var(--color-border-strong);
+  /* The page fades from the top-of-screen tone into paper over its first 300px. */
+  --page-art:linear-gradient(180deg, var(--color-bg-top) 0, var(--color-bg) 300px);
+  --input-bg:var(--color-surface);
+  --input-border:var(--color-line);
   --ring-fill:var(--color-accent-fill);
   --ring-track:var(--color-progress-track);
   --ring-size:132px;
   --pr-card-bg:var(--color-pr-soft);
   --pr-card-edge:var(--color-pr);
-  --chart-line:var(--color-progress);
+  --chart-line:var(--color-accent);
+  --chart-area:var(--color-accent-soft);
   --chart-pr:var(--color-pr);
   --chart-grid:var(--color-border);
-  --chart-neutral:color-mix(in srgb, var(--color-text) 55%, var(--color-surface));
+  --chart-neutral:var(--color-line);
   --tab-active:var(--color-accent);
+  --tab-active-bg:var(--color-accent-soft);
   --tab-inactive:var(--color-text-muted);
-  --avatar-bg:var(--color-surface-sunken);
-  /* Medal metals do not follow the theme: the three tiers mean the same thing in both. In Iron
-     Ledger (BL-92) they are the gym's own metals: rusted iron (bronze), bare steel (silver) and
-     hot iron (gold), so a medal sits in the brand instead of a jewellery palette. */
-  --bronze-lo:#4A2410; --bronze-mid:#A8461E; --bronze-hi:#D98A5A;
-  --silver-lo:#3A3631; --silver-mid:#C9C3BA; --silver-hi:#F1EDE6;
-  --gold-lo:#3A1503; --gold-mid:#FF5410; --gold-hi:#FFB48F;
-  --medal-capstone-ink:#1A0B04;
+  --avatar-bg:var(--color-surface);
+  /* Medal metals do not follow the theme: the three tiers mean the same thing in both. Warm and
+     calm, from the sun tint's family, so a medal sits in the brand instead of a jewellery palette. */
+  --bronze-lo:#6B3F1F; --bronze-mid:#B57847; --bronze-hi:#E9C29E;
+  --silver-lo:#4E4A45; --silver-mid:#B9B2A8; --silver-hi:#F3EEE6;
+  --gold-lo:#6E4D0E; --gold-mid:#D9A63A; --gold-hi:#F8EACB;
+  --medal-capstone-ink:#1D1915;
   --shine:#FFFFFF;
   --plate-25:#D8453C; --plate-20:#3E6FD9; --plate-15:#E0B23C; --plate-10:#4B9B5F; --plate-5:#7A828C; --plate-2:#1A1A1A;
 }
@@ -200,47 +191,16 @@
 @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
   :root[data-transparency="on"]{
     --card-bg:var(--color-glass-card);
-    --bar-bg:var(--color-glass-bar);
     --sheet-bg:var(--color-glass-sheet);
     --glass-filter:blur(18px) saturate(140%);
-    --page-art:radial-gradient(60% 40% at 90% 0%, color-mix(in srgb, var(--color-accent-fill) 8%, transparent), transparent 70%), radial-gradient(50% 35% at 0% 60%, color-mix(in srgb, var(--color-steel) 8%, transparent), transparent 70%);
+    --page-art:radial-gradient(60% 40% at 90% 0%, var(--color-accent-soft), transparent 70%), linear-gradient(180deg, var(--color-bg-top) 0, var(--color-bg) 300px);
   }
 }
 @media (prefers-reduced-transparency: reduce){
+  :root{ --bar-bg:var(--color-surface); --bar-filter:none; }
   :root[data-transparency="on"]{
-    --card-bg:var(--color-surface); --bar-bg:var(--color-surface); --sheet-bg:var(--color-bg); --glass-filter:none; --page-art:none;
+    --card-bg:var(--color-surface); --bar-bg:var(--color-surface); --sheet-bg:var(--color-surface); --glass-filter:none; --page-art:none;
   }
-}
-
-/* Treated photos (BL-91, brand/iron-ledger "photo rules"). A photo is a floor, never a
-   banner: tight crops of iron, chalk and rubber floor, no faces. Dark is a tritone whose
-   brightest pixel keeps chalk text at 4.6:1 or more; light is a concrete duotone whose
-   darkest pixel keeps ink text at 4.6:1 or more (scripts/browser-check/photos-contrast.mjs
-   measures every file at its worst pixel). Text on a photo is --color-on-photo only, never
-   the accent. These are images, not colors: light-dark() takes colors only, so the pair is
-   picked by the same three conditions that set color-scheme, and this is the one OS-dark
-   block tokens.css has (the guard test allows it to hold url() photo tokens and nothing else).
-   --photo-share is always dark: the share card is drawn in the dark theme in both. */
-:root{
-  --photo-floor:url("./assets/photos/floor-light.webp");
-  --photo-grip:url("./assets/photos/grip-light.webp");
-  --photo-plate:url("./assets/photos/plate-light.webp");
-  --photo-pair:url("./assets/photos/pair-light.webp");
-  --photo-share:url("./assets/photos/plate-dark.webp");
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --photo-floor:url("./assets/photos/floor-dark.webp");
-    --photo-grip:url("./assets/photos/grip-dark.webp");
-    --photo-plate:url("./assets/photos/plate-dark.webp");
-    --photo-pair:url("./assets/photos/pair-dark.webp");
-  }
-}
-:root[data-theme="dark"]{
-  --photo-floor:url("./assets/photos/floor-dark.webp");
-  --photo-grip:url("./assets/photos/grip-dark.webp");
-  --photo-plate:url("./assets/photos/plate-dark.webp");
-  --photo-pair:url("./assets/photos/pair-dark.webp");
 }
 
 /* No light-dark() (iOS Safari below 17.5, Chrome below 123): the light theme only.
@@ -249,9 +209,7 @@
    light page. */
 @supports not (color:light-dark(#000, #fff)){
   :root, :root[data-theme]{ color-scheme:light; }
-  /* the light photos with the light colors */
-  :root:not([data-theme="light"]), :root[data-theme]{ --photo-floor:url("./assets/photos/floor-light.webp"); --photo-grip:url("./assets/photos/grip-light.webp"); --photo-plate:url("./assets/photos/plate-light.webp"); --photo-pair:url("./assets/photos/pair-light.webp"); }
-  :root{ --color-bg:var(--p-concrete-200); --color-surface:var(--p-concrete-100); --color-surface-raised:var(--p-concrete-50); --color-surface-2:var(--p-concrete-300); --color-raise:var(--p-concrete-400); --color-text:var(--p-ink); --color-text-muted:var(--p-concrete-700); --color-line:var(--p-concrete-500); --color-hair:var(--p-concrete-350); --color-accent:var(--p-hot-700); --color-accent-fill:var(--p-hot-600); --color-on-accent:var(--p-ink); --color-progress:var(--p-steel-dark); --color-plate:var(--p-hot-650); --color-plate-edge:var(--p-hot-900); --color-steel:var(--p-steel-dark); --color-steel-2:var(--p-steel-mid-light); --color-board:var(--p-paper); --color-board-rule:var(--p-concrete-320); --color-on-photo:var(--p-ink); --color-photo-base:var(--p-concrete-600); --color-danger:var(--p-red-700); --color-on-danger:var(--p-white); --color-success:var(--p-green-700); --color-warning:var(--p-amber-700); --color-info:var(--p-blue-700); --color-violet:var(--p-violet-700); --color-shadow:color-mix(in srgb, var(--p-ink) 16%, transparent); }
+  :root{ --color-bg:var(--p-paper); --color-bg-top:var(--p-paper-top); --color-surface:var(--p-card); --color-surface-raised:var(--p-card); --color-surface-2:var(--p-paper-2); --color-text:var(--p-ink); --color-text-muted:var(--p-ink-2); --color-line:var(--p-paper-control); --color-hair:var(--p-paper-line); --color-accent:var(--p-cobalt-700); --color-accent-fill:var(--p-cobalt-700); --color-on-accent:var(--p-white); --color-accent-soft:var(--p-cobalt-100); --color-accent-soft-ink:var(--p-cobalt-800); --color-danger:var(--p-red-700); --color-on-danger:var(--p-white); --color-success:var(--p-sage-ink-l); --color-warning:var(--p-sun-ink-l); --color-info:var(--p-sky-ink-l); --color-violet:var(--p-lilac-ink-l); --color-tint-sun:var(--p-sun-l); --color-tint-sun-ink:var(--p-sun-ink-l); --color-tint-sky:var(--p-sky-l); --color-tint-sky-ink:var(--p-sky-ink-l); --color-tint-sage:var(--p-sage-l); --color-tint-sage-ink:var(--p-sage-ink-l); --color-tint-lilac:var(--p-lilac-l); --color-tint-lilac-ink:var(--p-lilac-ink-l); --color-shadow-1:color-mix(in srgb, var(--p-shadow-warm) 6%, transparent); --color-shadow:color-mix(in srgb, var(--p-shadow-warm) 9%, transparent); --color-shadow-3:color-mix(in srgb, var(--p-shadow-warm) 16%, transparent); --color-shadow-ring:transparent; }
 }
 
 /* The explicit choice flips color-scheme and nothing else. */

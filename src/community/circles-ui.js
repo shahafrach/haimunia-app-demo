@@ -243,9 +243,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function homeSignedIn() {
     return !!(state.user && !state.user.is_anonymous && state.profile && String(state.profile.display_name || "").trim());
   }
-  // ---- Drawings (src/art.js, BL-92) ---------------------------------------------------------
-  function art(name, size) { return window.BoxLogArt && typeof window.BoxLogArt[name] === "function" ? window.BoxLogArt[name]({ size }) : ""; }
-
   // ---- "הבא בתור" (BL-80) --------------------------------------------------------------
   // One card, the single most useful next step, with two buttons. What was acted on today
   // and the rest days live in localStorage on this device only, never on the server.
@@ -420,9 +417,9 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
         <span class="home-line__num num"><bdi>+${esc(String(p.pct))}%</bdi></span></li>`).join("")}</ul></section>`;
   }
 
-  // First run: nothing logged yet. The empty bar on the floor says the rest.
+  // First run: nothing logged yet.
   function homeFirstRunHtml() {
-    return `<section class="home-first" data-home-first-run="1" aria-labelledby="homeFirstTitle"><div class="home-first__art">${art("kettlebell", "lg")}</div>
+    return `<section class="home-first" data-home-first-run="1" aria-labelledby="homeFirstTitle">
       <h2 id="homeFirstTitle" class="home-first__title">מתחילים כאן</h2>
       <p class="home-first__text">${bidiText("בוחרים תרגיל, רושמים סט אחד, ושומרים. השבוע, השיאים והשבועות ביעד יופיעו כאן. הכול נשאר במכשיר שלך, בלי חשבון.")}</p></section>`;
   }
@@ -503,19 +500,10 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
 
   // ---- Home's hero (BL-70, Iron Ledger in BL-93) ----------------------------------------------
-  // On the photo floor: the date, the greeting for the hour (a tap opens Me), the huge count of
-  // this week's workouts against the target (a tap opens the week in Progress), the bar that
-  // takes a plate per workout (a tap opens this week in the Calendar; BL-97 adds the surprise),
-  // and the iron moved this week. Kind numbers (BL-73): before the first workout the big number
+  // The date, the greeting for the hour (a tap opens Me), the count of this week's workouts
+  // against the target (a tap opens the week in Progress) and the iron moved this week. The
+  // Iron Ledger photo floor and barbell drawing left in BL-100; S4's Home is BL-102. Kind numbers (BL-73): before the first workout the big number
   // is the target, never "0/3"; the line under it says what is next.
-  let lastBarbellPlates = null;
-  function barbellSvg(load) {
-    const grow = lastBarbellPlates != null && load.plates > lastBarbellPlates;
-    lastBarbellPlates = load.plates;
-    if (!window.BoxLogArt || typeof window.BoxLogArt.bar !== "function") return "";
-    return window.BoxLogArt.bar({ n: load.plates, max: load.slots, newIdx: grow ? load.plates - 1 : -1, cls: "home-barbell__art" });
-  }
-
   function homeCountHtml(sum, done, paused) {
     const target = sum ? sum.target : 3;
     const signedIn = homeSignedIn();
@@ -548,21 +536,18 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
     const done = CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(now));
     const paused = signedIn && isPausedNow();
-    const load = window.BoxLogProgress.barbellLoad(done, sum ? sum.target : 3, paused);
     const avatar = signedIn
       ? `<button class="avatar-badge home-intro__avatar" data-community-action="c-open-me" aria-label="הפרופיל וההגדרות שלי">${esc(p.emoji || "🙂")}</button>`
       : "";
     const toMe = signedIn ? 'data-community-action="c-open-me"' : 'data-action="switch-tab" data-tab="me"';
     const iron = ironText(sum && sum.weekKg);
     const ton = iron ? `<p class="home-ton" data-home-ton="1"><span class="home-ton__n num">${esc(iron.n)}</span><span>${iron.u} השבוע</span></p>` : "";
-    return `<header class="home-intro photo-floor"${signedIn ? ' id="communityHead"' : ' data-home-head="1"'}>
+    return `<header class="home-intro"${signedIn ? ' id="communityHead"' : ' data-home-head="1"'}>
       <div class="home-intro__top"><p class="home-intro__date">${bidiText(date)}</p>
         <div class="home-intro__actions">${signedIn ? renderNotificationBell() : ""}${avatar}</div></div>
       <h1 id="pageTitle-home" class="home-intro__greeting"><button class="home-greet" ${toMe}>${esc(hello)}${name ? `, <bdi>${esc(name)}</bdi>` : ""}.</button></h1>
       ${homeCountHtml(sum, done, paused)}
-      <div class="home-barbell" data-barbell-plates="${load.plates}" data-barbell-slots="${load.slots}">
-        <button class="home-barbell__btn" data-action="open-day" data-date="${esc(nextUpToday())}" aria-label="${esc(load.label + ". " + load.line + ". פותח את השבוע ביומן")}">${barbellSvg(load)}</button>
-        ${ton}</div>
+      ${ton}
     </header>`;
   }
 

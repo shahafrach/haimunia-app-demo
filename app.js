@@ -3552,7 +3552,7 @@ function setPctIncrement(inc) {
 // allowed values and the attribute stamping; this file only holds the state
 // and draws the controls. Every color is a token (tokens.css), so choosing a
 // theme is one attribute and the whole app re-resolves at once. One brand,
-// Iron Ledger: the palette picker retired in BL-90.
+// One brand (S4, BL-100): the palette picker retired in BL-90; light, dark and system stay.
 const THEME_KEY = BoxLogTheme.KEYS.theme;
 let themePref = BoxLogTheme.DEFAULTS.theme;
 let transparencyPref = BoxLogTheme.DEFAULTS.transparency;
@@ -5505,7 +5505,7 @@ function renderHistoryListArea() {
   const active = activeExercises().filter((m) => m.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
   if (activeExercises().length === 0) {
     // BL-82: the empty state is a drawing (the barbell), not a 16px icon. Composed above the sink.
-    const progressEmptyArt = window.BoxLogArt ? window.BoxLogArt.barbell({ size: "lg" }) : ICONS.dumbbell;
+    const progressEmptyArt = ICONS.dumbbell;
     const progressEmptyHtml = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${progressEmptyArt}<span style="color:var(--color-text-muted); font-size:13px;">רשמו סט כדי להתחיל לראות התקדמות</span></div>`;
     area.innerHTML = progressEmptyHtml;
     return;
@@ -7555,8 +7555,8 @@ function renderWodHistoryListArea() {
     // להתחיל לראות התקדמות") is deliberately NOT changed: that screen really
     // is about progress, and there the sentence is correct.
     // BL-82: the empty state is a drawing, not only a line of text.
-    const emptyArt = window.BoxLogArt ? window.BoxLogArt.board({ size: "lg" }) : ICONS.dumbbell;
-    // Composed above the sink: the drawing is this app's own static markup (src/art.js), never member text.
+    const emptyArt = ICONS.dumbbell;
+    // Composed above the sink: the icon is this app's own static markup (ICONS), never member text.
     const emptyHtml = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${emptyArt}<span style="color:var(--color-text-muted); font-size:13px;">עוד לא נרשם כאן אימון — כל אימון שתרשמו יופיע כאן עם השיא שלכם בו</span></div>`;
     area.innerHTML = emptyHtml;
     return;

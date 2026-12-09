@@ -1,7 +1,7 @@
-// Audit L13 (2026-11), updated for Iron Ledger (BL-90): the install splash and the
+// Audit L13 (2026-11), updated for S4 (BL-100): the install splash and the
 // first-paint browser chrome carry the brand's page color, read here from tokens.css
 // so the two cannot drift. The theme follows the system by default; a manifest holds
-// one color, and the splash is iron (the dark theme is the brand's hero).
+// one color, and the splash is paper (the light theme is S4's hero).
 import { test } from "node:test";
 import assert from "node:assert";
 import fs from "node:fs";
@@ -17,21 +17,22 @@ test("the manifest and the first-paint theme-color match the brand's page color"
   assert.equal(theme.theme, "auto", "the theme follows the system by default");
   assert.ok(!("palette" in theme), "no palette default: the palettes are retired");
   const manifest = JSON.parse(read("manifest.json"));
-  assert.equal(manifest.background_color.toLowerCase(), dark.toLowerCase(), "splash background is iron");
-  assert.equal(manifest.theme_color.toLowerCase(), dark.toLowerCase(), "splash theme colour is iron");
+  assert.equal(manifest.background_color.toLowerCase(), light.toLowerCase(), "splash background is paper");
+  assert.equal(manifest.theme_color.toLowerCase(), light.toLowerCase(), "splash theme colour is paper");
   const html = read("index.html");
   assert.match(html, new RegExp(`theme-color" content="${light}" media="\\(prefers-color-scheme: light\\)"`, "i"));
   assert.match(html, new RegExp(`theme-color" content="${dark}" media="\\(prefers-color-scheme: dark\\)"`, "i"));
 });
 
-// BL-92: the app icon is the Iron Ledger mark on iron, rendered from assets/app-icon.svg
-// (brand/iron-ledger/icon-1024.svg) by scripts/render-icons.mjs, at every size the app links.
-test("the icons are the Iron Ledger mark, at the sizes the manifest and index.html name", async () => {
+// BL-100: the app icon is the S4 mark (a tile with a soft band) on cobalt, rendered from
+// assets/app-icon.svg by scripts/render-icons.mjs, at every size the app links.
+test("the icons are the S4 mark, at the sizes the manifest and index.html name", async () => {
   const { readFileSync, existsSync } = await import("node:fs");
   const root = new URL("../", import.meta.url);
   const svg = readFileSync(new URL("assets/app-icon.svg", root), "utf8");
   assert.match(svg, /<title>BOX-LOG<\/title>/);
-  assert.match(svg, /fill="#FF5410"/, "one plate in hot iron");
+  assert.match(svg, /fill="#2D46C2"/, "cobalt ground");
+  assert.doesNotMatch(svg, /#FF5410|#0B0A09/, "no Iron Ledger color left in the icon");
   assert.doesNotMatch(svg, /M19 24l5\.5 5\.5L34 18/, "the old checkmark icon is gone");
   const png = (f) => { const b = readFileSync(new URL(f, root)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
   const manifest = JSON.parse(readFileSync(new URL("manifest.json", root), "utf8"));

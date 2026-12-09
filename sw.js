@@ -52,16 +52,6 @@ const REQUIRED_ASSETS = [
 // wrap `bus.emit(...)` in a try/catch), so a failed fetch of any of these
 // must not take down offline support for the training log too.
 const OPTIONAL_ASSETS = [
-  "./src/art.js",
-  // The treated photos (BL-91), both themes, so a theme switch offline still has its floor.
-  "./assets/photos/floor-dark.webp",
-  "./assets/photos/floor-light.webp",
-  "./assets/photos/grip-dark.webp",
-  "./assets/photos/grip-light.webp",
-  "./assets/photos/plate-dark.webp",
-  "./assets/photos/plate-light.webp",
-  "./assets/photos/pair-dark.webp",
-  "./assets/photos/pair-light.webp",
   "./src/community/circles-core.js",
   "./src/community/sharing-core.js",
   "./src/community/achievements.js",
@@ -99,18 +89,10 @@ const OPTIONAL_ASSETS = [
   "./apple-touch-icon.png",
   "./assets/app-icon.svg",
   "./icon-512-maskable.png",
-  "./assets/fonts/karantina-hebrew-700.woff2",
-  "./assets/fonts/karantina-latin-700.woff2",
-  "./assets/fonts/plex-hebrew-hebrew-400.woff2",
-  "./assets/fonts/plex-hebrew-latin-400.woff2",
-  "./assets/fonts/plex-hebrew-hebrew-500.woff2",
-  "./assets/fonts/plex-hebrew-latin-500.woff2",
-  "./assets/fonts/plex-hebrew-hebrew-600.woff2",
-  "./assets/fonts/plex-hebrew-latin-600.woff2",
-  "./assets/fonts/plex-hebrew-hebrew-700.woff2",
-  "./assets/fonts/plex-hebrew-latin-700.woff2",
-  "./assets/fonts/gveret-levin-hebrew-400.woff2",
-  "./assets/fonts/gveret-levin-latin-400.woff2",
+  "./assets/fonts/rubik-hebrew-wght.woff2",
+  "./assets/fonts/rubik-latin-wght.woff2",
+  "./assets/fonts/assistant-hebrew-wght.woff2",
+  "./assets/fonts/assistant-latin-wght.woff2",
 ];
 const ASSETS = [...REQUIRED_ASSETS, ...OPTIONAL_ASSETS];
 

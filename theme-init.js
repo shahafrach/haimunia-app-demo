@@ -6,7 +6,7 @@
 // defaults as src/theme.js, which owns the logic once the app is running
 // (test/theme-setting.test.mjs keeps them equal):
 //   data-theme         light | dark; left off to follow the system ("auto", the default
-//                      since BL-90: one brand, Iron Ledger, in both themes).
+//                      since BL-90: one brand, S4 since BL-100, in both themes).
 //   data-transparency  on | off                              (default off)
 // There is no palette any more (retired in BL-90).
 (function () {

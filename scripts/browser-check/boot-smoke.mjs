@@ -57,13 +57,13 @@ const fontInfo = await page.evaluate(async () => {
   await document.fonts.ready;
   return {
     dir: document.documentElement.dir,
-    hasPlex: [...document.fonts].some((f) => f.family.replace(/"/g, "") === "IBM Plex Sans Hebrew" && f.status === "loaded"),
-    hasKarantina: [...document.fonts].some((f) => f.family.replace(/"/g, "") === "Karantina" && f.status === "loaded"),
+    hasAssistant: [...document.fonts].some((f) => f.family.replace(/"/g, "") === "Assistant" && f.status === "loaded"),
+    hasRubik: [...document.fonts].some((f) => f.family.replace(/"/g, "") === "Rubik" && f.status === "loaded"),
   };
 });
 check("dir=rtl on <html>", fontInfo.dir === "rtl");
-check("IBM Plex Sans Hebrew actually loaded (body)", fontInfo.hasPlex);
-check("Karantina actually loaded (titles and numbers)", fontInfo.hasKarantina);
+check("Assistant actually loaded (body)", fontInfo.hasAssistant);
+check("Rubik actually loaded (titles and numbers)", fontInfo.hasRubik);
 
 // The service worker's clients.claim() used to fire an unconditional
 // reload on every first-ever install — see CHANGES.md, "stop

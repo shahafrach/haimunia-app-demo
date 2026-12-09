@@ -89,8 +89,8 @@
      layout viewport's height. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>BOX-LOG</title>
-<meta name="theme-color" content="#E9E5DD" media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content="#0B0A09" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#F6F2EC" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#15130F" media="(prefers-color-scheme: dark)" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -108,6 +108,7 @@
    rule may invent one. */
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   h1, h2, h3{ margin:0; font:inherit; }
+  h1, h2, h3, .modal-title, .settings-block-title, .who-name{ font-family:var(--font-display); }
 /* No overflow-x:hidden on html/body: a non-visible overflow-x turns the element
    into a scroll container and breaks position:sticky and the fixed bottom stack.
    #app clips its own content instead. */
@@ -115,7 +116,7 @@
      Every type step is rem, so the member's text size reaches all of it. The family is set below. */
   html{ font:-apple-system-body; }
   html, body{ margin:0; padding:0; background-color:var(--color-bg); color:var(--color-text); font-family:var(--font-body); overscroll-behavior-y:contain; touch-action:pan-y; width:100%; }
-  body{ min-height:100svh; background-image:var(--page-art); background-attachment:fixed; background-repeat:no-repeat; }
+  body{ min-height:100svh; background-image:var(--page-art); background-repeat:no-repeat; -webkit-font-smoothing:antialiased; }
   button, input, textarea, select{ font-family:inherit; }
   button{ background:none; border:none; color:inherit; cursor:pointer; padding:0; }
   input{ font-size:16px; }
@@ -124,10 +125,10 @@
 /* Weights, reps and times: Heebo's digits are already one width, tabular-nums keeps
    them so in every browser. direction:ltr + isolate keeps "102.5", "3:42" and
    "5+12" in reading order inside Hebrew text. */
-  /* Iron Ledger's display voice (BL-90): Karantina 700 for page titles and the hero numbers,
-     narrow and heavy, a touch larger because it is condensed. Plex stays for everything else. */
-  .scene-page__title, .home-intro__greeting, .week-ring-label .big, .moment-pr-value, .celebration-title, .e1rm-value, .display-num{ font-family:var(--font-display); font-weight:700; letter-spacing:.01em; }
-  .scene-page__title, .home-intro__greeting{ font-size:var(--p-t-6); line-height:.95; }
+  /* S4's display voice (BL-100): Rubik 600 for page titles, headings and the hero numbers.
+     Assistant stays for everything else. */
+  .scene-page__title, .home-intro__greeting, .week-ring-label .big, .moment-pr-value, .celebration-title, .e1rm-value, .display-num{ font-family:var(--font-display); font-weight:600; letter-spacing:-.01em; }
+  .scene-page__title, .home-intro__greeting{ font-size:var(--text-display); line-height:1.15; }
   .mono, .num, .tnum{ font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; direction:ltr; unicode-bidi:isolate; }
   bdi{ font-variant-numeric:tabular-nums; }
   .flex{ display:flex; }
@@ -156,9 +157,9 @@
   /* The wordmark, then the mark at the inline-end edge, as on the brand board (BL-92). */
   .header-logo{ display:inline-flex; flex-direction:row-reverse; align-items:center; gap:var(--space-sm); color:var(--color-text); font-size:var(--text-chrome-logo); direction:ltr; }
   .header-logo{ gap:0.375rem; }
-  .header-logo .il-mark{ width:26px; height:26px; }
+  .header-logo .bl-mark{ width:22px; height:22px; }
   /* Capped by the viewport too, so at 320px the logo keeps clear of the menu and medals buttons. */
-  .header-logo .il-wm{ font-size:min(calc(var(--text-chrome-logo) * 1.4), 5.9vw); }
+  .header-logo .bl-wm{ font-size:min(calc(var(--text-chrome-logo) * 1.4), 5.9vw); }
   #navMenuBtn, #notificationsBellBtn{ position:relative; }
   /* BL-70: the medals button says what it is, in words beside the icon. */
   .header #medalsBtn{ width:auto; min-width:44px; gap:var(--space-xs); padding-inline:0.75rem; font-weight:700; font-size:var(--text-chrome-label); white-space:nowrap; }
@@ -184,154 +185,103 @@
   #welcomeOverlay .scene-page__title, #achievementsList .scene-page__title{ color:var(--color-text); font-size:var(--text-display); }
   #welcomeOverlay .scene-sheet, #achievementsList .scene-sheet{ margin-block-start:0; min-height:0; padding:0; border-radius:0; box-shadow:none; background:none; }
   #achievementsOverlay .scene-page > .scene-sheet{ background:var(--color-surface); backdrop-filter:none; -webkit-backdrop-filter:none; padding:var(--space-md); border-radius:var(--radius-sheet); }
-  /* The photo floor (BL-91): a treated photo under the top of a screen, full bleed, fading
-     hard into the page. Never a banner, never under a card. Type on it is --color-on-photo
-     (chalk in dark, ink in light), never the accent or a muted gray: only those two are
-     measured against the photo's worst pixel (photos-contrast.mjs). --floor-reach is how far
-     above the block the photo starts, so it runs under the header to the top of the screen. */
-  .photo-floor{ --floor-photo:var(--photo-floor); --floor-reach:0px; position:relative; isolation:isolate; color:var(--color-on-photo); }
-  .photo-floor--grip{ --floor-photo:var(--photo-grip); }
-  .photo-floor--plate{ --floor-photo:var(--photo-plate); }
-  .photo-floor--pair{ --floor-photo:var(--photo-pair); }
-  .photo-floor::before, .photo-floor::after{ content:""; position:absolute; z-index:-1; inset-block-start:calc(-1 * var(--floor-reach)); inset-block-end:0; inset-inline:calc(-1 * var(--page-inline)); pointer-events:none; }
-  .photo-floor::before{ background:var(--color-photo-base) var(--floor-photo) center 30% / cover no-repeat; }
-  .photo-floor::after{ background:linear-gradient(to bottom, transparent 55%, var(--color-bg) 100%); }
-  .photo-floor .home-intro__date, .photo-floor .home-intro__greeting, .photo-floor .home-count, .photo-floor .home-ton{ color:var(--color-on-photo); }
-  .home-intro.photo-floor{ --floor-reach:calc(max(env(safe-area-inset-top, 0px), 28px) + 12px + 56px + var(--space-md)); padding-block-end:var(--space-md); }
-  #welcomeOverlay .scene-page__intro.photo-floor{ position:relative; --floor-reach:max(var(--space-lg), calc(env(safe-area-inset-top, 0px) + var(--space-md))); padding-block:clamp(6rem, 24svh, 12rem) var(--space-lg); }
-  #welcomeOverlay .scene-page__intro.photo-floor .scene-page__subtitle{ color:var(--color-on-photo); }
-  /* ---- Home in Iron Ledger (BL-93) -------------------------------------------------------
-     A floor, a board and lines, not a stack of cards. Karantina for numbers and heads, Plex for
-     text, Gveret Levin on the whiteboard only. rem type, tokens only, logical properties, every
-     control 44px or more. Matches brand/iron-ledger/proto.html, Home. */
+  /* ---- Home in S4 tokens (BL-100) ------------------------------------------------------
+     The Iron Ledger Home (BL-93) re-dressed in S4: paper, white layered cards, Rubik for numbers
+     and heads, Assistant for text. The S4 Home itself (greeting, week strip, the open logging
+     card) is BL-102. rem type, tokens only, logical properties, every control 44px or more. */
   .home-intro{ margin:0 0 var(--space-sm); }
   .home-intro__top{ display:flex; align-items:center; justify-content:space-between; gap:var(--space-sm); }
-  .home-intro__date{ margin:0; min-width:0; font-size:0.875rem; font-weight:500; letter-spacing:.01em; }
+  .home-intro__date{ margin:0; min-width:0; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
   .home-intro__actions{ display:flex; align-items:center; gap:var(--space-sm); flex-shrink:0; }
-  .home-intro__avatar{ width:44px; height:44px; font-size:var(--text-avatar); background:var(--color-surface); border:2px solid var(--color-on-photo); border-radius:var(--btn-radius); }
-  .home-intro__greeting{ margin:var(--space-xs) 0 0; font-size:2.875rem; line-height:.95; overflow-wrap:anywhere; }
+  .home-intro__avatar{ width:48px; height:48px; font-size:var(--text-avatar); background:var(--color-surface); border:0; border-radius:var(--radius-pill); box-shadow:var(--shadow-1); }
+  .home-intro__greeting{ margin:var(--space-xs) 0 0; font-size:var(--text-display); line-height:1.15; overflow-wrap:anywhere; }
   .home-greet{ display:inline; min-height:44px; padding:0; border:0; background:none; font:inherit; color:inherit; text-align:start; cursor:pointer; }
   .home-count-row{ display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--space-sm); margin-top:var(--space-xs); }
-  .home-count{ display:flex; flex-wrap:wrap; align-items:flex-end; gap:0 0.75rem; min-height:44px; padding:0; border:0; background:none; color:var(--color-on-photo); text-align:start; font:inherit; cursor:pointer; }
-  .home-count__big{ display:flex; align-items:flex-end; direction:ltr; font-family:var(--font-display); font-weight:700; line-height:.82; letter-spacing:-.01em; font-variant-numeric:tabular-nums; }
-  .home-count__n{ font-size:clamp(7.5rem, 40vw, 13.25rem); }
-  .home-count__of{ font-size:clamp(3rem, 15vw, 4.75rem); margin-inline-start:0.25rem; padding-bottom:0.375rem; }
-  .home-count__label{ display:flex; flex-direction:column; gap:0.25rem; padding-bottom:1.25rem; min-width:0; max-width:11rem; }
-  .home-count__label b{ font-family:var(--font-display); font-weight:700; font-size:1.875rem; line-height:.95; }
+  .home-count{ display:flex; flex-wrap:wrap; align-items:flex-end; gap:0 0.75rem; min-height:44px; padding:0; border:0; background:none; color:var(--color-text); text-align:start; font:inherit; cursor:pointer; }
+  .home-count__big{ display:flex; align-items:flex-end; direction:ltr; font-family:var(--font-display); font-weight:600; line-height:1; letter-spacing:-.01em; font-variant-numeric:tabular-nums; }
+  .home-count__n{ font-size:var(--text-number-lg); }
+  .home-count__of{ font-size:var(--text-number-sm); color:var(--color-text-muted); margin-inline-start:0.25rem; padding-bottom:0.25rem; }
+  .home-count__label{ display:flex; flex-direction:column; gap:0.25rem; padding-bottom:0.25rem; min-width:0; max-width:14rem; }
+  .home-count__label b{ font-family:var(--font-display); font-weight:600; font-size:1.1875rem; line-height:1.25; }
   .home-week-next{ font-size:0.9375rem; font-weight:600; line-height:1.35; }
   .home-week-met, .home-count__note{ font-size:0.8125rem; line-height:1.35; }
-  .home-count__set{ min-height:44px; color:var(--color-on-photo); text-decoration:underline; text-underline-offset:4px; }
-  .home-barbell{ margin:0.375rem calc(-1 * var(--space-sm)) 0; }
-  .home-barbell__btn{ display:block; width:100%; padding:0; border:0; background:none; border-radius:var(--btn-radius); cursor:pointer; }
-  .home-barbell__art{ max-width:30rem; margin-inline:auto; }
+  .home-count__set{ min-height:44px; color:var(--color-accent); text-decoration:underline; text-underline-offset:4px; }
   .home-ton{ display:flex; align-items:baseline; gap:0.5rem; min-height:44px; margin:0; padding:0.375rem var(--space-sm) 0; font-size:0.9375rem; font-weight:500; }
-  .home-ton__n{ font-family:var(--font-display); font-weight:700; font-size:1.875rem; line-height:1; }
-  /* The two first steps, as equals: hot iron, and an ink outline that fills when pressed. */
+  .home-ton__n{ font-family:var(--font-display); font-weight:600; font-size:1.375rem; line-height:1; }
+  /* The two first steps: the cobalt primary, and a pill that fills when pressed. */
   .home-actions{ display:flex; gap:0.625rem; margin:0 0 1.25rem; }
-  .chip-btn.home-act{ flex:1; min-height:56px; font-family:var(--font-display); font-weight:700; font-size:1.5rem; letter-spacing:.02em; }
+  .chip-btn.home-act{ flex:1; min-height:56px; border-radius:var(--radius-card); font-family:var(--font-display); font-weight:600; font-size:1.125rem; }
   .chip-btn.home-act--go{ flex:1.6; }
-  .chip-btn.home-act--rest{ border-width:2.5px; border-color:var(--color-text); color:var(--color-text); background:transparent; }
-  .chip-btn.home-act--rest[aria-pressed="true"]{ background:var(--color-text); color:var(--color-bg); }
+  .chip-btn.home-act--rest{ border-color:transparent; color:var(--color-text); background:var(--color-surface-2); }
+  .chip-btn.home-act--rest[aria-pressed="true"]{ background:var(--color-accent-soft); color:var(--color-accent-soft-ink); }
   .home-actions--one .chip-btn.home-act--go{ flex:1; }
-  /* Section heads: Karantina, a dry note beside it. */
+  /* Section heads: Rubik, a quiet note beside it. */
   .home-sh{ display:flex; justify-content:space-between; align-items:baseline; gap:var(--space-sm); flex-wrap:wrap; margin:0.5rem 0 0.625rem; }
-  .home-sh__title{ margin:0; font-family:var(--font-display); font-weight:700; font-size:1.875rem; line-height:1; }
+  .home-sh__title{ margin:0; font-family:var(--font-display); font-weight:600; font-size:1.1875rem; line-height:1.25; }
   .home-sh__small{ font-size:0.8125rem; font-weight:500; color:var(--color-text-muted); }
-  /* The whiteboard: paper (or dark board) between two steel rails, written by hand. */
-  .home-board{ position:relative; margin:0 calc(-1 * var(--page-inline)) 1.75rem; padding:0.75rem var(--page-inline) 0.875rem; background:var(--color-board); color:var(--color-board-ink); border-block:6px solid var(--color-steel-2); }
-  .home-board::after{ content:""; position:absolute; inset-inline:var(--page-inline); bottom:-0.875rem; height:0.5rem; background:var(--color-steel-2); border-radius:0 0 3px 3px; }
+  /* Today's entries: one white card with rows (the whiteboard and its hand lettering left with Iron Ledger). */
+  .home-board{ position:relative; margin:0 0 1.5rem; padding:var(--space-md); background:var(--card-bg); color:var(--color-text); border-radius:var(--radius-card); box-shadow:var(--card-shadow); }
+  .home-board::after{ content:none; }
   .home-board__head{ display:flex; justify-content:space-between; align-items:baseline; gap:var(--space-sm); }
-  .home-board__title{ margin:0; font-family:var(--font-hand); font-weight:400; font-size:2.125rem; line-height:1; }
-  .home-board__date{ font-family:var(--font-hand); font-size:1.375rem; color:var(--color-board-ink-2); }
-  .home-board__sub{ margin:0.125rem 0 0; font-size:0.8125rem; color:var(--color-board-ink-2); }
+  .home-board__title{ margin:0; font-family:var(--font-display); font-weight:600; font-size:1.1875rem; line-height:1.25; }
+  .home-board__date{ font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
+  .home-board__sub{ margin:0.125rem 0 0; font-size:0.875rem; color:var(--color-text-muted); }
   .home-board__rows{ list-style:none; margin:0; padding:0; }
-  .home-board__rows > li + li{ border-top:1.5px dashed var(--color-board-rule); }
+  .home-board__rows > li + li{ border-top:1px solid var(--color-hair); }
   .home-board__row{ display:flex; justify-content:space-between; align-items:center; gap:var(--space-sm); width:100%; min-height:56px; padding:0.375rem 0; border:0; background:none; color:inherit; text-align:start; font:inherit; cursor:pointer; }
   .home-board__what{ min-width:0; }
-  .home-board__what b{ display:block; font-family:var(--font-hand); font-weight:400; font-size:1.75rem; line-height:1; overflow-wrap:anywhere; }
-  .home-board__what span{ display:block; font-size:0.8125rem; line-height:1.35; color:var(--color-board-ink-2); margin-top:0.25rem; }
+  .home-board__what b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1rem; line-height:1.35; overflow-wrap:anywhere; }
+  .home-board__what span{ display:block; font-size:0.9375rem; font-weight:600; line-height:1.35; color:var(--color-text-muted); margin-top:0.125rem; }
   .home-board__boxes{ display:flex; direction:ltr; flex-shrink:0; gap:0.125rem; }
-  .home-board__box{ display:grid; place-items:center; width:1.5rem; height:1.75rem; border-bottom:2px solid var(--color-board-ink-2); }
+  .home-board__box{ display:grid; place-items:center; width:1.5rem; height:1.5rem; border-radius:var(--radius-pill); background:var(--color-surface-2); }
   .home-board__box svg{ width:1.25rem; height:1.25rem; overflow:visible; }
-  .home-board__x{ fill:none; stroke:var(--color-accent-fill); stroke-width:3; stroke-linecap:round; }
+  .home-board__x{ fill:none; stroke:var(--color-accent); stroke-width:3; stroke-linecap:round; }
   /* The week: one column per day, height = iron moved. Full bleed so seven columns keep 44px at 320. */
   .home-week{ margin:0 0 1.5rem; }
-  .home-week__cols{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:2px; align-items:stretch; height:7.5rem; margin-inline:calc(-1 * var(--page-inline) + 0.25rem); border-bottom:2px solid var(--color-line); }
-  .home-week__d{ display:flex; flex-direction:column; justify-content:flex-end; align-items:center; min-width:44px; height:100%; padding:0 0.125rem; border:0; background:none; color:var(--color-text); font:inherit; cursor:pointer; }
+  .home-week__cols{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:2px; align-items:stretch; height:7.5rem; margin-inline:calc(-1 * var(--page-inline) + 0.25rem); padding-top:var(--space-sm); border-bottom:1px solid var(--color-hair); }
+  .home-week__d{ display:flex; flex-direction:column; justify-content:flex-end; align-items:center; min-width:44px; min-height:44px; height:100%; padding:0 0.25rem; border:0; background:none; color:var(--color-text); font:inherit; cursor:pointer; }
   .home-week__d.is-future{ cursor:default; }
-  .home-week__t{ font-family:var(--font-display); font-weight:700; font-size:1.25rem; line-height:1; margin-bottom:0.25rem; }
-  .home-week__rest{ font-family:var(--font-hand); font-size:1.125rem; line-height:1; margin-bottom:0.25rem; }
-  .home-week__v{ display:block; width:100%; background:var(--color-plate); border:2px solid var(--color-plate-edge); border-bottom:0; }
+  .home-week__t{ font-family:var(--font-display); font-weight:600; font-size:0.9375rem; line-height:1; margin-bottom:0.25rem; }
+  .home-week__rest{ font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); line-height:1; margin-bottom:0.25rem; }
+  .home-week__v{ display:block; width:100%; background:var(--color-accent-fill); border-radius:8px 8px 4px 4px; }
   .home-week__v[data-h="0"]{ border:0; }
-  .home-week__v.is-today{ background:repeating-linear-gradient(-45deg, var(--color-plate) 0 6px, var(--color-plate-edge) 6px 8px); }
-  .home-week__v.is-rest{ height:0; border:0; border-top:3px solid var(--color-text); }
+  .home-week__v.is-today{ background:var(--color-accent-soft); box-shadow:inset 0 0 0 2px var(--color-accent); }
+  .home-week__v.is-rest{ height:0; border:0; border-top:2px dashed var(--color-line); border-radius:0; }
   .home-week__v[data-h="0"]{ height:0%; } .home-week__v[data-h="4"]{ height:4%; } .home-week__v[data-h="8"]{ height:8%; } .home-week__v[data-h="12"]{ height:12%; } .home-week__v[data-h="16"]{ height:16%; } .home-week__v[data-h="20"]{ height:20%; } .home-week__v[data-h="24"]{ height:24%; } .home-week__v[data-h="28"]{ height:28%; } .home-week__v[data-h="32"]{ height:32%; } .home-week__v[data-h="36"]{ height:36%; } .home-week__v[data-h="40"]{ height:40%; } .home-week__v[data-h="44"]{ height:44%; } .home-week__v[data-h="48"]{ height:48%; } .home-week__v[data-h="52"]{ height:52%; } .home-week__v[data-h="56"]{ height:56%; } .home-week__v[data-h="60"]{ height:60%; } .home-week__v[data-h="64"]{ height:64%; } .home-week__v[data-h="68"]{ height:68%; } .home-week__v[data-h="72"]{ height:72%; } .home-week__v[data-h="76"]{ height:76%; } .home-week__v[data-h="80"]{ height:80%; } .home-week__v[data-h="84"]{ height:84%; } .home-week__v[data-h="88"]{ height:88%; } .home-week__v[data-h="92"]{ height:92%; } .home-week__v[data-h="96"]{ height:96%; } .home-week__v[data-h="100"]{ height:100%; }
-  .home-week__days{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:2px; margin-inline:calc(-1 * var(--page-inline) + 0.25rem); padding-top:0.375rem; text-align:center; font-size:0.8125rem; font-weight:500; color:var(--color-text-muted); }
-  .home-week__days .is-now{ color:var(--color-text); font-weight:700; text-decoration:underline 2px; text-underline-offset:4px; }
+  .home-week__days{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:2px; margin-inline:calc(-1 * var(--page-inline) + 0.25rem); padding-top:0.375rem; text-align:center; font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); }
+  .home-week__days .is-now{ color:var(--color-accent); }
   /* Lines, not cards: the PRs, "מה קרה במעגל", "הבא בתור". */
   .home-lines{ margin:0 0 1.25rem; }
   .home-lines__list, .happen__list{ list-style:none; margin:0; padding:0; }
-  .home-line{ display:flex; align-items:center; gap:0.75rem; min-height:56px; padding:0.625rem 0; border-top:1.5px solid var(--color-hair); }
-  .home-line__tag{ flex:none; display:grid; place-items:center; min-width:44px; height:44px; padding-inline:0.25rem; border:2.5px solid var(--color-accent); color:var(--color-accent); border-radius:3px; font-family:var(--font-display); font-weight:700; font-size:1.25rem; }
+  .home-line{ display:flex; align-items:center; gap:0.75rem; min-height:60px; padding:0.75rem var(--space-md); background:var(--card-bg); border-top:1px solid var(--color-hair); }
+  .home-line__tag{ flex:none; display:grid; place-items:center; min-width:44px; height:44px; padding-inline:0.25rem; border-radius:var(--radius-sm); background:var(--color-accent-soft); color:var(--color-accent-soft-ink); font-family:var(--font-display); font-weight:600; font-size:1rem; }
   .home-line__body{ flex:1; min-width:0; }
   .home-line__body b{ display:block; font-weight:700; overflow-wrap:anywhere; }
-  .home-line__body span{ display:block; font-size:0.8125rem; color:var(--color-text-muted); }
-  .home-line__num{ font-family:var(--font-display); font-weight:700; font-size:1.75rem; color:var(--color-accent); }
-  .next-up{ margin:0 0 1.25rem; padding:0.875rem 0; border-block:2px solid var(--color-text); }
-  .next-up__label{ margin:0; font-size:0.8125rem; font-weight:700; letter-spacing:.02em; color:var(--color-accent); }
-  .next-up__title{ margin:0.25rem 0 0; font-family:var(--font-display); font-weight:700; font-size:1.75rem; line-height:1; color:var(--color-text); overflow-wrap:anywhere; }
+  .home-line__body span{ display:block; font-size:0.875rem; font-weight:600; color:var(--color-text-muted); }
+  .home-line__num{ font-family:var(--font-display); font-weight:600; font-size:1.0625rem; color:var(--color-text); }
+  .next-up{ margin:0 0 1.25rem; padding:var(--space-md); border-radius:var(--radius-card); background:var(--card-bg); box-shadow:var(--card-shadow); }
+  .next-up__label{ margin:0; font-size:0.875rem; font-weight:700; color:var(--color-accent); }
+  .next-up__title{ margin:0.25rem 0 0; font-family:var(--font-display); font-weight:600; font-size:1.1875rem; line-height:1.25; color:var(--color-text); overflow-wrap:anywhere; }
   .next-up__sub{ margin:0.25rem 0 0; font-size:0.875rem; color:var(--color-text-muted); }
   .next-up__actions{ display:flex; flex-wrap:wrap; gap:var(--space-sm); margin-top:0.75rem; }
   .next-up__actions .chip-btn{ min-height:44px; min-width:44px; padding-inline:var(--space-md); font-size:0.9375rem; }
   .next-up-rest{ display:flex; align-items:center; justify-content:space-between; gap:var(--space-sm); margin:0 0 1.25rem; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
   .next-up-undo{ min-height:44px; min-width:44px; }
   .happen{ margin:0 0 1.25rem; }
-  .happen__row{ display:flex; align-items:center; gap:0.75rem; width:100%; min-height:56px; padding:0.75rem 0; text-align:start; border:0; border-top:1.5px solid var(--color-hair); background:none; color:var(--color-text); font:inherit; cursor:pointer; }
-  .happen__avatar{ display:grid; place-items:center; flex:none; width:44px; height:44px; border:2.5px solid var(--color-text); border-radius:3px; font-size:1.25rem; }
+  .happen__row{ display:flex; align-items:center; gap:0.75rem; width:100%; min-height:60px; padding:0.75rem 0; text-align:start; border:0; border-top:1px solid var(--color-hair); background:none; color:var(--color-text); font:inherit; cursor:pointer; }
+  .happen__avatar{ display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:var(--radius-pill); background:var(--color-surface-2); font-size:1.25rem; }
   .happen__text{ flex:1; min-width:0; font-size:0.9375rem; line-height:1.35; overflow-wrap:break-word; }
   .happen__who{ font-weight:700; }
   .happen__time{ display:block; font-size:0.8125rem; color:var(--color-text-muted); margin-top:0.125rem; }
-  .happen__empty{ margin:0; padding:0.75rem 0; border-top:1.5px solid var(--color-hair); font-size:0.9375rem; color:var(--color-text-muted); }
-  .home-first{ margin:0 0 1.25rem; padding-top:0.5rem; border-top:1.5px solid var(--color-hair); }
-  .home-first__art{ margin-bottom:0.25rem; }
-  .home-first__title{ margin:0 0 0.375rem; font-family:var(--font-display); font-weight:700; font-size:1.875rem; line-height:1; }
+  .happen__empty{ margin:0; padding:0.75rem 0; border-top:1px solid var(--color-hair); font-size:0.9375rem; color:var(--color-text-muted); }
+  .home-first{ margin:0 0 1.25rem; padding:var(--space-md); border-radius:var(--radius-card); background:var(--card-bg); box-shadow:var(--card-shadow); }
+  .home-first__title{ margin:0 0 0.375rem; font-family:var(--font-display); font-weight:600; font-size:1.1875rem; line-height:1.25; }
   .home-first__text{ margin:0; font-size:0.9375rem; line-height:1.6; }
-  @media (prefers-reduced-motion: reduce){ .home-act, .home-count, .home-barbell__btn{ transition:none; } }
-  /* Iron Ledger drawings (src/art.js, BL-92): flat front, dark outline, plates in hot iron.
-     Plain class selectors only (no descendant combinator), so the same rules reach a drawing
-     used through <use> (the mark in the sprite below). Colors are tokens; nothing is a literal. */
-  .art{ display:block; flex-shrink:0; overflow:visible; }
-  .art--sm{ width:1.75rem; height:1.75rem; } .art--md{ width:3rem; height:3rem; } .art--lg{ width:4.5rem; height:4.5rem; }
-  .il-bar{ display:block; width:100%; height:auto; overflow:visible; }
-  .il-shadow{ fill:var(--color-shadow); }
-  .il-bar__edge{ fill:none; stroke:var(--color-plate-edge); stroke-width:8.5; stroke-linecap:round; }
-  .il-bar__steel{ fill:none; stroke:var(--color-steel); stroke-width:5.5; stroke-linecap:round; }
-  .il-bar__knurl{ stroke:var(--color-steel-2); stroke-width:1; }
-  .il-collar{ fill:var(--color-steel); stroke:var(--color-plate-edge); stroke-width:1.5; }
-  .il-plate__face{ fill:var(--color-plate); stroke:var(--color-plate-edge); stroke-width:2.5; }
-  .il-plate__rim{ fill:none; stroke:var(--color-plate-edge); stroke-opacity:.35; stroke-width:1.5; }
-  .il-plate__hub{ fill:var(--color-steel); stroke:var(--color-plate-edge); stroke-width:1; }
-  .il-slot{ fill:none; stroke:var(--color-line); stroke-width:1.5; stroke-dasharray:5 5; }
-  /* A plate that just landed drops onto the sleeve. The full slam with dust is BL-97. */
-  .il-plate--new{ animation:il-land var(--motion-slow) var(--ease-enter) both; }
-  @keyframes il-land{ from{ opacity:0; translate:0 -2.5rem; } to{ opacity:1; translate:0 0; } }
-  @media (prefers-reduced-motion: reduce){ .il-plate--new{ animation:none; } }
-  .il-fill-plate{ fill:var(--color-plate); } .il-fill-steel{ fill:var(--color-steel); }
-  .il-edge{ stroke:var(--color-plate-edge); stroke-width:2; stroke-linejoin:round; } .il-edge-thin{ stroke:var(--color-plate-edge); stroke-width:1.2; }
-  .il-line-edge{ fill:none; stroke:var(--color-plate-edge); stroke-opacity:.4; stroke-width:1.5; }
-  .il-bar-small{ fill:none; stroke:var(--color-steel); stroke-width:3; stroke-linecap:round; }
-  .il-handle{ fill:none; stroke:var(--color-steel); stroke-width:4; stroke-linecap:round; }
-  .il-board{ fill:var(--color-board); }
-  .il-ink{ fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  .il-hot{ fill:none; stroke:var(--color-accent-fill); stroke-width:2.4; stroke-linecap:round; }
-  .il-rack{ fill:none; stroke:var(--color-line); stroke-width:3; } .il-rack__hook{ fill:none; stroke:var(--color-steel-2); stroke-width:4; }
-  .il-hand{ font-family:var(--font-hand); font-size:3.125rem; fill:currentColor; }
-  .il-mark{ display:block; color:var(--color-text); }
-  .il-mark__tile{ fill:currentColor; } .il-mark__cut{ fill:var(--color-bg); stroke:none; } .il-mark__hot{ fill:var(--color-accent-fill); stroke:none; }
-  .il-mark__bar{ fill:var(--color-bg); stroke:currentColor; stroke-width:2.2; }
-  .il-wm{ display:inline-flex; align-items:center; gap:0.12em; direction:ltr; font-family:var(--font-display); font-weight:700; line-height:1; letter-spacing:.02em; color:var(--color-text); }
-  .il-wm i{ display:inline-block; width:0.55em; height:0.16em; background:var(--color-accent-fill); rotate:-16deg; }
-  .il-react{ width:1.625rem; height:1.625rem; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+  @media (prefers-reduced-motion: reduce){ .home-act, .home-count{ transition:none; } }
+  /* The S4 mark (BL-100): a cobalt tile with a soft band, beside the wordmark in Rubik. */
+  .bl-mark{ display:block; flex-shrink:0; }
+  .bl-mark__tile{ fill:var(--color-accent-fill); } .bl-mark__band{ fill:var(--color-accent-soft); }
+  .bl-wm{ display:inline-flex; align-items:center; direction:ltr; font-family:var(--font-display); font-weight:700; line-height:1; letter-spacing:.04em; color:var(--color-text); }
 
 /* ---- Cards ---------------------------------------------------------------- */
   .card, .chart-card, .stat-card, .log-row, .exercise-select, .exercise-row, .movement-btn, .report-row, .settings-block, .cal-panel, .who, .wodbuild-card-details, .wodbuild-card-moves, .movecheck-row, .post-menu{ background:var(--card-bg); border:1px solid var(--card-border); box-shadow:var(--card-shadow); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); }
@@ -443,18 +393,18 @@
 /* ---- Buttons --------------------------------------------------------------- */
   .icon-btn{ min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; border-radius:var(--radius-control); }
   .icon-btn-sm{ display:inline-flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; color:var(--color-text-muted); flex-shrink:0; }
-  .save-btn{ width:100%; max-width:448px; background:var(--btn-primary-bg); color:var(--btn-primary-fg); font-weight:800; font-size:var(--text-title); padding:16px 0; border-radius:var(--btn-radius); display:flex; align-items:center; justify-content:center; gap:var(--space-sm); min-height:52px; box-shadow:0 4px 0 var(--btn-primary-edge); transition:transform var(--motion-fast) var(--ease-standard), opacity var(--motion-fast); }
+  .save-btn{ width:100%; max-width:448px; background:var(--btn-primary-bg); color:var(--btn-primary-fg); font-family:var(--font-display); font-weight:600; font-size:var(--text-title); padding:16px 0; border-radius:var(--radius-card); display:flex; align-items:center; justify-content:center; gap:var(--space-sm); min-height:52px; box-shadow:none; transition:transform var(--motion-fast) var(--ease-standard), opacity var(--motion-fast); }
   .save-btn:active{ opacity:.88; transform:scale(.985); }
-  .save-btn.is-saved{ background:var(--color-success); color:var(--color-bg); }
+  .save-btn.is-saved{ background:var(--color-success); color:var(--color-surface); }
   /* BL-07: the Home circles card's place while the member's circles load. The "no circle" card's own sentence and
      chips, drawn from data-text and hidden, so the reserve wraps exactly like the card at any width and text size,
      and nothing in it is text a reader or a screen reader meets. */
   .home-circles-reserve::before{ content:attr(data-text); visibility:hidden; }
-  /* One button set (BL-90). Default .chip-btn is the secondary: an ink outline. .primary is hot
-     iron on its plate edge, .ghost is text on nothing, .danger is for destructive actions only. */
-  .chip-btn{ display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:9px var(--space-md); min-height:44px; border-radius:var(--btn-radius); border:2px solid var(--btn-secondary-border); background:var(--btn-secondary-bg); color:var(--btn-secondary-fg); font-weight:700; font-size:var(--text-label); white-space:nowrap; }
+  /* One button set (S4, BL-100). Default .chip-btn is the secondary: a pill with a control-colored
+     edge. .primary is cobalt, .ghost is accent text on nothing, .danger is for destructive actions only. */
+  .chip-btn{ display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:9px var(--space-md); min-height:44px; border-radius:var(--btn-radius); border:1.5px solid var(--btn-secondary-border); background:var(--btn-secondary-bg); color:var(--btn-secondary-fg); font-weight:700; font-size:var(--text-label); white-space:nowrap; }
   .chip-btn.ghost{ border-color:transparent; background:var(--btn-ghost-bg); color:var(--btn-ghost-fg); }
-  .chip-btn.primary{ background:var(--btn-primary-bg); color:var(--btn-primary-fg); border-color:var(--btn-primary-bg); box-shadow:0 3px 0 var(--btn-primary-edge); }
+  .chip-btn.primary{ background:var(--btn-primary-bg); color:var(--btn-primary-fg); border-color:var(--btn-primary-bg); }
   .chip-btn.selected{ border-color:var(--color-accent); border-width:2px; color:var(--color-accent); }
   .chip-btn.secondary{ background:transparent; border-color:var(--color-accent); color:var(--color-accent); }
   .chip-btn.danger{ border-color:var(--color-danger); color:var(--color-danger); }
@@ -506,7 +456,7 @@
   .install-dock-card{ max-width:448px; margin:0 auto; background:var(--color-surface-raised); border:1px solid var(--color-border); border-radius:var(--radius-sheet); padding:var(--space-md); box-shadow:var(--shadow-2); }
   body:has(#bottomNavWrap .install-dock[style*="block"]) #app{ padding-bottom:calc(env(safe-area-inset-bottom,0px) + var(--bottom-nav-reserve) + var(--install-dock-reserve)); }
 /* Four tabs: Home, Circle, a raised Log button, Progress. */
-  .tabbar{ max-width:480px; margin:0 auto; display:grid; grid-template-columns:1fr 1fr 1.2fr 1fr; align-items:end; background:var(--bar-bg); border-top:1px solid var(--color-border); padding:var(--space-sm) var(--space-sm) calc(env(safe-area-inset-bottom,0px) + var(--space-sm)); gap:2px; box-shadow:var(--shadow-2); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); }
+  .tabbar{ max-width:480px; margin:0 auto; display:grid; grid-template-columns:1fr 1fr 1.2fr 1fr; align-items:end; background:var(--bar-bg); border-top:1px solid var(--color-border); padding:var(--space-sm) var(--space-sm) calc(env(safe-area-inset-bottom,0px) + var(--space-sm)); gap:2px; box-shadow:none; -webkit-backdrop-filter:var(--bar-filter); backdrop-filter:var(--bar-filter); }
   .tabbtn{ position:relative; min-width:0; min-height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:6px 2px; border-radius:var(--radius-card); font-weight:700; font-size:var(--text-tab); color:var(--tab-inactive); border:1px solid transparent; transition:background-color var(--motion-fast), color var(--motion-fast); white-space:nowrap; }
   .tabbtn svg{ width:24px; height:24px; }
   .tabbtn.active{ color:var(--tab-active); }
@@ -751,7 +701,7 @@
   .medal-glyph-fill{ fill:var(--medal-glyph-color, currentColor); stroke:none; }
   .medal-rim{ fill:var(--medal-rim-fill); stroke:var(--color-shadow); stroke-width:1.5; }
   .medal-shine{ fill:url(#gradShine); pointer-events:none; }
-  /* No twinkle (BL-92): in Iron Ledger the fun comes from weight, not sparkle. */
+  /* No twinkle (BL-92): the fun comes from the number, not sparkle. */
   .tier-bronze{ --medal-rim-fill:url(#gradBronze); --medal-face-fill:url(#gradBronzeFace); --medal-glyph-color:var(--bronze-lo); --glow-color:color-mix(in srgb, var(--bronze-mid) 70%, transparent); }
   .tier-silver{ --medal-rim-fill:url(#gradSilver); --medal-face-fill:url(#gradSilverFace); --medal-glyph-color:var(--silver-lo); --glow-color:color-mix(in srgb, var(--silver-mid) 80%, transparent); }
   .tier-gold{ --medal-rim-fill:url(#gradGold); --medal-face-fill:url(#gradGoldFace); --medal-glyph-color:var(--gold-lo); --glow-color:color-mix(in srgb, var(--gold-mid) 80%, transparent); }
@@ -895,7 +845,7 @@
      same reasoning as the .scene-sheet/body dvh fix earlier - this
      instance was missed then because it isn't a scene page. -->
 <div id="loading" role="status" aria-live="polite" style="min-height:100svh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;">
-  <svg class="il-mark" width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg>
+  <svg class="bl-mark" width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg>
   <div style="color:var(--color-text-muted); font-size:13px; font-weight:700;">טוען את היומן שלך…</div>
 </div>
 
@@ -906,7 +856,7 @@
       <button id="navMenuBtn" data-action="open-nav-menu" aria-label="תפריט" aria-haspopup="dialog" aria-controls="navMenuOverlay" class="icon-chip icon-chip-steel" style="flex-shrink:0;">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
-      <span class="header-logo" role="img" aria-label="BOX-LOG"><svg class="il-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg><span class="il-wm" aria-hidden="true"><span>BOX</span><i></i><span>LOG</span></span></span>
+      <span class="header-logo" role="img" aria-label="BOX-LOG"><svg class="bl-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg><span class="bl-wm" aria-hidden="true">BOX-LOG</span></span>
       <!-- Live report: "I want a medal icon... I can't see any change" - the
            header's own achievements link (userGreeting button + the "לכל
            המדליות וההישגים שלי" line below it) already exists, but both live
@@ -1012,7 +962,7 @@
     <div class="install-dock-card">
       <div class="flex items-center gap-10" style="margin-bottom:14px;">
         <div style="width:52px; height:52px; border-radius:16px; background:var(--color-surface-sunken); border:1px solid var(--color-border); display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; box-shadow:var(--card-shadow);">
-          <svg class="il-mark" width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg>
+          <svg class="bl-mark" width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg>
         </div>
         <div>
           <div style="font-weight:800; font-size:15px; color:var(--color-text);">התקינו את BOX-LOG</div>
@@ -1037,7 +987,7 @@
     <div class="install-dock-card">
       <div class="flex items-center gap-10" style="margin-bottom:12px;">
         <div style="width:52px; height:52px; border-radius:16px; background:var(--color-surface-sunken); border:1px solid var(--color-border); display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; box-shadow:var(--card-shadow);">
-          <svg class="il-mark" width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg>
+          <svg class="bl-mark" width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg>
         </div>
         <div>
           <div style="font-weight:800; font-size:15px; color:var(--color-text);">כדי שהנתונים לא יימחקו</div>
@@ -1161,9 +1111,9 @@
      than a generic medal icon, so an earned badge reads as "this box's". -->
 <svg style="position:absolute; width:0; height:0; overflow:hidden;" aria-hidden="true">
   <defs>
-    <!-- The Iron Ledger mark (BL-92): a tally of five, four plates and the bar that strikes
-         through them. The same drawing as BoxLogArt.symbol() in src/art.js. -->
-    <symbol id="boxlogMark" viewBox="0 0 64 64"><rect class="il-mark__tile" x="1" y="1" width="62" height="62" rx="6"/><rect class="il-mark__cut" x="12" y="19" width="7" height="26" rx="1.5"/><rect class="il-mark__cut" x="21" y="13" width="7" height="38" rx="1.5"/><rect class="il-mark__hot" x="36" y="13" width="7" height="38" rx="1.5"/><rect class="il-mark__cut" x="45" y="19" width="7" height="26" rx="1.5"/><rect class="il-mark__bar" x="4" y="29" width="56" height="6" rx="1.5" transform="rotate(-16 32 32)"/></symbol>
+    <!-- The S4 mark (BL-100): a cobalt tile with a soft band, as in brand/s4/proto.html's wordmark.
+         The same drawing as assets/app-icon.svg. -->
+    <symbol id="boxlogMark" viewBox="0 0 64 64"><rect class="bl-mark__tile" x="4" y="4" width="56" height="56" rx="16"/><path class="bl-mark__band" d="M41 4h3a16 16 0 0 1 16 16v24a16 16 0 0 1-16 16h-3z"/></symbol>
     <radialGradient id="gradBronze" cx="35%" cy="30%" r="75%">
       <stop offset="0%" stop-color="var(--bronze-hi)"/><stop offset="55%" stop-color="var(--bronze-mid)"/><stop offset="100%" stop-color="var(--bronze-lo)"/>
     </radialGradient>
@@ -1340,7 +1290,7 @@
 
 <div class="modal-overlay" id="welcomeOverlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" style="align-items:stretch; padding:0;">
   <div class="modal-sheet scene-page scene-page--history welcome-scene">
-    <div class="scene-page__intro photo-floor photo-floor--grip">
+    <div class="scene-page__intro">
       <h2 id="welcomeTitle" class="scene-page__title">ברוכים הבאים!</h2>
       <p class="scene-page__subtitle">מתעדים אימונים שהושלמו, רואים התקדמות ונשארים מחוברים.</p>
     </div>
@@ -1381,7 +1331,6 @@
 <script defer src="./src/shared/safe-helpers.js"></script>
 <script defer src="./src/theme.js"></script>
 <script defer src="./src/progress.js"></script>
-<script defer src="./src/art.js"></script>
 <script defer src="./vendor/supabase.js"></script>
 <script defer src="./cloud-config.js"></script>
 <!-- Shared platform modules (COMM-012 to COMM-015). Loaded before
