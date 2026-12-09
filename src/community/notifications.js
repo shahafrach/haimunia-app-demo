@@ -112,6 +112,8 @@
   let markedActive = false;
   async function loadNotifUnread() {
     if (!state.user || !client) return;
+    // BL-62: a tab that wakes reads only once the library holds the member's session (auth.js, memberSession).
+    if (!(await memberSession()) || !state.user) return;
     if (!markedActive && !state.user.is_anonymous) {
       markedActive = true;
       try { Promise.resolve(client.rpc("mark_active")).catch(() => undefined); } catch (e) { /* best effort */ }

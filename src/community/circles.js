@@ -94,6 +94,8 @@
   const CLUB_COLUMNS = "id,name,type,emoji,mode,benchmark_enabled,invite_policy,welcome_line,benchmark,benchmark_month,created_by";
   async function loadMyCircles() {
     if (!client || !state.user) return;
+    // BL-62: only with the member's own session, never as anon (src/community/auth.js, memberSession).
+    if (!(await memberSession()) || !state.user) return;
     state.circles.loading = true;
     const { data, error } = await client.from("circle_members")
       .select("club_id,role,joined_at,share_defaults,clubs(" + CLUB_COLUMNS + ")")

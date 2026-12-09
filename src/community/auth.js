@@ -121,6 +121,12 @@
   async function readAfterRefreshOn401(read) {
     const first = await read();
     if (!first || !first.error || !isAuth401(first)) return first;
+    // BL-62: "JWT issued at future" is a clock gap between the auth server and the API, not a bad session:
+    // the same token is good a moment later. One quiet retry after 1 s, no refresh.
+    if ((first.error || {}).code === "PGRST303") {
+      await new Promise((r) => setTimeout(r, 1000));
+      return state.user ? read() : first;
+    }
     // (undefined): the stored session, as with no argument. Written out so this line does not read as the
     // app's own refreshSession() call that test/community-backup-sync.test.mjs anchors on.
     try { await client.auth.refreshSession(undefined); } catch (e) { return first; }
@@ -131,10 +137,72 @@
     const e = res.error || {};
     return res.status === 401 || e.status === 401 || e.code === "PGRST301" || e.code === "PGRST303";
   }
+  // ---- BL-62: a member read goes out only with the member's own session -----------------------------------
+  // Lab persona R (two tabs), measured with BL-62 step 1 (PR 247):
+  //   WebKit:   the boot read of invite_redemptions went out with the PUBLISHABLE key. The app already knew the
+  //             user (an auth event had set state.user) while supabase-js, still settling in this tab, returned no
+  //             session, so the request ran as anon: 42501, which PostgREST answers 401.
+  //   Chromium: a token issued that instant was refused, "JWT issued at future" (PGRST303): the auth server's
+  //             clock was a little ahead of the API's.
+  // So a member read first asks the library for the session. None yet while the app believes someone is signed
+  // in: wait for the next auth event that carries one (memberSessionArrived, called by cloud.js), up to 5 s, and
+  // send nothing in the meantime. A token issued less than a second ago (by this clock): wait until one second
+  // past its iat, at most 3 s. One promise is shared by every read that asks at the same time.
+  const MEMBER_SESSION_WAIT_MS = 5000;
+  const MEMBER_IAT_GRACE_MS = 1000;
+  const MEMBER_IAT_CAP_MS = 3000;
+  let memberSessionWaiters = [];
+  let memberSessionPending = null;
+  /** cloud.js's auth handler: a session arrived; every read waiting for one goes on. */
+  function memberSessionArrived(session) {
+    if (!session) return;
+    const waiting = memberSessionWaiters;
+    memberSessionWaiters = [];
+    for (const go of waiting) go();
+  }
+  function tokenIatMs(token) {
+    const part = String(token || "").split(".")[1];
+    if (!part) return 0;
+    try {
+      const claims = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+      return typeof claims.iat === "number" ? claims.iat * 1000 : 0;
+    } catch (e) { return 0; }
+  }
+  async function librarySession() {
+    try {
+      const r = await client.auth.getSession();
+      return (r && r.data && r.data.session) || null;
+    } catch (e) { return null; }
+  }
+  async function settleMemberSession() {
+    let s = await librarySession();
+    if (!s && state.user) {
+      await new Promise((go) => { memberSessionWaiters.push(go); setTimeout(go, MEMBER_SESSION_WAIT_MS); });
+      s = await librarySession();
+    }
+    if (!s || !state.user || (s.user && s.user.id !== state.user.id)) return null;
+    const iat = tokenIatMs(s.access_token);
+    const wait = iat ? Math.min(iat + MEMBER_IAT_GRACE_MS - Date.now(), MEMBER_IAT_CAP_MS) : 0;
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    return s;
+  }
+  /** The member's session as the library holds it, or null: then the read is not sent at all. */
+  function memberSession() {
+    if (!client || !state.user) return Promise.resolve(null);
+    if (!memberSessionPending) memberSessionPending = settleMemberSession().finally(() => { memberSessionPending = null; });
+    return memberSessionPending;
+  }
+  /** A member-only read: sent only with the member's session (BL-62), retried as BL-61 says. Null when not sent. */
+  async function memberRead(read) {
+    if (!(await memberSession())) return null;
+    return readAfterRefreshOn401(read);
+  }
   async function loadProfile() {
     if (!state.user) return;
     const uid = state.user.id;
-    const { data, error } = await readAfterRefreshOn401(() => client.from("profiles").select(PROFILE_COLUMNS).eq("id", uid).maybeSingle());
+    const res = await memberRead(() => client.from("profiles").select(PROFILE_COLUMNS).eq("id", uid).maybeSingle());
+    if (!res || !state.user || state.user.id !== uid) return;
+    const { data, error } = res;
     state.profileLoadError = !!error;
     if (error) return;
     state.profile = data || null;
@@ -148,7 +216,9 @@
   async function loadRedemption() {
     if (!state.user) return;
     const uid = state.user.id;
-    const { data, error } = await readAfterRefreshOn401(() => client.from("invite_redemptions").select("invite_id,role,redeemed_at").eq("user_id", uid).maybeSingle());
+    const res = await memberRead(() => client.from("invite_redemptions").select("invite_id,role,redeemed_at").eq("user_id", uid).maybeSingle());
+    if (!res || !state.user || state.user.id !== uid) return;
+    const { data, error } = res;
     state.redemptionLoadError = !!error;
     if (error) return;
     state.redemption = data || null;
