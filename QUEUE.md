@@ -6,6 +6,12 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-09 10:15, coordinator: wave B on hold, redesign of design and structure
+- Shahaf rejects Iron Ledger after the preview: too dark and heavy, too busy, wrong fonts and headlines. He wants to change both the design and the structure: tabs and navigation, Home, the logging flow, where and how the circle appears. No reference app. Chose a new studio round.
+- Three studios started (brief at /home/claude/redesign/brief.md, coordinator workspace): S1 "log first", S2 "together first", S3 "training journal". Each delivers the information architecture (every feature placed, tap counts) and a clickable prototype of the whole app, light as the hero.
+- Wave B is on hold: PRs 245, 246, 249 stay open and unmerged; BL-97, BL-98, BL-99, BL-9R wait. Main already carries BL-90 to BL-93 (Iron Ledger tokens, photos, marks, Home); no release (5.2.0) until the new direction replaces or keeps them.
+- Fixes work continues (it does not depend on the look): 247 (lab 4xx logging), 248 (BL-62 and delete wins), then BL-63.
+
 ### 2026-12-09 09:10, coordinator: delete wins, order for 243, 247, 248
 - PR 248 now fixes a bug that was on main: a tab editing a stale copy of a set deleted in another tab wrote it back to the local database and the sync queue. Delete wins locally, with a test (2 of 3 cases fail on main). Server side is new row BL-63.
 - Merge order: 243 (ready now), then 247 (update from main, fresh lab run), then 248 (rebase on main, one lab run with its app, read the last Chromium 401 with 247's logging).
