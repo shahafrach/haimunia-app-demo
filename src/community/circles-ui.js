@@ -598,8 +598,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       `<button class="chip-btn ghost circle-leave" data-community-action="c-leave-ask" data-id="${esc(c.id)}">עזיבת המעגל</button>`,
     ].join("");
     return `<header class="circle-head photo-floor photo-floor--pair" id="communityHead">
-      <p class="circle-head__emoji" aria-hidden="true">${esc(c.emoji)}</p>
-      <h1 id="pageTitle-community" class="circle-head__name">${bidiText(c.name)}</h1>
+      <h1 id="pageTitle-community" class="circle-head__tab">מעגל <span class="circle-head__emoji" aria-hidden="true">${esc(c.emoji)}</span></h1>
+      <h2 class="circle-head__name">${bidiText(c.name)}</h2>
       <p class="circle-head__sub">${bidiText(sub)}</p>
       ${c.welcome_line ? `<p class="circle-head__welcome" data-welcome-line="1">${bidiText(c.welcome_line)}</p>` : ""}
       <div class="circle-head__actions">${actions}</div></header>`;
@@ -764,7 +764,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     else body = feedSectionHtml(c);
     const titles = { feed: "הפיד", week: "השבוע", benchmark: "בנצ'מרק החודש", members: "חברים" };
     const shown = sec === "benchmark" && !c.benchmark_enabled ? "feed" : (titles[sec] ? sec : "feed");
-    // The circle's header is the page's title block (its name is the h1), standing on the photo.
+    // The circle's header is the page's title block on the photo: the tab's name is the h1 (the
+    // same title on every visit, as on every tab), the circle's own name the big h2 under it.
     const inner = circleSwitcherHtml(c) + circleTogetherHtml(c) + pendingTagsHtml() + circleSectionTabsHtml(c)
       + `<div role="tabpanel" id="circlePanel" aria-labelledby="circleTab-${shown}"><div class="ach-section">${sectionHead("var(--color-accent)", esc(titles[shown]))}</div>${body}</div>`;
     return circleScene("community", "מעגל", inner, circleHeaderHtml(c));

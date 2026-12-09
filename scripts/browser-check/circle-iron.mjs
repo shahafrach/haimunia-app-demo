@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The circle in Iron Ledger (BL-95), in a real Chromium at 390 and 320, light and dark:
-//   1. the header stands on the pair photo: the circle's name is the page's h1, in Karantina,
+//   1. the header stands on the pair photo: the page's h1 is the tab (מעגל), the circle's name
+//      the big Karantina h2 under it,
 //      and every text on the photo is --color-on-photo;
 //   2. "השבוע, ביחד": seven boxes, a tally per person who came, the box filled when both came,
 //      today marked, and the week's total with no ranking and no weights;
@@ -69,19 +70,20 @@ for (const width of [390, 320]) for (const scheme of ["light", "dark"]) {
     const probe = (v) => { const s = document.createElement("span"); s.style.color = `var(${v})`; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; };
     const head = document.querySelector(".circle-head");
     const h1 = head.querySelector("h1");
+    const name = head.querySelector("h2.circle-head__name");
     const texts = [...head.querySelectorAll(".circle-head__name, .circle-head__sub")].map((e) => getComputedStyle(e).color);
     const cells = [...document.querySelectorAll(".together__c")].map((c) => ({ cls: c.className, lines: c.querySelectorAll("path").length, label: c.getAttribute("aria-label") }));
     const pills = [...document.querySelectorAll("#communityHeldPosts .reaction-pill")].map((b) => { const r = b.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), svg: !!b.querySelector("svg.il-react"), word: (b.querySelector(".reaction-word") || {}).textContent }; });
     const card = document.querySelector("#communityHeldPosts .post-card");
     return {
-      h1: h1 && h1.id, name: h1 && h1.textContent.trim(), font: h1 && getComputedStyle(h1).fontFamily,
+      h1: h1 && h1.id, h1Text: h1 && h1.textContent.trim(), name: name && name.textContent.trim(), font: name && getComputedStyle(name).fontFamily,
       photo: getComputedStyle(head, "::before").backgroundImage, texts, onPhoto: probe("--color-on-photo"),
       cells, total: (document.querySelector("[data-together-total]") || {}).dataset?.togetherTotal,
       pills, cardBg: card ? getComputedStyle(card).backgroundColor : "", cardBorder: card ? getComputedStyle(card).borderTopWidth : "",
       sw: document.documentElement.scrollWidth,
     };
   });
-  check(`${label}: the circle's name is the page's h1, in Karantina`, m.h1 === "pageTitle-community" && /שחף ודנה/.test(m.name) && /Karantina/.test(m.font), JSON.stringify([m.h1, m.name, m.font]));
+  check(`${label}: the page's h1 is the tab, "מעגל", and the circle's name stands under it in Karantina`, m.h1 === "pageTitle-community" && /^מעגל/.test(m.h1Text) && /שחף ודנה/.test(m.name) && /Karantina/.test(m.font), JSON.stringify([m.h1, m.h1Text, m.name, m.font]));
   check(`${label}: the header stands on the pair photo`, /pair-(dark|light)\.webp/.test(m.photo), m.photo.slice(0, 80));
   check(`${label}: the text on the photo is --color-on-photo`, m.texts.length === 2 && m.texts.every((c) => c === m.onPhoto), m.texts.join(" | "));
   const di = today.getDay();
