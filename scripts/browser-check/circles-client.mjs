@@ -329,8 +329,12 @@ const WEEK = [
   await switchTab(page, "tabCommunityBtn");
   await page.click('[data-community-action="c-section"][data-section="week"]');
   await page.waitForSelector('[data-week-layout="pair"] [data-week-member]', { timeout: 8000 });
+  // Measure laid-out cards only: in CI the week was once read in the frame a re-render swapped it
+  // (every box 0x0, so "side by side" passed vacuously and "on the right" failed). Wait until both
+  // cards have a size, and fail the side-by-side check too if they never do.
+  await page.waitForFunction(() => { const els = document.querySelectorAll('[data-week-layout="pair"] [data-week-member]'); return els.length === 2 && [...els].every((e) => e.getBoundingClientRect().width > 0); }, null, { timeout: 8000 }).catch(() => {});
   const pair = await page.$$eval("[data-week-member]", (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { id: e.dataset.weekMember, left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }));
-  check("couple: the two weeks are side by side (same row)", pair.length === 2 && Math.abs(pair[0].top - pair[1].top) < 2, JSON.stringify(pair));
+  check("couple: the two weeks are side by side (same row)", pair.length === 2 && pair.every((p) => p.right > p.left) && Math.abs(pair[0].top - pair[1].top) < 2, JSON.stringify(pair));
   check("couple: the first is on the right, the reading side", pair[0].right > pair[1].right, JSON.stringify(pair));
   check("couple: neither card leaves the screen", pair.every((p) => p.left >= 0 && p.right <= VIEWPORT.width), JSON.stringify(pair));
   const l = await layout(page);
