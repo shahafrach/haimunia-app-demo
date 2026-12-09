@@ -421,5 +421,8 @@
     await cards.ensureFonts();
     const data = window.SharingCore.prCardData(rec, { profile: state.profile, circles: state.circles.list, today: sharingToday() });
     if (!data.memberName) data.memberName = String(rec.memberName || "");
+    // BL-103: the member's own line from the done screen, and a plain workout (no record).
+    if (rec.line) data.line = String(rec.line);
+    if (rec.kind === "set") { delete data.percent; data.workout = { sets: Number(rec.sets) || 1, reps: Number(rec.reps) || 0 }; }
     return cards.canvasToFile(cards.renderPrCard(data));
   };

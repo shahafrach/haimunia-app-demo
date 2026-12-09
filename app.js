@@ -1547,99 +1547,153 @@ function buildMomentModel(date, extra) {
 }
 const MOMENT_STAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z"/></svg>';
 function momentSet(w, r) { return w > 0 ? `<bdi class="num">${esc(String(w))} ק״ג × ${esc(String(r))}</bdi>` : `<bdi class="num">${esc(String(r))} חזרות</bdi>`; }
+// ---- The done screen (BL-103, brand/s4 flow.png frames 4 and 5) -----------------------------
+// A calm sheet: the check draws, what was saved, and on a record the estimated 1RM counting up
+// from the old best with the gain; the week line when the target is met; which circles will see
+// it (a pick when there are several); WhatsApp with a personal line, סיום, and "ביטול הרישום".
+// Reduced motion: no draw, no count, the final value.
+const DONE_ICONS = {
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  wa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a8.5 8.5 0 0 1-12.6 7.4L3.5 20l1.2-3.7A8.5 8.5 0 1 1 20 11.5z"/><path d="M9 9.5c.5 2 2.3 3.9 4.6 4.6l1.2-1.2 1.7.8c-.3 1-1.2 1.7-2.3 1.6-3.3-.4-6-3.1-6.4-6.4 0-1.1.6-2 1.6-2.3l.8 1.7z"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z"/></svg>',
+};
+const halfKg = (n) => kgText(Math.round(Number(n) * 2) / 2);
+// The record a saved set made: the estimated 1RM against the best before it, else the rep record.
+function donePrFor(entry, model) {
+  if (!entry || entry.type === "duration") return null;
+  const p = model.prs.find((x) => x.id === entry.id);
+  if (!p) return null;
+  const est = Number(entry.est1RM) || estimate1RM(entry.weight, entry.reps);
+  const prev = entriesFor(entry.exerciseId, entry.id).filter((e) => e.type !== "duration" && e.date <= entry.date)
+    .reduce((m, e) => Math.max(m, Number(e.est1RM) || estimate1RM(e.weight, e.reps) || 0), 0);
+  if (prev > 0 && est > prev) return { kind: "e1rm", to: est, from: prev, pct: (est / prev - 1) * 100 };
+  return { kind: "rep", to: p.weight, from: p.prev || 0, pct: Number(p.pct) || 0, reps: p.reps };
+}
+function doneCirclesHtml(m) {
+  const day = m.entry ? m.entry.date : m.date;
+  const list = typeof window.communityDoneCircles === "function" ? window.communityDoneCircles(day) : null;
+  if (!list || !list.length) return `<p class="done-note">נשמר אצלכם. כשיהיה מעגל, הוא יראה מכאן והלאה.</p>`;
+  if (list.length === 1) return `<p class="done-note">יופיע ב${bidiText(list[0].name)}.</p>`;
+  return `<p class="done-gl" id="doneCirclesLabel">יופיע אצל</p><div class="cchips" role="group" aria-labelledby="doneCirclesLabel">${list.map((c) => `<button type="button" class="cchip" data-action="done-circle" data-id="${esc(c.id)}" data-day="${esc(day)}" aria-pressed="${c.on ? "true" : "false"}"><span class="cchip__ck" aria-hidden="true">${c.on ? DONE_ICONS.check : ""}</span>${c.emoji ? `<span aria-hidden="true">${esc(c.emoji)}</span>` : ""}${bidiText(c.name)}</button>`).join("")}</div>`;
+}
 function renderMomentBody(m) {
-  const burst = m.level === 2 ? `<span class="moment-burst" aria-hidden="true">${"<i></i>".repeat(12)}</span>` : "";
-  const topPr = m.prs[0] || null;
-  const title = m.wodPr ? `שיא חדש ב-\u2068${m.wodPr.name}\u2069!`
-    : topPr ? `שיא חדש ב-\u2068${topPr.name}\u2069!`
-    : m.week.weekJustMet ? "השבוע הושלם" : `אימון מספר ${m.sessionNumber}`;
-  const sub = m.wodPr ? (m.wodPr.benchmark ? "בנצ'מרק" : "") : (topPr || m.week.weekJustMet) ? `אימון מספר ${m.sessionNumber} · ${fmtDate(m.date)}` : fmtDate(m.date);
-  const prCards = m.wodPr
-    ? `<section class="moment-pr" aria-label="שיא חדש"><span class="pr-badge">${MOMENT_STAR}<span>שיא חדש</span></span><div class="moment-pr-lift">${bidiText(m.wodPr.name)}</div><div class="moment-pr-value num"><bdi>${esc(m.wodPr.result)}</bdi></div><div class="moment-pr-prev">${esc(m.wodPr.rx === false ? "מותאם (Scaled)" : "Rx")}</div>${burst}</section>`
-    : m.prs.slice(0, 3).map((p, i) => `<section class="moment-pr" aria-label="שיא חדש"><span class="pr-badge">${MOMENT_STAR}<span>שיא חדש</span></span>
-        <div class="moment-pr-lift">${bidiText(p.name)}</div>
-        <div class="moment-pr-value num"><bdi>${esc(String(p.weight))}</bdi></div>
-        <div class="moment-pr-prev">${esc("ק״ג × " + p.reps)}</div>
-        <div class="moment-pr-delta"><bdi class="num">+${esc(String(p.pct))}%</bdi> לעומת השיא הקודם</div>
-        <div class="moment-pr-prev">קודם: ${momentSet(p.prev, p.reps)}</div>${i === 0 ? burst : ""}</section>`).join("");
-  const arrow = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>';
-  const rows = m.lifts.filter((l) => l.cmp).map((l) => {
-    const c = l.cmp;
-    const delta = c.trend === "new" ? `<span class="delta flat">פעם ראשונה</span>`
-      : c.trend === "up" ? `<span class="delta up"><span aria-hidden="true">▲</span> ${c.deltaKg > 0 ? `<bdi class="num">+${esc(String(c.deltaKg))} ק״ג</bdi>` : "יותר חזרות"}</span>`
-      : c.trend === "flat" ? `<span class="delta flat">ללא שינוי</span>`
-      : `<span class="delta flat"><bdi class="num">${esc(String(c.deltaKg).replace("-", "−"))} ק״ג</bdi></span>`;
-    return `<div class="moment-compare-row"><span class="moment-compare-name">${bidiText(l.name)}</span><span class="moment-compare-vals">${c.prev ? `${momentSet(c.prev.weight, c.prev.reps)}${arrow}` : ""}<b>${momentSet(c.now.weight, c.now.reps)}</b>${delta}</span></div>`;
-  }).join("");
-  const w = m.week;
-  const C = 326.73;
-  const ring = `<div class="moment-week" data-week-framing="${esc(w.framing)}">
-      <div class="week-ring" role="img" aria-label="${esc(w.title + ", " + w.sub)}">
-        <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="52" stroke-width="12"/><circle class="ring-fill" cx="60" cy="60" r="52" stroke-width="12" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-offset="${(C * (1 - w.fraction)).toFixed(2)}"/></svg>
-        <div class="week-ring-label"><span class="big num">${esc(w.big)}</span><span class="small">${esc(w.small)}</span></div>
-      </div>
-      <div class="moment-week-text"><div class="moment-week-title">${esc(w.title)}</div><div class="moment-week-sub">${esc(w.sub)}</div></div>
-    </div>`;
-  const totals = m.sets ? `<div class="moment-totals"><span><bdi class="num">${m.sets}</bdi> סטים</span>${m.volume ? `<span>נפח <bdi class="num">${esc(m.volume.toLocaleString("he-IL"))} ק״ג</bdi></span>` : ""}</div>` : "";
-  return `<div class="moment-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+  if (momentState && momentState.step === "share") return renderDoneShare(m);
+  const e = m.entry || null;
+  const mov = e ? movementById(e.exerciseId) : null;
+  const pr = m.donePr || null;
+  const title = m.wodPr ? `שיא חדש ב-⁨${m.wodPr.name}⁩` : pr ? "שיא אישי חדש" : m.prs[0] ? "שיא אישי חדש" : m.week.weekJustMet ? "היעד השבועי הושג" : momentState && momentState.manual ? "סיכום האימון" : "האימון נשמר";
+  // The name and the numbers each keep their own direction inside the Hebrew line (S4 "describe").
+  const subHtml = e && mov ? `<bdi>${esc(mov.name)}</bdi> · ${e.type === "duration" ? esc(formatLiftedSet(e)) : `<span class="num">${esc(String(e.sets || 1))}×${esc(String(e.reps))} · ${esc(kgText(e.weight))}</span> ק״ג`}`
+    : m.wodPr ? `<span class="num">${esc(m.wodPr.result)}</span>` : `${esc(fmtDate(m.date))}${m.sets ? ` · ${esc(String(m.sets))} סטים` : ""}`;
+  let band = "";
+  if (pr) {
+    const label = pr.kind === "e1rm" ? "1RM משוער חדש" : `שיא ב-${pr.reps} חזרות`;
+    const gain = pr.pct > 0 ? `<span class="prband__up"><span class="num">+${esc(pr.pct.toFixed(1))}%</span> מהשיא הקודם${pr.from > 0 ? ` (<span class="num">${esc(halfKg(pr.from))}</span>)` : ""}</span>` : "";
+    band = `<section class="moment-pr prband" role="status" aria-label="${esc(`${label}: ${halfKg(pr.to)} ק״ג`)}"><span class="prband__rg" aria-hidden="true"></span><span class="prband__rg" aria-hidden="true"></span><span class="prband__rg" aria-hidden="true"></span>
+      <span class="pr-badge sr-only">${DONE_ICONS.star}<span>שיא חדש</span></span>
+      <p class="prband__label">${esc(label)}</p><p class="prband__big"><span class="num" id="momentPrNum" data-from="${esc(String(pr.from))}" data-to="${esc(String(pr.to))}">${esc(halfKg(pr.to))}</span></p><p class="prband__unit">ק״ג</p>${gain}</section>`;
+  } else if (m.prs[0] || m.wodPr) {
+    const p = m.prs[0];
+    band = `<section class="moment-pr prband" role="status"><span class="pr-badge">${DONE_ICONS.star}<span>שיא חדש</span></span>
+      <p class="prband__label">${bidiText(m.wodPr ? m.wodPr.name : p.name)}</p><p class="prband__big"><span class="num">${esc(m.wodPr ? m.wodPr.result : kgText(p.weight))}</span></p>${m.wodPr ? "" : `<p class="prband__unit">${esc("ק״ג × " + p.reps)}</p>`}</section>`;
+  }
+  const weeks = m.week.weekJustMet ? `<p class="done-week">היעד השבועי הושג. ${esc(BoxLogProgress.weeksMetLine(weeksOnTargetThisYear()))} השנה.</p>` : "";
+  return `<div class="done"><div class="done-tick" aria-hidden="true">${DONE_ICONS.check}</div>
     <h2 class="moment-headline" id="momentTitle" tabindex="-1">${bidiText(title)}</h2>
-    ${sub ? `<div class="moment-sub">${esc(sub)}</div>` : ""}
-    ${prCards}
-    ${rows ? `<section aria-label="לעומת הפעם הקודמת"><h3 class="section-label">לעומת הפעם הקודמת</h3><div class="moment-compare">${rows}</div></section>` : ""}
-    ${ring}${totals}`;
+    <p class="done-sub">${subHtml}</p>${band}${weeks}</div>${doneCirclesHtml(m)}`;
+}
+// The WhatsApp step: the card as it will look, a personal line, send.
+function renderDoneShare(m) {
+  const e = m.entry || null;
+  const mov = e ? movementById(e.exerciseId) : null;
+  const name = shownMemberName();
+  const emoji = typeof window.communityProfileEmoji === "function" ? window.communityProfileEmoji() : "";
+  const whatHtml = e && mov ? `<bdi>${esc(mov.name)}</bdi> · <span class="num">${esc(String(e.sets || 1))}×${esc(String(e.reps))}${e.weight > 0 ? ` · ${esc(kgText(e.weight))}` : ""}</span>${e.weight > 0 ? " ק״ג" : ""}` : m.prs[0] ? `<bdi>${esc(m.prs[0].name)}</bdi>` : "";
+  const line = momentState.line || "";
+  return `<div class="done-share"><div class="done-share__head"><h2 class="moment-headline" id="momentTitle" tabindex="-1">שיתוף בוואטסאפ</h2>
+      <button type="button" class="icon-round" data-action="done-share-back" aria-label="חזרה">${DONE_ICONS.close}</button></div>
+    <div class="share-card" aria-hidden="true"><div class="share-card__top"><span class="bl-wm share-card__wm"><svg class="bl-mark" viewBox="0 0 64 64"><use href="#boxlogMark"/></svg>${esc(brandName())}</span><span class="share-card__date num">${esc(fmtDate(e ? e.date : m.date))}</span></div>
+      <p class="share-card__name">${emoji ? `<span>${esc(emoji)}</span> ` : ""}${bidiText(name)}</p>
+      <p class="share-card__what">${whatHtml}${m.donePr || m.prs[0] ? ' <span class="tag">שיא חדש</span>' : ""}</p>
+      ${line ? `<p class="share-card__line">"${bidiText(line)}"</p>` : ""}</div>
+    <label class="done-field"><span>שורה אישית (לא חובה)</span><input type="text" id="doneShareLine" maxlength="80" dir="auto" value="${esc(line)}" autocomplete="off"></label></div>`;
 }
 function renderMomentActions(m) {
-  const sharable = !!(m.prs[0] || m.wodPr) && typeof window.communityMomentPrFile === "function";
-  const st = momentState ? momentState.share : "none";
-  const share = sharable
-    ? (st === "ready" ? `<button class="save-btn" data-action="moment-share">שיתוף כתמונה</button>`
-      : st === "failed" ? "" : `<button class="save-btn" type="button" disabled aria-busy="true">מכינים תמונה…</button>`)
-    : "";
-  return `${share}<button class="${share ? "chip-btn" : "save-btn"}" data-action="close-moment" style="${share ? "justify-content:center;" : ""}">סיום</button>`;
+  if (momentState && momentState.step === "share") {
+    const busy = momentState.share === "sending";
+    return `<button type="button" class="primary-btn" data-action="done-share-send"${busy ? ' disabled aria-busy="true"' : ""}>${busy ? "מכינים…" : "שליחה"}</button>`;
+  }
+  const canShare = typeof window.communityMomentPrFile === "function" && (!!m.entry || !!m.prs[0] || !!m.wodPr);
+  const undo = m.entry ? `<button type="button" class="rest-link" data-action="done-undo">ביטול הרישום</button>` : "";
+  return `<div class="row-btns">${canShare ? `<button type="button" class="secondary-btn" data-action="done-share">${DONE_ICONS.wa}וואטסאפ</button>` : ""}<button type="button" class="primary-btn" data-action="close-moment">סיום</button></div>${undo}`;
+}
+function paintMoment() {
+  if (!momentState) return;
+  document.getElementById("momentBody").innerHTML = renderMomentBody(momentState.model);
+  document.getElementById("momentActions").innerHTML = renderMomentActions(momentState.model);
+}
+// The record counts up from the old best (about a second, easing out); reduced motion shows the final value.
+function countUpPr() {
+  const el = document.getElementById("momentPrNum");
+  if (!el) return;
+  const from = Number(el.dataset.from), to = Number(el.dataset.to);
+  const still = !window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (still || !(from > 0) || !(to > from) || typeof requestAnimationFrame !== "function") { el.textContent = halfKg(to); return; }
+  const t0 = performance.now();
+  el.textContent = halfKg(from);
+  const step = (t) => {
+    if (!el.isConnected) return;
+    const k = Math.min(1, (t - t0) / 1100);
+    el.textContent = halfKg(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 function openWorkoutMoment(model, opts) {
   const overlay = document.getElementById("momentOverlay");
   if (!overlay || !model) return;
   if (blockingDialogOpen()) { deferredMoment = { model, opts }; return; }
-  const sharable = !!(model.prs[0] || model.wodPr) && typeof window.communityMomentPrFile === "function";
-  momentState = { model, share: sharable ? "preparing" : "none", file: null, opener: document.activeElement, manual: !!(opts && opts.manual) };
-  const body = document.getElementById("momentBody");
-  body.innerHTML = renderMomentBody(model);
-  document.getElementById("momentActions").innerHTML = renderMomentActions(model);
+  momentState = { model, share: "none", step: "done", line: "", file: null, opener: document.activeElement, manual: !!(opts && opts.manual) };
+  paintMoment();
   overlay.classList.toggle("moment-celebrate", model.level >= 1 && !(opts && opts.manual && model.level === 0));
   overlay.classList.toggle("burst", model.level === 2);
   overlay.dataset.level = String(model.level);
   document.body.style.overflow = "hidden";
   overlay.classList.add("open");
-  // Fill the ring on the next frame so the stroke animates from empty; under
-  // reduced motion the duration token is 0 and it just appears.
-  requestAnimationFrame(() => {
-    const fill = overlay.querySelector(".ring-fill");
-    if (fill) fill.style.strokeDashoffset = fill.dataset.offset;
-  });
+  countUpPr();
   if (model.week.weekJustMet) markWeekMetSeen(BoxLogProgress.weekStartOf(model.date));
   haptic(model.level === 2 ? "week" : model.level === 1 ? "pr" : "success");
   setTimeout(() => { const h = document.getElementById("momentTitle"); if (h) h.focus(); }, 50);
-  if (sharable) prepareMomentShare(model);
 }
-async function prepareMomentShare(model) {
-  const slot = momentState;
+// The card for WhatsApp, drawn now with the member's line, then the system share sheet (or a download).
+async function sendDoneShare() {
+  const st = momentState;
+  if (!st || st.share === "sending" || typeof window.communityMomentPrFile !== "function" || !window.boxlogShareCards) return;
+  const input = document.getElementById("doneShareLine");
+  st.line = input ? String(input.value || "").trim().slice(0, 80) : st.line;
+  st.share = "sending";
+  paintMoment();
+  const m = st.model, e = m.entry || null, mov = e ? movementById(e.exerciseId) : null, p = m.prs[0];
+  let rec;
+  if (m.wodPr) rec = { movement: m.wodPr.name, memberName: userName };
+  else if (m.donePr || p) {
+    const pr = m.donePr;
+    rec = pr && pr.kind === "e1rm"
+      ? { movement: mov ? mov.name : p.name, new_value_numeric: pr.to, previous_value_numeric: pr.from, estimated: true, memberName: userName }
+      : { movement: mov ? mov.name : p.name, new_value_numeric: p ? p.weight : e.weight, previous_value_numeric: p ? p.prev : 0, estimated: false, memberName: userName };
+  } else rec = { movement: mov ? mov.name : "", kind: "set", sets: e ? e.sets || 1 : 1, reps: e ? e.reps : 0, new_value_numeric: e ? e.weight : 0, estimated: false, memberName: userName };
+  rec.line = st.line;
+  let result = "failed";
   try {
-    const p = model.prs[0];
-    const rec = model.wodPr
-      ? { movement: model.wodPr.name, memberName: userName }
-      : { movement: p.name, new_value_numeric: p.weight, previous_value_numeric: p.prev, estimated: false, memberName: userName };
-    slot.file = await window.communityMomentPrFile(rec);
-    slot.share = slot.file ? "ready" : "failed";
-  } catch (e) { slot.share = "failed"; }
-  if (momentState === slot) document.getElementById("momentActions").innerHTML = renderMomentActions(slot.model);
-}
-async function shareMoment() {
-  if (!momentState || !momentState.file || !window.boxlogShareCards) return;
-  const result = await window.boxlogShareCards.shareCard(momentState.file);
-  if (result === "shared") showToast("התמונה נשלחה לאפליקציה שבחרתם.");
+    const file = await window.communityMomentPrFile(rec);
+    if (file) result = await window.boxlogShareCards.shareCard(file, st.line, { includeText: !!st.line });
+  } catch (err) { result = "failed"; }
+  if (momentState !== st) return;
+  if (result === "shared") showToast("נשלח לאפליקציה שבחרתם.");
   else if (result === "downloaded") showToast("התמונה נשמרה במכשיר, אפשר לצרף אותה ידנית.");
   else if (result === "failed") showToast("לא הצלחנו לשתף את התמונה במכשיר הזה.");
+  if (result === "cancelled") { st.share = "none"; paintMoment(); return; }
   closeMoment();
 }
 function closeMoment() {
@@ -1674,9 +1728,14 @@ function momentAfterSet(entry, isEdit) {
   const thisSetIsPr = model.prs.some((p) => p.id === entry.id);
   const weekStart = BoxLogProgress.weekStartOf(entry.date);
   const weekBurst = model.week.weekJustMet && !weekMetSeen(weekStart);
-  if (!thisSetIsPr && !weekBurst) return false;
-  model.level = weekBurst ? 2 : 1;
+  // BL-103: a save from Home's card always ends on the done screen (it carries the undo and
+  // the share); a save from the full log keeps the quiet check unless it made a record or the week.
+  const fromHome = homeSaveInFlight;
+  if (!thisSetIsPr && !weekBurst && !fromHome) return false;
+  model.level = weekBurst ? 2 : thisSetIsPr ? 1 : 0;
   if (!thisSetIsPr) model.prs = [];
+  model.entry = entry;
+  model.donePr = thisSetIsPr ? donePrFor(entry, model) : null;
   openWorkoutMoment(model);
   return true;
 }
@@ -6571,10 +6630,12 @@ function homeSetDateOffset(off) {
   logDate = localISODateDaysAgo(off);
   logDateExplicitlyChosen = off > 0;
 }
+let homeSaveInFlight = false;
 async function homeSave() {
   const before = entries.length;
   homeSetDateOffset(homeComposer.dateOff);
-  await saveSet();
+  homeSaveInFlight = true;
+  try { await saveSet(); } finally { homeSaveInFlight = false; }
   if (entries.length > before) homeComposer = { step: "pick", mode: "strength", ex: null, dateOff: 0 };
   render();
 }
@@ -8701,7 +8762,16 @@ document.addEventListener("click", (e) => {
   else if (action === "set-theme") { setThemePref(el.dataset.pref); }
   else if (action === "close-moment") { closeMoment(); }
   else if (action === "progress-lift") { progressLiftId = el.dataset.id; render(); }
-  else if (action === "moment-share") { shareMoment(); }
+  else if (action === "done-share") { if (momentState) { momentState.step = "share"; paintMoment(); setTimeout(() => { const i = document.getElementById("doneShareLine"); if (i) i.focus(); }, 50); } }
+  else if (action === "done-share-back") { if (momentState) { const i = document.getElementById("doneShareLine"); if (i) momentState.line = String(i.value || "").trim().slice(0, 80); momentState.step = "done"; momentState.share = "none"; paintMoment(); } }
+  else if (action === "done-share-send") { sendDoneShare(); }
+  else if (action === "done-undo") { const e = momentState && momentState.model.entry; closeMoment(); if (e) deleteEntry(e.id); }
+  else if (action === "done-circle") {
+    if (typeof window.communityDoneToggle === "function") {
+      el.setAttribute("aria-pressed", el.getAttribute("aria-pressed") === "true" ? "false" : "true");
+      Promise.resolve(window.communityDoneToggle(el.dataset.day, el.dataset.id)).then(() => { if (momentState) paintMoment(); });
+    }
+  }
   else if (action === "open-moment") { openWorkoutMoment(buildMomentModel(logDate === todayISO() ? todayISO() : logDate), { manual: true }); }
   else if (action === "set-transparency") { setTransparencyPref(el.dataset.pref); }
   else if (action === "set-text-scale") { setTextScalePref(el.dataset.pref); }

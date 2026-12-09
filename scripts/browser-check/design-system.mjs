@@ -162,39 +162,38 @@ for (const reduced of ["no-preference", "reduce"]) {
   await logSets(page, "Back Squat", [100, 100, 102.5, 105, 110]);
   await page.waitForSelector("#momentOverlay.open", { timeout: 5000 });
   const tag = `moment (${reduced === "reduce" ? "reduced motion" : "motion on"})`;
+  // BL-103: the S4 done screen (flow.png frame 4).
   const m = await page.evaluate(() => {
     const body = document.getElementById("momentBody");
-    const order = [...body.children].map((c) => c.className.split(" ")[0] || c.tagName.toLowerCase());
     const pr = body.querySelector(".moment-pr");
-    const fill = body.querySelector(".ring-fill");
-    const overlay = document.getElementById("momentOverlay");
+    const num = document.getElementById("momentPrNum");
+    const tick = body.querySelector(".done-tick svg");
     return {
-      order,
       headline: document.getElementById("momentTitle").textContent,
+      firstIsDone: !!body.firstElementChild && body.firstElementChild.classList.contains("done"),
       badge: !!(pr && pr.querySelector(".pr-badge svg") && /שיא/.test(pr.querySelector(".pr-badge").textContent)),
       pct: pr ? /\+\d/.test(pr.textContent) : false,
-      compare: !!body.querySelector(".moment-compare-row"),
-      ringText: body.querySelector(".moment-week-title")?.textContent,
-      fillTransition: fill ? getComputedStyle(fill).transitionDuration : "",
-      prAnimation: pr ? getComputedStyle(pr).animationName : "",
-      burst: overlay.classList.contains("burst"),
+      num: num ? { now: num.textContent, to: num.dataset.to } : null,
+      tickAnimation: tick ? getComputedStyle(tick).animationName : "",
+      ringAnimation: pr && pr.querySelector(".prband__rg") ? getComputedStyle(pr.querySelector(".prband__rg")).animationName : "",
       actions: [...document.querySelectorAll("#momentActions button")].map((b) => b.dataset.action || b.textContent.trim()),
       overflow: document.getElementById("momentBody").scrollWidth - document.getElementById("momentBody").clientWidth,
     };
   });
-  const idx = (c) => m.order.indexOf(c);
-  check(`${tag}: headline names the lift`, /שיא חדש ב/.test(m.headline), m.headline);
-  check(`${tag}: the PR comes first, then the comparison, then the week`, idx("moment-pr") >= 0 && idx("moment-pr") < idx("section") && idx("section") < idx("moment-week"), m.order.join(">"));
+  check(`${tag}: headline says a personal record`, /שיא אישי חדש/.test(m.headline), m.headline);
+  check(`${tag}: the check and what was saved come first`, m.firstIsDone);
   check(`${tag}: the PR has a shape, a label and a percent`, m.badge && m.pct);
-  check(`${tag}: today is compared with last time`, m.compare);
-  check(`${tag}: the ring says what is done or left, not a deficit`, !!m.ringText && !/חסר|פיגור/.test(m.ringText), m.ringText);
-  check(`${tag}: one share action and the way out`, m.actions.includes("close-moment") && m.actions.length <= 2, m.actions.join());
+  check(`${tag}: the estimated 1RM is on the band`, !!m.num, JSON.stringify(m.num));
+  check(`${tag}: WhatsApp, סיום and the undo`, m.actions.includes("close-moment") && m.actions.includes("done-share") && m.actions.includes("done-undo"), m.actions.join());
   check(`${tag}: no sideways scroll`, m.overflow <= 1);
   if (reduced === "reduce") {
-    check(`${tag}: the ring's transition is off`, /^0(\.0+)?m?s/.test(m.fillTransition) || m.fillTransition === "0s", m.fillTransition);
-    check(`${tag}: the PR card does not animate`, m.prAnimation === "none", m.prAnimation);
+    check(`${tag}: the final value at once, no count`, m.num && Number(m.num.now) === Math.round(Number(m.num.to) * 2) / 2, JSON.stringify(m.num));
+    check(`${tag}: nothing draws or rings`, m.tickAnimation === "none" && m.ringAnimation === "none", `${m.tickAnimation} ${m.ringAnimation}`);
   } else {
-    check(`${tag}: the PR card animates in`, m.prAnimation !== "none", m.prAnimation);
+    check(`${tag}: the check draws and the rings spread`, m.tickAnimation !== "none" && m.ringAnimation !== "none", `${m.tickAnimation} ${m.ringAnimation}`);
+    await page.waitForTimeout(1400);
+    const end = await page.evaluate(() => { const n = document.getElementById("momentPrNum"); return { now: n.textContent, to: n.dataset.to }; });
+    check(`${tag}: the count ends on the new estimate`, Number(end.now) === Math.round(Number(end.to) * 2) / 2, JSON.stringify(end));
   }
   await page.click("[data-action='close-moment']");
   await page.waitForFunction(() => !document.getElementById("momentOverlay").classList.contains("open"));

@@ -740,6 +740,33 @@
   }
   window.openCircleShareSheet = openShareSheet;
 
+  // ---- The done screen's circle pick (BL-103) ------------------------------------
+  // Which circles will see this day: the member's own settings and skips, the same rule
+  // postWorkoutToCircles() uses. A tap moves one circle in or out, through the same skips and
+  // the same post writes and deletes as the share sheet (applySharePick above).
+  window.communityDoneCircles = function (day) {
+    if (!client || !state.user || !inCircles() || !day) return [];
+    const auto = new Set(CIRCLES.defaultWorkoutCircles(state.circles.list, skipsFor(day)).map((c) => c.id));
+    return state.circles.list.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji || "", on: auto.has(c.id) }));
+  };
+  window.communityDoneToggle = async function (day, clubId) {
+    const c = circleById(clubId);
+    if (!client || !state.user || !c || !day) return;
+    const on = CIRCLES.defaultWorkoutCircles(state.circles.list, skipsFor(day)).some((x) => x.id === clubId);
+    if (on) {
+      setSkip(day, clubId, true);
+      const posted = await postedCircleIds(day);
+      const mine = (posted || []).find((x) => x.club_id === clubId);
+      if (mine) { const { error } = await client.rpc("post_delete", { post_id: mine.id }); if (error) { setSkip(day, clubId, false); setMessage(failText("השינוי לא הושלם", error)); } }
+    } else {
+      setSkip(day, clubId, false);
+      const summary = typeof window.communityDaySummary === "function" ? window.communityDaySummary(day) : null;
+      const row = summary && summary.lines.length ? CIRCLES.workoutPostRow(summary, c, Object.assign({}, CIRCLES.effectiveDefaults(c), { share_workouts: true }), state.user.id) : null;
+      if (row) { const res = await writeDayRows([row]); if (res.error) { setSkip(day, clubId, true); setMessage(failText("השינוי לא הושלם", res.error)); } }
+    }
+    delete state.circles.feed[clubId];
+  };
+
   // ---- A PR to the circles that take PRs ----------------------------------------
   // pr_share is one call per circle. p_weight is present only where the member
   // chose to show weights in that circle (circles-core.js prShareArgs).
