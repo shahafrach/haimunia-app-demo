@@ -147,10 +147,9 @@
   // So a member read first asks the library for the session. None yet while the app believes someone is signed
   // in: wait for the next auth event that carries one (memberSessionArrived, called by cloud.js), up to 5 s, and
   // send nothing in the meantime. A token issued less than a second ago (by this clock): wait until one second
-  // past its iat (two seconds, measured), at most 3 s. One promise is shared by every read that asks at the same time.
+  // past its iat, at most 3 s. One promise is shared by every read that asks at the same time.
   const MEMBER_SESSION_WAIT_MS = 5000;
-  // 2 s, not 1: lab run 48263518596 measured PGRST303 on a read sent a full second after iat (persona R, Chromium).
-  const MEMBER_IAT_GRACE_MS = 2000;
+  const MEMBER_IAT_GRACE_MS = 1000;
   const MEMBER_IAT_CAP_MS = 3000;
   let memberSessionWaiters = [];
   let memberSessionPending = null;

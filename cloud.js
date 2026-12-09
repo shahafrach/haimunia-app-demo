@@ -1107,14 +1107,7 @@
         const me = state.user && state.user.id;
         if (!me) return;
         const rows = await window.dbLoadSyncOutbox();
-        for (const listed of rows) {
-          // BL-62 (two tabs, one outbox): upload the row as it is now. Another tab may have replaced this set's
-          // upsert with its delete since the list was read, or already uploaded and removed it.
-          let row = listed;
-          if (typeof window.dbGetSyncOutboxRow === "function") {
-            try { row = await window.dbGetSyncOutboxRow(listed.id); } catch (e) { row = listed; }
-            if (!row) continue;
-          }
+        for (const row of rows) {
           // Body weight never leaves the device. A row queued before it was
           // excluded is discarded here, not uploaded.
           if (!isBackupRecordType(row.recordType)) { await window.dbDeleteSyncOutbox(row.id); continue; }
@@ -1134,9 +1127,7 @@
           const payload = { user_id: me, record_type: row.recordType, record_id: row.recordId, payload: row.payload || {}, deleted_at: row.deleted ? new Date(row.queuedAt).toISOString() : null, updated_at: new Date(row.queuedAt).toISOString() };
           const { error } = await client.from("private_records").upsert(payload, { onConflict: "user_id,record_type,record_id" });
           if (!error) {
-            // BL-62: remove it only if no other tab rewrote it meanwhile (a newer delete must still go up).
-            if (typeof window.dbDeleteSyncOutboxIfUnchanged === "function") await window.dbDeleteSyncOutboxIfUnchanged(row.id, row.queuedAt, row.deleted);
-            else await window.dbDeleteSyncOutbox(row.id);
+            await window.dbDeleteSyncOutbox(row.id);
             // After the write succeeded, never before: a failed sync is not a
             // session, and the row stays in the outbox to be retried.
             noteAttendanceRecorded(row);
@@ -1543,15 +1534,7 @@
     if (cursor) query = query.gt("updated_at", cursor);
     const { data, error } = await query;
     if (error) return;
-    // BL-62: delete wins in the merge too. A row deleted here and still waiting in the sync outbox is not brought
-    // back by the server's older, undeleted copy (lab persona R: the set came back in tab 2 after a reload).
-    let pendingDeletes = null;
-    try {
-      if (typeof window.dbLoadSyncOutbox === "function") {
-        pendingDeletes = new Set((await window.dbLoadSyncOutbox()).filter((r) => r && r.deleted).map((r) => r.id));
-      }
-    } catch (e) { pendingDeletes = null; }
-    for (const row of data || []) { if (isBackupRecordType(row.record_type)) await window.applyRemotePrivateRecord(row, pendingDeletes); }
+    for (const row of data || []) { if (isBackupRecordType(row.record_type)) await window.applyRemotePrivateRecord(row); }
     const newest = (data || []).length ? data[data.length - 1].updated_at : null;
     if (newest && typeof window.dbSetSetting === "function") await window.dbSetSetting(cursorKey, newest);
     if (typeof window.reloadFromDb === "function") { await window.reloadFromDb(); rerender(); }

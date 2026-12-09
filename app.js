@@ -2455,8 +2455,6 @@ async function saveSet(sanityConfirmed) {
   // mutation or celebration decision means a failed save has NO visible
   // side effect beyond the existing storage-error banner - never a
   // celebration for a set that doesn't exist.
-  // BL-62: an edit to a set another tab deleted since this one opened it is not saved (delete wins).
-  if (existing && await goneFromDisk(dbLoadAll, existing.id)) { dropDeletedElsewhere("set", existing.id); return; }
   try { await dbPut(entry); storageOK = true; } catch (e) { noteStorageError(e); render(); return; }
   // Three separate gates stand between "the arithmetic says record" and a
   // full-screen card, all from the same finding: praise that costs nothing
@@ -2642,14 +2640,10 @@ function shouldApplyRemote(recordType, recordId, incomingTs) {
   const existingMod = isFinite(existing.updatedAt) ? existing.updatedAt : existing.ts;
   return incomingTs >= existingMod;
 }
-// BL-62: pendingDeletes (optional) is the set of "type:id" keys this device has deleted and not yet uploaded. A
-// remote copy that is NOT deleted must not bring such a row back: delete wins. The upload follows, and the next
-// pull then carries the server's deleted_at.
-async function applyRemotePrivateRecord(row, pendingDeletes) {
+async function applyRemotePrivateRecord(row) {
   if (!row || !row.record_type || !row.record_id) return;
   if (!isBackupRecordType(row.record_type)) return;
   const deleted = !!row.deleted_at;
-  if (!deleted && pendingDeletes && pendingDeletes.has(`${row.record_type}:${row.record_id}`)) return;
   const payload = row.payload || {};
   const clean = row.record_type === "movement" ? sanitizeMovement(payload)
     : row.record_type === "custom_wod" ? sanitizeCustomWod(payload)
@@ -2970,30 +2964,13 @@ function renderToastBar() {
 // Re-reading the current on-disk record the instant editing actually begins
 // closes that down to a genuine same-instant race (both tabs opening the
 // SAME entry within the same moment) — much narrower than "stale for the
-// rest of the session." Falls back to the in-memory copy only if the disk read
+// rest of the session." Falls back to the in-memory copy if the disk read
 // fails or somehow doesn't have it (should not normally happen).
-// BL-62 (lab persona R, two tabs): DELETE WINS. A set deleted in one tab stays deleted when another tab, still
-// showing its stale copy, opens or saves an edit to it. Both tabs share one IndexedDB, so the edit's full-record
-// put would recreate the row on disk and queue it for the cloud. The edit path asks the disk first: a row that is
-// gone was deleted elsewhere; this tab drops its copy, says so, and writes nothing. A failed disk read changes
-// nothing (the in-memory copy stays the fallback, as before).
-async function goneFromDisk(loadAll, id) {
-  try { return !(await loadAll()).some((e) => e && e.id === id); } catch (e) { return false; }
-}
-const DELETED_ELSEWHERE_TOAST = "הרישום הזה נמחק בלשונית אחרת, ולכן לא נשמר.";
-function dropDeletedElsewhere(kind, id) {
-  if (kind === "wod") { wodEntries = wodEntries.filter((e) => e.id !== id); if (editingWodEntryId === id) editingWodEntryId = null; }
-  else { entries = entries.filter((e) => e.id !== id); if (editingEntryId === id) editingEntryId = null; }
-  showToast(DELETED_ELSEWHERE_TOAST);
-  render();
-}
 async function startEditEntry(id) {
   let entry = entries.find((e) => e.id === id);
   if (!entry) return;
   try {
-    const all = await dbLoadAll();
-    const fresh = all.find((e) => e.id === id);
-    if (!fresh) { dropDeletedElsewhere("set", id); return; } // BL-62: deleted in another tab; delete wins
+    const fresh = (await dbLoadAll()).find((e) => e.id === id);
     if (fresh) {
       entry = fresh;
       // Self-heals the in-memory copy too, so History/Calendar reflect the
@@ -4641,8 +4618,6 @@ async function saveWod(sanityConfirmed) {
   // Live bug hunt (2026-09-11): same write-before-mutate fix as saveSet()
   // above - a failed write must have no visible side effect (no PR flash,
   // no first-log celebration for a WOD entry that doesn't exist on disk).
-  // BL-62: the same rule for a workout entry (delete wins).
-  if (existing && await goneFromDisk(dbLoadWodEntries, existing.id)) { dropDeletedElsewhere("wod", existing.id); return; }
   try { await dbPutWodEntry(entry); storageOK = true; } catch (e) { noteStorageError(e); render(); return; }
   wodEntries = wodEntries.filter((e) => e.id !== entry.id);
   wodEntries.unshift(entry);
@@ -4702,9 +4677,7 @@ async function startEditWodEntry(id) {
   let entry = wodEntries.find((e) => e.id === id);
   if (!entry) return;
   try {
-    const all = await dbLoadWodEntries();
-    const fresh = all.find((e) => e.id === id);
-    if (!fresh) { dropDeletedElsewhere("wod", id); return; } // BL-62: deleted in another tab; delete wins
+    const fresh = (await dbLoadWodEntries()).find((e) => e.id === id);
     if (fresh) {
       entry = fresh;
       const idx = wodEntries.findIndex((e) => e.id === id);
