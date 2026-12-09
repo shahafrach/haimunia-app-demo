@@ -266,7 +266,10 @@ export async function switchTab(page, tabId) {
     tabWodBtn: ["#tabJournalBtn", '.journal-seg [data-tab="wod"]'],
     tabMeBtn: ["#meAvatarBtn"],
   };
+  const ROUTE_TAB = { tabAddBtn: "add", tabCalendarBtn: "calendar", tabHistoryBtn: "history", tabWodBtn: "wod", tabMeBtn: "me" };
   if (ROUTES[tabId]) {
+    // Already there (the app opens on the log): no taps, as a member would make none.
+    if (await page.evaluate((t) => window.haimuniaActiveTab === t, ROUTE_TAB[tabId])) return;
     for (const sel of ROUTES[tabId]) {
       // Home's log button waits for the circles layer to draw Home; without it, the route is direct.
       if (sel === ".home-log-cta" && !await page.locator(sel).first().isVisible().catch(() => false)) {

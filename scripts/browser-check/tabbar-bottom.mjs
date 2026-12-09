@@ -87,8 +87,10 @@ async function keyboardAndResume(page) {
 async function barOnEveryTab(page) {
   const out = {};
   const tabs = await page.$$eval("#bottomTabBar [data-tab]", (bs) => bs.map((b) => b.dataset.tab));
-  for (const t of tabs) {
-    await page.click(`#bottomTabBar [data-tab="${t}"]`);
+  // BL-101: three tabs; the log (with its save bar) is a route under היום, measured too.
+  for (const t of [...tabs, "add"]) {
+    if (tabs.includes(t)) await page.click(`#bottomTabBar [data-tab="${t}"]`);
+    else await page.evaluate((r) => window.switchAppTab(r), t);
     await page.waitForTimeout(250);
     out[t] = await page.evaluate(() => {
       const b = document.getElementById("bottomTabBar").getBoundingClientRect();

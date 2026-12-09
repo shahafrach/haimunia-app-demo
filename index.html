@@ -157,6 +157,8 @@
   /* The title row of every screen leaves the header's room at its inline end. */
   .scene-page__intro, .home-intro__top{ padding-inline-end:calc(48px + var(--space-sm)); min-height:48px; }
   .scene-page__intro{ display:flex; flex-direction:column; justify-content:center; }
+  /* While the "what's new" sparkle shows beside the avatar, the title row leaves room for both. */
+  body:has(#notificationsBellBtn:not([hidden])) :is(.scene-page__intro, .home-intro__top){ padding-inline-end:calc(48px + 44px + 2 * var(--space-sm)); }
   #loading{ color:var(--color-text-muted); }
 
 /* ---- Page frame (every tab) ---------------------------------------------------
