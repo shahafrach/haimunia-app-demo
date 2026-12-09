@@ -186,7 +186,7 @@ test("a hand-tracked Phase 2 event carries only its declared props, so free text
   assert.deepStrictEqual(plain(a.projectHandProps("post_opened", { anything: 1 })), { anything: 1 });
 });
 
-test("a tracked event writes one analytics_events row with the schema version and the caller's own user id", async () => {
+test("a tracked event writes one analytics_events row with the schema version and no user id (BL-15)", async () => {
   const window = await bootApp();
   const mock = createMockSupabase();
   window.HaimuniaAnalytics.configure({ client: mock.client, userId: "user-1" });
@@ -195,17 +195,17 @@ test("a tracked event writes one analytics_events row with the schema version an
   assert.strictEqual(mock.db.analytics_events.length, 1);
   const row = mock.db.analytics_events[0];
   assert.strictEqual(row.event_name, "post_opened");
-  assert.strictEqual(row.user_id, "user-1");
+  assert.strictEqual("user_id" in row, false, "no user_id on the row (BL-15)");
   assert.strictEqual(row.schema_version, window.HaimuniaAnalytics.SCHEMA_VERSION);
   assert.deepStrictEqual(plain(row.props), { post_id: "p1", position: 3 });
 });
 
-test("a pre-profile event is recorded with a null user_id, which the insert policy allows", async () => {
+test("a pre-profile event is recorded too, with no user id (BL-15)", async () => {
   const window = await bootApp();
   const mock = createMockSupabase();
   window.HaimuniaAnalytics.configure({ client: mock.client });
   await window.analyticsTrack("club_tab_viewed", {});
-  assert.strictEqual(mock.db.analytics_events[0].user_id, null);
+  assert.strictEqual("user_id" in mock.db.analytics_events[0], false);
 });
 
 test("an unknown event name is dropped with a warning and never reaches the table", async () => {
@@ -329,7 +329,7 @@ test("the dev switch logs the event to the console and writes nothing", async ()
   assert.strictEqual(logged.length, 1);
   assert.match(logged[0][0], /feed_viewed/);
   assert.deepStrictEqual(plain(logged[0][1].props), { scope: "for_you" });
-  assert.strictEqual(logged[0][1].user_id, "user-1");
+  assert.strictEqual("user_id" in logged[0][1], false);
 
   // Flipping the global at runtime wins over what configure was given,
   // which is what makes it usable from a console on a live device.

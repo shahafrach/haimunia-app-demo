@@ -76,8 +76,9 @@ async function common(label, page, errors) {
   const l = await page.evaluate(() => ({ dir: getComputedStyle(document.documentElement).direction, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
   check(`${label}: right to left`, l.dir === "rtl", l.dir);
   check(`${label}: no sideways scroll at 390px`, l.sw <= l.cw + 1, `${l.sw} vs ${l.cw}`);
-  const ring = await box(page, "[data-week-ring] .week-ring");
-  check(`${label}: the ring is there and inside the screen`, ring && ring.w > 60 && fits(ring), JSON.stringify(ring));
+  // BL-93: the week is the huge count on the photo floor (it replaced the ring).
+  const ring = await box(page, ".home-count[data-week-ring] .home-count__big");
+  check(`${label}: the week count is there and inside the screen`, ring && ring.w > 60 && fits(ring), JSON.stringify(ring));
   check(`${label}: what is next this week and weeks met are there, no percent of the target (BL-73)`, await page.evaluate(() => /עוד 2 השבוע|השבוע מתחיל מחדש ביום ראשון/.test(document.body.innerText) && !/מהיעד/.test(document.body.innerText) && !!document.querySelector("[data-weeks-met]")));
   const same = await box(page, '[data-action="log-same-lift"]');
   check(`${label}: log-the-same-lift is a 44px tap target inside the screen`, same && same.h >= 44 && fits(same), JSON.stringify(same));
@@ -86,7 +87,7 @@ async function common(label, page, errors) {
   check(`${label}: latest PRs with a percent`, await page.evaluate(() => /\+\d+(\.\d+)?%/.test((document.querySelector("[data-home-prs]") || {}).textContent || "")));
   check(`${label}: no Circle-tab furniture on Home`, await page.evaluate(() => !document.querySelector('[data-community-action="c-section"], [data-community-action="c-invite-open"], #circleJoin, #communityLogin')));
   // BL-70: the living header boots with the page, and the console guard below covers it.
-  const head = await page.evaluate(() => ({ h1: ((document.querySelector(".home-intro h1") || {}).textContent || "").trim(), bar: !!document.querySelector(".home-barbell__art[aria-label]") }));
+  const head = await page.evaluate(() => ({ h1: ((document.querySelector(".home-intro h1") || {}).textContent || "").trim(), bar: !!document.querySelector(".home-barbell__btn[aria-label] .home-barbell__art") }));
   check(`${label}: the greeting heading and the barbell are there`, /^(בוקר טוב|צהריים טובים|ערב טוב|לילה טוב)/.test(head.h1) && head.bar, JSON.stringify(head));
   check(`${label}: no console errors`, errors.length === 0, errors.join(" | ").slice(0, 200));
 }

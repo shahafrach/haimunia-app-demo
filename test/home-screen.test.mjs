@@ -34,7 +34,7 @@ test("signed out: Home shows my training and a one-line circles card, not the si
   await seedLog(window, LOG);
   await openHome(window);
   const t = text(window);
-  assert.match(t, /השבוע שלי/);
+  assert.match(t, /אימונים השבוע|שבוע חדש/, "the week count (BL-93: the big number on the floor)");
   assert.match(t, /עוד 2 השבוע|השבוע מתחיל מחדש ביום ראשון/, "the ring, against the default target, says what is next (BL-73)");
   assert.match(t, /יעד ברירת מחדל: 3/);
   assert.ok(window.document.querySelector("[data-week-ring]"));
@@ -67,7 +67,7 @@ test("signed in with no circle: my training, a greeting, and create/join right o
   await openHome(window);
   assert.ok(window.document.getElementById("communityHead"), "the greeting header");
   assert.match(text(window), /אני/, "the member's name");
-  assert.match(text(window), /השבוע שלי/);
+  assert.match(text(window), /אימונים השבוע|שבוע חדש/);
   assert.ok(window.document.querySelector('[data-last-session="1"]'));
   const card = window.document.querySelector('[data-home-circles="none"]');
   assert.ok(card);
