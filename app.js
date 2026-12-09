@@ -6408,8 +6408,53 @@ window.homeSummary = function () {
     weeksMet: year.metCount,
     target,
     prsThisMonth: prCountInMonth(todayISO().slice(0, 7)),
+    ...homeWeekAndBoard(),
   };
 };
+// Iron Ledger Home (BL-93): this week's iron by day (Sunday to Saturday, tonnes moved =
+// weight x reps x sets of every lifted set), and the whiteboard: today's lifts with one cross
+// per logged set, or, before the first set today, the last session's lifts as today's plan.
+// From the log on this device only; nothing here leaves it.
+function homeWeekAndBoard() {
+  const today = todayISO();
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+  const kg = (e) => (e.type === "reps" || !e.type) && e.weight > 0 ? e.weight * (e.reps || 0) * (e.sets || 1) : 0;
+  const week = [];
+  for (let i = 0; i < 7; i++) {
+    const d = localISODate(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+    const list = entries.filter((e) => e.date === d);
+    week.push({ date: d, kg: list.reduce((n, e) => n + kg(e), 0), trained: list.length > 0 || wodEntries.some((w) => w.date === d), today: d === today, future: d > today });
+  }
+  const group = (list) => {
+    const out = [];
+    for (const e of list.slice().reverse()) { // oldest first, so the board reads in the order the lifts were done
+      const m = movementById(e.exerciseId);
+      if (!m) continue;
+      let row = out.find((r) => r.id === e.exerciseId);
+      if (!row) { row = { id: e.exerciseId, name: m.name, sets: 0, text: "" }; out.push(row); }
+      row.sets += Math.max(1, e.sets || 1);
+      row.text = formatLiftedSet(e);
+    }
+    return out.slice(0, 4);
+  };
+  const doneToday = group(entries.filter((e) => e.date === today));
+  const lastDay = (entries.find((e) => e.date < today) || {}).date || "";
+  const plan = doneToday.length ? [] : group(entries.filter((e) => e.date === lastDay));
+  return { week, weekKg: week.reduce((n, d) => n + d.kg, 0), board: { today: doneToday, plan, planFrom: lastDay } };
+}
+// Home's links into the Calendar (BL-93): a day of the week strip opens that day.
+function openCalendarDay(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return;
+  calSelectedDate = iso;
+  calYear = Number(iso.slice(0, 4));
+  calMonth = Number(iso.slice(5, 7)) - 1;
+  calView = "calendar";
+  tab = "calendar";
+  closeNavMenu();
+  render();
+  pageScrollTo(0);
+}
 // Home's "log the same lift": the Log tab on that lift, prefilled from its last session.
 // It does not save anything; the member checks the numbers and taps save.
 function startLogSameLift(id) {
@@ -8349,6 +8394,7 @@ document.addEventListener("click", (e) => {
   else if (action === "dismiss-install-hint") { dismissInstallBanner(); }
   else if (action === "dismiss-ios-install-hint") { dismissIOSInstallBanner(); }
   else if (action === "switch-tab") { tab = el.dataset.tab; closeNavMenu(); render(); pageScrollTo(0); }
+  else if (action === "open-day") { openCalendarDay(el.dataset.date); }
   else if (action === "open-nav-menu") { openNavMenu(); }
   else if (action === "close-nav-menu") {
     if (el.id === "navMenuOverlay" && e.target !== el) return;

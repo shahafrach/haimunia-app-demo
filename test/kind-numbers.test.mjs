@@ -36,8 +36,12 @@ test("Home: no '0 X' and no percent of the target, with an empty week", async ()
   assert.doesNotMatch(t, PCT_OF_TARGET, "a percent of the target on Home");
   assert.match(window.document.querySelector("[data-week-next]").textContent, /עוד 3 השבוע|השבוע מתחיל מחדש ביום ראשון/, "says what is next");
   assert.match(window.document.querySelector("[data-weeks-met]").textContent, /כל שבוע ביעד ייספר כאן/);
-  const ring = window.document.querySelector("[data-week-ring] .week-ring").getAttribute("aria-label");
-  assert.doesNotMatch(ring, /%/, "the ring's name has no percent");
+  const count = window.document.querySelector("[data-week-ring]");
+  assert.doesNotMatch(count.getAttribute("aria-label"), /%/, "the week count's name has no percent");
+  // BL-93: before the first workout the big number is the target, never "0/3".
+  assert.equal(count.dataset.weekRing, "fresh");
+  assert.notEqual(count.querySelector(".home-count__n").textContent.trim(), "0", "the big number is never 0");
+  assert.equal(count.querySelector(".home-count__of"), null, "no '/N' after an empty count");
 });
 
 test("Progress: no '0 X' headline, zero counts are a dash read as 'עוד אין'", async () => {
