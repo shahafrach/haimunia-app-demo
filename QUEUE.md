@@ -6,6 +6,12 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-09 07:30, coordinator: morning
+- Main e738665 all green; migration-status green after BL-12a (20:28 UTC): the migration is on the project.
+- Nightly lab: GitHub has not started tonight's scheduled run yet (its cron runs late: last scheduled run started 10:59 UTC for a 00:17 slot). lab-stale will alert if it passes 26 hours.
+- Ready: PR 244 (BL-93 Home). Up to date, CI green. Chrome at 375 dark and light, an empty week, and 320 at 200%: greeting, the huge 2/3, the bar with plates on the photo floor, 2.3 טון השבוע, מתחילים, the whiteboard "היום על הלוח"; on an empty week "רישום האימון הראשון" and "היום מנוחה" side by side. 0 page errors, no sideways scroll. Note for BL-99: with workouts logged, "היום מנוחה" is not on Home.
+- Sent back: PR 243 (lab: 400 on analytics_events after BL-15's migration, a real regression caught by the lab), PR 245 (couple layout check), PR 246 (tab-transitions title).
+
 ### 2026-12-08 22:35, coordinator: batch 4 merged
 - Shahaf merged 236, 238, 239, 240, 216, 241, 242, 237. Main e738665. Migration 202612080001 (BL-12a) reaches the project through the Supabase integration; migration-status confirms it, read at the morning check-in.
 - The lab now judges BOX-LOG nightly. design agent continues at BL-93, fixes agent at BL-15 plus removing the BL-61 open-rows line.
