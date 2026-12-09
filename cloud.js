@@ -1534,7 +1534,15 @@
     if (cursor) query = query.gt("updated_at", cursor);
     const { data, error } = await query;
     if (error) return;
-    for (const row of data || []) { if (isBackupRecordType(row.record_type)) await window.applyRemotePrivateRecord(row); }
+    // BL-62: delete wins in the merge too. A row deleted here and still waiting in the sync outbox is not brought
+    // back by the server's older, undeleted copy (lab persona R: the set came back in tab 2 after a reload).
+    let pendingDeletes = null;
+    try {
+      if (typeof window.dbLoadSyncOutbox === "function") {
+        pendingDeletes = new Set((await window.dbLoadSyncOutbox()).filter((r) => r && r.deleted).map((r) => r.id));
+      }
+    } catch (e) { pendingDeletes = null; }
+    for (const row of data || []) { if (isBackupRecordType(row.record_type)) await window.applyRemotePrivateRecord(row, pendingDeletes); }
     const newest = (data || []).length ? data[data.length - 1].updated_at : null;
     if (newest && typeof window.dbSetSetting === "function") await window.dbSetSetting(cursorKey, newest);
     if (typeof window.reloadFromDb === "function") { await window.reloadFromDb(); rerender(); }

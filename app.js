@@ -2642,10 +2642,14 @@ function shouldApplyRemote(recordType, recordId, incomingTs) {
   const existingMod = isFinite(existing.updatedAt) ? existing.updatedAt : existing.ts;
   return incomingTs >= existingMod;
 }
-async function applyRemotePrivateRecord(row) {
+// BL-62: pendingDeletes (optional) is the set of "type:id" keys this device has deleted and not yet uploaded. A
+// remote copy that is NOT deleted must not bring such a row back: delete wins. The upload follows, and the next
+// pull then carries the server's deleted_at.
+async function applyRemotePrivateRecord(row, pendingDeletes) {
   if (!row || !row.record_type || !row.record_id) return;
   if (!isBackupRecordType(row.record_type)) return;
   const deleted = !!row.deleted_at;
+  if (!deleted && pendingDeletes && pendingDeletes.has(`${row.record_type}:${row.record_id}`)) return;
   const payload = row.payload || {};
   const clean = row.record_type === "movement" ? sanitizeMovement(payload)
     : row.record_type === "custom_wod" ? sanitizeCustomWod(payload)

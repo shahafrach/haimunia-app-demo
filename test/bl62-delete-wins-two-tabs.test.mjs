@@ -69,3 +69,16 @@ test("a normal edit, with the row still on disk, still saves", async () => {
   assert.equal(onDisk && onDisk.weight, 45);
   assert.equal(one.entriesFor(mov.id).length, 1);
 });
+
+test("sync merge: a set deleted here and still waiting in the outbox is not brought back by the server's older copy", async () => {
+  const { one, mov, entry } = await twoTabsWithOneSet();
+  await one.deleteEntry(entry.id);
+  await one.dbPutSyncOutboxRow({ id: `strength_entry:${entry.id}`, recordType: "strength_entry", recordId: entry.id, payload: {}, deleted: true, queuedAt: Date.now(), userId: null });
+  const pending = new Set((await one.dbLoadSyncOutbox()).filter((r) => r.deleted).map((r) => r.id));
+  assert.ok(pending.has(`strength_entry:${entry.id}`), "the delete waits in the outbox");
+  await one.applyRemotePrivateRecord({ record_type: "strength_entry", record_id: entry.id, payload: { ...entry }, deleted_at: null, updated_at: new Date().toISOString() }, pending);
+  assert.deepEqual(await diskIds(one), [], "the server's undeleted copy did not recreate it (delete wins)");
+  await one.applyRemotePrivateRecord({ record_type: "strength_entry", record_id: entry.id, payload: { ...entry }, deleted_at: null, updated_at: new Date().toISOString() });
+  assert.deepEqual(await diskIds(one), [entry.id], "without a pending delete the same remote row is applied, as before");
+  void mov;
+});
