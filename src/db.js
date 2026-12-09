@@ -381,6 +381,30 @@ async function dbLoadSyncOutbox() {
     req.onerror = () => reject(req.error);
   });
 }
+// BL-62: two tabs share this outbox. One tab's flush must upload the row as it is NOW (another tab may have
+// replaced a set's upsert with its delete) and must not remove a row another tab rewrote after it was read.
+async function dbGetSyncOutboxRow(id) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(OUTBOXSTORE, "readonly").objectStore(OUTBOXSTORE).get(id);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function dbDeleteSyncOutboxIfUnchanged(id, queuedAt, deleted) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(OUTBOXSTORE, "readwrite");
+    const store = tx.objectStore(OUTBOXSTORE);
+    const req = store.get(id);
+    req.onsuccess = () => {
+      const cur = req.result;
+      if (cur && cur.queuedAt === queuedAt && !!cur.deleted === !!deleted) store.delete(id);
+    };
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
 async function dbDeleteSyncOutbox(id) {
   const db = await openDB();
   return new Promise((resolve, reject) => {

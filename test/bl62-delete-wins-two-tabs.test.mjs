@@ -4,7 +4,8 @@
 // full-record put brought it back; the lab usually missed it only because tab 1 often reloaded from disk first.
 import { test } from "node:test";
 import assert from "node:assert";
-import { bootApp, sharedIndexedDB } from "./helpers/boot.mjs";
+import { bootApp, bootCommunity, sharedIndexedDB, waitFor } from "./helpers/boot.mjs";
+import { createMockSupabase } from "./helpers/mockSupabase.mjs";
 
 async function twoTabsWithOneSet() {
   const idb = sharedIndexedDB();
@@ -81,4 +82,54 @@ test("sync merge: a set deleted here and still waiting in the outbox is not brou
   await one.applyRemotePrivateRecord({ record_type: "strength_entry", record_id: entry.id, payload: { ...entry }, deleted_at: null, updated_at: new Date().toISOString() });
   assert.deepEqual(await diskIds(one), [entry.id], "without a pending delete the same remote row is applied, as before");
   void mov;
+});
+
+// Lab run 48274756755: the set still came back after reload in 5 R runs. Two tabs share the sync outbox. Tab 1's
+// flush read the set's upsert row; while it was uploading, tab 2's delete replaced that row; tab 1 then removed the
+// row by id after its upload, so the delete never went up and the server kept the set.
+
+test("flush: a delete written by another tab while an upsert of the same set is uploading is kept and sent next", async () => {
+  const mock = createMockSupabase({
+    profiles: [{ id: "u1", handle: "dana", display_name: "דנה", recovery_verified_at: "2026-09-01T00:00:00Z" }],
+    invite_redemptions: [{ user_id: "u1", invite_id: "inv-1", role: "member", redeemed_at: "2026-09-01T00:00:00Z" }],
+    private_records: [],
+  });
+  mock.setUser({ id: "u1", is_anonymous: false });
+  const sent = [];
+  let hold = null;
+  const from = mock.client.from;
+  mock.client.from = (t) => {
+    const q = from(t);
+    if (t !== "private_records") return q;
+    const upsert = q.upsert.bind(q);
+    q.upsert = (payload, opts) => {
+      if (payload.record_id !== "set-bl62") return upsert(payload, opts);
+      sent.push({ deleted: !!payload.deleted_at });
+      if (!hold) return upsert(payload, opts);
+      const gate = hold;
+      return { then: (ok, bad) => gate.then(() => upsert(payload, opts)).then(ok, bad) };
+    };
+    return q;
+  };
+  const window = await bootCommunity(mock, { syncEnabled: true });
+  await waitFor(() => window.cloudSyncActive && window.cloudSyncActive(), 4000);
+  let release;
+  hold = new Promise((r) => { release = r; });
+  const key = "strength_entry:set-bl62";
+  await window.dbPutSyncOutboxRow({ id: key, recordType: "strength_entry", recordId: "set-bl62", payload: { id: "set-bl62" }, deleted: false, queuedAt: 1000, userId: "u1" });
+  window.dispatchEvent(new window.Event("haimunia-sync-needed"));
+  await waitFor(() => sent.length === 1, 4000);
+  // Tab 2 deletes the set while tab 1's upload of it is in flight.
+  await window.dbPutSyncOutboxRow({ id: key, recordType: "strength_entry", recordId: "set-bl62", payload: {}, deleted: true, queuedAt: 2000, userId: "u1" });
+  hold = null;
+  release();
+  await waitFor(() => (mock.db.private_records || []).some((r) => r.record_id === "set-bl62"), 4000);
+  await new Promise((r) => setTimeout(r, 50)); // the flush's own clean-up after the upload
+  const left = await window.dbGetSyncOutboxRow(key);
+  assert.ok(left && left.deleted, "the newer delete is still in the outbox, not removed by the older upload");
+  window.dispatchEvent(new window.Event("haimunia-sync-needed"));
+  await waitFor(() => sent.some((s) => s.deleted), 4000);
+  assert.ok(sent.some((s) => s.deleted), "the delete reached the server");
+  const row = (mock.db.private_records || []).find((r) => r.record_id === "set-bl62");
+  assert.ok(row && row.deleted_at, "and the server's row ends deleted");
 });
