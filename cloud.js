@@ -416,6 +416,8 @@
   // its id is a foreign-key refusal (PostgREST: 409 Conflict), and the old
   // code then queued the refused row, so every tab's outbox flush asked
   // again. The id is stamped only once loadProfile() has found the row.
+  // BL-15 (202612080002): nothing is stamped any more; the answer below only
+  // gates when a row is sent (no session: drop; profile unknown: hold).
   // Keyed on the user id, so a later sign-in never inherits the answer.
   let analyticsProfileCheckedFor = null;
   function analyticsUserId() {
@@ -1456,7 +1458,10 @@
       // before the session resolved - an event recorded on a cold offline
       // boot, which is precisely the case worth keeping - and clears the id
       // of a row queued by a session that has no profile row (BL-16).
-      payload.user_id = userId;
+      // BL-15 (202612080002): the table has no user_id column any more. A row
+      // queued by the app before that release still carries the key, and
+      // PostgREST would refuse the whole row for it, so it is removed here.
+      delete payload.user_id;
       const { error } = await client.from("analytics_events").insert(payload);
       // BL-16. The same client id again: another tab, or a send whose answer
       // was lost, already wrote it. Done, silently.

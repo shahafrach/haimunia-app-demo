@@ -10,9 +10,10 @@
 //   sideways  sideways scroll (BL-21)
 // Console lines a row owns, by pattern: [RegExp, "BL-xx"]. Empty now: BL-01 (merged 2026-12-08, PR 215) dropped the
 // interactive-widget viewport key whose "not recognized" line WebKit logged on every BOX-LOG page.
-// BL-61 (open): two tabs sometimes get 401 on invite_redemptions while the session refreshes (persona R).
+// BL-61 merged (PR 242). BL-62 (open): the retry recovers, but the first request still goes out with an expired
+// token, so two tabs can still log one 401 on invite_redemptions (persona R).
 export const OPEN_CONSOLE = Object.freeze([
-  [/status of 401 \(Unauthorized\) @ .*\/rest\/v1\/invite_redemptions/, "BL-61"],
+  [/status of 401 \(Unauthorized\) @ .*\/rest\/v1\/invite_redemptions/, "BL-62"],
 ]);
 
 export const OPEN_ROWS = Object.freeze({

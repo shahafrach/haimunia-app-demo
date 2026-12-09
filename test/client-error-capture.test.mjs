@@ -50,7 +50,7 @@ test("an uncaught error writes one client_error row with no message, no stack an
   const serialized = JSON.stringify(rows[0]);
   assert.ok(!serialized.includes("הברך"), "member text must never reach the row");
   assert.ok(!serialized.includes("token"), "a query string must never reach the row");
-  assert.strictEqual(rows[0].user_id, "user-1");
+  assert.strictEqual("user_id" in rows[0], false, "no user_id on the row (BL-15)");
 });
 
 test("an unhandled rejection is recorded as kind=rejection, and a foreign script is 'other'", async () => {

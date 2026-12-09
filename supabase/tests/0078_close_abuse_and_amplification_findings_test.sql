@@ -90,8 +90,8 @@ select tests.set_auth(tests.uid('m1'));
 -- non-IMMUTABLE function inside a check constraint - that migration says so
 -- in its own comment.
 select throws_ok(
-  $$ insert into public.analytics_events (user_id, event_name, props)
-     values (tests.uid('m1'), 'test.event', jsonb_build_object('n', repeat('x', 5000))) $$,
+  $$ insert into public.analytics_events (event_name, props)
+     values ('test.event', jsonb_build_object('n', repeat('x', 5000))) $$,
   'P0001',
   'props exceeds 4 KB',
   'analytics_events keeps its pre-existing 4 KB props-size guard (unchanged by this migration)');

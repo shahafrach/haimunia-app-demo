@@ -147,7 +147,7 @@ function makeAnalytics(getUserId, server) {
   return { api, queued };
 }
 
-test("a session whose profile is not known yet is held, then sent once it is - with the right id", async () => {
+test("a session whose profile is not known yet is held, then sent once it is, with no user_id (BL-15)", async () => {
   const server = analyticsServer(new Set(["u1"]));
   let known = undefined;
   const { api, queued } = makeAnalytics(() => known, server);
@@ -156,7 +156,7 @@ test("a session whose profile is not known yet is held, then sent once it is - w
   known = "u1";
   assert.equal(api.release(), 1);
   await waitFor(() => server.rows.length === 1, 1000);
-  assert.equal(server.rows[0].user_id, "u1");
+  assert.equal("user_id" in server.rows[0], false, "no user_id on the row (BL-15)");
   assert.match(server.rows[0].id, /^[0-9a-f-]{36}$/, "a client id");
   assert.equal(queued.length, 0);
 });
@@ -166,7 +166,7 @@ test("a session with no profile row writes user_id null, never the anonymous id"
   const { api } = makeAnalytics(() => null, server);
   assert.equal(await api.track("app_opened", {}), true);
   assert.equal(server.conflicts(), 0);
-  assert.equal(server.rows[0].user_id, null);
+  assert.equal("user_id" in server.rows[0], false, "no user_id on the row (BL-15)");
 });
 
 test("no session: nothing is sent (anon has no insert grant, it could only be a 401)", async () => {
@@ -236,12 +236,12 @@ test("end to end: a guest's anonymous session records app_opened with user_id nu
   const window = await bootCommunity(mock, { syncEnabled: false });
   await waitFor(() => mock.db.analytics_events.some((r) => r.event_name === "app_opened"), 4000);
   const row = mock.db.analytics_events.find((r) => r.event_name === "app_opened");
-  assert.equal(row.user_id, null, "never the anonymous id, which has no profile row");
+  assert.equal("user_id" in row, false, "no user_id on the row (BL-15)");
   assert.equal(server.answers.filter((s) => s === 409).length, 0);
   assert.equal((await window.HaimuniaOutbox.list()).filter((r) => r.silent).length, 0, "nothing queued to repeat");
 });
 
-test("end to end: a member's app_opened carries their id, once the profile has loaded", async () => {
+test("end to end: a member's app_opened is sent once the profile has loaded, with no user_id (BL-15)", async () => {
   const { mock, server } = guardedMock({
     profiles: [{ id: "u1", handle: "dana", display_name: "דנה", recovery_verified_at: VERIFIED }],
     invite_redemptions: [{ user_id: "u1", invite_id: "inv-1", role: "member", redeemed_at: VERIFIED }],
@@ -249,7 +249,7 @@ test("end to end: a member's app_opened carries their id, once the profile has l
   }, { id: "u1", is_anonymous: false, email: "dana@members.haimuniya.invalid" });
   await bootCommunity(mock, { syncEnabled: false });
   await waitFor(() => mock.db.analytics_events.some((r) => r.event_name === "app_opened"), 4000);
-  assert.equal(mock.db.analytics_events.find((r) => r.event_name === "app_opened").user_id, "u1");
+  assert.equal("user_id" in mock.db.analytics_events.find((r) => r.event_name === "app_opened"), false, "no user_id on the row (BL-15)");
   assert.equal(server.answers.filter((s) => s === 409).length, 0);
 });
 
@@ -262,7 +262,7 @@ test("end to end: a queued row stamped with a profile-less id is sent with null,
   await window.HaimuniaOutbox.flush({ userId: "anon-2" });
   const old = mock.db.analytics_events.find((r) => r.id === "evt-old");
   assert.ok(old, "the queued row landed");
-  assert.equal(old.user_id, null);
+  assert.equal("user_id" in old, false, "a row queued before BL-15 loses its user_id before it is sent");
   assert.equal(mock.db.analytics_events.filter((r) => r.id === "evt-dup").length, 1, "one row per event");
   assert.equal((await window.HaimuniaOutbox.list()).filter((r) => r.silent).length, 0, "the duplicate left the queue silently");
   assert.equal(server.answers.filter((s) => s === 409).length, 1, "only the deliberate replay of evt-dup met a 409, and it was silent");
