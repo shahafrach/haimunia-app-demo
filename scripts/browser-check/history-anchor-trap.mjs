@@ -68,10 +68,12 @@ check("no dialog was accidentally opened or closed by the bare swipe", dialogsOp
 // close the dialog (the pre-existing feature), not just re-anchor and
 // leave the dialog sitting open. Proves the new listener defers to the
 // dialog one instead of unconditionally eating every pop. ----
-await page.click("#navMenuBtn");
-await page.waitForSelector("#navMenuOverlay.open", { state: "visible", timeout: 5000 });
+// BL-101: the medals, opened from the יומן segments (the menu this used was retired).
+await page.click("#tabJournalBtn");
+await page.click('.journal-seg [data-action="open-achievements"]');
+await page.waitForSelector("#achievementsOverlay.open", { state: "visible", timeout: 5000 });
 await page.evaluate(() => history.back());
-await page.waitForFunction(() => !document.getElementById("navMenuOverlay")?.classList.contains("open"), { timeout: 5000 });
+await page.waitForFunction(() => !document.getElementById("achievementsOverlay")?.classList.contains("open"), { timeout: 5000 });
 check("control: with a dialog open, the same back-navigation still closes it (existing feature untouched)", true);
 
 check("no console errors", errors.length === 0, errors.join(" | "));

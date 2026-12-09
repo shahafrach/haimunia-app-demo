@@ -15,7 +15,7 @@
 // Backend is the in-page mock (lib/mockCloud.mjs); nothing can reach a real project.
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
-import { consoleErrorCollector, dismissWelcomeModal, dismissFirstLogArrival, selectMovement, openSettings } from "./lib/actions.mjs";
+import { consoleErrorCollector, dismissWelcomeModal, dismissFirstLogArrival, selectMovement, openSettings, switchTab } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 
 let failed = false;
@@ -63,13 +63,12 @@ const facts = (page) => page.evaluate(() => {
   const cs = getComputedStyle(document.body);
   const tabs = [...document.querySelectorAll("#bottomTabBar .tabbtn")];
   const bar = document.getElementById("bottomTabBar").getBoundingClientRect();
-  const log = document.querySelector("#bottomTabBar .tabbtn--log .tab-log-disc");
   return {
     dir: getComputedStyle(document.documentElement).direction,
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     bg: cs.backgroundColor, fg: cs.color, font: cs.fontFamily.split(",")[0],
     tabs: tabs.map((t) => t.id),
-    logRaised: log ? log.getBoundingClientRect().top < bar.top : false,
+    barTop: bar.top,
     small: tabs.filter((t) => t.getBoundingClientRect().height < 44).length,
     palette: document.documentElement.dataset.palette,
     theme: document.documentElement.dataset.theme || "system",
@@ -84,8 +83,8 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
 for (const scheme of ["light", "dark"]) {
   const palette = "s4";
   const { ctx, page, errors } = await open({ scheme });
-  for (const [label, id] of [["Home", "#tabHomeBtn"], ["Circle", "#tabCommunityBtn"], ["Log", "#tabAddBtn"], ["Progress", "#tabHistoryBtn"]]) {
-    await page.click(id);
+  for (const [label, id] of [["Today", "#tabHomeBtn"], ["Journal", "#tabJournalBtn"], ["Circles", "#tabCommunityBtn"], ["Log", "tabAddBtn"], ["Records", "tabHistoryBtn"]]) {
+    if (id.startsWith("#")) await page.click(id); else await switchTab(page, id);
     await page.waitForTimeout(300);
     const f = await facts(page);
     const tag = `${palette}/${scheme} ${label}`;
@@ -93,11 +92,9 @@ for (const scheme of ["light", "dark"]) {
     check(`${tag}: page text reads at 4.5:1 or better on the page color`, ratio(rgb(f.fg), rgb(f.bg)) >= 4.5, `${f.fg} on ${f.bg}`);
     check(`${tag}: body in Assistant, the title in Rubik`, f.font.replace(/"/g, "") === "Assistant" && f.display.replace(/"/g, "") === "Rubik", `${f.font} / ${f.display}`);
     check(`${tag}: no palette attribute, the system theme`, f.palette === undefined && f.theme === "system", `${f.palette} ${f.theme}`);
-    check(`${tag}: four tabs in order, Log raised, all 44px`, f.tabs.join() === "tabHomeBtn,tabCommunityBtn,tabAddBtn,tabHistoryBtn" && f.logRaised && f.small === 0, JSON.stringify(f.tabs) + ` raised=${f.logRaised} small=${f.small}`);
+    check(`${tag}: three tabs in order (היום, יומן, מעגלים), no centre plus, all 44px (BL-101)`, f.tabs.join() === "tabHomeBtn,tabJournalBtn,tabCommunityBtn" && f.small === 0, JSON.stringify(f.tabs) + ` small=${f.small}`);
   }
-  await page.click("#tabHomeBtn");
-  await page.waitForSelector('[data-community-action="c-open-me"]', { timeout: 8000 });
-  await page.click('[data-community-action="c-open-me"]');
+  await page.click("#meAvatarBtn");
   await page.waitForSelector("#communityProfile", { timeout: 8000 });
   const me = await facts(page);
   check(`${palette}/${scheme} Me: no sideways scroll`, me.overflow <= 1, String(me.overflow));
@@ -147,7 +144,7 @@ for (const scheme of ["light", "dark"]) {
 
 // ---- 4 and 5. The post-workout flow, with and without reduced motion -----------------------
 async function logSets(page, query, kgs) {
-  await page.click("#tabAddBtn");
+  await switchTab(page, "tabAddBtn");
   await selectMovement(page, query);
   await page.fill("input.stepper-val[data-field='reps']", "5");
   await page.dispatchEvent("input.stepper-val[data-field='reps']", "change");
@@ -201,7 +198,7 @@ for (const reduced of ["no-preference", "reduce"]) {
   }
   await page.click("[data-action='close-moment']");
   await page.waitForFunction(() => !document.getElementById("momentOverlay").classList.contains("open"));
-  check(`${tag}: closing returns to the log`, await page.evaluate(() => document.getElementById("tabAddBtn").classList.contains("active")));
+  check(`${tag}: closing returns to the log`, await page.evaluate(() => window.haimuniaActiveTab === "add" && document.getElementById("tabHomeBtn").classList.contains("active")));
   check(`${tag}: no console errors`, errors.length === 0, errors.join(" | "));
   await ctx.close();
 }

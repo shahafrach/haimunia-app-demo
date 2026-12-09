@@ -256,28 +256,38 @@ export async function switchTab(page, tabId) {
     await page.click("#navMenuOverlay button[data-action='close-nav-menu']");
     await page.waitForFunction(() => !document.getElementById("navMenuOverlay")?.classList.contains("open"), { timeout: 5000 });
   }
-  // Library and staff tools retain their IDs in the secondary navigation.
-  // Follow the visible menu route when a destination is not in the four-tab bar.
-  if (!await page.locator(`#${tabId}`).isVisible()) {
-    await page.click("#navMenuBtn");
-    await page.waitForSelector("#navMenuOverlay.open");
+  // BL-101 (S4): three tabs. A route that is not a tab is reached the way a member reaches it:
+  // the log from היום's log button, ימים / שיאים / WOD from the יומן segments, Me from the
+  // header avatar.
+  const ROUTES = {
+    tabAddBtn: ["#tabHomeBtn", ".home-log-cta"],
+    tabCalendarBtn: ["#tabJournalBtn", '.journal-seg [data-tab="calendar"]'],
+    tabHistoryBtn: ["#tabJournalBtn", '.journal-seg [data-tab="history"]'],
+    tabWodBtn: ["#tabJournalBtn", '.journal-seg [data-tab="wod"]'],
+    tabMeBtn: ["#meAvatarBtn"],
+  };
+  if (ROUTES[tabId]) {
+    for (const sel of ROUTES[tabId]) {
+      // Home's log button waits for the circles layer to draw Home; without it, the route is direct.
+      if (sel === ".home-log-cta" && !await page.locator(sel).first().isVisible().catch(() => false)) {
+        await page.evaluate(() => window.switchAppTab("add"));
+        continue;
+      }
+      await page.locator(sel).first().click();
+    }
+    return;
   }
   await page.click(`#${tabId}`);
 }
 
-// Settings (theme, text scale, backup, delete-all-data) moved off the
-// bottom of every tab into their own screen, reached through the nav
-// menu. Opens the menu if needed, taps its settings row, and waits for
-// the settings overlay to actually be open before returning.
+// Settings (theme, text scale, backup, delete-all-data) is its own screen,
+// reached from the foot of Me (BL-101; it was the nav menu). Opens Me from the
+// avatar, taps its settings row, and waits for the settings overlay to
+// actually be open before returning.
 export async function openSettings(page) {
-  const menuOpen = await page.evaluate(() => document.getElementById("navMenuOverlay")?.classList.contains("open"));
-  if (!menuOpen) await page.click("[data-action='open-nav-menu']");
-  // Scoped to the nav-menu overlay specifically: the desktop sidebar (Phase
-  // 4) renders its own "open-settings" row from the same markup, always in
-  // the DOM (just CSS-hidden below the 900px breakpoint) - a bare
-  // [data-action='open-settings'] selector resolves in DOM order and can
-  // silently grab that hidden copy instead of the visible mobile one.
-  await page.click("#navMenuOverlay [data-action='open-settings']");
+  // BL-101 (S4): Settings is a row at the foot of Me, which the header avatar opens.
+  await page.click("#meAvatarBtn");
+  await page.locator(".me-foot [data-action='open-settings']").first().click();
   await page.waitForFunction(() => document.getElementById("settingsOverlay")?.classList.contains("open"), { timeout: 5000 });
 }
 

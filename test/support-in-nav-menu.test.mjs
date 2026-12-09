@@ -14,27 +14,32 @@
 // It is in BOTH places now, deliberately. "Something is broken right now"
 // belongs on the menu already open; "where do I get help" belongs under עזרה
 // with the rest of it. Both call the same openSupport().
+//
+// BL-101 (S4): there is no hamburger any more. What the menu held (what's new,
+// Settings, support, the version) is the foot of Me, which the header avatar
+// opens on every tab. Same rows, same openSupport().
 import { test } from "node:test";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
 
-async function openNavMenu(window) {
-  const opener = window.document.querySelector('[data-action="open-nav-menu"], #navMenuBtn, [data-action="toggle-nav-menu"]');
-  assert.ok(opener, "the app has a hamburger button");
+async function openMeFoot(window) {
+  const opener = window.document.getElementById("meAvatarBtn");
+  assert.ok(opener, "the header has the avatar");
+  assert.equal(window.document.querySelector('[data-action="open-nav-menu"], #navMenuBtn'), null, "and no hamburger");
   opener.click();
-  return window.document.getElementById("navMenuOverlay");
+  return window.document.querySelector(".me-foot");
 }
 
-test("the hamburger offers support and bug reporting", async () => {
+test("Me's foot offers support and bug reporting", async () => {
   const window = await bootApp();
-  const overlay = await openNavMenu(window);
-  assert.ok(overlay && overlay.classList.contains("open"), "the menu opened");
+  const overlay = await openMeFoot(window);
+  assert.ok(overlay, "Me opened, with its foot");
   const row = overlay.querySelector('[data-action="open-support"]');
   assert.ok(row, "the menu has a support row");
   assert.match(row.textContent, /פנייה/);
 });
 
-test("tapping it CLOSES the menu rather than opening the sheet on top of it", async () => {
+test("tapping it opens the support sheet", async () => {
   // openSupport() already closes the nav menu - its first line - so putting
   // this row in the menu needed no dispatcher change. I added one anyway,
   // with a comment explaining the stacked-overlay bug it prevented, then
@@ -45,18 +50,16 @@ test("tapping it CLOSES the menu rather than opening the sheet on top of it", as
   // function upholds it, and if someone later simplifies openSupport() the
   // stacked overlays become real.
   const window = await bootApp();
-  const overlay = await openNavMenu(window);
+  const overlay = await openMeFoot(window);
   overlay.querySelector('[data-action="open-support"]').click();
 
-  assert.equal(window.document.getElementById("navMenuOverlay").classList.contains("open"), false,
-    "the nav menu closed");
   const support = window.document.getElementById("supportOverlay");
   assert.ok(support && support.classList.contains("open"), "and the support sheet opened");
 });
 
 test("it is still in Settings too - this was an addition, not a move", async () => {
   const window = await bootApp();
-  window.document.querySelector('[data-action="open-settings"]').click();
+  window.openSettings();
   const settings = window.document.getElementById("settingsOverlay");
   assert.ok(settings.classList.contains("open"), "settings opened");
   const rows = settings.querySelectorAll('[data-action="open-support"]');
@@ -69,7 +72,7 @@ test("the two rows do not wear the same icon", async () => {
   // The first version fell back to ICONS.settingsIcon, which would have put
   // two identical gears on adjacent rows.
   const window = await bootApp();
-  const overlay = await openNavMenu(window);
+  const overlay = await openMeFoot(window);
   const settingsRow = overlay.querySelector('[data-action="open-settings"] svg');
   const supportRow = overlay.querySelector('[data-action="open-support"] svg');
   assert.ok(settingsRow && supportRow, "both rows have an icon");

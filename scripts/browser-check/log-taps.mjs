@@ -17,7 +17,7 @@
 // budgets are asserted at the bottom (A <= 2, B <= 3).
 import { chromium } from "playwright";
 import { resolveTarget } from "./lib/target.mjs";
-import { dismissWelcomeModal, selectMovement, consoleErrorCollector, dismissFirstLogArrival, dismissCelebrationIfOpen } from "./lib/actions.mjs";
+import { dismissWelcomeModal, selectMovement, consoleErrorCollector, dismissFirstLogArrival, dismissCelebrationIfOpen, switchTab } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 
 let failed = false;
@@ -40,7 +40,7 @@ async function setField(field, value) {
   await page.dispatchEvent(`input.stepper-val[data-field='${field}']`, "change");
 }
 async function logSet(query, weight, reps) {
-  await page.click("#tabAddBtn");
+  await switchTab(page, "tabAddBtn");
   await selectMovement(page, query);
   await setField("weight", weight);
   await setField("reps", reps);
@@ -69,7 +69,7 @@ const typed = () => page.evaluate(() => window.__typed);
 const saveVisible = () => page.evaluate(() => { const b = document.getElementById("bottomBarBtn"); const bar = document.getElementById("bottomBar"); return !!b && bar && getComputedStyle(bar).display !== "none" && b.dataset.action === "save-set"; });
 
 async function logLastSet(wantQuery) {
-  await page.click("#tabAddBtn");
+  await switchTab(page, "tabAddBtn");
   await page.waitForTimeout(120);
   // Is the wanted lift already the selected one? Read the chosen name.
   const chosen = async () => page.evaluate(() => { const s = document.querySelector(".exercise-select span"); return s ? s.textContent : ""; });

@@ -20,7 +20,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // With a service worker, Playwright's WebKit does not route the worker's own fetches (see personas.mjs).
 const SW_UNROUTED = /Error resolving “lab-local\.supabase\.co”/;
 const OFFLINE = /ERR_INTERNET_DISCONNECTED|Failed to fetch|NetworkError|network connection was lost|offline|Load failed/i;
-const TABS = { home: "#tabHomeBtn", circle: "#tabCommunityBtn", log: "#tabAddBtn", progress: "#tabHistoryBtn" };
+// BL-101 (S4): three tabs. The log is reached from היום's log button, progress (שיאים) from the
+// יומן segments; each entry is the taps a member makes, in order.
+const TABS = { home: ["#tabHomeBtn"], circle: ["#tabCommunityBtn"], log: ["#tabHomeBtn", ".home-log-cta"], progress: ["#tabJournalBtn", '.journal-seg [data-tab="history"]'] };
 
 async function openApp(page, url) {
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 });
@@ -51,7 +53,7 @@ async function clearIncidentals(page) {
     break;
   }
 }
-async function tab(page, name) { await clearIncidentals(page); await page.locator(TABS[name]).first().click(); await sleep(400); }
+async function tab(page, name) { await clearIncidentals(page); for (const sel of TABS[name]) { await page.locator(sel).first().click(); await sleep(400); } }
 
 /** Sign in from the Circle tab: "התחברות", the username and the password. */
 async function signIn(page, who, t, { settle = "" } = {}) {
@@ -254,7 +256,7 @@ export async function N(E) {
     // Face ID, so it waits for the screen to settle (the Face ID button shown) before typing; the wipe is reported.
     if (!(await signIn(old.page, me, t, { settle: '[data-community-action="passkey-signin"]' }))) return;
     await tab(old.page, "home");
-    await old.page.locator('[data-community-action="c-open-me"]').first().click();
+    await old.page.locator("#meAvatarBtn").first().click();
     await old.page.waitForSelector("#communityProfile", { timeout: 10000 });
     const ready = await old.page.waitForSelector('#passkeyPanel [data-passkey-enroll="ready"]', { timeout: 20000 }).then(() => true, () => false);
     t.check(ready, "Me offers Face ID right after the password sign-in", ready ? "" : await old.page.locator("#passkeyPanel").first().innerText().catch(() => "no #passkeyPanel"));
@@ -326,7 +328,7 @@ export async function O(E) {
   await run.screen(page, "progress");
   await run.step("5 Me", async (t) => {
     await tab(page, "home");
-    await page.locator('[data-community-action="c-open-me"]').first().click();
+    await page.locator("#meAvatarBtn").first().click();
     t.check(await page.waitForSelector("#communityProfile", { timeout: 10000 }).then(() => true, () => false), "Me opens");
   });
   await run.screen(page, "me");

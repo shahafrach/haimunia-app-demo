@@ -90,18 +90,19 @@ export async function clearIncidentals(s, p) {
 
 // ---- navigation ---------------------------------------------------------------------
 const quiet = { note() {}, flag() {}, check() {} };
-const nav = (id) => async (p) => { await clearIncidentals(p.s || quiet, p); await p.tap(id); };
+// BL-101 (S4): three tabs. The log is היום's log button, progress (שיאים) a יומן segment; each
+// route is the taps a member makes, in order.
+const nav = (...sels) => async (p) => { await clearIncidentals(p.s || quiet, p); for (const sel of sels) await p.tap(sel); };
 export const goHome = nav("#tabHomeBtn");
 export const goCircle = nav("#tabCommunityBtn");
-export const goLog = nav("#tabAddBtn");
-export const goProgress = nav("#tabHistoryBtn");
+export const goLog = nav("#tabHomeBtn", ".home-log-cta");
+export const goProgress = nav("#tabJournalBtn", '.journal-seg [data-tab="history"]');
 
 export async function openMe(s, p) {
   await clearIncidentals(s, p);
-  await goHome(p);
-  await p.tap('[data-community-action="c-open-me"]');
+  await p.tap("#meAvatarBtn");
   const ok = await p.waitVisible("#communityProfile", 8000);
-  s.check(ok, "Me opens from the avatar on Home");
+  s.check(ok, "Me opens from the header avatar");
   return ok;
 }
 

@@ -101,7 +101,7 @@ for (const width of [390, 320]) {
   const { page } = await open(browser, 390, []);
   await page.waitForSelector('[data-next-up="log"]', { timeout: 8000 });
   await page.click('[data-community-action="c-next-log"]');
-  await page.waitForFunction(() => document.getElementById("tabAddBtn").classList.contains("active"), null, { timeout: 5000 });
+  await page.waitForFunction(() => window.haimuniaActiveTab === "add", null, { timeout: 5000 });
   check("לרישום opens the Log tab", true);
   await page.evaluate(() => window.switchAppTab("home"));
   await page.waitForSelector("[data-week-ring]");

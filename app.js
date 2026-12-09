@@ -93,8 +93,18 @@ var bidiUnitHtml = SAFE.bidiUnitHtml;
 // ---------- State ----------
 let entries = [];
 const VALID_TABS = ["home", "add", "history", "calendar", "wod", "community", "me"];
-const urlTab = new URLSearchParams(location.search).get("tab");
+// BL-101 (S4): three tabs, היום / יומן / מעגלים, and Me from the avatar. The tab values above
+// stay the routes; these are the names the S4 structure gives them, so a link or a shortcut
+// written either way lands on the same screen (?tab=journal opens יומן on ימים, and so on).
+const TAB_ALIASES = Object.freeze({ today: "home", log: "add", journal: "calendar", days: "calendar", records: "history", progress: "history", wods: "wod", circles: "community", circle: "community" });
+// Which bottom tab a route lives under. "add" (the log) is part of היום; the calendar,
+// records (history) and WOD screens are the יומן segments; Me belongs to no tab.
+const TAB_GROUP = Object.freeze({ home: "today", add: "today", calendar: "journal", history: "journal", wod: "journal", community: "circles", me: "" });
+const urlTabRaw = new URLSearchParams(location.search).get("tab");
+const urlTab = urlTabRaw && TAB_ALIASES[urlTabRaw] ? TAB_ALIASES[urlTabRaw] : urlTabRaw;
 let tab = VALID_TABS.includes(urlTab) ? urlTab : "add";
+// The יומן segment the member last had open; the יומן tab returns to it.
+let lastJournalTab = TAB_GROUP[tab] === "journal" ? tab : "calendar";
 // An invite link lands on the Circle tab, whichever tab the app last had
 // (cloud.js has already read the token from the URL fragment by now).
 if (typeof window.communityInviteFlowPending === "function" && window.communityInviteFlowPending()) tab = "community";
@@ -164,21 +174,20 @@ const PAGE_SCENES = Object.freeze({
 // cross-file reference, so it has to be assigned explicitly.
 window.PAGE_SCENES = PAGE_SCENES;
 function getNavItems() {
-  // Four tabs (docs/design/decisions.md): Home, Circle, the centre Log button,
-  // Progress. Me opens from the avatar on Home and is not a tab. Calendar and
-  // the workout library (WOD) stay reachable from the navigation menu and from
-  // the screens that link to them; they are not in the bottom bar.
+  // Three tabs (BL-101, brand/s4/ia.md): היום, יומן, מעגלים. Me opens from the avatar on every
+  // tab and is not a tab; there is no hamburger and no centre plus. The other routes keep their
+  // ids (tabAddBtn, tabHistoryBtn, tabCalendarBtn, tabWodBtn, tabMeBtn) in the route list that
+  // renderNavMenuList() writes, which no control opens any more; the יומן segments, Home's log
+  // button and the avatar are how a member reaches them.
   const items = [
-    { id: "home", tab: "home", rowId: "tabHomeBtn", label: "בית", tint: "teal", icon: ICONS.homeIcon, main: true },
-    { id: "community", tab: "community", rowId: "tabCommunityBtn", label: "מעגל", tint: "teal", icon: ICONS.communityIcon, main: true },
-    { id: "add", tab: "add", rowId: "tabAddBtn", label: "רישום", tint: "energy", icon: ICONS.logIcon, main: true, center: true },
-    { id: "history", tab: "history", rowId: "tabHistoryBtn", label: "התקדמות", tint: "blue", icon: ICONS.chartIcon, main: true },
-    { id: "calendar", tab: "calendar", rowId: "tabCalendarBtn", label: "לוח שנה", tint: "yellow", icon: ICONS.calendarIcon, main: false },
-    { id: "wod", tab: "wod", rowId: "tabWodBtn", label: "אימונים", tint: "purple", icon: ICONS.stopwatchIcon, main: false },
-    // Audit M6, M7 (2026-11): Me opened only from the circle avatar, so a
-    // signed-out member (and the support sheet pointing there) had no way in.
-    // A menu row for everyone; signed out it is the sign-in screen.
-    { id: "me", tab: "me", rowId: "tabMeBtn", label: "אני והחשבון", tint: "teal", icon: ICONS.communityIcon, main: false },
+    { id: "home", tab: "home", group: "today", rowId: "tabHomeBtn", label: "היום", tint: "teal", icon: ICONS.todayIcon, main: true },
+    { id: "journal", tab: lastJournalTab, group: "journal", rowId: "tabJournalBtn", label: "יומן", tint: "blue", icon: ICONS.journalIcon, main: true },
+    { id: "community", tab: "community", group: "circles", rowId: "tabCommunityBtn", label: "מעגלים", tint: "teal", icon: ICONS.circlesIcon, main: true },
+    { id: "add", tab: "add", rowId: "tabAddBtn", label: "רישום", tint: "energy", icon: ICONS.logIcon, main: false },
+    { id: "calendar", tab: "calendar", rowId: "tabCalendarBtn", label: "ימים", tint: "yellow", icon: ICONS.calendarIcon, main: false },
+    { id: "history", tab: "history", rowId: "tabHistoryBtn", label: "שיאים", tint: "blue", icon: ICONS.chartIcon, main: false },
+    { id: "wod", tab: "wod", rowId: "tabWodBtn", label: "WOD", tint: "purple", icon: ICONS.stopwatchIcon, main: false },
+    { id: "me", tab: "me", rowId: "tabMeBtn", label: "אני", tint: "teal", icon: ICONS.communityIcon, main: false },
   ];
   return items;
 }
@@ -192,17 +201,36 @@ window.switchAppTab = function (name) {
   pageScrollTo(0);
 };
 function renderBottomTabBar() {
+  const group = TAB_GROUP[tab] || "";
   return getNavItems().filter((item) => item.main).map((item) => {
-    const isActive = tab === item.tab;
-    // The Log button is raised: its icon sits in a filled disc that stands above
-    // the bar, the label stays on the bar's baseline like the other three.
-    const iconHtml = item.center ? `<span class="tab-log-disc">${item.icon}</span>` : item.icon;
+    const isActive = item.group === group;
     return `
-      <button class="tabbtn${isActive ? " active" : ""}${item.center ? " tabbtn--log" : ""}" id="${item.rowId}" data-action="switch-tab" data-tab="${item.tab}" role="tab" aria-selected="${isActive}" aria-controls="content" tabindex="${isActive ? "0" : "-1"}"${item.badge ? ` aria-label="${esc(item.label)}, ${item.badge} דיווחים ממתינים"` : ""}>
-        <span style="position:relative;display:inline-flex;">${iconHtml}${item.badge ? `<span class="tab-badge" aria-hidden="true" style="position:absolute;top:-4px;left:-8px;margin:0;min-width:14px;height:14px;font-size:9px;">${item.badge}</span>` : ""}</span>
+      <button class="tabbtn${isActive ? " active" : ""}" id="${item.rowId}" data-action="switch-tab" data-tab="${item.tab}" role="tab" aria-selected="${isActive}" aria-controls="content" tabindex="${isActive ? "0" : "-1"}"${isActive ? ' aria-current="page"' : ""}>
+        ${item.icon}
         <span>${esc(item.label)}</span>
       </button>`;
   }).join("");
+}
+// The יומן segments (BL-101, brand/s4/ia.md): ימים (calendar and history), שיאים (records),
+// מדליות (opens the medals), WOD. At the top of each יומן screen; the S4 profile header and
+// screens come in BL-104.
+function renderJournalSegments() {
+  const segs = [["calendar", "ימים"], ["history", "שיאים"], ["medals", "מדליות"], ["wod", "WOD"]];
+  return `<nav class="journal-seg seg" aria-label="יומן">${segs.map(([t, label]) => t === "medals"
+    ? `<button type="button" data-action="open-achievements" aria-pressed="false">${esc(label)}</button>`
+    : `<button type="button" data-action="switch-tab" data-tab="${t}" aria-pressed="${tab === t}"${tab === t ? ' aria-current="page"' : ""}>${esc(label)}</button>`).join("")}</nav>`;
+}
+// The avatar in the header, on every tab (BL-101): the member's emoji once signed in, else the
+// first letter of the private log's name, else a neutral face. One tap opens Me.
+function renderHeaderAvatar() {
+  const btn = document.getElementById("meAvatarBtn");
+  if (!btn) return;
+  const emoji = typeof window.communityProfileEmoji === "function" ? window.communityProfileEmoji() : "";
+  const name = shownMemberName();
+  const face = emoji || (name ? name.trim().charAt(0) : "") || "🙂";
+  if (btn.textContent !== face) btn.textContent = face;
+  btn.classList.toggle("is-current", tab === "me");
+  btn.setAttribute("aria-label", name ? `אני, ${name}: הפרופיל וההגדרות` : "אני: הפרופיל וההגדרות");
 }
 // Renders the nav menu's user-info card + the 5 primary rows (+ Community's
 // own sub-tab preview, when signed in). Called unconditionally from
@@ -215,54 +243,6 @@ function renderBottomTabBar() {
 function shownMemberName() {
   const p = typeof window.communityProfileName === "function" ? window.communityProfileName() : "";
   return p || userName;
-}
-function renderNavWho() {
-  const shownName = shownMemberName();
-  const initial = shownName ? shownName.trim().charAt(0) : "";
-  const met = weeksOnTargetThisYear();
-  // data-action="open-achievements" added here (2026-09-08, immersive
-  // redesign): the ONLY two existing triggers for this
-  // (#userGreeting/the "לכל המדליות..." link) both live inside the main
-  // .header's second child, which the new scene-header grid hides
-  // entirely on scene pages (Add/History/Progress/WOD/Community) to stop
-  // it colliding with the new menu/logo/bell row - found live, not
-  // assumed, when a browser-check script clicking #userGreeting timed out
-  // with "element is not visible". Both original ids/triggers are left
-  // exactly as they were (present, just hidden on scene pages, same as
-  // every other "moved to secondary" control this pass) - this is an
-  // ADDED always-available route to the same real action, reachable from
-  // the nav menu on every screen regardless of scene state, not a
-  // replacement for them.
-  // <button>, not a div with role="button": this app's global button reset
-  // (index.html: background/border/padding:none, color:inherit) already
-  // makes a real <button> visually identical to the plain div .who used to
-  // be, and gets Enter/Space activation for free - a div needs its own
-  // keydown handler to be keyboard-operable, which "preserve keyboard
-  // behavior" means doing correctly, not adding a second bespoke handler
-  // for one control when the native element already does it.
-  // Real-user report: the only visible content on this card was the
-  // member's own avatar/name/streak - nothing on it looks like a button
-  // that leads anywhere, let alone to medals specifically, so the only
-  // signal it opens anything at all was a hidden aria-label nobody can see
-  // before tapping. Given the same visible language every other navigable
-  // row in this app already uses (icon-chip + label + chevron - see
-  // renderNavSettingsRow() immediately below this file's own copy of that
-  // pattern), so "this card goes somewhere, and here's where" reads the
-  // same way here as it does for Settings.
-  return `
-    <button class="who" data-action="open-achievements" aria-label="פתיחת מדליות והישגים" style="width:100%; text-align:inherit;">
-      <div class="who-avatar">${esc(initial)}</div>
-      <div style="flex:1; min-width:0;">
-        <div class="who-name">${shownName ? bidiText(shownName) : "אורח/ת"}</div>
-        <!-- Weeks the weekly target was met this year, never a daily streak
-             (decisions.md; audit M3). A week that was missed is not mentioned. -->
-        <div class="who-sub">${met > 0 ? (met === 1 ? "שבוע אחד ביעד השנה" : `${met} שבועות ביעד השנה`) : "השבועות ביעד ייספרו כאן"}</div>
-      </div>
-      <div class="flex items-center gap-6" style="flex-shrink:0; color:var(--color-text-muted); font-size:12px; font-weight:700;" aria-hidden="true">
-        <span>מדליות</span>
-        <span style="transform:scaleX(-1); display:inline-flex;">${ICONS.chevron}</span>
-      </div>
-    </button>`;
 }
 // The drill-in marker every row in the nav menu and the desktop sidebar ends
 // with. One function, because it was already typed out twice in
@@ -343,6 +323,13 @@ function renderNavSettingsRow() {
       ${navChevronHtml()}
     </button>`;
 }
+// The foot of Me (BL-101): what used to live in the menu, now one place every member reaches
+// from the avatar, signed in or not: what's new, Settings, support, the version and the credit.
+function renderMeFooter() {
+  return `<div class="me-foot"><div class="rows">${renderNavSettingsRow()}</div>
+    <div class="footer-note me-foot__version">${esc(brandName())} · v${APP_VERSION}</div>
+    <div class="footer-note me-foot__credit" dir="ltr">&copy; Shahaf Rachmany, all rights reserved</div></div>`;
+}
 function renderNavMenuList() {
   // Fresh-eyes audit: for a regular member every main destination already
   // lives in the bottom tab bar (renderNavRows' onlyOther=true correctly
@@ -350,10 +337,11 @@ function renderNavMenuList() {
   // link + a full screen of empty navy below it - not a bug, but not a
   // finished screen either. A footer line gives the space a reason to be
   // there without inventing a duplicate action Settings already owns.
+  // BL-101: no control opens this list any more (no hamburger). It keeps one button per route
+  // with its old id, so deep links, notifications and scripts that name a route by id still
+  // reach it; members reach the same screens from the tabs, the יומן segments and the avatar.
   const extraRows = renderNavRows(true, true);
-  return renderNavWho() + (extraRows ? `<div class="nav-destinations" role="tablist" aria-label="מסכים נוספים">${extraRows}</div>` : "") + renderNavSettingsRow()
-    + `<div class="footer-note" style="text-align:center; margin-top:auto; padding-top:24px;">${esc(brandName())} · v${APP_VERSION}</div>`
-    + `<div class="footer-note" dir="ltr" style="text-align:center;">&copy; Shahaf Rachmany, all rights reserved</div>`;
+  return (extraRows ? `<div class="nav-destinations" role="tablist" aria-label="מסכים">${extraRows}</div>` : "");
 }
 // COMM-229. sw.js's notificationclick handler opens a fresh window at
 // ?notif=<deep link> when no app window was already open to focus (see
@@ -1161,7 +1149,7 @@ function openAchievements() {
 function closeAchievements() {
   document.body.style.overflow = "";
   document.getElementById("achievementsOverlay").classList.remove("open");
-  if (achievementsOpenerEl && typeof achievementsOpenerEl.focus === "function") achievementsOpenerEl.focus();
+  restoreFocus(achievementsOpenerEl);
   achievementsOpenerEl = null;
 }
 
@@ -1486,7 +1474,7 @@ function showCelebration(prLabel, badges, opts) {
 function closeCelebration() {
   document.body.style.overflow = "";
   document.getElementById("celebrationOverlay").classList.remove("open", "arrival-card");
-  if (celebrationOpenerEl && typeof celebrationOpenerEl.focus === "function") celebrationOpenerEl.focus();
+  restoreFocus(celebrationOpenerEl);
   celebrationOpenerEl = null;
   // THE moment S5 has been waiting for: not "the overlay stopped being
   // visible" but "the member answered the arrival card". Clearing the debt
@@ -1892,7 +1880,7 @@ function closeNotifications() {
   document.body.style.overflow = "";
   nudgeViewportAfterModalClose();
   document.getElementById("notificationsOverlay").classList.remove("open");
-  if (notificationsOpenerEl && typeof notificationsOpenerEl.focus === "function") notificationsOpenerEl.focus();
+  restoreFocus(notificationsOpenerEl);
   notificationsOpenerEl = null;
 }
 
@@ -1954,7 +1942,7 @@ function closeSupport() {
   // Support is reachable from a row INSIDE the still-open Settings sheet, and
   // clearing the lock unconditionally let the page scroll behind it.
   releaseScrollLockIfLastDialog();
-  if (supportOpenerEl && typeof supportOpenerEl.focus === "function") supportOpenerEl.focus();
+  restoreFocus(supportOpenerEl);
   supportOpenerEl = null;
 }
 function supportNote(text) {
@@ -2027,7 +2015,7 @@ function closeOnboarding() {
   document.body.style.overflow = "";
   nudgeViewportAfterModalClose();
   document.getElementById("onboardingOverlay").classList.remove("open");
-  if (onboardingOpenerEl && typeof onboardingOpenerEl.focus === "function") onboardingOpenerEl.focus();
+  restoreFocus(onboardingOpenerEl);
   onboardingOpenerEl = null;
   flushDeferredCelebration();
   // The tour card on רישום disappears the moment the tour has been taken,
@@ -3373,7 +3361,7 @@ function closeWelcomeModal() {
   nudgeViewportAfterModalClose();
   const overlay = document.getElementById("welcomeOverlay");
   if (overlay) overlay.classList.remove("open");
-  if (welcomeOpenerEl && typeof welcomeOpenerEl.focus === "function") welcomeOpenerEl.focus();
+  restoreFocus(welcomeOpenerEl);
   welcomeOpenerEl = null;
 }
 function saveUserName(name) {
@@ -4370,7 +4358,7 @@ function closeWodBuilder() {
   document.body.style.overflow = "";
   const overlay = document.getElementById("wodBuilderOverlay");
   if (overlay) overlay.classList.remove("open");
-  if (wodBuilderOpenerEl && typeof wodBuilderOpenerEl.focus === "function") wodBuilderOpenerEl.focus();
+  restoreFocus(wodBuilderOpenerEl);
   wodBuilderOpenerEl = null;
 }
 function renderWodBuilderFormats() {
@@ -4911,6 +4899,10 @@ const ICONS = {
   chartIcon: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V12M12 20V4M20 20v-7"/></svg>',
   stopwatchIcon: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg>',
   logIcon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  // BL-101: the three S4 tab icons (brand/s4/proto.html), 26px in the bar.
+  todayIcon: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="4"/><path d="M8 3v4M16 3v4M3.5 10h17"/><circle cx="12" cy="15" r="2" fill="currentColor"/></svg>',
+  journalIcon: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 8h6M9 11.5h4"/></svg>',
+  circlesIcon: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg>',
   homeIcon: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6"/></svg>',
   communityIcon: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><circle cx="17" cy="9" r="2.3"/><path d="M16.3 14c2.6.2 4.5 2.1 5 5"/></svg>',
   settingsIcon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
@@ -7053,6 +7045,16 @@ function render() {
       <div style="color:var(--color-text-muted); font-size:12px;">אפשר לנסות לרענן את האפליקציה או לעבור לטאב אחר.</div>
     </div>`;
   }
+  // BL-101: the יומן screens open on their segments; Me ends with what the menu used to hold.
+  if (TAB_GROUP[tab] === "journal") {
+    lastJournalTab = tab;
+    // Under the screen's title, at the top of its sheet (the avatar sits beside the title).
+    const seg = renderJournalSegments();
+    content = content.includes('<div class="scene-sheet">') ? content.replace('<div class="scene-sheet">', () => '<div class="scene-sheet">' + seg) : seg + content;
+  } else if (tab === "me") {
+    try { content += renderMeFooter(); } catch (err) { console.error("me footer render error:", err); }
+  }
+  try { renderHeaderAvatar(); } catch (err) { console.error("header avatar render error:", err); }
   const navMenuListEl = document.getElementById("navMenuList");
   if (navMenuListEl) {
     // Own try/catch, same reasoning as the tab-content one above: a
@@ -7766,7 +7768,7 @@ function closePicker() {
   pickerOpen = false;
   document.body.style.overflow = "";
   document.getElementById("pickerOverlay").classList.remove("open");
-  if (pickerOpenerEl && typeof pickerOpenerEl.focus === "function") pickerOpenerEl.focus();
+  restoreFocus(pickerOpenerEl);
   pickerOpenerEl = null;
 }
 
@@ -7920,7 +7922,7 @@ function closeNavMenu() {
   document.body.style.overflow = "";
   const overlay = document.getElementById("navMenuOverlay");
   if (overlay) overlay.classList.remove("open");
-  if (navMenuOpenerEl && typeof navMenuOpenerEl.focus === "function") navMenuOpenerEl.focus();
+  restoreFocus(navMenuOpenerEl);
   navMenuOpenerEl = null;
 }
 registerAppDialog("navMenu", { overlayId: "navMenuOverlay", isOpen: () => navMenuOpen, close: closeNavMenu });
@@ -7962,6 +7964,20 @@ function openSettings() {
   document.getElementById("settingsOverlay").classList.add("open");
   setTimeout(() => focusFirstAppDialogEl("settingsOverlay"), 50);
 }
+// Gives focus back to the control that opened a dialog. BL-101: openers now live inside #content
+// (the יומן segments, the foot of Me), and closing a dialog can re-render it, which replaces the
+// node; then the same control is found again by its id, or by its action and target.
+function restoreFocus(el) {
+  if (!el || typeof el.focus !== "function") return;
+  if (el.isConnected) { el.focus(); return; }
+  let twin = el.id ? document.getElementById(el.id) : null;
+  if (!twin && el.dataset && el.dataset.action) {
+    const q = (v) => String(v).replace(/["\\]/g, "\\$&");
+    const sel = `[data-action="${q(el.dataset.action)}"]` + (el.dataset.tab ? `[data-tab="${q(el.dataset.tab)}"]` : "");
+    twin = document.querySelector(`#content ${sel}`) || document.querySelector(sel);
+  }
+  if (twin && typeof twin.focus === "function") twin.focus();
+}
 function closeSettings() {
   if (!settingsOpen) return;
   settingsOpen = false;
@@ -7977,7 +7993,7 @@ function closeSettings() {
   document.body.style.overflow = "";
   const overlay = document.getElementById("settingsOverlay");
   if (overlay) overlay.classList.remove("open");
-  if (settingsOpenerEl && typeof settingsOpenerEl.focus === "function") settingsOpenerEl.focus();
+  restoreFocus(settingsOpenerEl);
   settingsOpenerEl = null;
   // AFTER focus has been returned to the opener: setting inert while focus is
   // still inside the subtree would blur it to <body> and lose the member's
@@ -8149,7 +8165,7 @@ function closeWodPicker() {
   wodPickerOpen = false;
   document.body.style.overflow = "";
   document.getElementById("wodPickerOverlay").classList.remove("open");
-  if (wodPickerOpenerEl && typeof wodPickerOpenerEl.focus === "function") wodPickerOpenerEl.focus();
+  restoreFocus(wodPickerOpenerEl);
   wodPickerOpenerEl = null;
 }
 function renderWodPickerList(query) {
@@ -8936,7 +8952,6 @@ async function init() {
       window.matchMedia("(prefers-reduced-transparency: reduce)").addEventListener("change", () => refreshAppearanceFields());
     } catch (e) { /* older engines have no such query */ }
   }
-  document.getElementById("dateLabel").textContent = new Date().toLocaleDateString("he-IL", { weekday: "short", day: "numeric", month: "short" });
   await reloadFromDb();
   // BL-63: tombstones older than 90 days go. Not awaited: nothing at boot reads them.
   dbPruneDeletions().catch(() => {});

@@ -536,15 +536,13 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
     const done = CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(now));
     const paused = signedIn && isPausedNow();
-    const avatar = signedIn
-      ? `<button class="avatar-badge home-intro__avatar" data-community-action="c-open-me" aria-label="הפרופיל וההגדרות שלי">${esc(p.emoji || "🙂")}</button>`
-      : "";
+    // The avatar that opens Me is in the header on every tab (BL-101), not here.
     const toMe = signedIn ? 'data-community-action="c-open-me"' : 'data-action="switch-tab" data-tab="me"';
     const iron = ironText(sum && sum.weekKg);
     const ton = iron ? `<p class="home-ton" data-home-ton="1"><span class="home-ton__n num">${esc(iron.n)}</span><span>${iron.u} השבוע</span></p>` : "";
     return `<header class="home-intro"${signedIn ? ' id="communityHead"' : ' data-home-head="1"'}>
       <div class="home-intro__top"><p class="home-intro__date">${bidiText(date)}</p>
-        <div class="home-intro__actions">${signedIn ? renderNotificationBell() : ""}${avatar}</div></div>
+        <div class="home-intro__actions">${signedIn ? renderNotificationBell() : ""}</div></div>
       <h1 id="pageTitle-home" class="home-intro__greeting"><button class="home-greet" ${toMe}>${esc(hello)}${name ? `, <bdi>${esc(name)}</bdi>` : ""}.</button></h1>
       ${homeCountHtml(sum, done, paused)}
       ${ton}
@@ -774,6 +772,10 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   window.renderHomeApp = function () { resetTermMarkBudget(); return renderHomeScreen(); };
   window.renderMeApp = function () { resetTermMarkBudget(); return renderMeScreen(); };
   /** The display name the circles see, for the nav card and Settings; "" without a profile (audit M7). */
+  /** The member's emoji for the header avatar (BL-101); "" without a profile. */
+  window.communityProfileEmoji = function () {
+    return state.user && !state.user.is_anonymous && state.profile && state.profile.emoji ? String(state.profile.emoji) : "";
+  };
   window.communityProfileName = function () {
     return state.user && !state.user.is_anonymous && state.profile && state.profile.display_name ? String(state.profile.display_name) : "";
   };
