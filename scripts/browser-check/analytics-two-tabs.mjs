@@ -23,9 +23,11 @@ function check(label, ok, detail = "") {
 const GUEST = { id: "99999999-9999-4999-8999-999999999999", is_anonymous: true };
 const seed = () => ({ profiles: [], invite_redemptions: [], analytics_events: [], circle_members: [], notifications: [], notification_preferences: [] });
 
-// What PostgREST does since BL-15 (202612080002), when analytics_events has no
-// user_id column: a row that still carries the key is refused (PGRST204, HTTP 400).
-// Before that, a row stamped with an id that had no profile row met 23503 (409).
+// BL-15 (202612080002): the app sends no user_id. The table keeps the column one
+// release (always null) for apps before BL-15, and BL-15b drops it, after which
+// PostgREST refuses any body that names it (PGRST204, 400). This mock refuses it now,
+// so a user_id coming back into the app's rows fails here first.
+// Before BL-15, a row stamped with an id that had no profile row met 23503 (409).
 const FOREIGN_KEY = `(() => {
   window.__refused = [];
   const m = window.__mock;
