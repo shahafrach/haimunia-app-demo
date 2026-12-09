@@ -1,5 +1,11 @@
 #!/usr/bin/env node
-// The progress chart runs right-to-left, asserted on painted pixels.
+// The progress chart's time axis, asserted on painted pixels.
+//
+// BL-104 (S4, decided 2026-12-10, docs/circles/decisions.md): every chart draws time LEFT TO
+// RIGHT, oldest at the left, so a gain rises; the words around it stay RTL and the chart says
+// "משמאל לימין: מהישן לחדש". This reverses the 8afbc57 mirror described below, on purpose. The
+// checks now hold the new direction with the same rigour: the ends, every step, the rise, the
+// labels travelling with their points, and the sentence.
 //
 // THE BUG (8afbc57). renderChart() placed point i at `padX + i * step`:
 // oldest at the left edge, newest at the right, inside a page that is
@@ -124,20 +130,20 @@ if (plot.n === 4) {
 
   // The fix, stated as the thing a reader experiences.
   check(
-    "the OLDEST session is painted on the right and the NEWEST on the left",
-    oldest.x > newest.x,
+    "the OLDEST session is painted on the left and the NEWEST on the right",
+    oldest.x < newest.x,
     `oldest x=${Math.round(oldest.x)}, newest x=${Math.round(newest.x)}`,
   );
   // Not just the two ends: every step of the series has to march leftwards,
   // or the middle of the chart still reads backwards.
-  const marchesLeft = plot.points.every((p, i) => i === 0 || p.x < plot.points[i - 1].x);
-  check("and every point in between marches leftwards, so the whole line reads right-to-left", marchesLeft, JSON.stringify(plot.points.map((p) => Math.round(p.x))));
+  const marchesLeft = plot.points.every((p, i) => i === 0 || p.x > plot.points[i - 1].x);
+  check("and every point in between marches rightwards, so the whole line reads left-to-right", marchesLeft, JSON.stringify(plot.points.map((p) => Math.round(p.x))));
 
   // The meaning: read the way this page is read, the improving series must
   // climb. Screen y grows downwards, so higher on screen is a smaller y.
   const climbsWhenReadRTL = plot.points.every((p, i) => i === 0 || p.y < plot.points[i - 1].y);
   check(
-    "an improving series therefore RISES when read right-to-left, instead of appearing to fall",
+    "an improving series therefore RISES from left to right",
     climbsWhenReadRTL,
     JSON.stringify(plot.points.map((p) => Math.round(p.y))),
   );
@@ -158,9 +164,9 @@ if (plot.n === 4) {
   // which is worse than the original bug.
   const labelsMirrored =
     plot.labels.length === plot.n &&
-    plot.labelPoints.every((p, i) => i === 0 || p.x < plot.labelPoints[i - 1].x);
+    plot.labelPoints.every((p, i) => i === 0 || p.x > plot.labelPoints[i - 1].x);
   check(
-    "the date labels were mirrored along with the plot, not left behind",
+    "the date labels run with the plot, not left behind",
     labelsMirrored,
     `${JSON.stringify(plot.labels)} at x=${JSON.stringify(plot.labelPoints.map((p) => Math.round(p.x)))}`,
   );
@@ -171,7 +177,7 @@ if (plot.n === 4) {
   // Direction is not self-evident from a line. The chart says which way it
   // runs, for the same reason the rest of the app says what a number is
   // built from.
-  check("the chart states its own direction in words", plot.note.includes("מימין לשמאל: מהישן לחדש"), plot.note.slice(0, 120));
+  check("the chart states its own direction in words", plot.note.includes("משמאל לימין: מהישן לחדש"), plot.note.slice(0, 120));
 }
 
 check("no console errors", errors.length === 0, errors.join(" | "));
