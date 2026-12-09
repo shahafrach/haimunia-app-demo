@@ -8,7 +8,8 @@ export function openRowsOf(r, openRows = OPEN_ROWS, openConsole = OPEN_CONSOLE) 
   if (r.steps.some((s) => !s.ok && !s.skipped) || r.forbidden.length || r.unexpectedProbes.length) return null;
   const rows = new Set();
   for (const line of r.console) {
-    const hit = openConsole.find(([re]) => re.test(line));
+    // An entry may carry a third element, a check on the whole run (BL-64): the line is owned only if it holds.
+    const hit = openConsole.find(([re, , when]) => re.test(line) && (typeof when !== "function" || when(r)));
     if (!hit) return null;
     rows.add(hit[1]);
   }
