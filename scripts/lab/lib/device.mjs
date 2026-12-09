@@ -10,7 +10,8 @@
 //
 // Text 200% is the root font size doubled (how a phone's larger text reaches rem sizes), not CSS zoom.
 import { devices } from "playwright";
-import { API_URL, FAKE_HOST, PROD_ORIGIN } from "./env.mjs";
+import { ANON_KEY, API_URL, FAKE_HOST, PROD_ORIGIN } from "./env.mjs";
+import { httpLine } from "./http-detail.mjs";
 
 export const DEVICES = {
   webkit: { browser: "webkit", descriptor: "iPhone 15", label: "WebKit iPhone 15" },
@@ -123,10 +124,15 @@ export async function openContext(browser, deviceKey, opts) {
         const resp = await route.fetch({ url: API_URL.replace(/\/$/, "") + u.pathname + u.search, headers, timeout: 40000 });
         const out = {};
         for (const [k, v] of Object.entries(resp.headers())) if (!/^(content-encoding|content-length|transfer-encoding|access-control-)/i.test(k)) out[k] = v;
-        if (resp.status() >= 400) log.http.push(`${resp.status()} ${req.method()} ${u.pathname}`);
+        const respBody = await resp.body();
+        // BL-62 step 1: a 4xx also says what it was about (body start, which bearer, a JWT's role and exp - now).
+        if (resp.status() >= 400) {
+          log.http.push(httpLine({ status: resp.status(), method: req.method(), path: u.pathname, authorization: req.headers()["authorization"],
+            publishableKey: ANON_KEY, body: resp.status() < 500 ? respBody.toString("utf8") : "" }));
+        }
         // Q-77: what the server said to each error/probe report (it answers 204 even when its limits drop one).
         if (/\/rest\/v1\/rpc\/client_error_report$/.test(u.pathname)) { try { log.rpc.push(`${resp.status()} ${JSON.parse(req.postData() || "{}").p_name || "-"}`); } catch (e) { log.rpc.push(String(resp.status())); } }
-        return route.fulfill({ status: resp.status(), headers: { ...out, ...cors(pageOrigin, requested) }, body: await resp.body() });
+        return route.fulfill({ status: resp.status(), headers: { ...out, ...cors(pageOrigin, requested) }, body: respBody });
       } catch (e) {
         return route.abort("connectionfailed");
       }
