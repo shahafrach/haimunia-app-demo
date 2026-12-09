@@ -852,6 +852,8 @@
     const record = payload && (payload.record || payload);
     if (!record) return;
     if (record.trivial) return;
+    // BL-103: the done screen's circle chips are this record's share prompt (app.js holds it there).
+    if (record.viaDone) return;
     const recordId = record.record_id || record.id;
     if (!recordId) return;
     if (prPromptDismissedSet().has(String(recordId))) return;
@@ -873,6 +875,21 @@
       return true;
     });
   }
+  // BL-103: "סיום" on the done screen shares a held record to the circles ticked there (the chips
+  // read the same skips the day's post follows), once, and the record is never offered again.
+  window.communitySharePrFromDone = async function (record, day) {
+    if (!record || record.trivial) return;
+    const recordId = String(record.record_id || record.id || "");
+    if (!recordId || prPromptDismissedSet().has(recordId)) return;
+    const ids = typeof window.communityDoneCircles === "function" ? window.communityDoneCircles(day, true).filter((c) => c.on).map((c) => c.id) : [];
+    rememberPrDismissed(recordId);
+    rememberPrPromptShownForMovement(record.movement);
+    if (!ids.length) return;
+    const res = await sharePrToCircles(Object.assign({}, record, { record_id: recordId }), ids, "");
+    if (res.failed && !res.sent && !res.queued) setMessage(failText("שיתוף השיא נכשל", res.error));
+    for (const id of ids) delete state.circles.feed[id];
+    rerender();
+  };
   function dismissPrPrompt() {
     if (state.posts.prPrompt) rememberPrDismissed(state.posts.prPrompt.record.record_id);
     state.posts.prPrompt = null;
