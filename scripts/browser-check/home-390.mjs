@@ -76,15 +76,17 @@ async function common(label, page, errors) {
   const l = await page.evaluate(() => ({ dir: getComputedStyle(document.documentElement).direction, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
   check(`${label}: right to left`, l.dir === "rtl", l.dir);
   check(`${label}: no sideways scroll at 390px`, l.sw <= l.cw + 1, `${l.sw} vs ${l.cw}`);
-  // BL-93: the week is the huge count on the photo floor (it replaced the ring).
-  const ring = await box(page, ".home-count[data-week-ring] .home-count__big");
-  check(`${label}: the week count is there and inside the screen`, ring && ring.w > 60 && fits(ring), JSON.stringify(ring));
-  check(`${label}: what is next this week and weeks met are there, no percent of the target (BL-73)`, await page.evaluate(() => /עוד 2 השבוע|השבוע מתחיל מחדש ביום ראשון/.test(document.body.innerText) && !/מהיעד/.test(document.body.innerText) && !!document.querySelector("[data-weeks-met]")));
-  const same = await box(page, '[data-action="log-same-lift"]');
-  check(`${label}: log-the-same-lift is a 44px tap target inside the screen`, same && same.h >= 44 && fits(same), JSON.stringify(same));
+  // BL-102 (S4): the week strip, the open logging card, today's entries.
+  const strip = await box(page, "[data-week-ring]");
+  check(`${label}: the week strip is there and inside the screen`, strip && strip.h >= 44 && fits(strip), JSON.stringify(strip));
+  check(`${label}: what is left this week, no percent of the target (BL-73)`, await page.evaluate(() => /עוד 2 השבוע|השבוע מתחיל מחדש ביום ראשון/.test(document.querySelector("[data-week-next]").textContent) && !/מהיעד/.test(document.body.innerText)));
+  const repeat = await box(page, '[data-action="home-repeat"]');
+  check(`${label}: the one-tap repeat is a 44px target inside the screen`, repeat && repeat.h >= 44 && fits(repeat), JSON.stringify(repeat));
+  const chip = await box(page, '[data-action="home-ex"]');
+  check(`${label}: a recent-exercise chip is a 44px target inside the screen`, chip && chip.h >= 44 && fits(chip), JSON.stringify(chip));
   const cta = await box(page, ".home-log-cta");
-  check(`${label}: the log button is inside the screen`, cta && cta.h >= 44 && fits(cta), JSON.stringify(cta));
-  check(`${label}: latest PRs with a percent`, await page.evaluate(() => /\+\d+(\.\d+)?%/.test((document.querySelector("[data-home-prs]") || {}).textContent || "")));
+  check(`${label}: the full log is inside the screen`, cta && cta.h >= 44 && fits(cta), JSON.stringify(cta));
+  check(`${label}: no feed and no Iron Ledger blocks on Home`, await page.evaluate(() => !document.querySelector("[data-home-happen], [data-home-prs], [data-board], .home-count")));
   check(`${label}: no Circle-tab furniture on Home`, await page.evaluate(() => !document.querySelector('[data-community-action="c-section"], [data-community-action="c-invite-open"], #circleJoin, #communityLogin')));
   // BL-70: the living header boots with the page, and the console guard below covers it.
   const head = await page.evaluate(() => ({ h1: ((document.querySelector(".home-intro h1") || {}).textContent || "").trim() }));
@@ -100,7 +102,7 @@ const browser = await chromium.launch();
   const { page, errors } = await open(browser, seed(false), null);
   await common("signed out", page, errors);
   const card = await page.evaluate(() => { const c = document.querySelector('[data-home-circles="none"]'); return c ? { buttons: c.querySelectorAll("button").length, text: c.innerText } : null; });
-  check("signed out: one compact circles card with create and join", card && card.buttons === 2, JSON.stringify(card));
+  check("signed out: the next card invites to a circle, with create and join", card && card.buttons === 2, JSON.stringify(card));
   for (const b of await page.$$eval('[data-home-circles="none"] button', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { h: r.height, l: r.left, r: r.right }; }))) {
     check("signed out: a circles button is a 44px target inside the screen", b.h >= 44 && b.l >= -1 && b.r <= VIEWPORT.width + 1, JSON.stringify(b));
   }
@@ -115,15 +117,10 @@ const browser = await chromium.launch();
 }
 { // 3. signed in, with a circle
   const { page, errors } = await open(browser, seed(true), { id: ME, is_anonymous: false, email: "me@members.haimuniya.invalid" }, FEED);
-  await page.waitForSelector('[data-home-happen="list"]', { timeout: 8000 });
+  await page.waitForSelector('[data-home-circles="list"]', { timeout: 8000 });
   await common("circles", page, errors);
-  const n = await page.$$eval('[data-home-happen="list"] .happen__row', (els) => els.length);
-  check("circles: the list and \"מה קרה במעגל\", three events (BL-81)", n === 3 && (await page.$$eval('[data-home-circles] [data-community-action="c-open-circle"]', (e) => e.length)) === 1, String(n));
-  for (const b of await page.$$eval('[data-home-happen="list"] .happen__row', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { h: r.height, l: r.left, r: r.right }; }))) {
-    check("circles: an event row is a 44px target inside the screen", b.h >= 44 && b.l >= -1 && b.r <= VIEWPORT.width + 1, JSON.stringify(b));
-  }
-  const row = await box(page, '[data-home-circles] [data-community-action="c-open-circle"]');
-  check("circles: the circle row is a 44px target inside the screen", row && row.h >= 44 && fits(row), JSON.stringify(row));
+  const row = await box(page, '[data-home-circles="list"][data-community-action="c-open-circle"]');
+  check("circles: the strip names the circle and is a 44px target inside the screen", row && row.h >= 44 && fits(row), JSON.stringify(row));
   await page.close();
 }
 await browser.close();

@@ -35,13 +35,10 @@ test("Home: no '0 X' and no percent of the target, with an empty week", async ()
   assert.doesNotMatch(t, ZERO_X, "a zero headline on Home: " + (t.match(ZERO_X) || [""])[0]);
   assert.doesNotMatch(t, PCT_OF_TARGET, "a percent of the target on Home");
   assert.match(window.document.querySelector("[data-week-next]").textContent, /עוד 3 השבוע|השבוע מתחיל מחדש ביום ראשון/, "says what is next");
-  assert.match(window.document.querySelector("[data-weeks-met]").textContent, /כל שבוע ביעד ייספר כאן/);
-  const count = window.document.querySelector("[data-week-ring]");
-  assert.doesNotMatch(count.getAttribute("aria-label"), /%/, "the week count's name has no percent");
-  // BL-93: before the first workout the big number is the target, never "0/3".
-  assert.equal(count.dataset.weekRing, "fresh");
-  assert.notEqual(count.querySelector(".home-count__n").textContent.trim(), "0", "the big number is never 0");
-  assert.equal(count.querySelector(".home-count__of"), null, "no '/N' after an empty count");
+  const strip = window.document.querySelector("[data-week-ring]");
+  assert.doesNotMatch(strip.textContent, /%/, "the week strip says no percent");
+  // BL-102: the S4 strip says what is left and draws the days; it never prints "0/3".
+  assert.doesNotMatch(strip.textContent, /\b0\s*\/\s*\d/, "no '0/N'");
 });
 
 test("Progress: no '0 X' headline, zero counts are a dash read as 'עוד אין'", async () => {

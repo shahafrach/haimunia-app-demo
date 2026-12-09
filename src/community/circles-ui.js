@@ -289,34 +289,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     }
     return out;
   }
-  function homeNextUpHtml(sum) {
-    if (!sum) return "";
-    const today = nextUpToday();
-    const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
-    const done = CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(new Date()));
-    const pick = window.BoxLogProgress.pickNextUp({
-      today, hour: new Date().getHours(), hasData: !!sum.hasData, paused: homeSignedIn() && isPausedNow(),
-      loggedToday: days.includes(today), restToday: isRestDay(today), weekMet: done >= sum.target,
-      seen: nextUpSeen(), circlePrs: circlePrsForNextUp(),
-    });
-    if (!pick && isRestDay(today) && !days.includes(today)) {
-      return `<div class="next-up-rest" data-next-up="rest"><span>היום יום מנוחה. השבוע נשאר רגוע.</span>
-        <button class="link-btn next-up-undo" data-community-action="c-next-rest-undo">ביטול</button></div>`;
-    }
-    if (!pick) return "";
-    const head = `<p class="next-up__label">הבא בתור</p>`;
-    if (pick.kind === "pr") {
-      const p = pick.post;
-      return `<section class="next-up" data-next-up="pr" aria-label="הבא בתור">${head}
-        <p class="next-up__title">${bidiText("שיא חדש במעגל: " + p.name)}</p>${p.lift ? `<p class="next-up__sub">${bidiText(p.lift)}</p>` : ""}
-        <div class="next-up__actions"><button class="chip-btn primary" data-community-action="c-next-react" data-id="${esc(p.id)}" data-key="${esc(pick.key)}" aria-label="${esc("אש לשיא של " + p.name)}"><span aria-hidden="true">🔥</span> כל הכבוד</button>
-          <button class="chip-btn" data-community-action="c-next-feed" data-id="${esc(p.circle)}" data-key="${esc(pick.key)}">לפיד</button></div></section>`;
-    }
-    return `<section class="next-up" data-next-up="log" aria-label="הבא בתור">${head}
-      <p class="next-up__title">רשמת אימון היום?</p>
-      <div class="next-up__actions"><button class="chip-btn primary" data-community-action="c-next-log" data-key="${esc(pick.key)}">לרישום</button>
-        <button class="chip-btn" data-community-action="c-next-rest" data-key="${esc(pick.key)}">יום מנוחה</button></div></section>`;
-  }
   // The four buttons. Either button of a card retires it for the day.
   function handleNextUpAction(action, el) {
     const key = el.dataset.key;
@@ -331,91 +303,15 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     }
   }
 
-  // ---- Iron Ledger Home (BL-93) -------------------------------------------------------------
-  // The home is a floor, a board and lines, not a stack of cards (brand board, "what we kept").
-  // Every number and line links to its source: the 2/3 to the week (Progress), the bar to this
-  // week in the Calendar, a day of the week strip to that day, a line of the board to the log on
-  // that lift, a circle line to the circle's feed, the greeting to Me.
+  // ---- S4 Home (BL-102, brand/s4/proto.html "viewToday") ---------------------------------------
+  // One main thing: the logging card, open. Above it the greeting and the personal week strip
+  // (the target as "how many left", small marks of the circle's members under each day); under
+  // it today's entries, the rest-day button and one "next" card. No feed on Home: the circle
+  // lives on מעגלים, and the strip opens it.
   const WEEKDAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
   const WEEK_LETTERS = ["א", "ב", "ג", "ד", "ה", "ו", "ש"];
-  /** Tonnes (or kilograms under one tonne) as words. 0 is never a headline (BL-73). */
-  function ironText(kg) {
-    const k = Number(kg) || 0;
-    if (k <= 0) return null;
-    return k >= 1000 ? { n: (Math.round(k / 100) / 10).toLocaleString("he-IL"), u: "טון" } : { n: Math.round(k).toLocaleString("he-IL"), u: "ק״ג" };
-  }
-  // A section head: the <h2> is written out at each call, so every heading id is a literal in the source.
-  const homeSh = (h2, small) => `<div class="home-sh">${h2}${small ? `<span class="home-sh__small">${bidiText(small)}</span>` : ""}</div>`;
-
-  // [מתחילים] and [היום מנוחה] as equals. Rest is logged on this device and keeps the week calm;
-  // it is never a miss. The rest button is a toggle (aria-pressed); a day with sets is a training day.
-  function homeActionsHtml(sum) {
-    const today = nextUpToday();
-    const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
-    const trained = days.includes(today);
-    const rest = !trained && isRestDay(today);
-    const start = `<button class="chip-btn primary home-act home-act--go home-log-cta" data-action="switch-tab" data-tab="add">${sum && sum.hasData ? "מתחילים" : "רישום האימון הראשון"}</button>`;
-    const restBtn = trained ? "" : `<button class="chip-btn home-act home-act--rest" data-community-action="c-next-home-rest" aria-pressed="${rest}">${rest ? "היום מנוחה ✓" : "היום מנוחה"}</button>`;
-    return `<div class="home-actions${trained ? " home-actions--one" : ""}">${start}${restBtn}</div>`;
-  }
-
-  // The whiteboard: today's lifts with an X per logged set. Before the first set today it holds
-  // the last session's lifts as today's plan, boxes empty. A line opens the log on that lift.
-  function homeBoardHtml(sum) {
-    const b = sum && sum.board;
-    if (!b || (!b.today.length && !b.plan.length)) return "";
-    const isPlan = !b.today.length;
-    const rows = isPlan ? b.plan : b.today;
-    const d = new Date();
-    const date = `${d.getDate()}.${d.getMonth() + 1}`;
-    const sub = isPlan && b.planFrom ? "מהאימון של " + shortHebDate(b.planFrom) : "";
-    const box = (on) => `<span class="home-board__box${on ? " is-x" : ""}">${on ? '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="home-board__x" d="M5 6c4 4 9 9 14 13M19 5c-5 4-9 9-14 14"/></svg>' : ""}</span>`;
-    const line = (r) => {
-      const n = Math.min(6, r.sets);
-      const boxes = Array.from({ length: n }, () => box(!isPlan)).join("");
-      const what = isPlan ? `${r.sets === 1 ? "סט אחד" : r.sets + " סטים"} · ${r.text}` : `${r.sets === 1 ? "סט אחד נרשם" : r.sets + " סטים נרשמו"} · ${r.text}`;
-      const aria = `${r.name}, ${what}. לרישום סט`;
-      return `<li><button class="home-board__row" data-action="log-same-lift" data-id="${esc(r.id)}" aria-label="${esc(aria)}">
-        <span class="home-board__what"><b>${bidiText(r.name)}</b><span>${bidiText(what)}</span></span>
-        <span class="home-board__boxes" aria-hidden="true">${boxes}</span></button></li>`;
-    };
-    return `<section class="home-board" data-last-session="1" data-board="${isPlan ? "plan" : "today"}" aria-labelledby="homeBoardTitle">
-      <div class="home-board__head"><h2 id="homeBoardTitle" class="home-board__title">היום על הלוח</h2><span class="home-board__date">${esc(date)}</span></div>
-      ${sub ? `<p class="home-board__sub">${bidiText(sub)}</p>` : ""}
-      <ul class="home-board__rows">${rows.map(line).join("")}</ul></section>`;
-  }
-
-  // The week as columns: height = how much iron moved that day. A rest day is a line and the
-  // word, never an empty gap. A day opens in the Calendar.
-  function homeWeekHtml(sum) {
-    if (!sum || !Array.isArray(sum.week)) return "";
-    const max = Math.max(1, ...sum.week.map((d) => d.kg));
-    const cols = sum.week.map((d, i) => {
-      const rest = !d.trained && !d.future && typeof window.boxlogIsRestDay === "function" && window.boxlogIsRestDay(d.date);
-      const pct = d.kg > 0 ? Math.max(12, Math.round((d.kg / max) * 100)) : d.trained ? 12 : 0;
-      const iron = ironText(d.kg);
-      const said = d.trained ? (iron ? `${iron.n} ${iron.u}` : "אימון") : rest ? "מנוחה" : d.future ? "עוד לא" : d.today ? "היום עוד לא" : "בלי אימון";
-      const cls = `home-week__v${d.today ? " is-today" : ""}${rest ? " is-rest" : ""}`;
-      const top = d.trained && iron ? `<span class="home-week__t">${esc(iron.n)}</span>` : rest ? `<span class="home-week__rest">מנוחה</span>` : "";
-      const body = `${top}<span class="${cls}" data-h="${Math.round((pct * 0.8) / 4) * 4}"></span>`;
-      const label = `יום ${WEEKDAYS[i]}: ${said}`;
-      return d.future
-        ? `<div class="home-week__d is-future" role="img" aria-label="${esc(label)}">${body}</div>`
-        : `<button class="home-week__d" data-action="open-day" data-date="${esc(d.date)}" aria-label="${esc(label + ". פותח את היום ביומן")}"${d.today ? ' aria-current="date"' : ""}>${body}</button>`;
-    }).join("");
-    const letters = WEEK_LETTERS.map((l, i) => `<span${sum.week[i] && sum.week[i].today ? ' class="is-now"' : ""}>${l}</span>`).join("");
-    return `<section class="home-week" data-home-week="1" aria-labelledby="homeWeekTitle">${homeSh(`<h2 id="homeWeekTitle" class="home-sh__title">השבוע</h2>`, "גובה העמודה = כמה ברזל זז")}
-      <div class="home-week__cols">${cols}</div><div class="home-week__days" aria-hidden="true">${letters}</div></section>`;
-  }
-
-  // The latest PRs with the percent improvement, from the log on this device. Lines, not cards.
-  function homePrsHtml(sum) {
-    if (!sum.prs.length) return "";
-    return `<section class="home-lines" data-home-prs="1" aria-labelledby="homePrsTitle">${homeSh(`<h2 id="homePrsTitle" class="home-sh__title">השיאים האחרונים</h2>`)}<ul class="home-lines__list">${sum.prs.map((p) => `<li class="home-line" data-last-pr="1">
-        <span class="home-line__tag" aria-hidden="true">שיא</span>
-        <span class="home-line__body"><b>${bidiText(p.name)}</b><span>${esc(p.text)}</span></span>
-        <span class="home-line__num num"><bdi>+${esc(String(p.pct))}%</bdi></span></li>`).join("")}</ul></section>`;
-  }
+  const HOME_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+  const HOME_TARGET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.5" fill="currentColor"/></svg>';
 
   // First run: nothing logged yet.
   function homeFirstRunHtml() {
@@ -424,40 +320,11 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       <p class="home-first__text">${bidiText("בוחרים תרגיל, רושמים סט אחד, ושומרים. השבוע, השיאים והשבועות ביעד יופיעו כאן. הכול נשאר במכשיר שלך, בלי חשבון.")}</p></section>`;
   }
 
-  // "מה קרה במעגל" (BL-81): the last three events from all my circles, one line each with the
-  // author's emoji and the time; a tap opens that circle's feed. Not shown with no circle.
-  // It replaces the "latest posts" list that sat under the circles list; the Circle tab is unchanged.
-  function homeHappeningsHtml() {
-    if (!configured || !homeSignedIn() || !state.circles.list.length) return "";
-    const feeds = state.circles.list.map((c) => ({ circleId: c.id, rows: (state.circles.feed[c.id] && state.circles.feed[c.id].rows) || [] }));
-    const anyLoaded = state.circles.list.some((c) => state.circles.feed[c.id] && state.circles.feed[c.id].loaded);
-    if (!anyLoaded) return "";
-    const liftName = (r) => {
-      const m = r.metadata || {};
-      if (m.movement || m.movement_name) return m.movement || m.movement_name;
-      if (m.movement_id && typeof movementById === "function") { const mv = movementById(m.movement_id); if (mv && mv.name) return mv.name; }
-      return "";
-    };
-    const events = CirclesCore.happenings(feeds, { me: state.user.id, partners: state.posts.partners, limit: 3, liftName });
-    const head = homeSh(`<h2 id="homeHappenTitle" class="home-sh__title">מה קרה במעגל</h2>`);
-    if (!events.length) {
-      return `<section class="happen" data-home-happen="empty" aria-labelledby="homeHappenTitle">${head}<p class="happen__empty">עוד שקט במעגלים. אימון שישותף יופיע כאן.</p></section>`;
-    }
-    const when = (iso) => (typeof relativeTime === "function" ? relativeTime(iso) : "");
-    const rows = events.map((e) => `<li><button class="happen__row" data-community-action="c-open-circle" data-id="${esc(e.circleId)}" data-happen="${esc(e.kind)}">
-        <span class="happen__avatar" aria-hidden="true">${esc(e.emoji || "🙂")}</span>
-        <span class="happen__text"><span class="happen__who">${bidiText(e.who)}</span> <span class="happen__what">${bidiText(e.text)}</span>
-          <span class="happen__time">${esc(when(e.at))}</span></span></button></li>`).join("");
-    return `<section class="happen" data-home-happen="list" aria-labelledby="homeHappenTitle">${head}<ul class="happen__list">${rows}</ul></section>`;
-  }
-
-  // Circles on Home: one compact card. The full gate, feed, week and invites are on the
-  // Circle tab.
   // BL-07 (club Q-79): what Home knows about the member's circles. "list" and "none" come from this session's own
   // load (the profile loads before it); "signed-out" once the session check says no member is here, or the member has
   // not finished signing up; otherwise "unknown" (the session, the profile or the list is still loading, a two-step
   // code is owed, or the load failed). Create and join show only for "none" and "signed-out".
-  const HOME_NO_CIRCLE_LINE = "עוד אין לך מעגל. אפשר ליצור אחד או להצטרף עם קישור.";
+  const HOME_NO_CIRCLE_LINE = "יחד זה קל יותר. מעגל הוא זוג או כמה חברים, בלי טבלאות.";
   function homeCirclesState() {
     if (!state.sessionChecked) return "unknown";
     if (!state.user || state.user.is_anonymous) return "signed-out";
@@ -465,67 +332,91 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     if (!homeSignedIn()) return "signed-out";
     return state.circles.list.length ? "list" : "none";
   }
-  function homeCirclesCardHtml() {
-    if (!configured) return "";
+  // Members of the shown circle who trained on each day of this week, from the circle's feed:
+  // their emoji only, at most three a day. Never me, never a count, never an order.
+  function homeWeekMarks(c, week) {
+    const out = week.map(() => []);
+    if (!c || !state.user) return out;
+    const f = state.circles.feed[c.id];
+    for (const r of (f && f.rows) || []) {
+      if (r.author_id === state.user.id) continue;
+      const i = week.findIndex((d) => d.date === String(r.occurred_on || "").slice(0, 10));
+      if (i < 0 || out[i].some((m) => m.id === r.author_id) || out[i].length >= 3) continue;
+      out[i].push({ id: r.author_id, emoji: r.author_emoji || "🙂", name: String(r.author_name || "חבר/ה") });
+    }
+    return out;
+  }
+  // The week strip: my days this week, the target said as what is left (BL-73: never "0 of 3"),
+  // the shown circle's name and its members' marks. A tap opens the circle (or מעגלים).
+  function homeWeekStripHtml(sum) {
+    if (!sum || !Array.isArray(sum.week)) return "";
     const known = homeCirclesState();
-    // Unknown: the last list this device saw, or the card's place kept empty (the height of the "no circle" card, so
-    // nothing jumps when the answer comes). Never the create/join doors.
     const hinted = known === "unknown" ? readHomeCirclesHint() : null;
-    const list = known === "list" ? state.circles.list : (hinted || []);
-    const head = homeSh(`<h2 id="homeCirclesTitle" class="home-sh__title">המעגלים שלי</h2>`);
-    if (known === "unknown" && !list.length) {
-      return `<div class="ach-section" data-home-circles="pending" aria-busy="true" style="margin-top:6px;">${head}<div aria-hidden="true"><div class="home-circles-reserve" data-text="${esc(HOME_NO_CIRCLE_LINE)}" style="font-size:13.5px;line-height:1.6;"></div>
-      <div class="chip-row" style="margin-top:10px;"><span class="chip-btn home-circles-reserve" data-text="יצירת מעגל" style="visibility:hidden;"></span><span class="chip-btn home-circles-reserve" data-text="הצטרפות עם קישור" style="visibility:hidden;"></span></div></div></div>`;
+    // While the list loads, the last list this device saw names the circle (BL-07); only the live
+    // list opens it, a hinted one opens מעגלים, which waits for the real list.
+    const live = known === "list";
+    const c = live ? currentCircle() : hinted && hinted.length ? hinted[0] : null;
+    const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
+    const done = CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(new Date()));
+    const paused = homeSignedIn() && isPausedNow();
+    const line = paused ? "השבוע בהפסקה" : window.BoxLogProgress.weekNextLine(done, sum.target, new Date().getDay());
+    const marks = homeWeekMarks(live ? c : null, sum.week);
+    const said = [];
+    const cols = sum.week.map((d, i) => {
+      const rest = !d.trained && !d.future && isRestDay(d.date);
+      const cls = `d${d.trained ? " is-on" : ""}${rest ? " is-rest" : ""}${d.today ? " is-today" : ""}`;
+      if (marks[i].length) said.push(`${WEEKDAYS[i]}: ${marks[i].map((m) => m.name).join(", ")}`);
+      return `<span class="daycol"><span class="${cls}" aria-hidden="true">${WEEK_LETTERS[i]}</span><span class="marks" aria-hidden="true">${marks[i].map((m) => `<span class="av av--xs">${esc(m.emoji)}</span>`).join("")}</span></span>`;
+    }).join("");
+    const sub = c ? `<span class="wsub">${esc(c.emoji || "")} <bdi>${esc(c.name)}</bdi></span>` : `<span class="wsub">השבוע שלי</span>`;
+    const where = c ? `מעבר למעגל ${c.name}` : "מעבר למעגלים";
+    // The button's name is its own words (WCAG 2.5.3, label in name), then, for a screen reader only,
+    // who trained on which day and where the tap goes.
+    const more = `. ${said.join(". ")}${said.length ? ". " : ""}${where}`;
+    const open = live && c ? `data-community-action="c-open-circle" data-id="${esc(c.id)}"` : `data-action="switch-tab" data-tab="community"`;
+    const circlesAttr = known === "list" ? "list" : known === "unknown" ? (hinted && hinted.length ? "hint" : "pending") : "";
+    return `<button class="week" data-home-week="1" data-week-ring="strip"${circlesAttr ? ` data-home-circles="${circlesAttr}"` : ""}${circlesAttr === "pending" ? ' aria-busy="true"' : ""} data-weeks-met="${sum.weeksMet || 0}" ${open}>
+      <span class="w-txt"><span data-week-next="1">${bidiText(line)}</span>${sub}<span class="sr-only">${esc(more)}</span></span>
+      <span class="days">${cols}</span></button>`;
+  }
+  // Today's entries, or the rest-day button, or the rest day itself (one tap undoes it).
+  function homeTodayHtml() {
+    const today = nextUpToday();
+    const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
+    const trained = days.includes(today);
+    const list = typeof window.renderHomeToday === "function" ? window.renderHomeToday() : "";
+    const body = list || (isRestDay(today) && !trained
+      ? `<div class="empty" data-next-up="rest">היום יום מנוחה. הגוף בונה עכשיו. <button class="link-btn" data-community-action="c-next-rest-undo">ביטול</button></div>`
+      : `<div class="empty">עוד לא נרשם כלום היום.</div><button class="rest-link" data-community-action="c-next-home-rest" aria-pressed="false">${HOME_MOON}היום יום מנוחה</button>`);
+    return `<section class="home-sec" data-home-today="1" aria-labelledby="homeTodayTitle"><div class="sec-h"><h2 id="homeTodayTitle">היום</h2></div>${body}</section>`;
+  }
+  // One "next" card. No circle yet: an invitation, with create and join right here. Otherwise
+  // a circle member's new PR, else the lift that has waited longest among the recent ones.
+  function homeNextCardHtml(sum) {
+    const known = homeCirclesState();
+    const card = (eyebrow, body, actions, attrs) => `<section class="card next-card" aria-label="הבא בתור"${attrs || ""}><span class="next-card__glyph">${HOME_TARGET}</span>
+      <div class="next-card__body"><p class="next-card__eyebrow">${eyebrow}</p><p class="next-card__text">${body}</p><div class="next-card__actions">${actions}</div></div></section>`;
+    if (configured && (known === "none" || known === "signed-out")) {
+      const here = known === "none";
+      const create = here ? `data-community-action="c-create-open"` : `data-action="switch-tab" data-tab="community"`;
+      const join = here ? `data-community-action="c-join-open"` : `data-action="switch-tab" data-tab="community"`;
+      return card("הבא בתור", bidiText(HOME_NO_CIRCLE_LINE), `<button class="chip-btn" ${create}>יצירת מעגל</button><button class="chip-btn" ${join}>הצטרפות עם קישור</button>`, ' data-home-circles="none"');
     }
-    if (list.length) {
-      // A hinted row opens the Circle tab, which waits for the real list; nothing acts on a circle not loaded yet.
-      const live = known === "list";
-      const open = (c) => (live ? `data-community-action="c-open-circle" data-id="${esc(c.id)}"` : `data-action="switch-tab" data-tab="community"`);
-      const rows = list.map((c) => `<button class="log-row" ${open(c)} style="width:100%;text-align:inherit;">
-        <span style="display:flex;gap:10px;align-items:center;min-width:0;"><span aria-hidden="true" style="font-size:22px;">${esc(c.emoji)}</span><span style="min-width:0;"><span style="font-weight:700;">${bidiText(c.name)}</span><span style="display:block;color:var(--color-text-muted);font-size:12px;">${esc(c.type === "couple" ? "זוג" : "חברים")}${c.role === "owner" && c.type !== "couple" ? " · בעלות" : ""}</span></span></span>
-        <span style="color:var(--color-text-muted);transform:scaleX(-1);display:inline-flex;" aria-hidden="true">${ICONS_CHEVRON()}</span></button>`).join("");
-      const wait = live ? "" : " disabled";
-      return `<div class="ach-section" data-home-circles="${live ? "list" : "hint"}" style="margin-top:6px;">${head}<div class="log-list">${rows}</div>
-        <div class="chip-row" style="margin-top:10px;"><button class="chip-btn" data-community-action="c-create-open"${wait}>יצירת מעגל</button><button class="chip-btn" data-community-action="c-join-open"${wait}>הצטרפות עם קישור</button></div></div>`;
+    const pr = homeSignedIn() ? circlePrsForNextUp().find((p) => !nextUpSeen().includes("pr:" + p.id)) : null;
+    if (pr) {
+      return card("הבא בתור · במעגל", bidiText("שיא חדש: " + pr.name + (pr.lift ? " · " + pr.lift : "")),
+        `<button class="chip-btn primary" data-community-action="c-next-react" data-id="${esc(pr.id)}" data-key="${esc("pr:" + pr.id)}" aria-label="${esc("אש לשיא של " + pr.name)}"><span aria-hidden="true">🔥</span> כל הכבוד</button>
+        <button class="chip-btn" data-community-action="c-next-feed" data-id="${esc(pr.circle)}" data-key="${esc("pr:" + pr.id)}">לפיד</button>`, ' data-next-up="pr"');
     }
-    // No account, or no circle yet: one line and the two doors. Signed out, both go to
-    // the Circle tab, which has the sign-up and login screens; signed in, they open the
-    // create and join sheets right here.
-    const here = known === "none";
-    const create = here ? `data-community-action="c-create-open"` : `data-action="switch-tab" data-tab="community"`;
-    const join = here ? `data-community-action="c-join-open"` : `data-action="switch-tab" data-tab="community"`;
-    const line = here ? HOME_NO_CIRCLE_LINE : "מעגל הוא קבוצה קטנה של חברים שרואים זה את האימונים של זה.";
-    return `<div class="ach-section" data-home-circles="none" style="margin-top:6px;">${head}<div style="color:var(--color-text-muted);font-size:13.5px;line-height:1.6;">${bidiText(line)}</div>
-      <div class="chip-row" style="margin-top:10px;"><button class="chip-btn" ${create}>יצירת מעגל</button><button class="chip-btn" ${join}>הצטרפות עם קישור</button></div></div>`;
+    const lift = typeof window.homeNextLift === "function" ? window.homeNextLift() : null;
+    if (lift) {
+      return card("הבא בתור", `<bdi>${esc(lift.name)}</bdi>: בפעם הקודמת <span class="num">${esc(lift.text)}</span>, ${esc(lift.when)}.`,
+        `<button class="link-btn" data-action="home-ex" data-id="${esc(lift.id)}">לפתוח ברישום</button>`, ' data-next-up="lift"');
+    }
+    return "";
   }
 
-  // ---- Home's hero (BL-70, Iron Ledger in BL-93) ----------------------------------------------
-  // The date, the greeting for the hour (a tap opens Me), the count of this week's workouts
-  // against the target (a tap opens the week in Progress) and the iron moved this week. The
-  // Iron Ledger photo floor and barbell drawing left in BL-100; S4's Home is BL-102. Kind numbers (BL-73): before the first workout the big number
-  // is the target, never "0/3"; the line under it says what is next.
-  function homeCountHtml(sum, done, paused) {
-    const target = sum ? sum.target : 3;
-    const signedIn = homeSignedIn();
-    if (paused) {
-      const mine = state.circles.mine;
-      return `<div class="home-count" data-week-ring="paused"><span class="home-count__label"><b>השבוע בהפסקה</b><span>${bidiText("עד " + shortHebDate(mine.pausedUntil) + ". המעגל רואה \"בהפסקה\".")}</span></span></div>`;
-    }
-    const copy = window.BoxLogProgress.ringCopy(done, target);
-    const next = window.BoxLogProgress.weekNextLine(done, target, new Date().getDay());
-    const weeks = window.BoxLogProgress.weeksMetLine(sum ? sum.weeksMet : 0);
-    const own = typeof window.communityWeeklyTarget === "function" && window.communityWeeklyTarget() > 0;
-    const big = done > 0 ? `<span class="home-count__n">${done}</span><span class="home-count__of">/${target}</span>` : `<span class="home-count__n">${target}</span>`;
-    const note = own ? "" : `<span class="home-count__note">יעד ברירת מחדל: ${target} בשבוע.</span>`;
-    const setTarget = signedIn && !own ? `<button class="chip-btn ghost home-count__set" data-community-action="c-open-me">קביעת יעד</button>` : "";
-    return `<div class="home-count-row"><button class="home-count" data-action="switch-tab" data-tab="history" data-week-ring="${esc(copy.framing)}" aria-label="${esc(`${copy.title}. ${next}. ${weeks}. פותח את ההתקדמות`)}">
-        <span class="home-count__big num" aria-hidden="true">${big}</span>
-        <span class="home-count__label" aria-hidden="true"><b>${done > 0 ? "אימונים השבוע" : "שבוע חדש"}</b>
-          <span class="home-week-next" data-week-next="1">${bidiText(next)}</span>
-          <span class="home-week-met" data-weeks-met="${sum ? sum.weeksMet : 0}">${bidiText(weeks)}</span>${note}</span></button>${setTarget}</div>`;
-  }
-
-  function homeIntroHtml(sum) {
+  function homeIntroHtml() {
     const signedIn = homeSignedIn();
     const p = state.profile || {};
     const localName = typeof userName !== "undefined" && userName ? String(userName) : "";
@@ -533,29 +424,23 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const now = new Date();
     const date = now.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" });
     const hello = window.BoxLogProgress.greetingFor(now.getHours());
-    const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
-    const done = CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(now));
-    const paused = signedIn && isPausedNow();
     // The avatar that opens Me is in the header on every tab (BL-101), not here.
     const toMe = signedIn ? 'data-community-action="c-open-me"' : 'data-action="switch-tab" data-tab="me"';
-    const iron = ironText(sum && sum.weekKg);
-    const ton = iron ? `<p class="home-ton" data-home-ton="1"><span class="home-ton__n num">${esc(iron.n)}</span><span>${iron.u} השבוע</span></p>` : "";
     return `<header class="home-intro"${signedIn ? ' id="communityHead"' : ' data-home-head="1"'}>
       <div class="home-intro__top"><p class="home-intro__date">${bidiText(date)}</p>
         <div class="home-intro__actions">${signedIn ? renderNotificationBell() : ""}</div></div>
-      <h1 id="pageTitle-home" class="home-intro__greeting"><button class="home-greet" ${toMe}>${esc(hello)}${name ? `, <bdi>${esc(name)}</bdi>` : ""}.</button></h1>
-      ${homeCountHtml(sum, done, paused)}
-      ${ton}
+      <h1 id="pageTitle-home" class="home-intro__greeting"><button class="home-greet" ${toMe}>${esc(hello)}${name ? `, <bdi>${esc(name)}</bdi>` : ""}</button></h1>
     </header>`;
   }
 
   function renderHomeScreen() {
     const sum = typeof window.homeSummary === "function" ? window.homeSummary() : null;
     const signedIn = homeSignedIn();
+    const composer = typeof window.renderHomeComposer === "function" ? window.renderHomeComposer() : "";
+    const fullLog = `<button class="link-btn home-log-cta" data-action="switch-tab" data-tab="add">הרישום המלא: סולם, סופרסט, החזקה בזמן</button>`;
     const own = !sum ? `<div class="empty">טוען…</div>`
-      : !sum.hasData ? homeActionsHtml(sum) + homeFirstRunHtml()
-      : homeActionsHtml(sum) + homeBoardHtml(sum) + homeWeekHtml(sum) + homeNextUpHtml(sum) + homePrsHtml(sum);
-    return circleScene("home", "בית", (signedIn ? pendingTagsHtml() : "") + own + homeHappeningsHtml() + homeCirclesCardHtml(), homeIntroHtml(sum));
+      : homeWeekStripHtml(sum) + composer + fullLog + (sum.hasData ? homeTodayHtml() + homeNextCardHtml(sum) : homeFirstRunHtml() + homeNextCardHtml(sum));
+    return circleScene("home", "היום", (signedIn ? pendingTagsHtml() : "") + own, homeIntroHtml());
   }
   function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }
 

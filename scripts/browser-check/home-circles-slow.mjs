@@ -4,8 +4,9 @@
 // before the app runs), so a one-frame flash counts. Three runs, in real Chromium at 390 and 320 px:
 //   1. first open on this device (no hint): the card's place is kept empty, then the list;
 //   2. the next open (the hint from run 1's load): the last known list, then the live list;
-//   3. a member with no circle: the "no circle" card, only after the load, and the pending card is the same height
-//      as that card (nothing jumps when the answer comes).
+//   3. a member with no circle: the "no circle" card, only after the load. BL-102 (S4): the pending place is the
+//      week strip, and the invitation is the "next" card at the end of Home, so the check is that the strip keeps
+//      its height from pending to the answer (nothing above the invitation jumps).
 // The backend is the in-page mock (lib/mockCloud.mjs); nothing here reaches a real project.
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
@@ -74,14 +75,14 @@ async function run(browser, width, inCircle, storage) {
   await page.waitForSelector("[data-home-circles]", { timeout: 8000 });
   const early = await page.evaluate(() => {
     const c = document.querySelector("[data-home-circles]");
-    return { state: c.getAttribute("data-home-circles"), h: c.getBoundingClientRect().height };
+    return { state: c.getAttribute("data-home-circles"), h: c.getBoundingClientRect().height, strip: document.querySelector("[data-week-ring]").getBoundingClientRect().height };
   });
   const atEarly = Date.now() - t0;
   const want = inCircle ? "list" : "none";
   await page.waitForSelector(`[data-home-circles="${want}"]`, { timeout: SLOW_MS + 6000 });
   const late = await page.evaluate(() => {
     const c = document.querySelector("[data-home-circles]");
-    return { h: c.getBoundingClientRect().height, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
+    return { h: c.getBoundingClientRect().height, strip: document.querySelector("[data-week-ring]").getBoundingClientRect().height, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
   });
   const seen = await page.evaluate(() => window.__seen);
   const doors = await page.evaluate(() => window.__doors);
@@ -107,7 +108,7 @@ for (const width of [390, 320]) {
 
   const none = await run(browser, width, false, null);
   check(`${width}px member with no circle: pending, then "no circle" only after the load`, none.seen.join(">") === "pending>none", none.seen.join(" > "));
-  check(`${width}px the pending card holds the "no circle" card's height (within 8 px)`, Math.abs(none.early.h - none.late.h) <= 8, `${Math.round(none.early.h)} vs ${Math.round(none.late.h)}`);
+  check(`${width}px the week strip keeps its height from pending to "no circle" (within 8 px)`, Math.abs(none.early.strip - none.late.strip) <= 8, `${Math.round(none.early.strip)} vs ${Math.round(none.late.strip)}`);
 }
 await browser.close();
 process.exit(failed ? 1 : 0);
