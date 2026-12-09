@@ -11,7 +11,12 @@ const DB_NAME = "haimunia-demo-db", STORE = "entries", MOVSTORE = "movements", W
       // deliberately a SECOND store rather than more rows in syncOutbox:
       // syncOutbox is a last-write-wins mirror of private_records, this one
       // is an ordered, attempt-counted event queue. See src/outbox.js.
-      COMMOUTBOXSTORE = "communityOutbox";
+      COMMOUTBOXSTORE = "communityOutbox",
+      // BL-63: delete wins. One tombstone per locally deleted record, keyed
+      // `${recordType}:${id}`, written in the SAME transaction as the delete
+      // itself, so no reader (this tab or another on the same origin) ever
+      // sees the record gone without its tombstone. See dbTombstone() below.
+      DELSTORE = "deletions";
 let _dbPromise = null;
 // Live bug hunt (2026-09-11): confirmed live with two real tabs sharing one
 // origin - a v9 connection left open and idle in tab A (an entirely
@@ -29,9 +34,10 @@ let _dbPromise = null;
 function openDB() {
   if (_dbPromise) return _dbPromise;
   _dbPromise = new Promise((resolve, reject) => {
-    // v10 adds communityOutbox. onupgradeneeded is guarded per store, so an
-    // existing v9 database gains the new store and keeps every other one.
-    const req = indexedDB.open(DB_NAME, 10);
+    // v10 adds communityOutbox, v11 deletions (BL-63). onupgradeneeded is
+    // guarded per store, so an existing database gains the new store and
+    // keeps every other one.
+    const req = indexedDB.open(DB_NAME, 11);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
@@ -50,6 +56,7 @@ function openDB() {
       // similar WOD meant re-categorizing the same movement from scratch.
       if (!db.objectStoreNames.contains(WODTAGSTORE)) db.createObjectStore(WODTAGSTORE, { keyPath: "name" });
       if (!db.objectStoreNames.contains(COMMOUTBOXSTORE)) db.createObjectStore(COMMOUTBOXSTORE, { keyPath: "id" });
+      if (!db.objectStoreNames.contains(DELSTORE)) db.createObjectStore(DELSTORE, { keyPath: "key" });
     };
     req.onblocked = () => { try { console.warn("IndexedDB open blocked by another open connection (see src/db.js openDB)"); } catch (e) {} };
     req.onsuccess = () => {
@@ -180,8 +187,9 @@ async function dbPutWodEntry(entry) {
 async function dbDeleteWodEntry(id) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(WODSTORE, "readwrite");
+    const tx = db.transaction([WODSTORE, DELSTORE], "readwrite");
     tx.objectStore(WODSTORE).delete(id);
+    dbTombstone(tx, "wod_entry", id);
     tx.oncomplete = () => { queueSyncRecord("wod_entry", { id }, true); resolve(); };
     tx.onerror = () => reject(tx.error);
   });
@@ -243,8 +251,9 @@ async function dbPutBodyweight(entry) {
 async function dbDeleteBodyweight(id) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(BWSTORE, "readwrite");
+    const tx = db.transaction([BWSTORE, DELSTORE], "readwrite");
     tx.objectStore(BWSTORE).delete(id);
+    dbTombstone(tx, "bodyweight", id);
     tx.oncomplete = () => { queueSyncRecord("bodyweight", { id }, true); resolve(); };
     tx.onerror = () => reject(tx.error);
   });
@@ -278,8 +287,9 @@ async function dbAddMeasureType(t) {
 async function dbDeleteMeasureType(id) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(MEASTYPESTORE, "readwrite");
+    const tx = db.transaction([MEASTYPESTORE, DELSTORE], "readwrite");
     tx.objectStore(MEASTYPESTORE).delete(id);
+    dbTombstone(tx, "measure_type", id);
     tx.oncomplete = () => { queueSyncRecord("measure_type", { id }, true); resolve(); };
     tx.onerror = () => reject(tx.error);
   });
@@ -313,8 +323,9 @@ async function dbPutMeasurement(m) {
 async function dbDeleteMeasurement(id) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(MEASSTORE, "readwrite");
+    const tx = db.transaction([MEASSTORE, DELSTORE], "readwrite");
     tx.objectStore(MEASSTORE).delete(id);
+    dbTombstone(tx, "measurement", id);
     tx.oncomplete = () => { queueSyncRecord("measurement", { id }, true); resolve(); };
     tx.onerror = () => reject(tx.error);
   });
@@ -349,8 +360,9 @@ async function dbPut(entry) {
 async function dbDelete(id) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, "readwrite");
+    const tx = db.transaction([STORE, DELSTORE], "readwrite");
     tx.objectStore(STORE).delete(id);
+    dbTombstone(tx, "strength_entry", id);
     tx.oncomplete = () => { queueSyncRecord("strength_entry", { id }, true); resolve(); };
     tx.onerror = () => reject(tx.error);
   });
@@ -438,8 +450,9 @@ async function dbDeleteCommunityOutbox(id) {
 async function dbDeleteMovementRecord(id) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(MOVSTORE, "readwrite");
+    const tx = db.transaction([MOVSTORE, DELSTORE], "readwrite");
     tx.objectStore(MOVSTORE).delete(id);
+    dbTombstone(tx, "movement", id);
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);
   });
@@ -447,9 +460,76 @@ async function dbDeleteMovementRecord(id) {
 async function dbDeleteCustomWod(id) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(CUSTOMWODSTORE, "readwrite");
+    const tx = db.transaction([CUSTOMWODSTORE, DELSTORE], "readwrite");
     tx.objectStore(CUSTOMWODSTORE).delete(id);
+    dbTombstone(tx, "custom_wod", id);
     tx.oncomplete = () => { queueSyncRecord("custom_wod", { id }, true); resolve(); };
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// ---------- Tombstones (BL-63: delete wins) ----------
+// A record deleted on this device keeps a tombstone { key, type, id,
+// deletedAt } for 90 days. Edit open, edit save and applyRemotePrivateRecord
+// (app.js) refuse an undeleted copy whose last change is not newer than it, so
+// a stale copy (another tab's memory, an older server row on pull) never
+// recreates the record. Undo-delete removes the tombstone before it re-puts.
+const DELETION_KEEP_MS = 90 * 24 * 60 * 60 * 1000;
+function deletionKey(type, id) { return `${type}:${id}`; }
+// Called inside the delete's own transaction, never on its own.
+function dbTombstone(tx, type, id) {
+  tx.objectStore(DELSTORE).put({ key: deletionKey(type, id), type, id, deletedAt: Date.now() });
+}
+async function dbGetDeletion(type, id) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(DELSTORE, "readonly").objectStore(DELSTORE).get(deletionKey(type, id));
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function dbRemoveDeletion(type, id) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DELSTORE, "readwrite");
+    tx.objectStore(DELSTORE).delete(deletionKey(type, id));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function dbLoadDeletions() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(DELSTORE, "readonly").objectStore(DELSTORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+// Drops tombstones older than 90 days. Returns how many it removed.
+async function dbPruneDeletions(now = Date.now()) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DELSTORE, "readwrite");
+    const store = tx.objectStore(DELSTORE);
+    let removed = 0;
+    const req = store.openCursor();
+    req.onsuccess = () => {
+      const c = req.result;
+      if (!c) return;
+      const t = c.value && c.value.deletedAt;
+      if (!(typeof t === "number" && isFinite(t)) || now - t > DELETION_KEEP_MS) { c.delete(); removed++; }
+      c.continue();
+    };
+    tx.oncomplete = () => resolve(removed);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function dbClearDeletions() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DELSTORE, "readwrite");
+    tx.objectStore(DELSTORE).clear();
+    tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
 }

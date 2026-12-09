@@ -397,7 +397,15 @@ export async function R(E) {
   const { run } = E;
   const app = run.track(await openContext(E.browser, E.deviceKey, { ...E.combo, installed: false, passkey: "none" }));
   const one1 = app.page;
+  // BL-63: tab 1's boot pull and outbox flush are held about 2 s, so the server's older copy of the set can reach
+  // tab 1 after tab 2 deleted it (the race the lab found in PR 248). Delete wins: it must not come back. fallback()
+  // hands the request on to the context's own route (lib/device.mjs), which serves it from the local stack.
+  await one1.route(/\/rest\/v1\/private_records/, async (route) => { await sleep(2000); await route.fallback(); });
   let two;
+  let setId = null;
+  // BL-63: the assertion is about THE deleted set (by id), not the entry count: when tab 1's stale edit is refused,
+  // the log form stays in add mode, and a save there would log a new set, which is not a resurrection.
+  const hasSet = (page) => page.evaluate((id) => (typeof entries !== "undefined" ? entries.some((e) => e.id === id) : null), setId); // eslint-disable-line no-undef
   await run.step("1 a set in tab 1, seen in tab 2", async (t) => {
     await openApp(one1, E.boxlog.url);
     await firstRun(one1, "שתי לשוניות");
@@ -405,6 +413,7 @@ export async function R(E) {
     two = await app.newPage();
     await openApp(two, E.boxlog.url);
     t.check(await count(two) === 1, "tab 2 sees it");
+    setId = await two.evaluate(() => (typeof entries !== "undefined" && entries[0] ? entries[0].id : null)); // eslint-disable-line no-undef
   });
   await run.step("2 tab 2 deletes it; tab 1, still showing it, edits it; no resurrection", async (t) => {
     await tab(two, "log");
@@ -417,19 +426,36 @@ export async function R(E) {
     await one1.bringToFront();
     await tab(one1, "log");
     await sleep(800);
+    let edit = "no stale copy to edit";
     if (await one1.locator("[data-action='edit-entry']:visible").count()) {
       await one1.locator("[data-action='edit-entry']:visible").first().click();
       await sleep(500);
-      await one1.locator("#bottomBarBtn").first().click();
-      await sleep(800);
+      // Save only if an edit actually opened. BL-63 refuses a stale copy, and then the form is in add mode.
+      if (await one1.locator("[data-action='cancel-edit-entry']").count()) {
+        edit = "edit opened and saved";
+        await one1.locator("#bottomBarBtn").first().click();
+        await sleep(800);
+      } else edit = "edit refused";
       await clearIncidentals(one1);
     }
     await two.reload({ waitUntil: "domcontentloaded" });
     await two.waitForSelector("#app", { state: "visible" });
     await sleep(500);
-    t.check(await count(two) === 0, "the deleted set did not come back", `tab 2 after reload: ${await count(two)} entries`);
+    t.check(await hasSet(two) === false, "the deleted set did not come back",
+      `tab 1: ${edit}; tab 2 after reload: ${await count(two)} entries, deleted set present: ${await hasSet(two)}`);
   });
   await run.screen(two, "after");
+  await run.step("3 a third tab, opened after tab 1's held pull and flush land, shows the set gone (BL-63)", async (t) => {
+    await sleep(2500);
+    const three = await app.newPage();
+    await openApp(three, E.boxlog.url);
+    await sleep(2500);
+    await three.reload({ waitUntil: "domcontentloaded" });
+    await three.waitForSelector("#app", { state: "visible" });
+    await sleep(500);
+    t.check(await hasSet(three) === false, "the deleted set stays gone in a reloaded third tab",
+      `tab 3 after reload: ${await count(three)} entries, deleted set present: ${await hasSet(three)}`);
+  });
   await app.ctx.close();
   return {};
 }
