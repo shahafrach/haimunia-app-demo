@@ -237,6 +237,47 @@ test("p_weight goes only to a circle where weights are shown", async () => {
   assert.equal(calls.find((c) => c.p_club_id === CIRCLE_B).p_weight, 140);
 });
 
+// The done screen's chips mean what they show: untick a circle and the record does not go there,
+// tick one and it does. (The click used to hand communityDoneToggle the NEW state as the old one,
+// so every tap worked backwards and the record leaked to the circle the member had unticked.)
+test("one tick = one pr_share: unticking a circle keeps the record out of it, and the call is the ticked club's alone", async () => {
+  const mock = createCirclesMock({ circles: [FRIENDS(), membership({ id: CIRCLE_B, name: "הזוג", type: "couple" })] });
+  const window = await ready(mock);
+  await prPrompt(window, mock, "Tick Deadlift");
+  const chip = (id) => window.document.querySelector(`.cchip[data-id="${id}"]`);
+  assert.equal(chip(CIRCLE_A).getAttribute("aria-pressed"), "true");
+  assert.equal(chip(CIRCLE_B).getAttribute("aria-pressed"), "true", "both take records, so both start ticked");
+  click(window, `.cchip[data-id="${CIRCLE_B}"]`);
+  await waitFor(() => chip(CIRCLE_B) && chip(CIRCLE_B).getAttribute("aria-pressed") === "false", 4000);
+  await tick(50);
+  finish(window);
+  await waitFor(() => mock.callsTo("pr_share").length >= 1, 4000);
+  await tick(200);
+  const calls = mock.callsTo("pr_share");
+  assert.equal(calls.length, 1, "exactly one pr_share");
+  assert.equal(calls[0].p_club_id, CIRCLE_A, "to the circle that is ticked");
+  assert.ok(typeof calls[0].record_id === "string" && calls[0].record_id.length > 0, "with the record's id");
+  assert.deepEqual(Object.keys(calls[0]).filter((k) => !["p_club_id", "record_id", "note", "p_idempotency_key"].includes(k)), [], "and nothing else (no weight in a circle that hides weights)");
+});
+
+test("ticking a circle that was off sends the record there and only there", async () => {
+  const mock = createCirclesMock({ circles: [FRIENDS(), membership({ id: CIRCLE_B, name: "הזוג", type: "couple" })] });
+  const window = await ready(mock);
+  await prPrompt(window, mock, "Swap Deadlift");
+  const chip = (id) => window.document.querySelector(`.cchip[data-id="${id}"]`);
+  click(window, `.cchip[data-id="${CIRCLE_A}"]`);
+  await waitFor(() => chip(CIRCLE_A) && chip(CIRCLE_A).getAttribute("aria-pressed") === "false", 4000);
+  click(window, `.cchip[data-id="${CIRCLE_B}"]`);
+  await waitFor(() => chip(CIRCLE_B) && chip(CIRCLE_B).getAttribute("aria-pressed") === "false", 4000);
+  click(window, `.cchip[data-id="${CIRCLE_B}"]`);
+  await waitFor(() => chip(CIRCLE_B) && chip(CIRCLE_B).getAttribute("aria-pressed") === "true", 4000);
+  await tick(50);
+  finish(window);
+  await waitFor(() => mock.callsTo("pr_share").length >= 1, 4000);
+  await tick(200);
+  assert.deepEqual(mock.callsTo("pr_share").map((c) => c.p_club_id), [CIRCLE_B], "the record goes to the couple only, never to the unticked friends circle");
+});
+
 test("a PR share made offline is queued once per circle and drains with p_club_id intact", async () => {
   const mock = createCirclesMock({ circles: [FRIENDS()] });
   const window = await ready(mock);
