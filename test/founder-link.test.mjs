@@ -25,7 +25,7 @@ test("Me offers the action with a one-line explanation that the friend gets thei
   const window = await openMe(mock);
   const btn = window.document.querySelector('[data-community-action="c-founder-open"]');
   assert.ok(btn);
-  assert.equal(btn.textContent.trim(), "קישור לחבר שרוצה מעגל משלו");
+  assert.equal(btn.querySelector(".s4-row__main b").textContent.trim(), "קישור לחבר שרוצה מעגל משלו", "an S4 row (BL-107b)");
   assert.match(window.document.getElementById("founderLinkPanel").textContent, /מעגל משלהם/);
   assert.equal(mock.callsTo("create_founder_invite").length, 0, "opening Me creates nothing");
 });

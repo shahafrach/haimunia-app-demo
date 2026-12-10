@@ -231,6 +231,9 @@
     setFieldErrors("circleCreate", {});
     state.circles.sheet = null;
     const firstCircle = !inCircles();
+    // BL-107b: the weekly target chosen on the create sheet, for the new circle (a failure keeps the default).
+    const target = form.elements.target ? Math.floor(Number(form.elements.target.value)) : 0;
+    if (target >= 1 && target <= 21) { try { await client.rpc("set_weekly_target", { p_club_id: String(data), p_target: target }); } catch (e) { /* the default 3 stands */ } }
     await loadMyCircles();
     setCurrentCircle(String(data));
     state.circles.section = "feed";
