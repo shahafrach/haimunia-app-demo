@@ -122,44 +122,50 @@ await world.step(dana, "pr-moment", "Log a heavier set so a PR fires", async (s)
   s.note("After the save: " + JSON.stringify(r));
   s.check(r.moment, "the post-workout moment opens");
   if (!r.moment) return;
-  const shareT0 = Date.now();
-  const shareReady = await dana.waitVisible('#momentActions [data-action="moment-share"]', 15000);
-  s.note(shareReady ? `the share button was ready ${Date.now() - shareT0} ms after the moment opened (it says "preparing" until the card is drawn)` : "the share button never became ready");
-  await sleep(400);
+  // BL-103: the S4 done screen. The record is announced with its estimated 1RM and the gain over
+  // the previous best, the circles it goes to are chips, and WhatsApp is one tap to a ready step.
+  await sleep(1400); // the count-up ends
   const m = await dana.page.evaluate(() => {
     const body = document.getElementById("momentBody");
-    const top = (sel) => { const e = body.querySelector(sel); return e ? e.getBoundingClientRect().top : null; };
     const actions = document.getElementById("momentActions");
+    const num = document.getElementById("momentPrNum");
+    const chips = [...document.querySelectorAll("#momentBody .cchip")].map((c) => { const r = c.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), on: c.getAttribute("aria-pressed") }; });
     return {
       headline: (document.getElementById("momentTitle")?.innerText || "").trim(),
-      pr: top(".moment-pr"), compare: top(".moment-compare"), ring: top(".moment-week"),
-      actions: actions ? actions.getBoundingClientRect().top : null,
+      sub: (body.querySelector(".done-sub")?.innerText || "").trim(),
+      e1rm: num ? { now: num.textContent, to: num.dataset.to, from: num.dataset.from } : null,
+      gain: (body.querySelector(".prband__up")?.innerText || "").replace(/\s+/g, " ").trim(),
+      chips, note: (body.querySelector(".done-note")?.innerText || "").trim(),
       text: (body.innerText || "").replace(/\s+/g, " ").trim(),
+      actionsList: [...(actions?.querySelectorAll("button") || [])].map((b) => b.dataset.action),
       actionText: (actions?.innerText || "").replace(/\s+/g, " ").trim(),
-      scrolls: body.scrollHeight > body.clientHeight + 1,
-      // What is actually on top at the middle of the screen: the moment, or the share prompt.
       topmost: (() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); const o = e && e.closest(".modal-overlay"); return o ? (o.id || o.getAttribute("data-cloud-dialog")) : ""; })(),
       prPromptAlsoOpen: !!document.querySelector('[data-cloud-dialog="prPrompt"]'),
     };
   });
   momentOrder = m;
-  s.check(/שיא חדש/.test(m.headline), "the headline announces the PR", m.headline);
-  s.check(m.pr != null && m.compare != null && m.ring != null, "the PR, the comparison and the weekly ring are all on the screen", JSON.stringify({ pr: m.pr, compare: m.compare, ring: m.ring }));
-  s.check(m.pr < m.compare && m.compare < m.ring && m.ring < m.actions, "in the order PR, comparison, ring, share", JSON.stringify(m));
-  s.check(/\+\d+(\.\d+)?%/.test(m.text), "the PR shows its improvement as a percent");
-  s.check(/60/.test(m.text) && /65/.test(m.text), "the comparison names both sets (60 and 65)");
-  s.check(/שיתוף כתמונה/.test(m.actionText), "a share button is offered", m.actionText);
+  s.check(/שיא אישי חדש/.test(m.headline), "the headline announces the PR", m.headline);
+  s.check(/65/.test(m.sub), "what was saved is named (65)", m.sub);
+  s.check(!!m.e1rm && Number(m.e1rm.now) === Math.round(Number(m.e1rm.to) * 2) / 2, "the new estimated 1RM is shown (after the count-up)", JSON.stringify(m.e1rm));
+  s.check(/\+\d+(\.\d+)?%/.test(m.gain) && /מהשיא הקודם/.test(m.gain), "the gain over the previous best is shown as a percent", m.gain);
+  s.check(!!m.e1rm && Number(m.e1rm.from) > 0 && Number(m.e1rm.from) < Number(m.e1rm.to), "and it is measured from the previous best (the comparison)", JSON.stringify(m.e1rm));
+  s.check(m.chips.length > 0 || /יופיע ב|נשמר אצלכם/.test(m.note), "where it goes is said: circle chips or one line", JSON.stringify({ chips: m.chips, note: m.note }));
+  for (const c of m.chips) s.check(c.h >= 44 && c.w >= 44, "a circle chip is a 44px target", JSON.stringify(c));
+  s.check(m.actionsList.includes("done-share") && m.actionsList.includes("close-moment") && m.actionsList.includes("done-undo"), "WhatsApp, סיום and the undo are offered", m.actionText);
   if (m.prPromptAlsoOpen) s.flag("stacked-dialogs", `The circle share prompt opened at the same time as the moment; on top at the centre of the screen: ${m.topmost}.`);
-  s.note("Moment: " + m.text.slice(0, 260));
-}, { primary: ["#momentActions button"], contrast: [".moment-headline", ".moment-pr-value", ".moment-pr-delta", ".moment-pr-prev", ".moment-week-sub", ".moment-compare-row"], shots: true });
+  s.note("Done screen: " + m.text.slice(0, 260));
+}, { primary: ["#momentActions button"], contrast: [".moment-headline", ".done-sub", ".prband__label", ".prband__up", ".done-note", ".cchip"], shots: true });
 
 // 9. The PR card ------------------------------------------------------------------------------------------
 await world.step(dana, "pr-card", "Render and share the PR card", async (s) => {
-  const shareSel = momentOrder && momentOrder.topmost === "prPrompt" ? '[data-pr-card="ready"]' : '#momentActions [data-action="moment-share"]';
-  s.note("Share button used: " + shareSel);
-  const ready = await dana.waitVisible(shareSel, 15000);
-  s.check(ready, "the share button turns from 'preparing' to ready");
+  // BL-103: WhatsApp opens a step in the done screen: the card preview, a personal line, send.
+  await dana.tap('#momentActions [data-action="done-share"]');
+  const ready = await dana.waitVisible("#doneShareLine", 8000);
+  s.check(ready, "the WhatsApp step is ready: the card preview and the line");
   if (!ready) return;
+  await dana.page.fill("#doneShareLine", "סוף סוף");
+  const shareSel = '#momentActions [data-action="done-share-send"]';
+  s.note("Share button used: " + shareSel);
   const before = dana.downloads.length;
   await dana.tap(shareSel);
   const got = await until(() => dana.downloads.length > before, { timeout: 10000 });
@@ -185,25 +191,23 @@ await world.step(dana, "pr-share", "Share the PR with the circle", async (s) => 
   const syncT0 = Date.now();
   s.check(!!(await waitSynced(USER, 4, 30000)), "the server holds all four entries (the PR percent is computed there)");
   s.note(`the fourth entry was on the server ${Date.now() - syncT0} ms after this step began`);
+  // BL-103: the done screen's chips are the share question; "סיום" sends the record to the ticked circles.
   const momentOpen = await dana.page.evaluate(() => !!document.getElementById("momentOverlay")?.classList.contains("open"));
-  // Close the moment first only if it is the one on top; otherwise answer the prompt that covers it.
-  if (momentOpen && !(momentOrder && momentOrder.topmost === "prPrompt")) await dana.tap('#momentOverlay [data-action="close-moment"]');
-  const prompt = await dana.waitVisible('[data-cloud-dialog="prPrompt"]', 8000);
-  s.check(prompt, "after the moment the share prompt is there to answer");
-  if (!prompt) return;
-  s.note("Prompt: " + (await dana.inner('[data-cloud-dialog="prPrompt"]')).slice(0, 300));
+  s.check(momentOpen, "after WhatsApp the done screen is still there to finish");
+  s.check(!(await dana.has('[data-cloud-dialog="prPrompt"]')), "and no second share sheet opened");
+  if (!momentOpen) return;
+  s.note("Done screen: " + (await dana.inner("#momentBody")).slice(0, 300));
   const done = dana.rpc("pr_share");
-  await dana.tap('[data-community-action="pr-share"]');
+  await dana.tap('#momentOverlay [data-action="close-moment"]');
   const resp = await done;
   s.check(!!resp && resp.ok(), "pr_share succeeded", resp ? String(resp.status()) : "no call");
   const sent = dana.sent("pr_share").pop() || {};
   s.check(!("p_weight" in sent), "no absolute weight was sent (the circle does not show weights)", JSON.stringify(sent));
   s.check(await dana.waitText("השיא שותף למעגלים", 8000), "the screen confirms the PR was shared");
-  if (await dana.page.evaluate(() => !!document.getElementById("momentOverlay")?.classList.contains("open"))) await dana.tap('#momentOverlay [data-action="close-moment"]');
   const row = one(`select result_text from public.workout_posts where author_id = ${q(uid)} and post_type = 'POST_PR'`);
   s.check(/^\+\d/.test(row || ""), "the post in the database carries the percent", row || "none");
   await clearIncidentals(s, dana);
-}, { contrast: ['[data-cloud-dialog="prPrompt"] h2', '[data-cloud-dialog="prPrompt"] .footer-note'] });
+}, { contrast: [".done-note", ".cchip"] });
 
 // 11. The week view -------------------------------------------------------------------------------------------
 await world.step(dana, "week-view", "Open the week view", async (s) => {

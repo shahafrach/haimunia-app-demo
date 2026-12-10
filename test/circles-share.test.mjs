@@ -198,23 +198,24 @@ test("a queued post from before circles, with no club_id, fails visibly instead 
 
 // ---- PRs and medals -----------------------------------------------------------------
 
+// BL-103: a record's share prompt is the done screen's circle chips; "סיום" sends it.
 async function prPrompt(window, mock, name) {
   await window.addMovement(name, "Deadlift");
   for (const kg of [100, 105, 110]) { await logSet(window, kg); await clearDecks(window, 150); }
   await logSet(window, 140);
-  await waitFor(() => !!window.document.getElementById("prPrompt"), 4000);
+  await waitFor(() => window.document.getElementById("momentOverlay").classList.contains("open") && !!window.document.querySelector(".moment-pr"), 4000);
+  assert.equal(window.document.getElementById("prPrompt"), null, "no second sheet under the done screen");
 }
+const finish = (window) => click(window, '#momentActions [data-action="close-moment"]');
 
-test("the PR prompt lists my circles, ticked where PRs are shared, and sends one pr_share per circle with p_club_id", async () => {
+test("the done screen lists my circles, and סיום sends one pr_share per circle that takes records, with p_club_id", async () => {
   const mock = createCirclesMock({ circles: [FRIENDS(), COUPLE({ share_prs: false })] });
   const window = await ready(mock);
   await prPrompt(window, mock, "Pr Deadlift");
-  const boxes = [...window.document.querySelectorAll("[data-pr-circle]")];
-  assert.equal(boxes.length, 2);
-  assert.equal(boxes.find((b) => b.dataset.prCircle === CIRCLE_A).checked, true);
-  assert.equal(boxes.find((b) => b.dataset.prCircle === CIRCLE_B).checked, false, "a circle whose settings say no PRs starts unticked");
-  assert.match(window.document.getElementById("prPrompt").textContent, /בלי משקל מוחלט/);
-  click(window, '[data-community-action="pr-share"]');
+  const chips = [...window.document.querySelectorAll(".cchip")];
+  assert.equal(chips.length, 2);
+  assert.equal(chips.find((b) => b.dataset.id === CIRCLE_A).getAttribute("aria-pressed"), "true");
+  finish(window);
   await waitFor(() => mock.callsTo("pr_share").length === 1, 4000);
   const call = mock.callsTo("pr_share")[0];
   assert.equal(call.p_club_id, CIRCLE_A);
@@ -228,8 +229,8 @@ test("p_weight goes only to a circle where weights are shown", async () => {
   const window = await ready(mock);
   await prPrompt(window, mock, "Weight Deadlift");
   // A couple circle takes PRs by default, so both are ticked already.
-  assert.ok([...window.document.querySelectorAll("[data-pr-circle]")].every((b) => b.checked));
-  click(window, '[data-community-action="pr-share"]');
+  assert.ok([...window.document.querySelectorAll(".cchip")].every((b) => b.getAttribute("aria-pressed") === "true"));
+  finish(window);
   await waitFor(() => mock.callsTo("pr_share").length === 2, 4000);
   const calls = mock.callsTo("pr_share");
   assert.ok(!("p_weight" in calls.find((c) => c.p_club_id === CIRCLE_A)));
@@ -241,7 +242,7 @@ test("a PR share made offline is queued once per circle and drains with p_club_i
   const window = await ready(mock);
   await prPrompt(window, mock, "Queue Deadlift");
   Object.defineProperty(window.navigator, "onLine", { value: false, configurable: true });
-  click(window, '[data-community-action="pr-share"]');
+  finish(window);
   await waitFor(async () => (await window.HaimuniaOutbox.list()).filter((r) => r.action === "pr_share").length === 1, 4000);
   assert.equal(mock.callsTo("pr_share").length, 0);
   Object.defineProperty(window.navigator, "onLine", { value: true, configurable: true });

@@ -757,7 +757,10 @@
     const auto = new Set(CIRCLES.defaultWorkoutCircles(state.circles.list, skips).map((c) => c.id));
     if (withPr) for (const c of state.circles.list) if (!skips.includes(c.id) && CIRCLES.effectiveDefaults(c).share_prs) auto.add(c.id);
     for (const id of doneForced[day] || []) if (!skips.includes(id)) auto.add(id);
-    return state.circles.list.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji || "", on: auto.has(c.id) }));
+    const forced = doneForced[day] || new Set();
+    return state.circles.list.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji || "", on: auto.has(c.id),
+      // A record goes where the circle takes records, or where the member ticked it by hand.
+      takesPr: CIRCLES.effectiveDefaults(c).share_prs || forced.has(c.id) }));
   };
   // isOn: what the chip showed before the tap (the screen's own state, which may include a record's default).
   window.communityDoneToggle = async function (day, clubId, isOn) {

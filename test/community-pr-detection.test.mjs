@@ -89,7 +89,7 @@ test("no PR_CREATED and no behaviour change when the community is not signed in"
     "the local PR moment is unchanged by the community layer being absent");
 });
 
-test("end to end: a logged lift drives the PR share prompt and posts nothing on its own", async () => {
+test("end to end: a logged lift drives the done screen's share question, posts nothing on its own, and סיום shares it", async () => {
   const mock = createMockSupabase({
     profiles: [{ id: "u1", handle: "dana", display_name: "דנה", is_admin: false, recovery_verified_at: VERIFIED, visible_to_club: true }],
     invite_redemptions: [{ user_id: "u1", invite_id: "inv-1", role: "member", redeemed_at: VERIFIED }],
@@ -127,12 +127,17 @@ test("end to end: a logged lift drives the PR share prompt and posts nothing on 
   }
   await logReps(window, 140);
 
-  await waitFor(() => !!window.document.getElementById("prPrompt"), 3000);
-  const prompt = window.document.getElementById("prPrompt");
-  assert.match(prompt.textContent, /שיא חדש!/);
-  assert.match(prompt.textContent, /Prompt Deadlift/);
-  assert.match(prompt.textContent, /140/);
+  // BL-103: the record's question is the done screen (its circle chips), not a second sheet.
+  await waitFor(() => window.document.getElementById("momentOverlay").classList.contains("open") && !!window.document.querySelector(".moment-pr"), 3000);
+  const done = window.document.getElementById("momentOverlay");
+  assert.match(done.textContent, /שיא אישי חדש/);
+  assert.match(done.textContent, /Prompt Deadlift/);
+  assert.match(done.textContent, /140/);
+  assert.equal(window.document.getElementById("prPrompt"), null, "no stacked PR sheet");
+  await new Promise((r) => setTimeout(r, 100));
   assert.equal(mock.callsTo("pr_share").length, 0, "the event alone never publishes");
+  window.document.querySelector('#momentActions [data-action="close-moment"]').click();
+  await waitFor(() => mock.callsTo("pr_share").length === 1, 3000);
 });
 
 test("fresh-eyes audit: a brand-new movement's first-ever set still emits PR_CREATED but never opens the share prompt", async () => {

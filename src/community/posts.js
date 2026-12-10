@@ -878,12 +878,19 @@
     if (!record || record.trivial) return;
     const recordId = String(record.record_id || record.id || "");
     if (!recordId || prPromptDismissedSet().has(recordId)) return;
-    const ids = typeof window.communityDoneCircles === "function" ? window.communityDoneCircles(day, true).filter((c) => c.on).map((c) => c.id) : [];
+    // Ticked, and a circle that takes records (or one the member ticked by hand): the old prompt's rule.
+    const ids = typeof window.communityDoneCircles === "function" ? window.communityDoneCircles(day, true).filter((c) => c.on && c.takesPr).map((c) => c.id) : [];
     rememberPrDismissed(recordId);
     rememberPrPromptShownForMovement(record.movement);
     if (!ids.length) return;
     const res = await sharePrToCircles(Object.assign({}, record, { record_id: recordId }), ids, "");
     if (res.failed && !res.sent && !res.queued) setMessage(failText("שיתוף השיא נכשל", res.error));
+    else {
+      // Said where the member is (the log or Home), as the old prompt did.
+      const text = res.queued && !res.sent ? "השיא יישלח למעגלים כשהחיבור יחזור" : res.failed ? "השיא שותף, אבל לא בכל המעגלים" : "השיא שותף למעגלים";
+      setMessage(text);
+      if (typeof window.showToast === "function") { window.showToast(text); if (typeof window.render === "function") window.render(); }
+    }
     for (const id of ids) delete state.circles.feed[id];
     rerender();
   };

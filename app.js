@@ -1629,10 +1629,10 @@ function renderMomentActions(m) {
   const undo = m.entry ? `<button type="button" class="rest-link" data-action="done-undo">ביטול הרישום</button>` : "";
   return `<div class="row-btns">${canShare ? `<button type="button" class="secondary-btn" data-action="done-share">${DONE_ICONS.wa}וואטסאפ</button>` : ""}<button type="button" class="primary-btn" data-action="close-moment">סיום</button></div>${undo}`;
 }
-// Is this a save from Home's card, with the done screen open for it? Then the done screen's chips
-// are the only share prompt (BL-103). A save from the full log keeps the circles' own prompts.
+// Is the done screen open for this saved set (every save from Home's card, and a record or a met
+// week from the full log)? Then its chips are the only share prompt (BL-103): no PR sheet, no bar.
 function doneScreenFor(entryId) {
-  return homeSaveInFlight && !!(momentState && momentState.model && momentState.model.entry && momentState.model.entry.id === entryId);
+  return !!(momentState && momentState.model && momentState.model.entry && momentState.model.entry.id === entryId);
 }
 function paintMoment() {
   if (!momentState) return;
@@ -1699,8 +1699,10 @@ async function sendDoneShare() {
   if (result === "shared") showToast("נשלח לאפליקציה שבחרתם.");
   else if (result === "downloaded") showToast("התמונה נשמרה במכשיר, אפשר לצרף אותה ידנית.");
   else if (result === "failed") showToast("לא הצלחנו לשתף את התמונה במכשיר הזה.");
-  if (result === "cancelled") { st.share = "none"; paintMoment(); return; }
-  closeMoment();
+  // Back to the done step either way: the circle chips, סיום and the undo are still the member's.
+  st.share = "none";
+  st.step = "done";
+  paintMoment();
 }
 function closeMoment() {
   const overlay = document.getElementById("momentOverlay");
@@ -2333,7 +2335,7 @@ function emitCommunityPrCreated(entry, mov, detail) {
   };
   if (prevResult) record.previous_result = prevResult;
   if (improvement) record.improvement = improvement;
-  // BL-103: when this save came from Home's card, the done screen's circle chips are the one share
+  // BL-103: when the done screen is up for this save, its circle chips are the one share
   // prompt. The record waits there and goes to the ticked circles on "סיום"; the old prompt stays shut.
   if (doneScreenFor(entry.id)) { record.viaDone = true; momentState.prRecord = record; }
   communityPrEmitted.add(entry.id);

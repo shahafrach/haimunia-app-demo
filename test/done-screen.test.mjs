@@ -89,7 +89,8 @@ test("WhatsApp: the card preview and a personal line, sent with the image", asyn
   assert.ok($(window, ".share-card"), "the card as it will look");
   $(window, "#doneShareLine").value = "100 סוף סוף";
   click(window, '[data-action="done-share-send"]');
-  await waitFor(() => !isOpen(window), 3000);
+  await waitFor(() => sent.length === 2 && !!$(window, '[data-action="close-moment"]'), 3000);
+  assert.ok(isOpen(window), "back on the done screen: the chips, סיום and the undo are still there");
   assert.equal(sent[0].line, "100 סוף סוף", "the line goes onto the card");
   assert.equal(sent[0].kind, "set", "a plain set is drawn as a workout card");
   assert.deepEqual(sent[1], { text: "100 סוף סוף", opts: { includeText: true } }, "and travels as the message");
