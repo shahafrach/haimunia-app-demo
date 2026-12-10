@@ -51,6 +51,7 @@ values
   ('consistency_weeks_12', 'רבעון ברצף',          'רישום אימון בכל שבוע, שנים עשר שבועות ברצף','consistency', 'WORKOUT_COMPLETED', 12,  false, 'club', '📅', true, '{"client_claimable": true, "metric": "week_streak"}'),
   ('consistency_weeks_26', 'חצי שנה ברצף',        'רישום אימון בכל שבוע, עשרים ושישה שבועות ברצף','consistency','WORKOUT_COMPLETED', 26, false, 'club', '📆', true, '{"client_claimable": true, "metric": "week_streak"}'),
   ('consistency_weeks_52', 'שנה ברצף',            'רישום אימון בכל שבוע, חמישים ושניים שבועות ברצף','consistency','WORKOUT_COMPLETED', 52, false, 'club', '🏆', true, '{"client_claimable": true, "metric": "week_streak"}'),
+  -- BL-108 (202612100001) renamed these four to lifetime weeks met: '4 שבועות ביעד' ... '52 שבועות ביעד', with the client's descriptions; codes and thresholds unchanged.
 
   -- performance: personal records and first Rx
   ('first_pr',             'השיא הראשון',         'שיא אישי ראשון',                          'performance', 'PR_CREATED',        1,   false, 'club', '⭐', true, '{"client_claimable": true, "metric": "pr_count"}'),
