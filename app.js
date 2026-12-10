@@ -6468,7 +6468,7 @@ function renderHomeComposer() {
   } else {
     const last = homeLastLift();
     const lastM = last && movementById(last.exerciseId);
-    const repeat = last && lastM ? `<button type="button" class="repeat" data-action="home-repeat" aria-label="${esc(`רישום חוזר: ${lastM.name}, ${last.sets || 1} סטים של ${last.reps} ב-${kgText(last.weight)} ק״ג`)}">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<b><bdi>${esc(lastM.name)}</bdi></b><span class="num">${bidiUnit(setText(last))}</span></span><span class="repeat__go">רישום</span></button>` : "";
+    const repeat = last && lastM ? `<button type="button" class="repeat" data-action="home-repeat">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<b><bdi>${esc(lastM.name)}</bdi></b><span class="num">${bidiUnit(setText(last))}</span></span><span class="repeat__go">רישום</span></button>` : "";
     const chips = homeRecentLiftIds(3).map((id) => {
       const l = lastSetFor(id, false);
       return `<button type="button" class="chip" data-action="home-ex" data-id="${esc(id)}"><b><bdi>${esc(movementById(id).name)}</bdi></b><span>${l ? `<span class="num">${bidiUnit(setText(l))}</span> · ${esc(fmtDate(l.date))}` : "תרגיל"}</span></button>`;

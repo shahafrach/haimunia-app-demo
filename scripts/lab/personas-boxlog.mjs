@@ -64,7 +64,8 @@ async function signIn(page, who, t, { settle = "" } = {}) {
   await page.locator('#communityLogin input[name="username"]').fill(who.username);
   await page.locator('#communityLogin input[name="password"]').fill(who.password);
   await page.press('#communityLogin input[name="password"]', "Enter");
-  const inCircle = await page.waitForSelector('[data-community-action="c-leave-ask"]', { timeout: 25000 }).then(() => true, () => false);
+  // S4 (BL-105): signed in to a circle, the Circle tab opens on its "השבוע שלנו" (leave is in the gear sheet now).
+  const inCircle = await page.waitForSelector('[data-circle-week="ours"]', { timeout: 25000 }).then(() => true, () => false);
   if (t) t.check(inCircle, "signed in, and the circle is on the Circle tab", inCircle ? "" : (await page.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 200))));
   await clearIncidentals(page);
   return inCircle;
