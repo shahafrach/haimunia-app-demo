@@ -833,9 +833,9 @@
    day. Then three numbers, the calm challenge card and the feed. rem type, tokens only, logical
    properties, every control 44px or more; at 200% text it reflows (columns keep their avatars). */
   .c4-head{ flex-direction:row !important; align-items:center; justify-content:space-between; gap:10px; }
-  .c4-head .scene-page__title{ min-width:0; margin:0; font-size:1.625rem; }
+  .c4-head .scene-page__title{ min-width:0; margin:0; font-size:min(1.625rem, 8.5vw); }
   .cswitch{ display:inline-flex; align-items:center; gap:8px; min-height:48px; max-width:100%; text-align:start; color:var(--color-text); font:inherit; }
-  .cswitch .t{ min-width:0; overflow-wrap:anywhere; }
+  .cswitch .t{ min-width:0; overflow-wrap:break-word; }
   .cswitch svg{ width:22px; height:22px; flex:none; color:var(--color-text-muted); }
   .c4-gear{ width:44px; height:44px; flex:none; display:grid; place-items:center; border-radius:var(--radius-pill); background:var(--color-surface); box-shadow:var(--shadow-1); color:var(--color-text); }
   .c4-gear svg{ width:24px; height:24px; }
@@ -1020,7 +1020,7 @@
   .me-card__sum::-webkit-details-marker{ display:none; }
   .me-card__av{ width:64px; height:64px; flex:none; display:grid; place-items:center; border-radius:var(--radius-pill); background:var(--color-surface-2); font-size:2rem; line-height:1; }
   .me-card__who{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
-  .me-card__name{ font-family:var(--font-display); font-weight:600; font-size:1.25rem; overflow-wrap:anywhere; }
+  .me-card__name{ font-family:var(--font-display); font-weight:600; font-size:1.25rem; overflow-wrap:break-word; }
   .me-card__sub{ color:var(--color-text-muted); font-size:0.9375rem; font-weight:600; }
   .me-card__edit{ flex:none; min-height:44px; display:inline-flex; align-items:center; padding:0 6px; color:var(--color-accent); font-weight:700; }
   .me-edit-form{ padding:0 16px 16px; }
@@ -1054,9 +1054,13 @@
   .s4-row--static{ cursor:default; }
   .s4-row__ico{ width:40px; height:40px; flex:none; display:grid; place-items:center; border-radius:12px; background:var(--color-surface-2); color:var(--color-text); }
   .s4-row__ico svg{ width:22px; height:22px; }
-  .s4-row__main{ flex:1; min-width:0; line-height:1.35; }
-  .s4-row__main b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1rem; overflow-wrap:anywhere; }
-  .s4-row__main > span{ display:block; font-size:0.875rem; font-weight:600; color:var(--color-text-muted); overflow-wrap:anywhere; }
+  .s4-row__main{ flex:1 1 9rem; min-width:0; line-height:1.35; }
+  .s4-row{ flex-wrap:wrap; }
+  .s4-row--switch{ flex-wrap:nowrap; }
+  .me-card__sum{ flex-wrap:wrap; }
+  .me-card__who{ flex:1 1 7rem; }
+  .s4-row__main b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1rem; overflow-wrap:break-word; }
+  .s4-row__main > span{ display:block; font-size:0.875rem; font-weight:600; color:var(--color-text-muted); overflow-wrap:break-word; }
   .s4-row__chev{ width:20px; height:20px; flex:none; color:var(--color-text-muted); }
   .s4-row .tab-badge{ margin:0; }
   input.s4-switch, .me-s4 input[type="checkbox"]{ -webkit-appearance:none; appearance:none; position:relative; flex:none; width:52px; height:32px; margin:0; border-radius:16px; background:var(--color-line); cursor:pointer; transition:background var(--motion-fast, .15s); }
