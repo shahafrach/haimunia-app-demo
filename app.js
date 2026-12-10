@@ -6754,7 +6754,7 @@ function renderSettingsBody() {
     <p class="s4-note"${storageOK ? "" : ' style="color:var(--color-danger);" role="alert"'}>${storageLine}</p>
     ${staleBackupNote}
     ${importMessage ? `<p class="s4-note" role="status" aria-live="polite" style="color:var(--color-accent);">${esc(importMessage)}</p>` : ""}
-    <p class="s4-note">קובץ הגיבוי הוא טקסט פשוט (JSON) וכולל את יומן האימונים המלא, התרגילים והאימונים שהוספתם, משקל גוף ומדידות — בלי השם שלכם ובלי הגדרות. הוא יורד לתיקיית ההורדות של המכשיר ונשאר שם: במכשיר משותף כל מי שמשתמש בו יכול לפתוח אותו.</p></section>`;
+    <p class="s4-note">קובץ הגיבוי הוא טקסט פשוט (JSON) וכולל את יומן האימונים המלא, התרגילים והאימונים שהוספתם, משקל גוף ומדידות — בלי השם שלכם ובלי הגדרות. הוא יורד לתיקיית ההורדות של המכשיר ונשאר שם: במכשיר משותף כל מי שמשתמש בו יכול לפתוח אותו. שמרו אותו במקום בטוח, ומחקו אותו מההורדות אם אינכם צריכים אותו שם.</p></section>`;
   const help = s4Group("עזרה והתאמה", `<div class="s4-rows">
       ${s4Row({ icon: "spark", title: "מה חדש באפליקציה", attrs: 'data-action="open-release-notes"', end: (unseen ? `<span class="tab-badge" aria-label="${unseen} חדשים">${unseen}</span>` : "") + S4_CHEV })}
       ${s4Row({ icon: "map", title: "סיור באפליקציה", attrs: 'data-action="open-onboarding"' })}

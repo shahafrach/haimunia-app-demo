@@ -546,7 +546,7 @@
   // number run is isolated left to right and the Hebrew unit after it ("100 ק״ג", "27:10 דק׳"). Part
   // A's shared set formatter, when it lands, is the one place that writes a set; this reads any
   // stored result_text, old or new.
-  const POST_UNIT_RE = /^(.*?)\s*(ק״ג|ק"ג|ק״מ|ק"מ|קמ|דק׳|דק'|דקות|סבבים|חזרות|שנ׳|ס״מ)$/;
+  const POST_UNIT_RE = /^(.*?)\s*(ק״ג|ק\x22ג|ק״מ|ק\x22מ|קמ|דק׳|דק'|דקות|סבבים|חזרות|שנ׳|ס״מ)$/;
   function postResultHtml(text) {
     return String(text).split(/\s*·\s*/).filter(Boolean).map((part) => {
       const m = POST_UNIT_RE.exec(part.trim());

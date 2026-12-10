@@ -444,7 +444,7 @@ test("a real click on the backup toggle reaches cloud.js, persists, and confirms
   window.switchAppTab("me");
   await waitFor(() => !!window.document.querySelector('#content [data-community-action="backup-optout"]'), 3000);
   const btn = window.document.querySelector('#content [data-community-action="backup-optout"]');
-  assert.ok(btn.closest("#meData"), "the button is in Me's backup group");
+  assert.ok(btn.closest("#meCloud"), "the button is in Me's cloud backup group");
   btn.click();
   await waitFor(() => window.localStorage.getItem("haimunia-demo:backupOptOut") === "1", 3000);
   assert.equal(window.localStorage.getItem("haimunia-demo:backupOptOut"), "1",

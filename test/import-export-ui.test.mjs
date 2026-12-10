@@ -33,7 +33,9 @@ async function pollUntil(checkAsync, timeoutMs = 2000, intervalMs = 5) {
 
 test("clicking ייצוא גיבוי in the footer exports without throwing and records the export time", async () => {
   const window = await bootApp();
-  assert.equal(window.document.querySelector("[data-action='export-data']").textContent, "ייצוא גיבוי");
+  // BL-107b: the backup rows are in Me (Settings is folded in).
+  window.switchAppTab("me");
+  assert.equal(window.document.querySelector("[data-action='export-data'] .s4-row__main b").textContent, "ייצוא גיבוי");
 
   assert.doesNotThrow(() => window.document.querySelector("[data-action='export-data']").click());
 
@@ -47,6 +49,7 @@ test("clicking ייצוא גיבוי in the footer exports without throwing and 
 
 test("clicking ייבוא גיבוי opens a real file picker, and selecting a backup file imports it", async () => {
   const window = await bootApp();
+  window.switchAppTab("me");
 
   let capturedInput = null;
   const origClick = window.HTMLInputElement.prototype.click;
@@ -85,6 +88,7 @@ test("the footer's no-backup-yet warning clears once a real export happens", asy
   window.applyFieldValue("step", "reps", 5);
   window.applyFieldValue("step", "sets", 1);
   await window.saveSet();
+  window.switchAppTab("me");
 
   assert.ok(window.document.body.textContent.includes("עדיין לא ביצעתם גיבוי"), "with real data and no export yet, the reminder should show");
 

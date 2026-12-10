@@ -59,7 +59,7 @@ test("a PR post with weights hidden shows the percent improvement and no kilogra
   const html = window.renderPostCard({ id: "p1", post_type: "POST_PR", author_id: "u2", author: { display_name: "נועה", emoji: "🌟" },
     title: "Deadlift", result_text: "+6.2%", metadata: { movement: "Deadlift", movement_id: "deadlift", improvement_pct: 6.2 }, occurred_on: "2026-10-29", published_at: new Date().toISOString() });
   assert.match(html, /\+6\.2%/, "the percent is on the card");
-  assert.match(html, /שיפור/, "labelled as the improvement");
+  assert.match(html, /מהשיא הקודם/, "labelled as the improvement over the last record (BL-107b)");
   assert.ok(!/ק["״]ג/.test(html), "and no kilograms");
 });
 
