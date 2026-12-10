@@ -31,7 +31,7 @@ test("a WOD's first-ever attempt is not a personal record", () => {
 test("editing a result down from a record says the mark was removed", () => {
   // saveSet() has told members this since the strength side hit it; the WOD
   // side dropped the flame in silence.
-  assert.match(appJs, /if \(existing && existing\.isPR && !isPR\) showToast\("עדכנתם את האימון/,
+  assert.match(appJs, /if \(existing && existing\.isPR && !isPR\) showToast\("האימון עודכן\. סימון השיא/,
     "an edit that removes a record explains itself");
   // The strength-side original must still be there - they are siblings and
   // should not drift apart again.
@@ -39,7 +39,7 @@ test("editing a result down from a record says the mark was removed", () => {
   // it as a block and the WOD side as a one-liner, and pinning the brace
   // style would make this test fail on a reformat rather than on a
   // regression.
-  assert.match(appJs, /if \(existing && existing\.isPR && !isPR\) \{\s*\n\s*showToast\("עדכנתם את הסט/,
+  assert.match(appJs, /if \(existing && existing\.isPR && !isPR\) \{\s*\n\s*showToast\("הסט עודכן\. סימון השיא/,
     "the strength side keeps its own");
 });
 

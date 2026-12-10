@@ -985,6 +985,58 @@
   .medal-badge .medal-name{ color:var(--color-text); }
   .medal-badge .medal-rule{ margin-top:2px; font-weight:600; color:var(--color-text-muted); }
   .ach-section-title{ font-family:var(--font-display); font-weight:600; font-size:1.0625rem; }
+/* ---- Me, sheets, confirms, toasts, first run, empty states (BL-106, S4) -----------------------
+   S4 "pageMe": one profile card whose "עריכה" opens the name and emoji in place, quiet group
+   headings, the account actions last. Sheets round to 28px with a Rubik title; a confirm is a
+   bottom sheet with its action first. A toast is ink on paper. Every color is a token. */
+  .me-card{ padding:0; margin-bottom:var(--space-md); border:0; border-radius:var(--radius-card); background:var(--card-bg); box-shadow:var(--card-shadow); }
+  .me-card__sum{ list-style:none; display:flex; align-items:center; gap:14px; padding:16px; cursor:pointer; border-radius:inherit; }
+  .me-card__sum::-webkit-details-marker{ display:none; }
+  .me-card__av{ width:64px; height:64px; flex:none; display:grid; place-items:center; border-radius:var(--radius-pill); background:var(--color-surface-2); font-size:2rem; line-height:1; }
+  .me-card__who{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .me-card__name{ font-family:var(--font-display); font-weight:600; font-size:1.25rem; overflow-wrap:anywhere; }
+  .me-card__sub{ color:var(--color-text-muted); font-size:0.9375rem; font-weight:600; }
+  .me-card__edit{ flex:none; min-height:44px; display:inline-flex; align-items:center; padding:0 6px; color:var(--color-accent); font-weight:700; }
+  .me-edit-form{ padding:0 16px 16px; }
+  .me-bell{ display:flex; justify-content:flex-end; margin:0 0 var(--space-sm); }
+  [aria-labelledby="pageTitle-me"] .ach-section{ margin-top:22px; margin-bottom:0; }
+  [aria-labelledby="pageTitle-me"] .ach-section-head{ margin:0 6px 8px; }
+  [aria-labelledby="pageTitle-me"] .ach-section-dot{ display:none; }
+  [aria-labelledby="pageTitle-me"] .ach-section-title{ font-family:var(--font-body, inherit); font-weight:700; font-size:0.875rem; color:var(--color-text-muted); }
+  .me-data{ display:flex; flex-direction:column; gap:10px; }
+  .me-data > .ach-section-head{ margin-bottom:0; }
+  .me-data .chip-btn, .me-data [data-community-action="self-export"]{ width:100%; min-height:52px; border-radius:16px; justify-content:center; font-weight:700; font-size:1rem; }
+  .me-data [data-community-action="self-export"]{ display:flex; text-decoration:none; background:var(--color-surface-2); color:var(--color-text); }
+  .me-account{ display:flex; flex-direction:column; gap:10px; margin-top:26px; }
+  .me-account .chip-btn{ width:100%; min-height:52px; border-radius:16px; font-weight:700; font-size:1rem; }
+  .modal-sheet{ border-top-left-radius:28px; border-top-right-radius:28px; }
+  .modal-title{ font-family:var(--font-display); font-weight:600; font-size:1.25rem; }
+  .confirm-overlay{ align-items:flex-end; }
+  .confirm-sheet{ max-height:none; padding:10px 20px calc(env(safe-area-inset-bottom, 0px) + 24px); box-shadow:var(--shadow-3); }
+  .confirm-sheet::before{ content:""; display:block; width:40px; height:5px; margin:0 auto 14px; border-radius:3px; background:var(--color-hair); }
+  .confirm-sheet__title{ margin:0 0 6px; font-family:var(--font-display); font-weight:600; font-size:1.25rem; color:var(--color-text); }
+  .confirm-sheet__body{ margin-bottom:18px; color:var(--color-text-muted); font-size:1rem; line-height:1.55; }
+  .confirm-sheet__btns{ display:flex; flex-direction:column; gap:8px; }
+  .confirm-sheet__btns .chip-btn{ width:100%; min-height:52px; border-radius:16px; font-weight:700; font-size:1rem; }
+  .confirm-sheet__btns .chip-btn.primary{ min-height:56px; border-radius:18px; font-family:var(--font-display); font-weight:600; font-size:1.125rem; }
+  .toast-rail{ display:flex; justify-content:center; padding:0 16px; pointer-events:none; }
+  .toast-rail--float{ position:fixed; left:0; right:0; bottom:calc(var(--bottom-nav-reserve) - 108px); z-index:60; }
+  .toast-card{ pointer-events:auto; width:100%; max-width:420px; min-height:52px; display:flex; align-items:center; gap:10px; padding-block:6px; padding-inline:16px 8px; border-radius:16px; background:var(--color-text); color:var(--color-bg); box-shadow:var(--shadow-3); font-weight:700; }
+  .toast-card__text{ flex:1; min-width:0; padding-block:8px; font-size:0.9375rem; line-height:1.4; }
+  .toast-card__act{ flex:none; min-width:44px; min-height:44px; padding:0 10px; color:var(--color-bg); font-weight:800; text-decoration:underline; }
+  .toast-card__act:focus-visible{ outline-color:var(--color-bg); }
+  #welcomeOverlay{ align-items:stretch; padding:0; }
+  .welcome-mark{ margin:0 0 16px; }
+  #welcomeOverlay .scene-page__title{ font-family:var(--font-display); font-weight:600; }
+  .welcome-form{ display:flex; flex-direction:column; text-align:start; }
+  .welcome-label{ margin-bottom:6px; font-weight:700; font-size:0.9375rem; color:var(--color-text); }
+  .welcome-label--sub{ margin-top:16px; color:var(--color-text-muted); font-weight:600; }
+  .welcome-form .text-input{ min-height:50px; border-radius:14px; font-size:1.0625rem; }
+  .welcome-go{ max-width:none; margin-top:22px; }
+  .welcome-skip{ align-self:center; margin-top:8px; }
+  .empty:not(.cal-cell){ padding:22px 16px; border:1.5px dashed var(--color-hair); border-radius:var(--radius-card); font-weight:600; font-size:0.9375rem; color:var(--color-text-muted); text-align:center; }
+  .empty--error{ margin:var(--space-lg) 0; }
+  .empty__title{ margin:0 0 4px; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; color:var(--color-text); }
 </style>
 </head>
 <body>
@@ -1338,7 +1390,7 @@
     <div style="padding:34px 22px calc(env(safe-area-inset-bottom,0px) + 26px); text-align:center; position:relative; z-index:1;">
       <div class="celebration-title" id="celebrationTitle">כל הכבוד!</div>
       <div class="celebration-pr-line" id="celebrationPrLine"></div>
-      <div class="celebration-sub" id="celebrationSub">עיטור חדש נפתח — תמשיכו ככה!</div>
+      <div class="celebration-sub" id="celebrationSub"></div>
       <div class="celebration-medals" id="celebrationMedals"></div>
       <div id="celebrationShare" style="margin-top:10px; font-size:13px;"></div>
       <button data-action="close-celebration" class="save-btn" style="max-width:none; margin-top:20px;">מעולה!</button>
@@ -1346,19 +1398,21 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="welcomeOverlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" style="align-items:stretch; padding:0;">
+<!-- First run (BL-106, S4): the mark, a plain welcome, the name, and an optional start date. -->
+<div class="modal-overlay" id="welcomeOverlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
   <div class="modal-sheet scene-page scene-page--history welcome-scene">
     <div class="scene-page__intro">
+      <svg class="bl-mark welcome-mark" width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg>
       <h2 id="welcomeTitle" class="scene-page__title">ברוכים הבאים!</h2>
-      <p class="scene-page__subtitle">מתעדים אימונים שהושלמו, רואים התקדמות ונשארים מחוברים.</p>
+      <p class="scene-page__subtitle">רושמים אימון בכמה הקשות, רואים את השיאים, ומתאמנים יחד עם מי שבמעגל.</p>
     </div>
-    <div class="scene-sheet" style="text-align:center;">
-      <div id="welcomeSubtitle" style="color:var(--color-text-muted); font-size:13px; margin-bottom:18px;">איך נקרא לך?</div>
-      <input id="welcomeNameInput" class="text-input" dir="auto" maxlength="80" autocomplete="off" placeholder="השם שלך" aria-labelledby="welcomeSubtitle" style="margin-bottom:16px; text-align:center;" />
-      <div style="color:var(--color-text-muted); font-size:12px; margin-bottom:6px;" id="welcomeBoxStartLabel">מתי התחלתם להתאמן? (לא חובה — פותח את עיטורי הוותק)</div>
-      <input id="welcomeBoxStartInput" type="date" class="text-input" aria-labelledby="welcomeBoxStartLabel" style="margin-bottom:16px; text-align:center;" />
-      <button data-action="save-user-name" class="save-btn" style="max-width:none; margin-bottom:10px;"><span id="welcomeSaveLabel">בואו נתחיל</span></button>
-      <button id="welcomeSkipBtn" data-action="skip-user-name" class="link-btn">דלג</button>
+    <div class="scene-sheet welcome-form">
+      <label id="welcomeSubtitle" class="welcome-label" for="welcomeNameInput">איך נקרא לך?</label>
+      <input id="welcomeNameInput" class="text-input" dir="auto" maxlength="80" autocomplete="off" placeholder="השם שלך" aria-labelledby="welcomeSubtitle" />
+      <label class="welcome-label welcome-label--sub" id="welcomeBoxStartLabel" for="welcomeBoxStartInput">מתי התחלתם להתאמן? (לא חובה, פותח את מדליות הוותק)</label>
+      <input id="welcomeBoxStartInput" type="date" class="text-input" aria-labelledby="welcomeBoxStartLabel" />
+      <button data-action="save-user-name" class="save-btn welcome-go"><span id="welcomeSaveLabel">בואו נתחיל</span></button>
+      <button id="welcomeSkipBtn" data-action="skip-user-name" class="chip-btn ghost welcome-skip">דלג</button>
     </div>
   </div>
 </div>

@@ -167,8 +167,9 @@ test("the sink count is pinned, so a new sink is a deliberate decision", () => {
   // 42 -> 41 on 2026-11-10: updateStreakLabel() went with the daily streak (audit M3).
   // 41 -> 40 on 2026-12-10 (BL-103): the done screen writes #momentBody and #momentActions from one
   // place, paintMoment(), and prepareMomentShare()'s third write went with the prepared image.
-  assert.equal(count, 40,
-    `app.js has ${count} innerHTML/outerHTML sinks, expected 42. If you added one, verify its interpolations are escaped and update this number; if you removed one, just update it.`);
+  // 40 -> 39 (BL-106): the medals are a page in #content, so the achievements sheet's own write is gone.
+  assert.equal(count, 39,
+    `app.js has ${count} innerHTML/outerHTML sinks, expected 39. If you added one, verify its interpolations are escaped and update this number; if you removed one, just update it.`);
 });
 
 test("esc() is a single shared definition, so there is one escaping rule and not several", () => {

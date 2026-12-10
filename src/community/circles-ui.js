@@ -28,7 +28,7 @@
   // screens that are full pages rather than a card.
   function uiToastHtml() {
     return state.ui.message
-      ? `<div role="status" aria-live="polite" data-dock="1" style="position:fixed;left:0;right:0;bottom:calc(var(--bottom-nav-reserve) - 108px);display:flex;justify-content:center;padding:0 16px;z-index:60;pointer-events:none;"><div style="max-width:448px;background:var(--color-surface);border:1px solid var(--color-accent);color:var(--color-accent);border-radius:14px;padding:11px 16px;font-size:13px;font-weight:700;line-height:1.45;box-shadow:var(--card-shadow);text-align:center;">${esc(state.ui.message)}</div></div>`
+      ? `<div role="status" aria-live="polite" data-dock="1" class="toast-rail toast-rail--float"><div class="toast-card"><span class="toast-card__text">${esc(state.ui.message)}</span></div></div>`
       : "";
   }
   // One page frame for Home, Circle and Me.
@@ -219,12 +219,12 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function profileFormHtml(formId, p, showExtras) {
     const name = uiDraft(formId + ".displayName", p.display_name || "");
     const emoji = uiDraft(formId + ".emoji", p.emoji || "🙂");
-    return `<form id="${formId}"${showExtras ? ' class="chart-card"' : ""}>
-      ${showExtras ? `<div style="font-weight:800;font-size:16px;margin-bottom:12px;">הפרופיל שלי</div>` : ""}
+    // On Me (showExtras) the form sits inside the profile card's "עריכה" (BL-106): no card or title of its own.
+    return `<form id="${formId}"${showExtras ? ' class="me-edit-form"' : ""}>
       ${field(formId, "displayName", CLUB_NAME_LABEL, `<input class="text-input" name="displayName" dir="auto" value="${esc(name)}" data-draft="${formId}.displayName" placeholder="למשל דנה כהן" maxlength="40" required/>`)}
       ${field(formId, "emoji", "האימוג'י שלך", `<input class="text-input" name="emoji" dir="auto" value="${esc(emoji)}" data-draft="${formId}.emoji" maxlength="16" required/>`)}
       <div class="chip-row" role="group" aria-label="בחירת אימוג'י">${EMOJI_CHOICES.map((e) => `<button type="button" class="chip-btn" data-community-action="c-emoji-pick" data-emoji="${esc(e)}" data-form="${formId}" aria-label="${esc(e)}">${e}</button>`).join("")}</div>
-      <button class="${showExtras ? "chip-btn primary" : "save-btn"}" type="submit" style="margin-top:12px;">${showExtras ? "שמירת פרופיל" : "המשך"}</button>
+      <button class="${showExtras ? "chip-btn primary" : "save-btn"}" type="submit" style="margin-top:12px;">${showExtras ? "שמירה" : "המשך"}</button>
     </form>`;
   }
 
@@ -418,7 +418,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     if (pr) {
       return card("הבא בתור · במעגל", bidiText("שיא חדש: " + pr.name + (pr.lift ? " · " + pr.lift : "")),
         `<button class="chip-btn primary" data-community-action="c-next-react" data-id="${esc(pr.id)}" data-key="${esc("pr:" + pr.id)}" aria-label="${esc("אש לשיא של " + pr.name)}"><span aria-hidden="true">🔥</span> כל הכבוד</button>
-        <button class="chip-btn" data-community-action="c-next-feed" data-id="${esc(pr.circle)}" data-key="${esc("pr:" + pr.id)}">לפיד</button>`, ' data-next-up="pr"');
+        <button class="chip-btn" data-community-action="c-next-feed" data-id="${esc(pr.circle)}" data-key="${esc("pr:" + pr.id)}">למעגל</button>`, ' data-next-up="pr"');
     }
     const lift = typeof window.homeNextLift === "function" ? window.homeNextLift() : null;
     if (lift) {
@@ -631,7 +631,9 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const paused = homeSignedIn() && isPausedNow();
     const met = c4WeeksMetEver(target);
     const stat = (big, label, attr) => `<div class="c4-stat"${attr || ""}><b><span class="num">${big}</span></b><span>${esc(label)}</span></div>`;
-    return `<div class="c4-stats">${paused ? stat("—", "בהפסקה השבוע", ' data-stat="target"') : stat(`<bdi>${done}/${target}</bdi>`, "היעד השבועי שלי", ' data-stat="target"')}${stat(met, "שבועות ביעד, סך הכול", ' data-stat="weeks-met"')}${c ? stat(c4TogetherCount(people), "אימונים יחד השבוע", ' data-stat="together"') : ""}</div>`;
+    // A count of nothing is a quiet dash, never a "0" headline (BL-73; app.js kindStat is the twin).
+    const kind = (n) => (n > 0 ? String(n) : `<span aria-hidden="true">—</span><span class="sr-only">עוד אין</span>`);
+    return `<div class="c4-stats">${paused ? stat("—", "בהפסקה השבוע", ' data-stat="target"') : stat(`<bdi>${done}/${target}</bdi>`, "היעד השבועי שלי", ' data-stat="target"')}${stat(kind(met), "שבועות ביעד, סך הכול", ' data-stat="weeks-met"')}${c ? stat(kind(c4TogetherCount(people)), "אימונים יחד השבוע", ' data-stat="together"') : ""}</div>`;
   }
   function c4OursHtml(c) {
     const week = c4Week();
@@ -713,8 +715,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       return `<div class="log-list" id="communityHeldPosts">${cards}</div>${f.done ? "" : `<button class="chip-btn" data-community-action="c-feed-more" style="margin:10px auto;display:block;"${f.loading ? " disabled" : ""}>${f.loading ? "טוען…" : "עוד"}</button>`}`;
     }
     if (!state.circles.feed[c.id] || (!f.loaded && f.loading)) return `<div class="empty" aria-busy="true">טוען…</div>`;
-    if (f.error && !f.loaded) return `<div class="card c4-error"><p>לא הצלחנו לטעון את הפיד.</p><button class="chip-btn" data-community-action="c-feed-retry">ניסיון חוזר</button></div>`;
-    return `<div class="empty" data-empty="feed">${esc(c.type === "couple" ? "עוד אין כלום כאן. אימון שתשמרו יופיע אצל שניכם." : "עוד אין כלום בפיד. שיא שתשתפו, או אימון בהגדרת שיתוף מלאה, יופיעו כאן.")}</div>`;
+    if (f.error && !f.loaded) return `<div class="card c4-error"><p>לא הצלחנו לטעון את מה שקורה במעגל.</p><button class="chip-btn" data-community-action="c-feed-retry">ניסיון חוזר</button></div>`;
+    return `<div class="empty" data-empty="feed">${esc(c.type === "couple" ? "עוד אין כלום כאן. אימון שתשמרו יופיע אצל שניכם." : "עוד אין כלום במעגל. שיא שתשתפו, או אימון בהגדרת שיתוף מלאה, יופיעו כאן.")}</div>`;
   }
 
   function circleBenchmarkSectionHtml(c) {
@@ -833,20 +835,29 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       </label>
       <button class="chip-btn" data-community-action="term-glossary-open" style="margin-top:10px;">כל המונחים</button>
     </div>`;
-    const head = `<div class="chart-card" id="communityHead" style="margin-bottom:12px;"><div class="flex" style="justify-content:space-between;align-items:center;gap:10px;"><div style="font-weight:800;font-size:16px;"><span aria-hidden="true">${esc(p.emoji || "🙂")}</span> ${bidiText(p.display_name || "")}</div>${renderNotificationBell()}</div></div>`;
-    const profile = profileFormHtml("communityProfile", p, true);
-    const inner = head + profile + `<div class="chip-row" style="margin:-4px 0 8px;"><button class="chip-btn" type="button" data-community-action="migrate">סנכרון היסטוריה פרטית</button></div>`
-      // Appearance lives once, in Settings (audit M7); Me links there.
-      + `<div class="ach-section" style="margin-top:18px;">${sectionHead("var(--color-accent)", "מראה")}<button class="exercise-row" data-action="open-settings" style="margin:0;"><span style="font-weight:700;font-size:13.5px;">ערכת צבעים, מצב כהה וגודל טקסט</span><span style="color:var(--color-text-muted);flex-shrink:0;" aria-hidden="true">‹</span></button></div>`
+    // BL-106 (S4 "pageMe"): who I am in one card, "עריכה" opens the name and emoji in place; then
+    // the groups; the account actions last. The foot (Settings, what's new, support, version) follows.
+    const n = state.circles.list.length;
+    const where = n ? (n === 1 ? "במעגל אחד" : `ב-${n} מעגלים`) : "עוד בלי מעגל";
+    const head = `<details class="card me-card" id="communityHead" data-me-edit="1"${state.ui.meEditOpen ? " open" : ""}>
+      <summary class="me-card__sum"><span class="me-card__av" aria-hidden="true">${esc(p.emoji || "🙂")}</span><span class="me-card__who"><span class="me-card__name">${bidiText(p.display_name || "")}</span><span class="me-card__sub">${esc(where)}</span></span><span class="me-card__edit">עריכה</span></summary>
+      ${profileFormHtml("communityProfile", p, true)}
+    </details>`;
+    const inner = head
+      + `<div class="me-bell">${renderNotificationBell()}</div>`
       + targetAndPauseHtml() + shareSettingsHtml() + renderMyAchievements() + renderSharePromptPrefPanel() + renderBlockedMembersPanel() + renderNotifPrefsPanel() + termMarkPanel
       + recoveryPanelHtml()
       + passkeyPanelHtml()
       + mfaPanelHtml()
       + founderLinkPanelHtml()
-      + `<button class="chip-btn" data-action="open-support" style="display:block;margin:20px auto 0;">פנייה</button>`
-      + selfExportButtonHtml("display:block;margin:20px auto 0;")
-      + `<button class="link-btn link-btn--tap" data-community-action="sign-out" style="display:block;margin:20px auto 0;">התנתקות</button>`
-      + `<button class="link-btn link-btn--tap" data-community-action="delete-account" style="display:block;margin:10px auto 8px;color:var(--color-danger);">בקשת מחיקת חשבון</button>`;
+      + `<div class="ach-section me-data">${sectionHead("var(--color-text-muted)", "היומן שלי")}
+          <button class="chip-btn secondary" type="button" data-community-action="migrate">סנכרון היסטוריה פרטית</button>
+          ${selfExportButtonHtml("margin:0;")}
+        </div>`
+      + `<div class="me-account">
+          <button class="chip-btn" data-community-action="sign-out">התנתקות</button>
+          <button class="chip-btn danger" data-community-action="delete-account">בקשת מחיקת חשבון</button>
+        </div>`;
     return circleScene("me", "אני", inner);
   }
 

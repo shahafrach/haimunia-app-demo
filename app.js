@@ -904,7 +904,7 @@ const ACHIEVEMENTS = [
   {
     id: "capstone", group: "capstone", glyph: "home",
     name: brandChampionTitle(),
-    rule: "זהב בכל קבוצות השיאים + רצף זהב + אתלט שלם + כל מדליות הוותק",
+    rule: "זהב בכל קבוצות השיאים + שבועות רצופים זהב + אתלט שלם + כל מדליות הוותק",
     earned: capstoneEarned,
     points: CAPSTONE_POINTS,
   },
@@ -929,7 +929,7 @@ const ACHIEVEMENTS = [
   }))),
   ...STREAK_TIERS.map((t) => ({
     id: `streak-${t.tier}`, group: "streak", tier: t.tier, glyph: "chevrons",
-    name: `רצף — ${TIER_LABELS[t.tier]}`,
+    name: `שבועות רצופים — ${TIER_LABELS[t.tier]}`,
     rule: `${t.need} שבועות רצופים עם רישום`,
     earned: () => longestWeekStreak() >= t.need,
     points: TIER_POINTS[t.tier],
@@ -1063,7 +1063,7 @@ function renderAchievementsContent() {
 
   const streakSection = `
     <div class="ach-section">
-      <div class="ach-section-head"><span class="ach-section-dot" style="background:var(--color-accent-fill);"></span><h2 class="ach-section-title">רצף אימונים</h2></div>
+      <div class="ach-section-head"><span class="ach-section-dot" style="background:var(--color-accent-fill);"></span><h2 class="ach-section-title">שבועות רצופים</h2></div>
       <div class="ach-row">${ACHIEVEMENTS.filter((a) => a.group === "streak").map((a) => renderMedal(a, earnedMap[a.id])).join("")}</div>
     </div>`;
 
@@ -1093,7 +1093,7 @@ function renderAchievementsContent() {
       ${renderJournalHeader("pageTitle-medals")}
       <div class="scene-sheet">
     <!-- BL-104 (S4): no points and no levels on the medals screen; what was earned stays. -->
-    <p class="records-note">בלי ניקוד ובלי רצפים. מה שהושג נשאר.</p>
+    <p class="records-note">בלי ניקוד. מה שהושג נשאר.</p>
     <p class="ach-count"><span class="num">${earnedCount}</span> מתוך <span class="num">${ACHIEVEMENTS.length}</span> מדליות</p>
     ${renderNextAchievementNudge()}
     ${capstoneSection}
@@ -1401,8 +1401,8 @@ function showCelebration(prLabel, badges, opts) {
   const sub = document.getElementById("celebrationSub");
   if (sub) {
     sub.textContent = (opts && opts.sub) ? opts.sub : (badges.length
-      ? (badges.length > 1 ? `${badges.length} מדליות חדשות נפתחו — תמשיכו ככה!` : "מדליה חדשה נפתחה — תמשיכו ככה!")
-      : "תמשיכו ככה!");
+      ? (badges.length > 1 ? `${badges.length} מדליות חדשות. מה שהושג נשאר.` : "מדליה חדשה. מה שהושג נשאר.")
+      : "");
   }
   document.body.style.overflow = "hidden";
   celebrationOpenerEl = document.activeElement;
@@ -2502,7 +2502,7 @@ async function saveSet(sanityConfirmed) {
   //    so once, plainly, in the smallest surface available — the member is
   //    owed the correction, not an apology and not a second party.
   if (existing && existing.isPR && !isPR) {
-    showToast("עדכנתם את הסט — העיטור על התוצאה הקודמת הוסר.");
+    showToast("הסט עודכן. סימון השיא עבר מהתוצאה הקודמת.");
   }
   entries = entries.filter((e) => e.id !== entry.id);
   entries.unshift(entry);
@@ -2858,15 +2858,14 @@ function renderAppConfirmSheet() {
   if (!c) return "";
   // Markup mirrors cloud.js's renderConfirmSheet() field for field, so the
   // two halves of the app can never drift into looking like two products.
-  return `<div class="modal-overlay open" id="appConfirmOverlay" data-action="close-app-confirm" role="dialog" aria-modal="true" aria-labelledby="appConfirmTitle" style="align-items:center;padding:0 20px;">
-      <div class="modal-sheet" style="border-radius:22px;border-bottom:1px solid var(--color-border);max-height:none;">
-        <div style="padding:24px 22px calc(env(safe-area-inset-bottom,0px) + 20px);">
-          <h2 id="appConfirmTitle" style="margin-top:0;color:var(--color-text);font-weight:800;font-size:17px;margin-bottom:8px;">${bidiText(c.title)}</h2>
-          <div style="color:var(--color-text-muted);font-size:13.5px;line-height:1.6;margin-bottom:20px;">${bidiText(c.message)}</div>
-          <div class="chip-row" style="margin-top:0;">
-            <button class="chip-btn" data-action="app-confirm-no">${esc(c.cancelLabel || "ביטול")}</button>
-            <button class="chip-btn primary${c.destructive ? " danger" : ""}" data-action="app-confirm-yes">${esc(c.confirmLabel || "אישור")}</button>
-          </div>
+  // BL-106 (S4): a bottom sheet with a grab bar; the action first and full width, ביטול under it.
+  return `<div class="modal-overlay open confirm-overlay" id="appConfirmOverlay" data-action="close-app-confirm" role="dialog" aria-modal="true" aria-labelledby="appConfirmTitle">
+      <div class="modal-sheet confirm-sheet">
+        <h2 id="appConfirmTitle" class="confirm-sheet__title">${bidiText(c.title)}</h2>
+        <div class="confirm-sheet__body">${bidiText(c.message)}</div>
+        <div class="confirm-sheet__btns">
+          <button class="chip-btn primary${c.destructive ? " danger" : ""}" data-action="app-confirm-yes">${esc(c.confirmLabel || "אישור")}</button>
+          <button class="chip-btn ghost" data-action="app-confirm-no">${esc(c.cancelLabel || "ביטול")}</button>
         </div>
       </div>
     </div>`;
@@ -2965,10 +2964,11 @@ function renderToastBar() {
   // card itself, so it never eats a tap meant for the content underneath.
   // role="status" so a screen reader hears it without focus being yanked
   // out of the list being edited.
-  return `<div id="appToastBar" role="status" aria-live="polite" style="display:flex; justify-content:center; padding:0 16px; pointer-events:none;">
-      <div class="flex items-center gap-10" style="pointer-events:auto; width:100%; max-width:420px; min-height:56px; background:var(--color-surface); border:1px solid var(--color-accent); border-radius:14px; padding:10px 10px 10px 14px; box-shadow:var(--shadow-2);">
-        <span style="flex:1; min-width:0; color:var(--color-text); font-size:13px; font-weight:700;">${bidiText(pendingToast.label)}</span>
-        ${pendingToast.action ? `<button class="chip-btn" data-action="toast-action">${esc(pendingToast.action.label)}</button>` : ""}
+  // BL-106 (S4): ink on paper, the undo as a plain underlined word.
+  return `<div id="appToastBar" class="toast-rail" role="status" aria-live="polite">
+      <div class="toast-card">
+        <span class="toast-card__text">${bidiText(pendingToast.label)}</span>
+        ${pendingToast.action ? `<button class="toast-card__act" data-action="toast-action">${esc(pendingToast.action.label)}</button>` : ""}
       </div>
     </div>`;
 }
@@ -3339,7 +3339,8 @@ function openWelcomeModal(editing) {
   const subtitle = document.getElementById("welcomeSubtitle");
   const saveLabel = document.getElementById("welcomeSaveLabel");
   const skipBtn = document.getElementById("welcomeSkipBtn");
-  if (title) title.textContent = welcomeEditing ? "עריכת פרופיל" : "ברוכים הבאים ל-BOX-LOG";
+  // The name is an isolate with a non-breaking hyphen: "ל-BOX-LOG" as plain text broke into "BOX--" / "LOG".
+  if (title) title.textContent = welcomeEditing ? "עריכת פרופיל" : "ברוכים הבאים ל\u05BE\u2066BOX\u2011LOG\u2069";
   if (subtitle) subtitle.textContent = "איך נקרא לך?";
   // Design spec §1.2 S1. The rule this enforces: no two consecutive primary
   // buttons in a flow may carry the same label. The explainer's primary
@@ -4710,7 +4711,7 @@ async function saveWod(sanityConfirmed) {
   // since the strength side hit it ("you updated the set - the mark on the
   // previous result was removed"); the WOD side dropped the flame in silence.
   // Live bug hunt, fresh round 8 (2026-09-15).
-  if (existing && existing.isPR && !isPR) showToast("עדכנתם את האימון — העיטור על התוצאה הקודמת הוסר.");
+  if (existing && existing.isPR && !isPR) showToast("האימון עודכן. סימון השיא עבר מהתוצאה הקודמת.");
   if (celebratePR) flashWodPR(entry.rx);
   // Same ordering rule as saveSet(): the debt is claimed before the render
   // that evaluates S5's consent card, never after it.
@@ -4899,7 +4900,8 @@ const ICONS = {
   up: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-success)" stroke-width="2.2" stroke-linecap="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>',
   down: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2.2" stroke-linecap="round"><path d="M3 7l6 6 4-4 8 8"/><path d="M14 17h7v-7"/></svg>',
   flat: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
-  chevronsLeft: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle;"><path d="m11 6-6 6 6 6M19 6l-6 6 6 6"/></svg>',
+  // BL-106 (S4): one plain chevron for "goes somewhere", not the doubled one. The name stays.
+  chevronsLeft: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle;"><path d="m15 6-6 6 6 6"/></svg>',
   // The two log-screen empty-state glyphs. Drawn to cloud.js's
   // EMPTY_STATE_ICONS conventions on purpose - 28-box, 1.8 stroke, round
   // caps and joins, currentColor - so the log screen's empty state and the
@@ -6797,7 +6799,7 @@ function renderSettingsBody() {
 
       <div class="settings-block">
         <div class="settings-block-title">משפטי</div>
-        <div class="flex items-center justify-center gap-8"><a class="link-btn" href="./privacy.html" target="_blank" rel="noopener">פרטיות</a><span aria-hidden="true">·</span><a class="link-btn" href="./terms.html" target="_blank" rel="noopener">כללי קהילה</a></div>
+        <div class="flex items-center justify-center gap-8"><a class="link-btn" href="./privacy.html" target="_blank" rel="noopener">פרטיות</a><span aria-hidden="true">·</span><a class="link-btn" href="./terms.html" target="_blank" rel="noopener">תנאי שימוש</a></div>
         <div class="footer-note" dir="ltr" style="text-align:center; margin-top:10px;">&copy; Shahaf Rachmany, all rights reserved</div>
       </div>
 
@@ -7126,9 +7128,9 @@ function render() {
     // property/variable a developer never meant a member to see. Console
     // still gets the full detail for debugging; the screen gets a plain,
     // non-revealing line instead.
-    content = `<div style="padding:40px 16px; text-align:center;">
-      <div style="color:var(--color-danger); font-weight:700; margin-bottom:8px;">משהו השתבש בהצגת הטאב הזה</div>
-      <div style="color:var(--color-text-muted); font-size:12px;">אפשר לנסות לרענן את האפליקציה או לעבור לטאב אחר.</div>
+    content = `<div class="empty empty--error" role="alert">
+      <p class="empty__title">המסך הזה לא נטען</p>
+      <p>אפשר לרענן את האפליקציה או לעבור למסך אחר.</p>
     </div>`;
   }
   // BL-101: the יומן screens open on their segments; Me ends with what the menu used to hold.

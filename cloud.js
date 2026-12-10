@@ -211,7 +211,7 @@
     // "dashboard" until the operator-depth rework, which retired that tab
     // (see MANAGE_TAB_ALIASES). manageScrollTo is a one-shot section id
     // consumed by afterRenderManage() - see setManageTab().
-    ui: { tab: "feed", message: "", fieldErrors: {}, confirmDialog: null, backupDeleteConfirm: false, selfExportBusy: false,
+    ui: { tab: "feed", message: "", fieldErrors: {}, confirmDialog: null, meEditOpen: false, backupDeleteConfirm: false, selfExportBusy: false,
       // Launch-readiness audit, RELIABILITY. The invite code the member
       // is typing, kept in state for the same reason reportNote and the
       // comment drafts are: this app re-renders by replacing #content's
@@ -1801,15 +1801,14 @@
   function renderConfirmSheet() {
     const c = state.ui.confirmDialog;
     if (!c) return "";
-    return `<div class="modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="communityConfirmTitle" data-cloud-dialog="confirmSheet" style="align-items:center;padding:0 20px;">
-      <div class="modal-sheet" style="border-radius:22px;border-bottom:1px solid var(--color-border);max-height:none;">
-        <div style="padding:24px 22px calc(env(safe-area-inset-bottom,0px) + 20px);">
-          <h2 id="communityConfirmTitle" style="margin-top:0;color:var(--color-text);font-weight:800;font-size:17px;margin-bottom:8px;">${esc(c.title || "אישור פעולה")}</h2>
-          <div style="color:var(--color-text-muted);font-size:13.5px;line-height:1.6;margin-bottom:20px;"${c.subject !== undefined ? ' data-confirm-subject="1"' : ""}>${subjectSentenceHtml(c.message, c.subject)}</div>
-          <div class="chip-row" style="margin-top:0;">
-            <button class="chip-btn" data-community-action="confirm-no">ביטול</button>
-            <button class="chip-btn primary${c.destructive ? " danger" : ""}" data-community-action="confirm-yes">${esc(c.confirmLabel || "אישור")}</button>
-          </div>
+    // The same sheet as app.js's renderAppConfirmSheet (BL-106, S4), field for field.
+    return `<div class="modal-overlay open confirm-overlay" role="dialog" aria-modal="true" aria-labelledby="communityConfirmTitle" data-cloud-dialog="confirmSheet">
+      <div class="modal-sheet confirm-sheet">
+        <h2 id="communityConfirmTitle" class="confirm-sheet__title">${esc(c.title || "אישור פעולה")}</h2>
+        <div class="confirm-sheet__body"${c.subject !== undefined ? ' data-confirm-subject="1"' : ""}>${subjectSentenceHtml(c.message, c.subject)}</div>
+        <div class="confirm-sheet__btns">
+          <button class="chip-btn primary${c.destructive ? " danger" : ""}" data-community-action="confirm-yes">${esc(c.confirmLabel || "אישור")}</button>
+          <button class="chip-btn ghost" data-community-action="confirm-no">ביטול</button>
         </div>
       </div>
     </div>`;
@@ -2699,7 +2698,7 @@
     else if (action === "partner-untag-self") removeOwnTrainingPartnerTag(el.dataset.id);
     // #40's copy, kept: deletion is undoable for a few seconds now, and the
     // confirm has to say so. This branch's four rows above are additive.
-    else if (action === "post-delete") askConfirm({ title: "מחיקת פוסט", message: "הפוסט יוסר מהפיד. אפשר יהיה לבטל למשך כמה שניות.", confirmLabel: "מחיקה", destructive: true, action: "post-delete-rpc", payload: { postId: el.dataset.id } });
+    else if (action === "post-delete") askConfirm({ title: "מחיקת פוסט", message: "הפוסט יוסר מהמעגל. אפשר יהיה לבטל למשך כמה שניות.", confirmLabel: "מחיקה", destructive: true, action: "post-delete-rpc", payload: { postId: el.dataset.id } });
     else if (action === "pr-share") sharePrPrompt();
     else if (action === "pr-not-now") dismissPrPrompt();
     else if (action === "pr-add-note") { if (state.posts.prPrompt) { state.posts.prPrompt.showNote = true; rerender(); } }

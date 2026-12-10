@@ -103,7 +103,7 @@
         <button type="button" data-community-action="c-target-step" data-id="${esc(c.id)}" data-delta="1" aria-label="יותר אימונים בשבוע"${target >= 21 ? " disabled" : ""}>${C4_ICONS.plus}</button>
         <div class="c4-stepper__val" aria-live="polite"><span class="num" data-target-value="1">${target}</span><small>אימונים בשבוע</small></div>
         <button type="button" data-community-action="c-target-step" data-id="${esc(c.id)}" data-delta="-1" aria-label="פחות אימונים בשבוע"${target <= 1 ? " disabled" : ""}>${C4_ICONS.minus}</button></div>
-      <p class="c4-note">${bidiText(`לכל אחד, מול עצמו. שבוע שלא הושג לא מוחק כלום: ${met === 1 ? "השבוע שהושג נשמר" : met + " השבועות שהושגו נשמרים"}.`)}</p>
+      <p class="c4-note">${bidiText(`לכל אחד, מול עצמו. שבוע שלא הושג לא מוחק כלום: ${met === 0 ? "כל שבוע שיושג יישמר" : met === 1 ? "השבוע שהושג נשמר" : met + " השבועות שהושגו נשמרים"}.`)}</p>
       <p class="c4-group-h">חברים</p>${membersSectionHtml(c)}
       ${owner ? `<button class="c4-row c4-row--btn" data-community-action="c-settings-open" data-id="${esc(c.id)}"><span class="c4-row__main"><b>שם, אימוג׳י ואתגר החודש</b><span>מי מזמין, שורת פתיחה, מצב המעגל</span></span>${C4_ICONS.chev}</button>` : ""}
       <button class="c4-danger" data-community-action="c-leave-ask" data-id="${esc(c.id)}">${C4_ICONS.door}יציאה מהמעגל</button>`;
@@ -320,6 +320,12 @@
     else if (form.id === "circleInvite") { event.preventDefault(); createInvite(form); }
     else if (form.id === "circleBenchmark") { event.preventDefault(); logBenchmark(form); }
   });
+  // Me's "עריכה" card (BL-106) stays open across re-renders: <details> keeps no state of its own
+  // once the page is rebuilt, so its open state lives in state.ui. toggle does not bubble: capture.
+  document.addEventListener("toggle", (e) => {
+    const t = e.target;
+    if (t && t.dataset && t.dataset.meEdit) state.ui.meEditOpen = t.open;
+  }, true);
   document.addEventListener("input", (e) => {
     const t = e.target;
     if (!t || !t.dataset) return;

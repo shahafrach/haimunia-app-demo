@@ -1,0 +1,74 @@
+// The UI glossary (BL-106): one name per concept, short and plain, no guilt.
+// It reads every Hebrew string the app can put on screen (string literals in
+// app.js, cloud.js and src/**/*.js, and the text of index.html), with code
+// comments removed, and fails on a retired name or a guilt phrase.
+//
+// One name per concept:
+//   circle  -> מעגל   (never מועדון or קהילה; the gym-era words)
+//   medal   -> מדליה  (never עיטור)
+//   workout -> אימון  (never סשן)
+//   feed    -> מעגל   ("מה קורה במעגל"; never פיד)
+// No guilt: a missed day or week gets no message, and nothing is "in danger".
+import { test } from "node:test";
+import assert from "node:assert";
+import fs from "node:fs";
+import path from "node:path";
+
+const root = new URL("..", import.meta.url).pathname;
+
+function walk(dir) {
+  return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith(".js") ? [path.join(dir, e.name)] : []);
+}
+
+// Comments out, strings in. Not a parser: block comments, then whole-line and
+// trailing "// " comments, then every quoted run that holds a Hebrew letter.
+function hebrewStrings(file) {
+  let src = fs.readFileSync(path.join(root, file), "utf8");
+  if (file.endsWith(".html")) {
+    src = src.replace(/<!--[\s\S]*?-->/g, "").replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "");
+    return src.replace(/<[^>]+>/g, "\n").split("\n").map((s) => s.trim()).filter((s) => /[֐-׿]/.test(s));
+  }
+  src = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s\/\/\s.*$/gm, "");
+  const out = [];
+  for (const m of src.matchAll(/"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g)) {
+    const s = m[1] ?? m[2] ?? m[3] ?? "";
+    if (/[֐-׿]/.test(s)) out.push(s);
+  }
+  return out;
+}
+
+const FILES = ["app.js", "cloud.js", "index.html", ...walk("src")];
+const ALL = FILES.flatMap((f) => hebrewStrings(f).map((s) => ({ f, s })));
+
+const RETIRED = [
+  [/עיטור/, "מדליה"],
+  [/מועדון/, "מעגל"],
+  [/קהילה|בקהילה|לקהילה|הקהילה/, "מעגל"],
+  [/סשן/, "אימון"],
+  [/(^|[\s"'(>ב-ל-מ])פיד($|[\s.,"'<)!?])/, "מעגל"],
+];
+const GUILT = [/פספס/, /החמצ/, /בסכנה/, /לא התאמנת/, /תמשיכו ככה/, /חבל ש/, /אל תשבר/, /אל תוותר/, /אל תפספס/];
+
+test("the glossary scan reads real UI strings (not an empty set)", () => {
+  assert.ok(ALL.length > 500, `${ALL.length} Hebrew strings`);
+  assert.ok(ALL.some(({ s }) => s.includes("מדליות")), "the medals segment's own name is among them");
+});
+
+test("one name per concept: no retired name reaches the screen", () => {
+  const hits = [];
+  for (const [re, use] of RETIRED) for (const { f, s } of ALL) if (re.test(s)) hits.push(`${f}: "${s.slice(0, 60)}" (use ${use})`);
+  assert.deepEqual(hits, []);
+});
+
+test("no guilt: nothing scolds a missed day or week", () => {
+  const hits = [];
+  for (const re of GUILT) for (const { f, s } of ALL) if (re.test(s)) hits.push(`${f}: "${s.slice(0, 60)}"`);
+  assert.deepEqual(hits, []);
+});
+
+test("no daily streak wording (decisions.md: no daily streaks; a missed week resets nothing)", () => {
+  // "כמה סטים ברצף" (a superset, in src/terms) means back to back, not a streak.
+  const hits = ALL.filter(({ f, s }) => /ימים ברצף|הרצף שלך|רצף אימונים/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`);
+  assert.deepEqual(hits, []);
+});

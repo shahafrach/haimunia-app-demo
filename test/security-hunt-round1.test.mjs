@@ -19,7 +19,7 @@ test("a render failure shows a generic message, not the raw internal exception t
   try {
     window.document.getElementById("tabCalendarBtn").click();
     const content = window.document.getElementById("content").textContent;
-    assert.match(content, /משהו השתבש בהצגת הטאב הזה/, "the friendly fallback heading still renders");
+    assert.match(content, /המסך הזה לא נטען/, "the friendly fallback heading still renders");
     assert.ok(!content.includes(secret), "the raw exception message must never reach the screen - console.error still gets it, the DOM must not");
   } finally {
     window.renderCalendarTab = original;
