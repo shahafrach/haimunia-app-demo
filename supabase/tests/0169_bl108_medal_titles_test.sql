@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 
 begin;
 set local search_path to public, extensions, tests;
-select plan(4);
+select plan(8);
 
 select is(
   (select count(*)::int from public.achievement_definitions where code like 'consistency_weeks_%'),
@@ -19,6 +19,20 @@ select is(
 select is(
   (select threshold from public.achievement_definitions where code = 'consistency_weeks_52'),
   52, 'thresholds are unchanged, so earned medals stay earned');
+
+-- BL-107b: the notification texts address the member in the plural, like the client.
+select ok(position('שלכם' in pg_get_functiondef('public.notif_on_reaction()'::regprocedure)) > 0
+  and position('שלך' in pg_get_functiondef('public.notif_on_reaction()'::regprocedure)) = 0,
+  'a reaction notification says "הפוסט שלכם"');
+select ok(position('אתכם' in pg_get_functiondef('public.notif_on_training_partner_tag()'::regprocedure)) > 0
+  and position('אותך' in pg_get_functiondef('public.notif_on_training_partner_tag()'::regprocedure)) = 0,
+  'a trained-together tag says "תייג/ה אתכם"');
+select ok(position('שלכם' in pg_get_functiondef('public.reminder_push_due(timestamptz)'::regprocedure)) > 0
+  and position('שלך' in pg_get_functiondef('public.reminder_push_due(timestamptz)'::regprocedure)) = 0,
+  'the weekly digest says "הסיכום השבועי שלכם"');
+select ok(position('שלכם' in pg_get_functiondef('public.reset_notify_requested(uuid, timestamptz)'::regprocedure)) > 0
+  and position('שלך' in pg_get_functiondef('public.reset_notify_requested(uuid, timestamptz)'::regprocedure)) = 0,
+  'the reset alert says "הסיסמה שלכם"');
 
 select * from finish();
 rollback;
