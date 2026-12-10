@@ -74,7 +74,6 @@ test("editing an unrelated older entry does not silently re-lock an already-earn
     .find((el) => el.querySelector(".medal-name")?.textContent === "Squat — ברונזה");
   assert.ok(bronzeBefore, "the bronze Squat badge should be rendered");
   assert.ok(bronzeBefore.classList.contains("earned"), "bronze should be earned after 3 real PRs");
-  window.closeAchievements();
 
   // An ordinary correction to the 5th save (60kg -> 52kg) - not the badge-
   // earning moment itself, and nowhere near the medal screen. This alone
@@ -91,7 +90,6 @@ test("editing an unrelated older entry does not silently re-lock an already-earn
     .find((el) => el.querySelector(".medal-name")?.textContent === "Squat — ברונזה");
   assert.ok(bronzeAfter && bronzeAfter.classList.contains("earned"),
     "a medal already earned and celebrated must stay earned even after an unrelated edit changes the underlying live count - seenAchievementIds is the permanent record, not a.earned() alone");
-  window.closeAchievements();
 });
 
 test("a celebration deferred behind an open dialog is flushed by Escape, not stranded until an unrelated later click", async () => {
@@ -102,10 +100,11 @@ test("a celebration deferred behind an open dialog is flushed by Escape, not str
   // celebratable PR.
   for (const kg of [40, 45, 50]) await saveSquatEntry(window, movement.id, kg);
 
-  window.openAchievements();
-  assert.equal(window.document.getElementById("achievementsOverlay").classList.contains("open"), true);
+  // BL-106: medals are a page now, so Settings is the blocking dialog here.
+  window.openSettings();
+  assert.equal(window.document.getElementById("settingsOverlay").classList.contains("open"), true);
 
-  // A save that lands while Achievements (a registered blocking dialog) is
+  // A save that lands while Settings (a registered blocking dialog) is
   // open - showCelebration() must defer instead of dropping it.
   window.choosePickedMovement(movement.id);
   window.applyFieldValue("step", "weight", 55);
@@ -113,11 +112,11 @@ test("a celebration deferred behind an open dialog is flushed by Escape, not str
   assert.equal(window.document.getElementById("momentOverlay").classList.contains("open"), false,
     "the PR moment must stay deferred while a blocking dialog is open");
 
-  // Close Achievements via Escape - not a click. flushDeferredCelebration()
+  // Close Settings via Escape - not a click. flushDeferredCelebration()
   // used to be wired only into closeOnboarding() and the generic click
   // handler's tail, so this used to leave the celebration stuck.
   window.document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape" }));
-  assert.equal(window.document.getElementById("achievementsOverlay").classList.contains("open"), false, "Escape should close Achievements");
+  assert.equal(window.document.getElementById("settingsOverlay").classList.contains("open"), false, "Escape should close Settings");
   assert.equal(window.document.getElementById("momentOverlay").classList.contains("open"), true,
     "the deferred moment must open the instant its blocking dialog closes via Escape, not wait for some later unrelated click");
 });

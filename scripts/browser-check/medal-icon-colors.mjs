@@ -1,25 +1,14 @@
 #!/usr/bin/env node
-// Live bug hunt, round 10 (2026-09-11): a fresh-eyes agent found that every
-// tier/color CSS rule for a non-PR-tier medal (milestone/Rx/capstone - 40
-// of the app's 59 achievements) was a descendant selector reaching from the
-// outer <svg class="tier-bronze"/"medal-rx"/etc.> down into <path
-// class="medal-rim"> etc., which lives inside a <symbol> only present via
-// <use href="#medalCircle"/>. This Chromium build does not match a
-// descendant combinator across that <use> reference, so the badge rendered
-// as a flat, colorless (SVG's own unstyled default: solid black) circle/
-// shield with no visible glyph color - both in the unlock celebration and
-// on the achievements screen.
+// Medal colors, S4 (BL-106). The medals used to be metal SVG shields drawn
+// through <use href="#medalShield">, and a live bug once painted them SVG's
+// unstyled black. They are now a round mark on the medal group's member tint
+// (.medal-mark.t-lilac for Rx, from --color-tint-lilac) with a line icon in
+// the tint's ink. This samples the real pixels of an earned Rx mark: it must
+// paint the lilac tint token, not black and not the plain surface a locked
+// mark uses.
 //
-// <use>-referenced content has no DOM presence a script can query (no
-// shadow root of any kind) - the only way to verify what's actually PAINTED
-// is to look at real pixels, so this samples a real rendered screenshot of
-// the live badge rather than computed styles.
-//
-// EVERY ASSERTION IS PAIRED WITH A CONTROL: the fix moves every rule to a
-// plain (non-descendant) selector fed by an inherited CSS custom property,
-// so this script also forces the fill back to SVG's own unstyled default
-// live and re-samples, proving the same page and the same element WOULD
-// paint black without the fix.
+// CONTROL: the same mark with its tint class removed paints the untinted
+// surface, so the tint assertion is not vacuous.
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
 import { consoleErrorCollector, dismissWelcomeModal } from "./lib/actions.mjs";
@@ -55,13 +44,11 @@ await page.evaluate(() => {
 await page.evaluate(() => window.saveWod());
 await page.evaluate(() => { if (window.closeCelebration) window.closeCelebration(); });
 await page.evaluate(() => window.openAchievements());
-const svgHandle = await page.waitForSelector(".medal-badge.earned .medal-rx");
+const markHandle = await page.waitForSelector(".medal-badge.earned .medal-mark.t-lilac");
 
-// Sample a point inside the medal's FACE ring, offset from center so it
-// avoids the glyph icon drawn in the middle - (0.35, 0.20) of the element's
-// own box, in the same relative position every time this element renders.
-async function sampleFacePixel() {
-  const buf = await svgHandle.screenshot();
+// A point inside the round mark, off its icon: (0.5, 0.12) of the mark's box.
+async function sampleMark() {
+  const buf = await markHandle.screenshot();
   const b64 = buf.toString("base64");
   return page.evaluate(async (b64) => {
     const img = new Image();
@@ -70,38 +57,28 @@ async function sampleFacePixel() {
     canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
     const ctx = canvas.getContext("2d");
     ctx.drawImage(img, 0, 0);
-    const x = Math.round(img.naturalWidth * 0.35);
-    const y = Math.round(img.naturalHeight * 0.20);
-    const [r, g, b, a] = ctx.getImageData(x, y, 1, 1).data;
+    const [r, g, b, a] = ctx.getImageData(Math.round(img.naturalWidth * 0.5), Math.round(img.naturalHeight * 0.12), 1, 1).data;
     return { r, g, b, a };
   }, b64);
 }
-
-const withFix = await sampleFacePixel();
-const isColorlessBlack = (p) => p.r < 12 && p.g < 12 && p.b < 12;
-check("an earned Rx medal's face paints a real color, not SVG's unstyled black default",
-  withFix && !isColorlessBlack(withFix),
-  withFix ? `rgba(${withFix.r},${withFix.g},${withFix.b},${withFix.a})` : "sample failed");
-check("the painted color leans blue (b channel is the largest), matching var(--blue)",
-  withFix && withFix.b >= withFix.r && withFix.b >= withFix.g && withFix.a > 0,
-  withFix ? `rgba(${withFix.r},${withFix.g},${withFix.b},${withFix.a})` : "");
-
-// CONTROL: force every medal fill/stroke back to SVG's own unstyled
-// default (the exact pre-fix rendering) and re-sample the SAME element at
-// the SAME relative point.
-await page.evaluate(() => {
-  const style = document.createElement("style");
-  style.id = "medal-control-override";
-  style.textContent = `
-    .medal-rim, .medal-face{ fill: initial !important; }
-    .medal-glyph, .medal-glyph-fill{ fill: initial !important; stroke: initial !important; }
-  `;
-  document.head.appendChild(style);
+const tokenRgb = await page.evaluate(() => {
+  const probe = document.createElement("span");
+  probe.style.cssText = "position:absolute;background:var(--color-tint-lilac)";
+  document.body.appendChild(probe);
+  const v = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return (v.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
 });
-const withoutFix = await sampleFacePixel();
-check("CONTROL: reverting to SVG's unstyled default repaints the same point black (proves the assertions above are not vacuous)",
-  withoutFix && isColorlessBlack(withoutFix),
-  withoutFix ? `rgba(${withoutFix.r},${withoutFix.g},${withoutFix.b},${withoutFix.a})` : "sample failed");
+const near = (p, rgb) => p && rgb.length === 3 && Math.abs(p.r - rgb[0]) <= 6 && Math.abs(p.g - rgb[1]) <= 6 && Math.abs(p.b - rgb[2]) <= 6;
+const fmt = (p) => (p ? `rgba(${p.r},${p.g},${p.b},${p.a})` : "sample failed");
+
+const tinted = await sampleMark();
+check("an earned Rx medal's mark paints a real color, not black", tinted && !(tinted.r < 12 && tinted.g < 12 && tinted.b < 12), fmt(tinted));
+check("the mark paints the lilac member tint from the token block", near(tinted, tokenRgb), `${fmt(tinted)} vs token rgb(${tokenRgb.join(",")})`);
+
+await markHandle.evaluate((el) => el.classList.remove("t-lilac"));
+const plain = await sampleMark();
+check("CONTROL: without its tint class the same mark paints something else (the untinted surface)", plain && !near(plain, tokenRgb), fmt(plain));
 
 check("no console errors", errors.length === 0, errors.join(" | "));
 

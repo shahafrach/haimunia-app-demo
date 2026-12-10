@@ -173,12 +173,11 @@
   .scene-sheet-title{ font-weight:800; font-size:var(--text-headline); margin:0 0 14px; }
   .scene-summary-meta{ display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:var(--text-caption); font-weight:700; margin-bottom:12px; color:var(--color-text-muted); }
   /* Inside the welcome sheet and the medals list the page is a plain column: no scene, a normal title. */
-  #welcomeOverlay .scene-page, #achievementsList .scene-page{ padding-block-start:0; margin-inline:0; min-height:0; }
-  #welcomeOverlay .scene-page::before, #welcomeOverlay .scene-page::after, #achievementsList .scene-page::before, #achievementsList .scene-page::after{ content:none; }
-  #welcomeOverlay .scene-page__intro, #achievementsList .scene-page__intro{ position:static; color:var(--color-text); opacity:1; margin:0 0 var(--space-md); }
-  #welcomeOverlay .scene-page__title, #achievementsList .scene-page__title{ color:var(--color-text); font-size:var(--text-display); }
-  #welcomeOverlay .scene-sheet, #achievementsList .scene-sheet{ margin-block-start:0; min-height:0; padding:0; border-radius:0; box-shadow:none; background:none; }
-  #achievementsOverlay .scene-page > .scene-sheet{ background:var(--color-surface); backdrop-filter:none; -webkit-backdrop-filter:none; padding:var(--space-md); border-radius:var(--radius-sheet); }
+  #welcomeOverlay .scene-page{ padding-block-start:0; margin-inline:0; min-height:0; }
+  #welcomeOverlay .scene-page::before, #welcomeOverlay .scene-page::after{ content:none; }
+  #welcomeOverlay .scene-page__intro{ position:static; color:var(--color-text); opacity:1; margin:0 0 var(--space-md); }
+  #welcomeOverlay .scene-page__title{ color:var(--color-text); font-size:var(--text-display); }
+  #welcomeOverlay .scene-sheet{ margin-block-start:0; min-height:0; padding:0; border-radius:0; box-shadow:none; background:none; }
   /* ---- Home in S4 tokens (BL-100) ------------------------------------------------------
      The Iron Ledger Home (BL-93) re-dressed in S4: paper, white layered cards, Rubik for numbers
      and heads, Assistant for text. The S4 Home itself (greeting, week strip, the open logging
@@ -470,8 +469,8 @@
   .modal-overlay.open{ display:flex; }
   .modal-sheet{ background:var(--sheet-bg); color:var(--color-text); border-top-left-radius:var(--radius-sheet); border-top-right-radius:var(--radius-sheet); width:100%; max-width:512px; margin-inline:auto; max-height:85%; padding-bottom:env(safe-area-inset-bottom,0px); display:flex; flex-direction:column; border:1px solid var(--color-border); border-bottom:none; overflow-x:hidden; box-shadow:var(--shadow-2); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); }
   .modal-head{ display:flex; align-items:center; justify-content:space-between; padding:var(--space-md) var(--space-md) var(--space-sm); }
-  #navMenuSheet > .modal-head, #settingsSheet > .modal-head, #achievementsOverlay .modal-head{ padding-top:calc(env(safe-area-inset-top,0px) + var(--space-md)); }
-  @media (display-mode: standalone){ #navMenuSheet > .modal-head, #settingsSheet > .modal-head, #achievementsOverlay .modal-head { padding-top:calc(max(env(safe-area-inset-top,0px), 28px) + var(--space-md)); } }
+  #navMenuSheet > .modal-head, #settingsSheet > .modal-head { padding-top:calc(env(safe-area-inset-top,0px) + var(--space-md)); }
+  @media (display-mode: standalone){ #navMenuSheet > .modal-head, #settingsSheet > .modal-head { padding-top:calc(max(env(safe-area-inset-top,0px), 28px) + var(--space-md)); } }
   .modal-title{ color:var(--color-text); font-weight:800; font-size:var(--text-body); }
   .search-box{ display:flex; align-items:center; margin:0 var(--space-md) 12px; background:var(--input-bg); border:1px solid var(--input-border); border-radius:var(--radius-control); padding:var(--space-sm) 12px; gap:var(--space-sm); color:var(--color-text-muted); }
   .search-box:focus-within{ outline:2px solid var(--color-focus); outline-offset:2px; }
@@ -480,17 +479,13 @@
   .search-box input{ background:transparent; border:none; color:var(--color-text); flex:1; outline:none; min-height:44px; }
   .modal-list{ overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; padding:0 var(--space-md) var(--space-lg); flex:1; min-height:0; }
   #navMenuList{ display:flex; flex-direction:column; }
-  #achievementsOverlay{ align-items:stretch; padding:0; }
-  #achievementsOverlay .modal-sheet{ height:100svh; max-height:100svh; border-radius:0; position:relative; }
-  #achievementsList{ padding:0 var(--space-md) var(--space-lg); }
-  #achievementsList .scene-page{ margin:0; }
   #welcomeOverlay .welcome-scene{ margin:0 auto; border:0; border-radius:0; max-height:100svh; height:100svh; width:100%; overflow:auto; background:var(--color-bg); padding:var(--space-lg) var(--page-inline); }
   #welcomeOverlay .scene-page__subtitle{ max-width:34ch; }
   /* Audit M1, M2 (2026-11): the classic override above (line "plain column") zeroed the welcome
      sheet's centring and top padding and left its subtitle in the on-scene white, unreadable on the
      light sheet. These win over it (one more class) in both themes. */
   #welcomeOverlay .welcome-scene.scene-page{ margin-inline:auto; padding-block-start:max(var(--space-lg), calc(env(safe-area-inset-top, 0px) + var(--space-md))); }
-  #welcomeOverlay .scene-page .scene-page__subtitle, #achievementsList .scene-page .scene-page__subtitle{ color:var(--color-text-muted); opacity:1; }
+  #welcomeOverlay .scene-page .scene-page__subtitle{ color:var(--color-text-muted); opacity:1; }
   .who{ display:flex; align-items:center; gap:12px; border-radius:var(--radius-card); padding:14px; margin:var(--space-xs) 0 18px; }
   .who-avatar, .avatar-badge{ display:flex; align-items:center; justify-content:center; font-weight:800; flex-shrink:0; border-radius:50%; line-height:1; }
   .who-avatar{ width:42px; height:42px; background:var(--color-accent-fill); color:var(--color-on-accent); font-size:var(--text-body); }
@@ -756,35 +751,9 @@
   .home-last-pr{ display:flex; align-items:center; gap:12px; background:var(--pr-card-bg); border:2px solid var(--pr-card-edge); border-radius:var(--radius-sheet); padding:var(--space-md); margin-bottom:var(--space-md); }
 
 /* ---- Medals and achievements ------------------------------------------------------ */
-  .medal-face{ fill:var(--medal-face-fill, var(--color-surface)); }
-  .medal-glyph{ fill:none; stroke:var(--medal-glyph-color, currentColor); stroke-linecap:round; stroke-linejoin:round; }
-  .medal-glyph-fill{ fill:var(--medal-glyph-color, currentColor); stroke:none; }
-  .medal-rim{ fill:var(--medal-rim-fill); stroke:var(--color-shadow); stroke-width:1.5; }
-  .medal-shine{ fill:url(#gradShine); pointer-events:none; }
-  /* No twinkle (BL-92): the fun comes from the number, not sparkle. */
-  .tier-bronze{ --medal-rim-fill:url(#gradBronze); --medal-face-fill:url(#gradBronzeFace); --medal-glyph-color:var(--bronze-lo); --glow-color:color-mix(in srgb, var(--bronze-mid) 70%, transparent); }
-  .tier-silver{ --medal-rim-fill:url(#gradSilver); --medal-face-fill:url(#gradSilverFace); --medal-glyph-color:var(--silver-lo); --glow-color:color-mix(in srgb, var(--silver-mid) 80%, transparent); }
-  .tier-gold{ --medal-rim-fill:url(#gradGold); --medal-face-fill:url(#gradGoldFace); --medal-glyph-color:var(--gold-lo); --glow-color:color-mix(in srgb, var(--gold-mid) 80%, transparent); }
-  .medal-milestone{ --medal-rim-fill:var(--color-accent-fill); --medal-face-fill:var(--color-accent-fill); --medal-glyph-color:var(--color-on-accent); --glow-color:color-mix(in srgb, var(--color-accent-fill) 60%, transparent); }
-  .medal-rx{ --medal-rim-fill:var(--color-info); --medal-face-fill:var(--color-info); --medal-glyph-color:var(--color-bg); --glow-color:color-mix(in srgb, var(--color-info) 60%, transparent); }
-  .medal-capstone{ --medal-rim-fill:url(#gradCapstone); --medal-face-fill:url(#gradCapstoneFace); --medal-glyph-color:var(--medal-capstone-ink); --glow-color:color-mix(in srgb, var(--gold-mid) 85%, transparent); }
-  .ribbon{ fill:var(--color-accent-fill); }
-  .medal-badge{ width:72px; text-align:center; flex-shrink:0; }
-  .medal-shape{ width:64px; height:70px; margin:0 auto; }
-  .medal-shape.shape-circle{ height:64px; }
-  .capstone-badge{ width:auto; }
-  .capstone-badge .medal-shape{ width:104px; height:104px; }
-  .capstone-badge .medal-name{ font-size:var(--text-label); }
-  .capstone-badge.earned .medal-shape{ filter:drop-shadow(0 0 14px var(--glow-color)); }
-  @media (prefers-reduced-motion: no-preference){ .capstone-badge.earned .medal-shape { animation:medalGlowBig 2.6s ease-in-out infinite; } }
-  @keyframes medalGlowBig { 0%,100%{ filter:drop-shadow(0 0 8px var(--glow-color)); } 50%{ filter:drop-shadow(0 0 18px var(--glow-color)); } }
   .medal-name{ font-size:var(--text-caption); font-weight:700; color:var(--color-text); margin-top:6px; line-height:1.3; }
   .medal-badge.locked .medal-name{ color:var(--color-text-muted); }
   .medal-rule{ font-size:11px; color:var(--color-text-muted); margin-top:2px; line-height:1.3; overflow-wrap:anywhere; }
-  .medal-badge.locked .medal-shape{ filter:grayscale(1); opacity:.5; }
-  .medal-badge.earned .medal-shape:not(.medal-shape-plate){ filter:drop-shadow(0 0 5px var(--glow-color)) drop-shadow(0 0 13px var(--glow-color)); }
-  @media (prefers-reduced-motion: no-preference){ .medal-badge.earned .medal-shape:not(.medal-shape-plate) { animation:medalGlow 2.6s ease-in-out infinite; } }
-  @keyframes medalGlow { 0%,100%{ filter:drop-shadow(0 0 4px var(--glow-color)) drop-shadow(0 0 10px var(--glow-color)); } 50%{ filter:drop-shadow(0 0 7px var(--glow-color)) drop-shadow(0 0 20px var(--glow-color)); } }
   .ach-summary{ text-align:center; padding:var(--space-xs) 0 18px; }
   .ach-summary-level{ font-weight:800; font-size:var(--text-body); color:var(--color-accent); letter-spacing:.3px; margin-bottom:2px; }
   .ach-summary-num{ font-weight:700; font-size:var(--text-headline); color:var(--color-text); }
@@ -1001,6 +970,73 @@
   .scene-summary-meta, .scene-page--add .log-row { flex-wrap:wrap; }
   }
   @media (min-width:900px){ .scene-page--add .steppers { grid-template-columns:repeat(3,minmax(0,1fr)); } .scene-page--add .steppers .stepper:last-child:nth-child(3) { grid-column:auto; } }
+/* ---- Medals (BL-106, S4 "journalMedals") -------------------------------------------------------
+   Calm tiles: a round mark on the group's member tint with a line icon, the name and the rule; a
+   locked medal is an outlined well with a lock. No metal, no glow, no points. */
+  .ach-row, .ach-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(6.5rem, 100%), 1fr)); gap:10px; overflow:visible; padding:0; }
+  .medal-badge{ width:auto; min-height:112px; padding:14px 8px; border-radius:16px; background:var(--card-bg); box-shadow:var(--card-shadow); text-align:center; font-size:0.8125rem; font-weight:700; line-height:1.3; }
+  .medal-badge.locked{ background:transparent; box-shadow:inset 0 0 0 1.5px var(--color-hair); }
+  .medal-mark{ width:44px; height:44px; margin:0 auto 8px; border-radius:var(--radius-pill); display:grid; place-items:center; background:var(--color-surface-2); color:var(--color-text-muted); }
+  .medal-mark svg{ width:24px; height:24px; }
+  .medal-mark.t-sun{ background:var(--color-tint-sun); color:var(--color-tint-sun-ink); }
+  .medal-mark.t-sky{ background:var(--color-tint-sky); color:var(--color-tint-sky-ink); }
+  .medal-mark.t-sage{ background:var(--color-tint-sage); color:var(--color-tint-sage-ink); }
+  .medal-mark.t-lilac{ background:var(--color-tint-lilac); color:var(--color-tint-lilac-ink); }
+  .medal-badge .medal-name{ color:var(--color-text); }
+  .medal-badge .medal-rule{ margin-top:2px; font-weight:600; color:var(--color-text-muted); }
+  .ach-section-title{ font-family:var(--font-display); font-weight:600; font-size:1.0625rem; }
+/* ---- Me, sheets, confirms, toasts, first run, empty states (BL-106, S4) -----------------------
+   S4 "pageMe": one profile card whose "עריכה" opens the name and emoji in place, quiet group
+   headings, the account actions last. Sheets round to 28px with a Rubik title; a confirm is a
+   bottom sheet, ביטול and the action side by side. A toast is ink on paper. Every color is a token. */
+  .me-card{ padding:0; margin-bottom:var(--space-md); border:0; border-radius:var(--radius-card); background:var(--card-bg); box-shadow:var(--card-shadow); }
+  .me-card__sum{ list-style:none; display:flex; align-items:center; gap:14px; padding:16px; cursor:pointer; border-radius:inherit; }
+  .me-card__sum::-webkit-details-marker{ display:none; }
+  .me-card__av{ width:64px; height:64px; flex:none; display:grid; place-items:center; border-radius:var(--radius-pill); background:var(--color-surface-2); font-size:2rem; line-height:1; }
+  .me-card__who{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .me-card__name{ font-family:var(--font-display); font-weight:600; font-size:1.25rem; overflow-wrap:anywhere; }
+  .me-card__sub{ color:var(--color-text-muted); font-size:0.9375rem; font-weight:600; }
+  .me-card__edit{ flex:none; min-height:44px; display:inline-flex; align-items:center; padding:0 6px; color:var(--color-accent); font-weight:700; }
+  .me-edit-form{ padding:0 16px 16px; }
+  .me-bell{ display:flex; justify-content:flex-end; margin:0 0 var(--space-sm); }
+  [aria-labelledby="pageTitle-me"] .ach-section{ margin-top:22px; margin-bottom:0; }
+  [aria-labelledby="pageTitle-me"] .ach-section-head{ margin:0 6px 8px; }
+  [aria-labelledby="pageTitle-me"] .ach-section-dot{ display:none; }
+  [aria-labelledby="pageTitle-me"] .ach-section-title{ font-family:var(--font-body, inherit); font-weight:700; font-size:0.875rem; color:var(--color-text-muted); }
+  .me-data{ display:flex; flex-direction:column; gap:10px; }
+  .me-data > .ach-section-head{ margin-bottom:0; }
+  .me-data .chip-btn, .me-data [data-community-action="self-export"]{ width:100%; min-height:52px; border-radius:16px; justify-content:center; font-weight:700; font-size:1rem; }
+  .me-data [data-community-action="self-export"]{ display:flex; text-decoration:none; background:var(--color-surface-2); color:var(--color-text); }
+  .me-account{ display:flex; flex-direction:column; gap:10px; margin-top:26px; }
+  .me-account .chip-btn{ width:100%; min-height:52px; border-radius:16px; font-weight:700; font-size:1rem; }
+  .modal-sheet{ border-top-left-radius:28px; border-top-right-radius:28px; }
+  .modal-title{ font-family:var(--font-display); font-weight:600; font-size:1.25rem; }
+  .confirm-overlay{ align-items:flex-end; }
+  .confirm-sheet{ max-height:none; padding:10px 20px calc(env(safe-area-inset-bottom, 0px) + 24px); box-shadow:var(--shadow-3); }
+  .confirm-sheet::before{ content:""; display:block; width:40px; height:5px; margin:0 auto 14px; border-radius:3px; background:var(--color-hair); }
+  .confirm-sheet__title{ margin:0 0 6px; font-family:var(--font-display); font-weight:600; font-size:1.25rem; color:var(--color-text); }
+  .confirm-sheet__body{ margin-bottom:18px; color:var(--color-text-muted); font-size:1rem; line-height:1.55; }
+  .confirm-sheet__btns{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap:10px; }
+  .confirm-sheet__btns .chip-btn{ width:100%; min-height:52px; border-radius:16px; font-weight:700; font-size:1rem; }
+  .confirm-sheet__btns .chip-btn.primary{ min-height:56px; border-radius:18px; font-family:var(--font-display); font-weight:600; font-size:1.125rem; }
+  .toast-rail{ display:flex; justify-content:center; padding:0 16px; pointer-events:none; }
+  .toast-rail--float{ position:fixed; left:0; right:0; bottom:calc(var(--bottom-nav-reserve) - 108px); z-index:60; }
+  .toast-card{ pointer-events:auto; width:100%; max-width:420px; min-height:52px; display:flex; align-items:center; gap:10px; padding-block:6px; padding-inline:16px 8px; border-radius:16px; background:var(--color-text); color:var(--color-bg); box-shadow:var(--shadow-3); font-weight:700; }
+  .toast-card__text{ flex:1; min-width:0; padding-block:8px; font-size:0.9375rem; line-height:1.4; }
+  .toast-card__act{ flex:none; min-width:44px; min-height:44px; padding:0 10px; color:var(--color-bg); font-weight:800; text-decoration:underline; }
+  .toast-card__act:focus-visible{ outline-color:var(--color-bg); }
+  #welcomeOverlay{ align-items:stretch; padding:0; }
+  .welcome-mark{ margin:0 0 16px; }
+  #welcomeOverlay .scene-page__title{ font-family:var(--font-display); font-weight:600; }
+  .welcome-form{ display:flex; flex-direction:column; text-align:start; }
+  .welcome-label{ margin-bottom:6px; font-weight:700; font-size:0.9375rem; color:var(--color-text); }
+  .welcome-label--sub{ margin-top:16px; color:var(--color-text-muted); font-weight:600; }
+  .welcome-form .text-input{ min-height:50px; border-radius:14px; font-size:1.0625rem; }
+  .welcome-go{ max-width:none; margin-top:22px; }
+  .welcome-skip{ align-self:center; margin-top:8px; }
+  .empty:not(.cal-cell){ padding:22px 16px; border:1.5px dashed var(--color-hair); border-radius:var(--radius-card); font-weight:600; font-size:0.9375rem; color:var(--color-text-muted); text-align:center; }
+  .empty--error{ margin:var(--space-lg) 0; }
+  .empty__title{ margin:0 0 4px; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; color:var(--color-text); }
 </style>
 </head>
 <body>
@@ -1252,88 +1288,16 @@
   </div>
 </div>
 
-<!-- Medal glyph/gradient sprite sheet. Shapes are built from the gym's own
-     mark files (assets/mark.png, icon-barbell.png, icon-chevrons.png) rather
-     than a generic medal icon, so an earned badge reads as "this box's". -->
+<!-- Icon sprite: the S4 mark. -->
 <svg style="position:absolute; width:0; height:0; overflow:hidden;" aria-hidden="true">
   <defs>
     <!-- The S4 mark (BL-100): a cobalt tile with a soft band, as in brand/s4/proto.html's wordmark.
          The same drawing as assets/app-icon.svg. -->
     <symbol id="boxlogMark" viewBox="0 0 64 64"><rect class="bl-mark__tile" x="4" y="4" width="56" height="56" rx="16"/><path class="bl-mark__band" d="M41 4h3a16 16 0 0 1 16 16v24a16 16 0 0 1-16 16h-3z"/></symbol>
-    <radialGradient id="gradBronze" cx="35%" cy="30%" r="75%">
-      <stop offset="0%" stop-color="var(--bronze-hi)"/><stop offset="55%" stop-color="var(--bronze-mid)"/><stop offset="100%" stop-color="var(--bronze-lo)"/>
-    </radialGradient>
-    <radialGradient id="gradSilver" cx="35%" cy="30%" r="75%">
-      <stop offset="0%" stop-color="var(--silver-hi)"/><stop offset="55%" stop-color="var(--silver-mid)"/><stop offset="100%" stop-color="var(--silver-lo)"/>
-    </radialGradient>
-    <radialGradient id="gradGold" cx="35%" cy="30%" r="75%">
-      <stop offset="0%" stop-color="var(--gold-hi)"/><stop offset="55%" stop-color="var(--gold-mid)"/><stop offset="100%" stop-color="var(--gold-lo)"/>
-    </radialGradient>
-    <radialGradient id="gradBronzeFace" cx="35%" cy="25%" r="85%">
-      <stop offset="0%" stop-color="var(--bronze-hi)"/><stop offset="100%" stop-color="var(--bronze-mid)"/>
-    </radialGradient>
-    <radialGradient id="gradSilverFace" cx="35%" cy="25%" r="85%">
-      <stop offset="0%" stop-color="var(--silver-hi)"/><stop offset="100%" stop-color="var(--silver-mid)"/>
-    </radialGradient>
-    <radialGradient id="gradGoldFace" cx="35%" cy="25%" r="85%">
-      <stop offset="0%" stop-color="var(--gold-hi)"/><stop offset="100%" stop-color="var(--gold-mid)"/>
-    </radialGradient>
-    <linearGradient id="gradCapstone" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="var(--gold-hi)"/><stop offset="50%" stop-color="var(--color-accent-fill)"/><stop offset="100%" stop-color="var(--color-info)"/>
-    </linearGradient>
-    <radialGradient id="gradCapstoneFace" cx="35%" cy="25%" r="85%">
-      <stop offset="0%" stop-color="var(--gold-hi)"/><stop offset="100%" stop-color="var(--color-accent-fill)"/>
-    </radialGradient>
-    <radialGradient id="gradShine" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="var(--shine)" stop-opacity="1"/>
-      <stop offset="55%" stop-color="var(--shine)" stop-opacity="0.45"/>
-      <stop offset="100%" stop-color="var(--shine)" stop-opacity="0"/>
-    </radialGradient>
-
-    <g id="glyphHome">
-      <path class="medal-glyph" d="M 18 44 L 50 16 L 82 44" stroke-width="9"/>
-      <rect x="18" y="54" width="64" height="7" rx="1.5" class="medal-glyph-fill"/>
-      <rect x="18" y="67" width="64" height="7" rx="1.5" class="medal-glyph-fill"/>
-      <rect x="18" y="80" width="64" height="7" rx="1.5" class="medal-glyph-fill"/>
-    </g>
-    <g id="glyphBar">
-      <path class="medal-glyph" d="M10 50 H90" stroke-width="6"/>
-      <path class="medal-glyph" d="M25 30 V70 M33 30 V70 M67 30 V70 M75 30 V70" stroke-width="6"/>
-    </g>
-    <g id="glyphChevrons">
-      <path class="medal-glyph" d="M12 22 L34 50 L12 78" stroke-width="7"/>
-      <path class="medal-glyph" d="M38 22 L60 50 L38 78" stroke-width="7"/>
-      <path class="medal-glyph" d="M64 22 L86 50 L64 78" stroke-width="7"/>
-    </g>
-    <g id="glyphFlame">
-      <path d="M50 14 C40 32 30 40 30 56 C30 72 40 84 50 84 C60 84 70 72 70 56 C70 46 64 40 60 44 C60 30 56 20 50 14 Z" class="medal-glyph-fill"/>
-    </g>
-
-    <symbol id="medalShield" viewBox="0 0 100 112">
-      <path class="medal-rim" d="M6 6 H94 V62 C94 88 72 104 50 110 C28 104 6 88 6 62 Z"/>
-      <path class="medal-face" d="M15 15 H85 V60 C85 80 68 93 50 99 C32 93 15 80 15 60 Z"/>
-      <ellipse class="medal-shine" cx="36" cy="32" rx="19" ry="12" transform="rotate(-25 36 32)"/>
-      <path class="ribbon" d="M32 96 L50 112 L68 96 L60 96 L50 104 L40 96 Z"/>
-    </symbol>
-    <symbol id="medalCircle" viewBox="0 0 100 100">
-      <circle class="medal-rim" cx="50" cy="50" r="47"/>
-      <circle class="medal-face" cx="50" cy="50" r="38"/>
-      <ellipse class="medal-shine" cx="37" cy="34" rx="18" ry="11" transform="rotate(-25 37 34)"/>
-    </symbol>
   </defs>
 </svg>
 
-<div class="modal-overlay" id="achievementsOverlay" data-action="close-achievements" role="dialog" aria-modal="true" aria-labelledby="achievementsTitle">
-  <div class="modal-sheet">
-    <div class="modal-head">
-      <h2 class="modal-title" id="achievementsTitle">מדליות</h2>
-      <button data-action="close-achievements" class="icon-btn" aria-label="סגירה" style="color:var(--color-text-muted);">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>
-    </div>
-    <div class="modal-list" id="achievementsList"></div>
-  </div>
-</div>
+<!-- BL-106: the medals are the יומן segment (the "medals" route), not a sheet. -->
 
 <div class="modal-overlay scene-page--community" id="notificationsOverlay" data-action="close-notifications" role="dialog" aria-modal="true" aria-labelledby="notificationsTitle">
   <div class="modal-sheet">
@@ -1426,7 +1390,7 @@
     <div style="padding:34px 22px calc(env(safe-area-inset-bottom,0px) + 26px); text-align:center; position:relative; z-index:1;">
       <div class="celebration-title" id="celebrationTitle">כל הכבוד!</div>
       <div class="celebration-pr-line" id="celebrationPrLine"></div>
-      <div class="celebration-sub" id="celebrationSub">עיטור חדש נפתח — תמשיכו ככה!</div>
+      <div class="celebration-sub" id="celebrationSub"></div>
       <div class="celebration-medals" id="celebrationMedals"></div>
       <div id="celebrationShare" style="margin-top:10px; font-size:13px;"></div>
       <button data-action="close-celebration" class="save-btn" style="max-width:none; margin-top:20px;">מעולה!</button>
@@ -1434,19 +1398,21 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="welcomeOverlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" style="align-items:stretch; padding:0;">
+<!-- First run (BL-106, S4): the mark, a plain welcome, the name, and an optional start date. -->
+<div class="modal-overlay" id="welcomeOverlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
   <div class="modal-sheet scene-page scene-page--history welcome-scene">
     <div class="scene-page__intro">
+      <svg class="bl-mark welcome-mark" width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg>
       <h2 id="welcomeTitle" class="scene-page__title">ברוכים הבאים!</h2>
-      <p class="scene-page__subtitle">מתעדים אימונים שהושלמו, רואים התקדמות ונשארים מחוברים.</p>
+      <p class="scene-page__subtitle">רושמים אימון בכמה הקשות, רואים את השיאים, ומתאמנים יחד עם מי שבמעגל.</p>
     </div>
-    <div class="scene-sheet" style="text-align:center;">
-      <div id="welcomeSubtitle" style="color:var(--color-text-muted); font-size:13px; margin-bottom:18px;">איך נקרא לך?</div>
-      <input id="welcomeNameInput" class="text-input" dir="auto" maxlength="80" autocomplete="off" placeholder="השם שלך" aria-labelledby="welcomeSubtitle" style="margin-bottom:16px; text-align:center;" />
-      <div style="color:var(--color-text-muted); font-size:12px; margin-bottom:6px;" id="welcomeBoxStartLabel">מתי התחלתם להתאמן? (לא חובה — פותח את עיטורי הוותק)</div>
-      <input id="welcomeBoxStartInput" type="date" class="text-input" aria-labelledby="welcomeBoxStartLabel" style="margin-bottom:16px; text-align:center;" />
-      <button data-action="save-user-name" class="save-btn" style="max-width:none; margin-bottom:10px;"><span id="welcomeSaveLabel">בואו נתחיל</span></button>
-      <button id="welcomeSkipBtn" data-action="skip-user-name" class="link-btn">דלג</button>
+    <div class="scene-sheet welcome-form">
+      <label id="welcomeSubtitle" class="welcome-label" for="welcomeNameInput">איך נקרא לך?</label>
+      <input id="welcomeNameInput" class="text-input" dir="auto" maxlength="80" autocomplete="off" placeholder="השם שלך" aria-labelledby="welcomeSubtitle" />
+      <label class="welcome-label welcome-label--sub" id="welcomeBoxStartLabel" for="welcomeBoxStartInput">מתי התחלתם להתאמן? (לא חובה, פותח את מדליות הוותק)</label>
+      <input id="welcomeBoxStartInput" type="date" class="text-input" aria-labelledby="welcomeBoxStartLabel" />
+      <button data-action="save-user-name" class="save-btn welcome-go"><span id="welcomeSaveLabel">בואו נתחיל</span></button>
+      <button id="welcomeSkipBtn" data-action="skip-user-name" class="chip-btn ghost welcome-skip">דלג</button>
     </div>
   </div>
 </div>

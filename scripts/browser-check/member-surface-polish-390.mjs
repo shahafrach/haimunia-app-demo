@@ -152,6 +152,8 @@ await noHorizontalOverflow("achievements list");
 // 4. The display-name hint clears the input's border
 // =====================================================================
 const hint = await page.evaluate(() => {
+  const card = document.querySelector("[data-me-edit]"); // BL-106: the form opens on "עריכה"
+  if (card) card.open = true;
   const form = document.getElementById("communityProfile");
   if (!form) return null;
   const input = form.querySelector('input[name="displayName"]');

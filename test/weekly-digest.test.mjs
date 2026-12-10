@@ -51,8 +51,10 @@ test("the migration schedules the digest as its own pick, content-free, and the 
   assert.match(sql, /digest_day\s+smallint not null default 5/);
   assert.match(sql, /notif_pref_allows\(rp\.user_id, 'weekly_digest'\)/);
   assert.doesNotMatch(sql, /entries|private_records|e1rm|workout_posts/i, "the server never reads the log for the digest");
+  // BL-106: the progress screen's weekly block left with S4 (the week is on היום and מעגלים);
+  // the digest's push still opens the member's own screen, and nothing in it leaves the device.
   const app = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(app, /renderWeeklySummary\(\) \+ renderWeeksSection\(\)/);
+  assert.doesNotMatch(app, /renderWeeklySummary\(/, "no second weekly block on שיאים");
 });
 
 test("Me offers the weekly summary switch with a single-day picker; the schedule saves", async () => {

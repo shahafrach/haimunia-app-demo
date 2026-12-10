@@ -19,7 +19,7 @@ try {
    const geometry=await page.evaluate(()=>{const all=[...document.querySelectorAll('[id]')],ids=all.map(e=>e.id);return {overflow:document.documentElement.scrollWidth>innerWidth,duplicateIds:[...new Set(ids.filter((id,i)=>ids.indexOf(id)!==i))],direction:document.documentElement.dir,navItems:document.querySelectorAll('#bottomTabBar [data-tab]').length,sceneCount:document.querySelectorAll('#content .scene-page').length};});
    results.push({tab,theme,width,height,issues,...geometry});
   }
-  if(width<900) for(const [name,open,close] of [['achievements','openAchievements','closeAchievements'],['notifications','openNotifications','closeNotifications'],['settings','openSettings','closeSettings'],['onboarding','openWelcomeModal','closeWelcomeModal']]) {
+  if(width<900) for(const [name,open,close] of [['notifications','openNotifications','closeNotifications'],['settings','openSettings','closeSettings'],['onboarding','openWelcomeModal','closeWelcomeModal']]) {
    await page.evaluate(open=>window[open](),open);await page.waitForTimeout(250);await page.evaluate(axe);
    const issues=await page.evaluate(async()=>{const r=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}});return r.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))}));});
    results.push({tab:name,theme,width,height,issues});await page.evaluate(close=>window[close](),close);

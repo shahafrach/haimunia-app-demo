@@ -219,27 +219,13 @@ async function runAppDialogs(browser) {
   await page.waitForFunction(() => document.getElementById("wodBuilderOverlay")?.classList.contains("open"), { timeout: 5000 });
   await checkBackCloses(page, "wodBuilder", "#wodBuilderOverlay");
 
-  // ---- achievements: the dialog literally named in the real-user report --
-  // Also index.html's "full-page pattern" (#achievementsOverlay{align-
-  // items:stretch;padding:0} plus its own height:100svh override) - same
-  // "no exposed backdrop pixel exists" reasoning as navMenu above, so no
-  // backdrop-click sub-check here either. X/Escape/back is the honest full
-  // set for this dialog's actual shape.
-  async function openAchievements() {
-    await page.click("#tabJournalBtn");
-    await page.click(".journal-seg [data-action='open-achievements']");
-    await page.waitForFunction(() => document.getElementById("achievementsOverlay")?.classList.contains("open"), { timeout: 5000 });
-  }
-  await openAchievements();
-  await page.click("#achievementsOverlay button[data-action='close-achievements']");
-  await page.waitForSelector("#achievementsOverlay", { state: "hidden", timeout: 5000 });
-  check("achievements: X closes it", true);
-  await openAchievements();
-  await page.keyboard.press("Escape");
-  await page.waitForSelector("#achievementsOverlay", { state: "hidden", timeout: 5000 });
-  check("achievements: Escape closes it", true);
-  await openAchievements();
-  await checkBackCloses(page, "achievements — THE dialog from the real-user report", "#achievementsOverlay");
+  // ---- medals: the dialog named in the real-user report is a page now (BL-106), the יומן
+  // "מדליות" segment, so there is nothing to trap: opening it opens no dialog at all.
+  await page.click("#tabJournalBtn");
+  await page.click(".journal-seg [data-tab='medals']");
+  await page.waitForSelector("#content .scene-page--medals", { timeout: 5000 });
+  const openOnMedals = await page.evaluate(() => [...document.querySelectorAll(".modal-overlay.open")].map((el) => el.id));
+  check("medals: a page, not a dialog (nothing open to trap the back button)", openOnMedals.length === 0, openOnMedals.join(", "));
 
   // ---- notifications (app.js's own release-notes popup; distinct from
   // cloud.js's notifCenter below) — no on-screen trigger under normal

@@ -7,9 +7,8 @@
 // anonymous sign-in) have their own regression tests next to their
 // siblings in test/community-achievement-engine.test.mjs,
 // test/community-challenges.test.mjs, and test/community-gate-order.test.mjs.
-// The medal-icon-color rendering fix (a CSS/SVG <use> issue jsdom cannot
-// see) has its own browser-check script,
-// scripts/browser-check/medal-icon-colors.mjs.
+// Medal colors (S4 tint marks since BL-106; jsdom cannot see paint) have
+// their own browser-check script, scripts/browser-check/medal-icon-colors.mjs.
 import { test } from "node:test";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";

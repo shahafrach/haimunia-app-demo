@@ -69,7 +69,8 @@ test("no dialog overlay pins its card to the top of the screen", () => {
   // that has bitten this repo six times, most recently a backup verification
   // that grepped for a string pg_dump does not emit.
   assert.ok(withAlign >= 8, `expected to have parsed the overlay styles, saw only ${withAlign}`);
-  assert.ok(centred >= 6, `expected most card dialogs to be centred, saw only ${centred}`);
+  // >= 4, not 6: BL-106 made the two confirm dialogs (app.js and cloud.js) S4 bottom sheets.
+  assert.ok(centred >= 4, `expected the card dialogs to be centred, saw only ${centred}`);
 });
 
 test("no dispatch branch is unreachable behind an identical one above it", () => {

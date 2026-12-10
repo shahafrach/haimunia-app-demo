@@ -33,7 +33,7 @@ test("logging a set in every PR category earns the well-rounded badge and pops t
   assert.equal(window.document.getElementById("celebrationOverlay").classList.contains("open"), false);
 });
 
-test("the achievements modal shows the well-rounded badge as earned, and still prints its rule as a visible caption", async () => {
+test("the medals segment shows the well-rounded badge as earned, and still prints its rule as a visible caption", async () => {
   const window = await bootApp();
   for (const cat of ["Squat", "Deadlift", "Press", "Olympic", "Pull"]) {
     await window.addMovement(`Test Ach ${cat}`, cat);
@@ -45,7 +45,7 @@ test("the achievements modal shows the well-rounded badge as earned, and still p
   window.closeCelebration();
 
   window.openAchievements();
-  assert.equal(window.document.getElementById("achievementsOverlay").classList.contains("open"), true);
+  assert.ok(window.document.querySelector("#content .scene-page--medals"), "the medals segment renders in the page");
   // Match on the medal's own name exactly, not a substring search over the
   // whole badge — the capstone badge's *rule* text also mentions "אתלט שלם"
   // as one of its requirements, which a loose substring match would hit
@@ -53,6 +53,7 @@ test("the achievements modal shows the well-rounded badge as earned, and still p
   const badge = [...window.document.querySelectorAll(".medal-badge")].find((el) => el.querySelector(".medal-name")?.textContent === "אתלט שלם");
   assert.ok(badge, "the well-rounded medal should be rendered in the achievements list");
   assert.ok(badge.classList.contains("earned"), "it should be marked earned, not locked");
+  assert.ok(badge.querySelector(".medal-mark.t-sky"), "an earned milestone medal sits on its member tint (BL-106)");
   // Inverted 2026-09-15 after the first real-phone session. This assertion
   // used to require the OPPOSITE ("an earned badge should not show its unlock
   // rule as a caption") and so encoded the defect as the contract: on a touch
@@ -64,8 +65,6 @@ test("the achievements modal shows the well-rounded badge as earned, and still p
   assert.ok(rule, "an earned badge must still print its rule - a title alone is invisible on a touch screen");
   assert.ok(rule.textContent.trim().length > 0, "and the caption must not be empty");
 
-  window.closeAchievements();
-  assert.equal(window.document.getElementById("achievementsOverlay").classList.contains("open"), false);
 });
 
 test("a locked achievement shows its rule as a visible caption (touch screens never see the title tooltip)", async () => {
@@ -151,7 +150,7 @@ test("fresh-eyes audit: categoryPRCounts and the first_pr milestone don't count 
   assert.ok(window.communityMilestoneCodes().includes("first_pr"), "first_pr unlocks once a real comparison-based PR exists");
 });
 
-test("fresh-eyes audit: the Progress tab's this-month PR count excludes a movement's trivial first entries", async () => {
+test("fresh-eyes audit: the this-month PR count excludes a movement's trivial first entries", async () => {
   const window = await bootApp();
   await window.addMovement("Trivial Count Press", "Press");
   window.applyFieldValue("step", "reps", 5);
@@ -161,13 +160,8 @@ test("fresh-eyes audit: the Progress tab's this-month PR count excludes a moveme
     await window.saveSet();
     window.closeCelebration();
   }
-  window.document.getElementById("tabHistoryBtn").click();
-  const prCard = [...window.document.querySelectorAll(".stat-hero")]
-    .find((el) => el.querySelector(".stat-label")?.textContent === "שיאים החודש");
-  assert.ok(prCard, "the this-month PR stat card renders");
-  const prValue = prCard.querySelector(".stat-value").textContent.trim();
-  // BL-73: zero reads as a quiet dash, spoken "עוד אין", never "0 X".
-  assert.equal(prValue, "—עוד אין", "three trivial first-of-movement entries in one session must read as no PRs, not 3");
+  // BL-106: the stat tile left שיאים; the one count (prCountInMonth) still feeds Home.
+  assert.equal(window.prCountInMonth(window.todayISO().slice(0, 7)), 0, "three trivial first-of-movement entries in one session must read as no PRs, not 3");
 });
 
 test("fresh-eyes audit: the achievements screen shows a 'next medal' nudge naming the single closest countable badge", async () => {
@@ -185,7 +179,7 @@ test("fresh-eyes audit: the achievements screen shows a 'next medal' nudge namin
     window.closeCelebration();
   }
   window.openAchievements();
-  const overlay = window.document.getElementById("achievementsOverlay");
+  const overlay = window.document.querySelector("#content .scene-page--medals");
   assert.match(overlay.textContent, /המדליה הבאה שלך/, "the nudge section renders");
   assert.match(overlay.textContent, /Squat/, "it names the closest real badge, not a generic placeholder");
   assert.match(overlay.textContent, /עוד \d+ להשלמה/, "it states a concrete remaining count");
@@ -194,7 +188,7 @@ test("fresh-eyes audit: the achievements screen shows a 'next medal' nudge namin
 test("the next-medal nudge shows something meaningful even for a completely fresh account, not only once training history exists", async () => {
   const window = await bootApp();
   window.openAchievements();
-  const overlay = window.document.getElementById("achievementsOverlay");
+  const overlay = window.document.querySelector("#content .scene-page--medals");
   // The lowest-threshold countable badges (a bronze PR tier needs only 3)
   // are genuinely "closest" from square one too - the nudge is not gated
   // on having any history at all, and must not silently disappear here.

@@ -559,7 +559,7 @@ await page.waitForTimeout(500);
 const medalOverflow = (page) =>
   page.evaluate(() => {
     const out = [];
-    for (const rule of document.querySelectorAll("#achievementsOverlay .medal-rule")) {
+    for (const rule of document.querySelectorAll("#content .scene-page--medals .medal-rule")) {
       const badge = rule.closest(".medal-badge");
       const rr = rule.getBoundingClientRect(), br = badge.getBoundingClientRect();
       out.push({
@@ -591,7 +591,7 @@ check(
 );
 
 const repeats = await page.evaluate(() =>
-  [...document.querySelectorAll("#achievementsOverlay .medal-badge")]
+  [...document.querySelectorAll("#content .scene-page--medals .medal-badge")]
     .map((b) => ({
       name: b.querySelector(".medal-name")?.textContent.trim() || "",
       rule: b.querySelector(".medal-rule")?.textContent.trim() || "",
@@ -615,24 +615,25 @@ for (const theme of ["light", "dark"]) {
   await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
   await page.waitForTimeout(250);
   const sheetAlpha = await page.evaluate(() => {
-    const el = document.querySelector("#achievementsOverlay .scene-sheet");
+    // BL-106: the medals are a יומן page, drawn straight on the page color (S4), like the other segments.
+    const el = document.querySelector("#content .scene-page--medals") ? document.body : null;
     if (!el) return null;
     const cs = getComputedStyle(el);
     const parts = (cs.backgroundColor.match(/[\d.]+/g) || []).map(Number);
     return { bg: cs.backgroundColor, alpha: parts.length === 4 ? parts[3] : 1, blur: cs.backdropFilter };
   });
   check(
-    `${theme} theme: the medals sheet is the app's ordinary opaque surface`,
+    `${theme} theme: the medals page sits on the app's ordinary opaque surface`,
     sheetAlpha && sheetAlpha.alpha === 1,
     JSON.stringify(sheetAlpha),
   );
-  const ruleContrast = await contrastInPage(page, "#achievementsOverlay .medal-rule", "#achievementsOverlay .scene-sheet");
+  const ruleContrast = await contrastInPage(page, "#content .scene-page--medals .medal-badge.locked .medal-rule", "body");
   check(
     `${theme} theme: caption contrast clears AA (4.5:1)`,
     ruleContrast && ruleContrast.ratio >= 4.5,
     ruleContrast ? `${ruleContrast.ratio}:1 (${ruleContrast.fg} on ${ruleContrast.bg})` : "not measurable",
   );
-  const nameContrast = await contrastInPage(page, "#achievementsOverlay .medal-name", "#achievementsOverlay .scene-sheet");
+  const nameContrast = await contrastInPage(page, "#content .scene-page--medals .medal-badge.locked .medal-name", "body");
   check(
     `${theme} theme: medal titles clear AA too`,
     nameContrast && nameContrast.ratio >= 4.5,
@@ -642,15 +643,15 @@ for (const theme of ["light", "dark"]) {
 // CONTROL: the translucency the overlay used to inherit, put back.
 const controlContrast = await withPatchedCss(
   page,
-  "#achievementsOverlay .scene-page > .scene-sheet{ background:rgba(20,31,58,.8) !important; }",
-  () => contrastInPage(page, "#achievementsOverlay .medal-rule", "#achievementsOverlay .scene-sheet"),
+  "#content .scene-page--medals > .scene-sheet{ background:rgba(20,31,58,.8) !important; }",
+  () => contrastInPage(page, "#content .scene-page--medals .medal-badge.locked .medal-rule", "#content .scene-page--medals .scene-sheet"),
 );
 check(
   "CONTROL: the pre-fix sheet really was translucent over the photo",
   controlContrast && controlContrast.alpha < 1,
   controlContrast ? `alpha ${controlContrast.alpha}` : "not measurable",
 );
-await page.evaluate(() => { delete document.documentElement.dataset.theme; closeAchievements(); });
+await page.evaluate(() => { delete document.documentElement.dataset.theme; });
 await page.waitForTimeout(250);
 
 // ---------------------------------------------------------------------------
@@ -759,7 +760,7 @@ check(
   darkRules.length > 20 && darkRules.every((r) => !r.overflowsCell && !r.outsideViewport),
   `${darkRules.length} captions, ${darkRules.filter((r) => r.overflowsCell || r.outsideViewport).length} overflowing`,
 );
-await page.evaluate(() => { closeAchievements(); delete document.documentElement.dataset.theme; });
+await page.evaluate(() => { delete document.documentElement.dataset.theme; });
 await page.waitForTimeout(200);
 
 check("no console errors", errors.length === 0, errors.join(" | "));

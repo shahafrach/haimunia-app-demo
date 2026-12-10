@@ -53,9 +53,9 @@ test("editing the profile later never opens the explainer either", async () => {
   assert.equal(window.document.getElementById("onboardingOverlay").classList.contains("open"), false, "editing the profile must not show onboarding");
 });
 
-test("weeksOnTargetThisYear counts weeks the target was met, and a day without training takes nothing away", async () => {
+test("weeksMetEver counts weeks the target was met, ever, and a day without training takes nothing away", async () => {
   const window = await bootApp();
-  assert.equal(window.weeksOnTargetThisYear(), 0, "nothing logged yet");
+  assert.equal(window.weeksMetEver(), 0, "nothing logged yet");
   assert.equal(typeof window.computeCurrentStreak, "undefined", "there is no daily streak to break (decisions.md)");
 });
 

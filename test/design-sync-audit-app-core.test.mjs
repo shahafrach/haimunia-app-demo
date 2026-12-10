@@ -66,7 +66,8 @@ test("BL-01: the viewport meta has no interactive-widget, and installed the shel
 // future edit can't silently regress it back to a bare [href].
 
 test("COMM-349/COMM-328: all 8 remaining core dialogs are registered on APP_DIALOGS alongside navMenu/settings", () => {
-  const expected = ["navMenu", "settings", "picker", "wodPicker", "wodBuilder", "achievements", "celebration", "notifications", "onboarding", "welcome"];
+  // BL-106: "achievements" left the list; the medals are the יומן "medals" page, not a dialog.
+  const expected = ["navMenu", "settings", "picker", "wodPicker", "wodBuilder", "celebration", "notifications", "onboarding", "welcome"];
   for (const key of expected) {
     assert.match(appJs, new RegExp(`registerAppDialog\\("${key}"`), `${key} should be registered on APP_DIALOGS`);
   }

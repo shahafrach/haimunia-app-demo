@@ -81,7 +81,8 @@ test("no color literal outside the token block", () => {
 
 test("the token block itself is the single place literals live, and it is not empty", () => {
   const block = tokenBlock();
-  assert.ok((block.match(HEX) || []).length > 60, "expected the brand's hex values inside the token block");
+  // > 45, not > 60: BL-106 retired the ten medal metal hexes (--bronze/--silver/--gold, capstone ink).
+  assert.ok((block.match(HEX) || []).length > 45, "expected the brand's hex values inside the token block");
   assert.equal(tokensCss.split(TOKEN_START).length, 2, "exactly one token block");
   assert.ok(html.includes('<link rel="stylesheet" href="./tokens.css" />'), "index.html links tokens.css");
   assert.ok(!html.includes(TOKEN_START), "no second token block inline");

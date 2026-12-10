@@ -7,12 +7,19 @@ import { test } from "node:test";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
 
-// BL-101 (S4): no hamburger. Medals are a יומן segment; Settings and the version live at the
-// foot of Me, which the header avatar opens on every tab.
+// BL-101 (S4): no hamburger. Medals are a יומן segment (BL-106: a page, not a sheet); Settings
+// and the version live at the foot of Me, which the header avatar opens on every tab.
 function openMedals(window) {
   window.document.getElementById("tabJournalBtn").click();
-  window.document.querySelector('.journal-seg [data-action="open-achievements"]').click();
+  window.document.querySelector('.journal-seg [data-tab="medals"]').click();
 }
+async function openSettings(window) {
+  openMe(window);
+  await new Promise((r) => setTimeout(r, 20));
+  window.document.querySelector(".me-foot [data-action='open-settings']").click();
+  await new Promise((r) => setTimeout(r, 20));
+}
+const settingsOpen = (window) => window.document.getElementById("settingsOverlay").classList.contains("open");
 function openMe(window) {
   window.document.getElementById("meAvatarBtn").click();
 }
@@ -20,42 +27,32 @@ function openMe(window) {
 test("real-user report: the control that opens medals shows a visible 'מדליות' label, not only a hidden aria-label", async () => {
   const window = await bootApp();
   window.document.getElementById("tabJournalBtn").click();
-  const seg = window.document.querySelector('.journal-seg [data-action="open-achievements"]');
+  const seg = window.document.querySelector('.journal-seg [data-tab="medals"]');
   assert.ok(seg, "medals are a יומן segment (BL-101)");
   assert.match(seg.textContent, /מדליות/, "the destination is named visibly, not only in aria-label");
 });
 
-test("the achievements screen title reads 'מדליות', not 'עיטורים'", async () => {
+test("the medals page reads 'מדליות', not 'עיטורים', and opens in the page, not in a sheet", async () => {
   const window = await bootApp();
   openMedals(window);
   await new Promise((r) => setTimeout(r, 20));
-  const overlay = window.document.getElementById("achievementsOverlay");
-  assert.equal(overlay.classList.contains("open"), true);
-  assert.match(window.document.getElementById("achievementsTitle").textContent, /מדליות/);
-  assert.doesNotMatch(overlay.textContent, /עיטור/, "the old wording is gone from the achievements screen entirely");
+  const page = window.document.querySelector("#content .scene-page--medals");
+  assert.ok(page, "the medals segment renders in the page");
+  assert.match(window.document.querySelector('.journal-seg [data-tab="medals"]').textContent, /מדליות/);
+  assert.doesNotMatch(page.textContent, /עיטור/, "the old wording is gone from the medals page entirely");
+  assert.deepEqual([...window.document.querySelectorAll(".modal-overlay.open")].map((e) => e.id).filter((id) => id !== "welcomeOverlay"), [],
+    "no dialog is open on the medals page");
 });
 
-test("real-user report, root cause: opening medals or settings from the nav menu closes the menu, instead of leaving it open underneath", async () => {
-  // The menu staying open behind whatever was opened from it is what made
-  // Escape/back-button close the WRONG (hidden) dialog - currentAppDialog()
-  // returns the first APP_DIALOGS entry whose isOpen() is true, in
-  // registration order, and navMenu is registered before both achievements
-  // and settings.
+test("real-user report, root cause: opening settings from Me closes Me, instead of leaving it open underneath", async () => {
+  // A sheet left open behind the one opened from it is what made Escape/back
+  // close the WRONG (hidden) dialog: currentAppDialog() returns the first
+  // APP_DIALOGS entry whose isOpen() is true, in registration order.
   const window = await bootApp();
-  openMedals(window);
-  await new Promise((r) => setTimeout(r, 20));
-  assert.equal(window.document.getElementById("achievementsOverlay").classList.contains("open"), true);
-  assert.deepEqual([...window.document.querySelectorAll(".modal-overlay.open")].map((e) => e.id).filter((id) => id !== "welcomeOverlay"), ["achievementsOverlay"],
-    "nothing is left open underneath achievements");
-
-  window.document.querySelector("[data-action='close-achievements']").click();
-  openMe(window);
-  await new Promise((r) => setTimeout(r, 20));
-  window.document.querySelector(".me-foot [data-action='open-settings']").click();
-  await new Promise((r) => setTimeout(r, 20));
-  assert.equal(window.document.getElementById("settingsOverlay").classList.contains("open"), true);
+  await openSettings(window);
+  assert.equal(settingsOpen(window), true);
   assert.deepEqual([...window.document.querySelectorAll(".modal-overlay.open")].map((e) => e.id).filter((id) => id !== "welcomeOverlay"), ["settingsOverlay"],
-    "nothing is left open underneath Settings either");
+    "nothing is left open underneath Settings");
 });
 
 // Live bug hunt (2026-09-11): same root cause as the achievements/nav-menu
@@ -90,24 +87,22 @@ test("real-user report: the phone back button (browser history back) closes an o
   // close the app to get back out" with achievements as the caught case,
   // but the gap was every dialog registered in APP_DIALOGS.
   const window = await bootApp();
-  openMedals(window);
-  await new Promise((r) => setTimeout(r, 20));
-  assert.equal(window.document.getElementById("achievementsOverlay").classList.contains("open"), true);
+  await openSettings(window);
+  assert.equal(settingsOpen(window), true);
 
   window.history.back();
   await new Promise((r) => setTimeout(r, 50));
-  assert.equal(window.document.getElementById("achievementsOverlay").classList.contains("open"), false,
+  assert.equal(settingsOpen(window), false,
     "the back button must close the open dialog, not leave it stuck open");
 });
 
 test("closing a dialog normally (its own close button) consumes the reserved back-button history entry, so a later real back-press does not land on a dead state", async () => {
   const window = await bootApp();
-  openMedals(window);
-  await new Promise((r) => setTimeout(r, 20));
+  await openSettings(window);
 
-  window.document.querySelector("#achievementsOverlay [data-action='close-achievements']").click();
+  window.document.querySelector("#settingsOverlay [data-action='close-settings']").click();
   await new Promise((r) => setTimeout(r, 50));
-  assert.equal(window.document.getElementById("achievementsOverlay").classList.contains("open"), false);
+  assert.equal(settingsOpen(window), false);
 
   // The entry reserved on open must already be consumed - a further,
   // genuinely unrelated back-press now must NOT re-trigger any dialog
@@ -117,7 +112,7 @@ test("closing a dialog normally (its own close button) consumes the reserved bac
   window.addEventListener("popstate", () => { popstateCount++; });
   window.history.back();
   await new Promise((r) => setTimeout(r, 50));
-  assert.equal(window.document.getElementById("achievementsOverlay").classList.contains("open"), false,
+  assert.equal(settingsOpen(window), false,
     "no dialog re-opens from a stray leftover history entry");
 });
 
@@ -141,10 +136,10 @@ test("the nav card shows weeks on target, never a daily streak (decisions.md; au
   await window.saveSet();
   window.closeCelebration();
   assert.equal(typeof window.computeCurrentStreak, "undefined", "the daily streak is gone");
-  // The nav card left with the menu (BL-101); weeks on target live in שיאים (Progress).
-  window.document.getElementById("tabHistoryBtn").click();
+  // The nav card left with the menu (BL-101); weeks met, lifetime, show on Home's week strip
+  // once there is one (BL-106), and never as a streak.
+  assert.equal(typeof window.homeSummary().weeksMet, "number", "Home's summary carries the lifetime count");
   const page = window.document.getElementById("content").textContent;
-  assert.match(page, /שבועות ביעד/);
   assert.ok(!/ברצף/.test(page), "no streak wording");
   assert.equal(window.document.getElementById("streakLabel"), null, "and no flame counter in the header");
 });

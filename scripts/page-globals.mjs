@@ -2,7 +2,7 @@
 // test/no-undef.test.mjs fails if a name here is no longer declared in a script index.html loads, so a check
 // cannot keep calling a function the app removed. Add a name here only when a check starts using it.
 export const PAGE_GLOBALS = [
-  "applyFieldValue", "closeAchievements", "closeNotifications", "closeTermSheet", "closeWodBuilder", "dbSetSetting",
+  "applyFieldValue", "closeNotifications", "closeTermSheet", "closeWodBuilder", "dbSetSetting",
   "entries", "loadFirstOpenDate", "loadLastSeenVersion", "markFreshSignIn", "openAchievements", "openHeaderNotifications",
   "openNotifications", "passkeyEnroll", "render", "rerender", "state", "switchAppTab", "unseenReleaseNotes",
 ];
