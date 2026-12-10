@@ -35,12 +35,13 @@ await dismissWelcomeModal(page, "בדיקה");
 
 const LONG_NAME = "א".repeat(80);
 await page.evaluate((name) => window.saveWelcomeForm(name), LONG_NAME);
-await openSettings(page);
-await page.waitForSelector(".settings-pane .who-name");
+// BL-107b: Settings (and its name card) is folded into Me; the member's own name shows in Today's greeting.
+await page.evaluate(() => window.switchAppTab("home"));
+await page.waitForSelector(".home-intro__greeting");
 
 async function measure() {
   return page.evaluate(() => {
-    const nameEl = document.querySelector(".settings-pane .who-name");
+    const nameEl = document.querySelector(".home-intro__greeting");
     if (!nameEl) return null;
     // overflow:visible (the default) means a too-wide inline run paints
     // OUTSIDE the box without changing the box's own getBoundingClientRect
@@ -61,7 +62,7 @@ check("long name actually wraps (scrollWidth matches clientWidth, not a single u
 await page.evaluate(() => {
   const style = document.createElement("style");
   style.id = "who-name-control-override";
-  style.textContent = ".who-name{ overflow-wrap: normal !important; word-break: normal !important; }";
+  style.textContent = ".home-intro__greeting, .home-greet{ overflow-wrap: normal !important; word-break: normal !important; }";
   document.head.appendChild(style);
 });
 const withoutFix = await measure();
