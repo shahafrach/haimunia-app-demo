@@ -549,9 +549,9 @@
   .cal-header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
   .cal-nav-btn{ width:44px; height:44px; display:flex; align-items:center; justify-content:center; background:transparent; border:0; border-radius:var(--radius-control); color:var(--color-text); }
   .cal-month-label{ font-weight:800; font-size:var(--text-body); }
-  .cal-weekdays{ display:grid; grid-template-columns:repeat(7,1fr); gap:var(--space-xs); margin-bottom:6px; }
+  .cal-weekdays{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:var(--space-xs); margin-bottom:6px; }
   .cal-weekday{ text-align:center; color:var(--color-text-muted); font-size:var(--text-caption); font-weight:700; }
-  .cal-grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:2px; margin-bottom:12px; }
+  .cal-grid{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; margin-bottom:12px; }
   .cal-cell{ min-height:44px; height:44px; min-width:0; display:grid; grid-template-rows:1fr 7px; justify-items:center; align-items:center; border-radius:0; background:transparent; border:none; position:relative; }
   .cal-cell.empty{ background:transparent; border-color:transparent; }
   .cal-cell.selected{ background:transparent; }
@@ -973,8 +973,6 @@
   @media (prefers-reduced-motion: reduce){ *, *::before, *::after { transition:none !important; animation:none !important; } }
   @media (max-width:320px){
   .scene-page__title { overflow-wrap:anywhere; }
-  .scene-page--history .cal-panel { overflow-x:auto; }
-  .scene-page--history .cal-grid, .scene-page--history .cal-weekdays { min-width:294px; }
   .scene-summary-meta, .scene-page--add .log-row { flex-wrap:wrap; }
   }
   @media (min-width:900px){ .scene-page--add .steppers { grid-template-columns:repeat(3,minmax(0,1fr)); } .scene-page--add .steppers .stepper:last-child:nth-child(3) { grid-column:auto; } }
@@ -1051,6 +1049,10 @@
   .cal-month{ display:flex; flex-direction:column; align-items:center; gap:2px; }
   .cal-month-count{ font-size:0.875rem; font-weight:600; color:var(--color-text-muted); }
   .cal-nav-btn{ min-width:44px; min-height:44px; display:grid; place-items:center; border-radius:var(--radius-pill); color:var(--color-text); }
+  /* BL-107: at 320 px with 200% text the seven columns shrink instead of scrolling sideways;
+     a day's square is at most its column, and its number may sit tight in it. */
+  .cal-daynum{ width:min(34px, 100%); min-width:0; max-width:100%; }
+  @media (max-width:360px){ .scene-page--history .cal-panel{ padding-inline:8px; } .cal-grid, .cal-weekdays{ gap:0; } }
   .cal-cell.is-rest .cal-daynum{ box-shadow:inset 0 0 0 1.5px var(--color-border-strong); }
   .cal-legend{ justify-content:flex-start; margin-top:10px; padding-inline:4px; }
   .cal-legend-item{ font-size:0.875rem; font-weight:600; }
