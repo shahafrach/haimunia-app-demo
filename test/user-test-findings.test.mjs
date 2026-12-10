@@ -58,7 +58,7 @@ test("a PR post with weights hidden shows the percent improvement and no kilogra
   const window = await bootReady(seeded());
   const html = window.renderPostCard({ id: "p1", post_type: "POST_PR", author_id: "u2", author: { display_name: "נועה", emoji: "🌟" },
     title: "Deadlift", result_text: "+6.2%", metadata: { movement: "Deadlift", movement_id: "deadlift", improvement_pct: 6.2 }, occurred_on: "2026-10-29", published_at: new Date().toISOString() });
-  assert.match(html, /\+6\.2%/, "the percent is on the card");
+  assert.match(html.replace(/<[^>]+>/g, ""), /\+6\.2%/, "the percent is on the card");
   assert.match(html, /שיפור/, "labelled as the improvement");
   assert.ok(!/ק["״]ג/.test(html), "and no kilograms");
 });
@@ -67,7 +67,7 @@ test("with weights shown the card still shows the kilograms, not a second percen
   const window = await bootReady(seeded());
   const html = window.renderPostCard({ id: "p2", post_type: "POST_PR", author_id: "u2", author: { display_name: "נועה", emoji: "🌟" },
     result_text: '75 ק"ג × 5', metadata: { movement: "Deadlift", new_result: '75 ק"ג × 5', previous_result: '70 ק"ג × 5', improvement: '+5 ק"ג', improvement_pct: 7.1 }, occurred_on: "2026-10-29", published_at: new Date().toISOString() });
-  assert.match(html, /\+5 ק(?:"|&quot;)ג/);
+  assert.match(html.replace(/<[^>]+>/g, ""), /\+5 ק(?:"|&quot;)ג/);
   assert.ok(!/\+7\.1%/.test(html), "the kilogram improvement wins");
 });
 

@@ -81,7 +81,7 @@ test("a friends circle gets a count only; a couple circle gets the lift without 
   assert.equal(friends.title, null);
   assert.equal(friends.result_text, null);
   assert.equal(couple.title, "Hidden Deadlift");
-  assert.match(couple.result_text, /5 × 3/);
+  assert.match(couple.result_text, /3×5/); // BL-107: the one set form, sets × reps
   // The member's number is nowhere in what was sent, in any form.
   const wire = JSON.stringify(upserts.map((u) => u.payload));
   assert.ok(!wire.includes("123.5") && !wire.includes("123"), "the absolute weight is not sent where it is not shown");
