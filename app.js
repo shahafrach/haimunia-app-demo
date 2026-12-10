@@ -5059,7 +5059,7 @@ function renderStrengthPctChips(est) {
         ${STRENGTH_PCT_CHIPS.map((pct) => {
           const loadKg = roundToIncrement(est * pct / 100, pctIncrement);
           const shown = formatPlateKg(loadKg);
-          return `<button type="button" class="mono" data-action="set-weight-from-pct" data-pct="${pct}" data-kg="${esc(String(loadKg))}" aria-label="${esc(`${pct} אחוז — ${shown} ק״ג, מילוי מהיר`)}" style="${chipStyle}">${pct}% <span style="color:var(--color-text);">${shown}</span></button>`;
+          return `<button type="button" class="mono" data-action="set-weight-from-pct" data-pct="${pct}" data-kg="${esc(String(loadKg))}" style="${chipStyle}">${pct}% <span style="color:var(--color-text);">${shown}</span><span class="sr-only"> ק״ג, מילוי מהיר</span></button>`;
         }).join("")}
       </div>
       <div style="color:var(--color-text-muted); font-size:11px; font-weight:700; letter-spacing:.5px; margin:10px 0 6px;" id="pctIncrementLabel">עיגול לקפיצה של</div>
@@ -5371,12 +5371,13 @@ function renderLogTab() {
     <div class="stat-row">
       ${est ? `<div class="stat-card stat-hero"><div class="stat-label">1RM משוער</div><div class="stat-value mono" style="color:var(--color-accent);">${est} ק״ג</div></div>` : ""}
       ${bestHold ? `<div class="stat-card stat-hero"><div class="stat-label">שיא החזקה</div><div class="stat-value mono" style="color:var(--color-accent);">${formatDuration(bestHold)}</div></div>` : ""}
-      ${last ? `<button data-action="prefill-last" class="stat-card stat-hero" style="text-align:right;" aria-label="מילוי הנתונים מהאימון האחרון — ${isDuration ? formatDuration(last.durationSeconds) : `${last.weight} על ${last.reps}`}">
+      ${last ? `<button data-action="prefill-last" class="stat-card stat-hero" style="text-align:right;">
         <div class="flex items-center justify-between gap-6">
           <span class="stat-label">אימון אחרון</span>
           <span style="color:var(--color-text-muted);">${ICONS.repeat}</span>
         </div>
-        <div class="stat-value mono">${isDuration ? formatDuration(last.durationSeconds) : `${last.weight}×${last.reps}`}</div>
+        <div class="stat-value mono">${bidiUnit(setText(last))}</div>
+        <span class="sr-only">. מילוי הנתונים מהאימון האחרון</span>
       </button>` : ""}
     </div>` : ""}
 
@@ -5408,7 +5409,7 @@ function renderLogTab() {
             const fillable = !isDuration && typeof e.weight === "number" && typeof e.reps === "number";
             const label = `${esc(fmtDate(e.date))}: <span style="color:var(--color-text);">${bidiUnit(setText(e))}</span>`;
             if (!fillable) return `<span class="mono" style="background:var(--color-surface-sunken); border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:700; color:var(--color-text-muted);">${label}</span>`;
-            return `<button type="button" class="mono" data-action="prefill-from-recent" data-weight="${esc(String(e.weight))}" data-reps="${esc(String(e.reps))}" data-sets="${esc(String(e.sets || 1))}" aria-label="${esc(`מילוי מהיר: ${setText(e)} מ־${fmtDate(e.date)}`)}" style="background:var(--color-surface-sunken); border:1px solid var(--color-border); border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:700; color:var(--color-text-muted); min-height:44px; cursor:pointer;">${label}</button>`;
+            return `<button type="button" class="mono" data-action="prefill-from-recent" data-weight="${esc(String(e.weight))}" data-reps="${esc(String(e.reps))}" data-sets="${esc(String(e.sets || 1))}" style="background:var(--color-surface-sunken); border:1px solid var(--color-border); border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:700; color:var(--color-text-muted); min-height:44px; cursor:pointer;">${label}<span class="sr-only">. מילוי מהיר</span></button>`;
           }).join("")}
         </div>
       </div>`;

@@ -260,7 +260,7 @@
       case "c-sheet-close": closeSheet(); return true;
       case "c-open-me": goToTab("me"); return true;
       case "c-open-circle": setCurrentCircle(id); state.circles.section = "feed"; goToTab("community"); ensureSectionLoaded(id); return true;
-      case "c-pick": setCurrentCircle(id); state.circles.section = "feed"; state.circles.sheet = null; ensureSectionLoaded(id); rerender(); return true;
+      case "c-pick": setCurrentCircle(id); state.circles.section = "feed"; state.circles.sheet = null; ensureSectionLoaded(id, { freshMembers: true }); rerender(); return true;
       case "c-switch-open": state.circles.sheet = { kind: "switch" }; rerender(); return true;
       case "c-gear-open": openCircleSheetFor("gear", id); return true;
       case "c-create-target": {

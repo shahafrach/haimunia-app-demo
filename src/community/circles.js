@@ -994,7 +994,7 @@
   // Loads what the section on screen needs, once. A failed load is not
   // retried by a render (that would be a loop); the retry button is.
   const membersTried = {};
-  function ensureSectionLoaded(clubId) {
+  function ensureSectionLoaded(clubId, opts) {
     if (!clubId || !client || !state.user) return;
     // מעגלים (BL-105) is one screen: the feed (which also draws "השבוע שלנו"), the week (its share
     // card), and the month's challenge when the circle has a current one.
@@ -1005,7 +1005,10 @@
     if (!(w && (w.loaded || w.loading || w.error))) loadWeek(clubId);
     if (benchmarkIsCurrent(circleById(clubId)) && !(b && (b.loaded || b.loading || b.error))) loadBenchmark(clubId);
     // The member count in the header and the roster come from the same read.
-    if (!state.circles.members[clubId] && !membersTried[clubId]) { membersTried[clubId] = true; loadMembers(clubId); }
+    // Picking a circle reads its roster again (BL-10R): a partner who joined after this phone first
+    // read it was missing from "השבוע שלנו" until a reload (e2e 03-privacy, noa-couple-feed).
+    if (opts && opts.freshMembers) { membersTried[clubId] = true; loadMembers(clubId); }
+    else if (!state.circles.members[clubId] && !membersTried[clubId]) { membersTried[clubId] = true; loadMembers(clubId); }
   }
   function reactionStateFor(postId) {
     const r = state.engagement.reactions[postId];
