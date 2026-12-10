@@ -192,7 +192,8 @@ const headline = await page.evaluate(() => {
 });
 check("a weight/reps readout is on the progress tab", !!headline, headline ? headline.text : "none found");
 if (headline) {
-  await checkPair(page, "record headline", "#__headlineProbe", "90 ק״ג × 1", ["90", "ק״ג", "×", "1"]);
+  // BL-107: the one set form, "90 ק״ג · 1×1"; "1×1" is one LTR run.
+  await checkPair(page, "record headline", "#__headlineProbe", "90 ק״ג · 1×1", ["90", "ק״ג", "1×1"]);
 }
 
 await page.click("[data-action='select-history'] >> nth=0");
@@ -214,41 +215,24 @@ if (estLine) {
 await page.click("[data-action='select-history'] >> nth=0"); // back to the list
 await page.waitForTimeout(300);
 
-console.log("\n---- the calendar tab: the category volume row ----");
+console.log("\n---- the calendar tab: a day's set row (BL-107: the category volume row is gone) ----");
 await switchTab(page, "tabCalendarBtn");
 await page.waitForTimeout(500);
-const volume = await page.evaluate(() => {
-  const el = [...document.querySelectorAll(".report-row .mono")].find((e) => /ימים/.test(e.textContent));
+const dayRow = await page.evaluate(() => {
+  const el = [...document.querySelectorAll("#calDetail .row .num")].find((e) => /ק״ג/.test(e.textContent));
   if (!el) return null;
-  el.id = "__volumeProbe";
+  el.id = "__dayRowProbe";
   return el.textContent.trim();
 });
-check("the volume row names both windows", !!volume && /7/.test(volume) && /30/.test(volume), volume || "none found");
-if (volume) {
-  // Tokens that are each ONE directional run, read off the row itself.
-  //
-  // A multi-word token is not measurable here and it is worth saying why: a
-  // Range spanning "2 ב-30 ימים" covers an LTR number and an RTL phrase, so
-  // getBoundingClientRect() returns their UNION and its centre is an average
-  // of two runs rather than a position. The count word ("סט אחד" / "3 סטים")
-  // and the two window labels are each a single run, and the order of those
-  // three is exactly what was reported broken: the counts and their windows
-  // came out swapped.
-  const weekCount = volume.split(" ב-7")[0];
-  await checkPair(page, "volume counts", "#__volumeProbe", volume, [weekCount, "ב-7", "ב-30"]);
+check("a set row is on the calendar's day list", !!dayRow, dayRow || "none found");
+if (dayRow) {
+  const [w, rest] = dayRow.split(" ק״ג · ");
+  await checkPair(page, "day row", "#__dayRowProbe", dayRow, [w, "ק״ג", rest]);
 }
 
 console.log("\n---- the same three shapes, in dark theme ----");
 await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
 await page.waitForTimeout(200);
-if (volume) {
-  const dark = await tokenReadingOrder(page, "#__volumeProbe", ["ב-7 ימים", "ב-30 ימים"]);
-  check(
-    "dark theme: the volume row still reads 7-day then 30-day",
-    !dark.error && JSON.stringify(dark.order) === JSON.stringify(["ב-7 ימים", "ב-30 ימים"]),
-    dark.error || JSON.stringify(dark.order),
-  );
-}
 await switchTab(page, "tabHistoryBtn");
 await page.waitForTimeout(400);
 const darkHeadline = await page.evaluate(() => {
@@ -258,10 +242,10 @@ const darkHeadline = await page.evaluate(() => {
   return el.textContent.trim();
 });
 if (darkHeadline) {
-  const dark = await tokenReadingOrder(page, "#__headlineProbeDark", ["90", "ק״ג", "×", "1"]);
+  const dark = await tokenReadingOrder(page, "#__headlineProbeDark", ["90", "ק״ג", "1×1"]);
   check(
-    "dark theme: the record headline still reads weight, unit, ×, reps",
-    !dark.error && JSON.stringify(dark.order) === JSON.stringify(["90", "ק״ג", "×", "1"]),
+    "dark theme: the record headline still reads weight, unit, sets×reps",
+    !dark.error && JSON.stringify(dark.order) === JSON.stringify(["90", "ק״ג", "1×1"]),
     dark.error || JSON.stringify(dark.order),
   );
 } else {

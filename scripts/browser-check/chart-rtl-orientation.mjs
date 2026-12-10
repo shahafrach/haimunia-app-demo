@@ -98,12 +98,13 @@ await switchTab(page, "tabHistoryBtn");
 await page.waitForTimeout(300);
 await page.click(`.li[data-action='select-history']:has-text("Strict Press")`);
 await page.waitForTimeout(300);
-await page.waitForSelector("#historyListArea .chart-card svg circle", { timeout: 5000 });
+// BL-107: the lift page's S4 chart (renderLiftChart), inside the hero card.
+await page.waitForSelector("#historyListArea .lift-card svg.lift-chart circle", { timeout: 5000 });
 
 // renderChart() emits its circles in data order — oldest first — so the
 // first and last circles are the two ends of the series.
 const plot = await page.evaluate(() => {
-  const card = document.querySelector("#historyListArea .chart-card");
+  const card = document.querySelector("#historyListArea .lift-card");
   // The card holds more than one <svg> — the trend arrow beside the "+5.8
   // ק"ג" headline is one too. The plot is the one with data points in it.
   const svg = [...card.querySelectorAll("svg")].find((s) => s.querySelector("circle"));
@@ -162,17 +163,14 @@ if (plot.n === 4) {
   // Labels must travel with their points. Mirroring the plot and leaving
   // the dates behind produces a chart that is confidently mislabelled,
   // which is worse than the original bug.
-  const labelsMirrored =
-    plot.labels.length === plot.n &&
-    plot.labelPoints.every((p, i) => i === 0 || p.x > plot.labelPoints[i - 1].x);
-  check(
-    "the date labels run with the plot, not left behind",
-    labelsMirrored,
-    `${JSON.stringify(plot.labels)} at x=${JSON.stringify(plot.labelPoints.map((p) => Math.round(p.x)))}`,
-  );
-  // Each label has to stay with its own point, not merely run the same way.
-  const labelsNearPoints = plot.labelPoints.every((p, i) => Math.abs(p.x - plot.points[i].x) < 40);
-  check("and each date sits beside the session it belongs to", labelsNearPoints);
+  // BL-107: two dates, the first and the last, level under the line (S4: no rotated label per point).
+  const labelsRun = plot.labels.length === 2 && plot.labelPoints[0].x < plot.labelPoints[1].x;
+  check("the first date sits at the left end and the last at the right", labelsRun,
+    `${JSON.stringify(plot.labels)} at x=${JSON.stringify(plot.labelPoints.map((p) => Math.round(p.x)))}`);
+  const labelsNearEnds = plot.labelPoints.length === 2 && Math.abs(plot.labelPoints[0].x - plot.points[0].x) < 50 && Math.abs(plot.labelPoints[1].x - plot.points[plot.n - 1].x) < 50;
+  check("and each date sits under the session it belongs to", labelsNearEnds);
+  const level = plot.labelPoints.length === 2 && Math.abs(plot.labelPoints[0].y - plot.labelPoints[1].y) < 2;
+  check("the dates are level, not rotated", level);
 
   // Direction is not self-evident from a line. The chart says which way it
   // runs, for the same reason the rest of the app says what a number is

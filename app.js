@@ -5549,7 +5549,8 @@ function renderLiftChart(points, unit) {
   const label = `גרף: ${n} ימי אימון, מ-${points[0].date} (${points[0].v} ${unit}) עד ${points[n - 1].date} (${points[n - 1].v} ${unit}), הכי גבוה ${mx} ${unit}`;
   return `<svg class="lift-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
     <polygon class="lift-chart__ar" points="${area}"/><polyline class="lift-chart__ln" points="${line}"/>${dots}
-    <text direction="ltr" x="${P}" y="${H - 6}" text-anchor="start">${esc(points[0].date)}</text><text direction="ltr" x="${W - P}" y="${H - 6}" text-anchor="end">${esc(points[n - 1].date)}</text></svg>`;
+    <text direction="ltr" x="${P}" y="${H - 6}" text-anchor="start">${esc(points[0].date)}</text><text direction="ltr" x="${W - P}" y="${H - 6}" text-anchor="end">${esc(points[n - 1].date)}</text></svg>
+    <p class="lift-chart__note">משמאל לימין: מהישן לחדש.</p>`;
 }
 // The rep maxes as one row of small cards that wraps (320 px, 200% text): only the counts on file.
 function renderRepMaxRow(m) {
@@ -5788,7 +5789,7 @@ function renderDayEntriesListHtml(dayEntries, dayWods) {
   }).join("");
   const wods = dayWods.map((e) => {
     const w = wodById(e.wodId);
-    return `<button type="button" class="row" data-action="edit-wod-entry" data-id="${esc(e.id)}"><span class="row__main"><b><bdi>${esc(w ? w.name : "?")}</bdi>${e.isPR ? ` ${tag}` : ""}</b><span><span class="num">${bidiUnit(formatWodEntry(e))}</span> · ${wodEffortLabel(e.rx)}${e.partnerTag ? ` · ${bidiText(e.partnerTag)}` : ""}</span>${e.notes ? `<span>${bidiText(e.notes)}</span>` : ""}</span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`;
+    return `<button type="button" class="row" data-action="edit-wod-entry" data-id="${esc(e.id)}"><span class="row__main"><b><bdi>${esc(w ? w.name : "?")}</bdi>${e.isPR ? ` ${tag}` : ""}</b><span><span class="num">${bidiUnit(formatWodEntry(e))}</span> · ${wodEffortLabel(e.rx)}${e.partnerTag ? ` · ${bidiText(e.partnerTag)}` : ""}</span>${e.notes ? `<span class="row__note">${bidiText(e.notes)}</span>` : ""}</span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`;
   }).join("");
   return `<div class="rows log-list">${rows}${wods}</div>`;
 }

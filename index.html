@@ -675,6 +675,9 @@
   .li .grow{ flex:1 1 8rem; min-width:0; line-height:1.35; }
   .li .t{ display:block; font-family:var(--font-display); font-weight:600; font-size:1rem; }
   .li .s{ display:block; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
+  /* BL-107: a set ("72.5 ק״ג · 3×5") never breaks across two lines; the row wraps around it instead. */
+  .li .s .mono, .row__main .num{ white-space:nowrap; }
+  .row__note{ display:block; }
   .li .end{ min-width:3.6rem; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; text-align:end; line-height:1.25; }
   .li .end small{ display:block; font-family:var(--font-body); font-weight:700; font-size:0.875rem; color:var(--color-gain); }
   .chev{ width:20px; height:20px; flex:none; color:var(--color-text-muted); }
@@ -1075,6 +1078,7 @@
   .lift-chart__ar{ fill:var(--chart-area); stroke:none; opacity:.7; }
   .lift-chart__pt{ fill:var(--color-surface); stroke:var(--chart-line); stroke-width:2; }
   .lift-chart__pt.is-best{ fill:var(--chart-line); }
+  .lift-chart__note{ margin:4px 0 0; text-align:center; font-size:0.8125rem; color:var(--color-text-muted); }
   .lift-chart text{ fill:var(--color-text-muted); font-family:var(--font-display); font-size:11px; font-weight:600; }
   /* BL-107: the benchmarks are the records list's card too, one card of rows, not a card per row. */
   .bench-rows > .exercise-row{ width:100%; margin:0; min-height:60px; padding:12px 16px; border:0; border-radius:0; border-bottom:1px solid var(--color-hair); background:none; box-shadow:none; }
