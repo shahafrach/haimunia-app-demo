@@ -61,16 +61,15 @@ test("יומן holds days, records, medals and WOD as segments; the log sits und
   }
 });
 
-test("Home shows my week, my circles and the avatar that opens Me", async () => {
+test("Home shows my week with the shown circle, and the avatar that opens Me (BL-102)", async () => {
   const mock = createCirclesMock({ circles: [membership(), membership({ id: CIRCLE_B, name: "הזוג", type: "couple", emoji: "💞" })], targets: [{ user_id: ME, weekly_target: 3, paused_until: null }] });
   const window = await bootHome(mock);
-  assert.match(text(window), /אימונים השבוע|שבוע חדש/, "the week count (BL-93)");
-  await waitFor(() => !!window.document.querySelector("[data-week-next]"), 4000); // the week card, in kind numbers (BL-73)
-  assert.equal(window.document.querySelectorAll('[data-community-action="c-open-circle"]').length, 2);
+  await waitFor(() => !!window.document.querySelector("[data-week-next]"), 4000); // the week, in kind numbers (BL-73)
+  const strip = window.document.querySelector('[data-home-circles="list"]');
+  assert.ok(strip, "the week strip names the shown circle (one at a time)");
   assert.match(window.document.getElementById("meAvatarBtn").textContent, /💪/, "the avatar is the member's emoji");
-  click(window, `[data-community-action="c-open-circle"][data-id="${CIRCLE_B}"]`);
-  await waitFor(() => has(window, "מעגל זוגי"), 4000);
-  assert.equal(window.document.getElementById("tabCommunityBtn").classList.contains("active"), true);
+  click(window, '[data-home-circles="list"]');
+  await waitFor(() => window.document.getElementById("tabCommunityBtn").classList.contains("active"), 4000);
 });
 
 test("Me is a display name and an emoji, and nothing else about the member", async () => {

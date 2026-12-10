@@ -9,7 +9,9 @@ import { bootCommunity, waitFor } from "./helpers/boot.mjs";
 import { createCirclesMock, membership, club, ME, CIRCLE_A } from "./helpers/circles.mjs";
 
 const HINT_KEY = "haimunia-demo:homeCirclesHint";
-const NO_CIRCLE_TEXT = /עוד אין לך מעגל|מעגל הוא קבוצה קטנה/;
+const NO_CIRCLE_TEXT = /עוד אין לך מעגל|מעגל הוא קבוצה קטנה|יחד זה קל יותר/;
+// BL-102 (S4): Home's circle place is the week strip (list, hint, pending) or, with no circle,
+// the "next" card that invites to one (none).
 
 // Holds a query on one table (or getSession) until release() is called. release.asked() says whether it was reached
 // (the circle list is asked for only after the session check has answered).
@@ -57,7 +59,8 @@ test("BL-07: while the circle list loads, Home keeps the card's place and never 
   noDoors(window, "before the list");
   release();
   await waitFor(() => cardOf(window).getAttribute("data-home-circles") === "list", 3000);
-  assert.ok(cardOf(window).querySelector(`[data-community-action="c-open-circle"][data-id="${CIRCLE_A}"]`));
+  assert.equal(cardOf(window).getAttribute("data-community-action"), "c-open-circle", "the strip opens the circle");
+  assert.equal(cardOf(window).getAttribute("data-id"), CIRCLE_A);
   const hint = JSON.parse(window.localStorage.getItem(HINT_KEY));
   assert.equal(hint.u, ME);
   assert.deepEqual(hint.list.map((c) => c.id), [CIRCLE_A]);
@@ -73,8 +76,7 @@ test("BL-07: on the next open, the last list this device saw shows until the rea
   assert.equal(cardOf(window).getAttribute("data-home-circles"), "hint");
   assert.match(cardOf(window).textContent, /הצוות של הבוקר/);
   noDoors(window, "a hinted list");
-  const row = cardOf(window).querySelector(".log-row");
-  assert.equal(row.getAttribute("data-action"), "switch-tab", "a hinted row only opens the Circle tab");
+  assert.equal(cardOf(window).getAttribute("data-action"), "switch-tab", "a hinted strip only opens the Circle tab");
   release();
   await waitFor(() => cardOf(window).getAttribute("data-home-circles") === "list", 3000);
 });

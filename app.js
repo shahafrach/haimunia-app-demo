@@ -5952,7 +5952,7 @@ function renderCalendarTab() {
   return `
     <section class="scene-page ${PAGE_SCENES.calendar.className}" aria-labelledby="pageTitle-calendar">
       <div class="scene-page__intro">
-        <h1 id="pageTitle-calendar" class="scene-page__title">לוח שנה</h1>
+        <h1 id="pageTitle-calendar" class="scene-page__title">יומן</h1>
       </div>
       <div class="scene-sheet">
 
@@ -6522,6 +6522,149 @@ function startLogSameLift(id) {
   render();
   pageScrollTo(0);
 }
+// ---- S4 Home: the logging card (BL-102, brand/s4/proto.html "composer") -------------------
+// Open on Home and prefilled from last time: כוח preselected with the last set as a one-tap
+// repeat, the recent exercises as chips, then steppers in place with the estimated 1RM and
+// "מעל השיא" before saving. It sets the log's own state (selectedId, weight, reps, sets) and
+// saves through saveSet(), so every rule of the log (sanity check, PR gates, outbox, the
+// moment after a set) holds here too. WODs, timed holds, ladders and supersets keep the full
+// log screens, one tap away.
+const HOME_ICONS = {
+  repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 0 1-13.7 5.6L4 15M4 20v-5h5"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+};
+const HOME_DAY_LABELS = ["היום", "אתמול", "שלשום"];
+let homeComposer = { step: "pick", mode: "strength", ex: null, dateOff: 0 };
+const kgText = (n) => (Math.round(Number(n) * 100) / 100).toString();
+function homeLastLift() { return entries.find((e) => e.type !== "duration" && movementById(e.exerciseId)) || null; }
+function homeRecentLiftIds(limit) {
+  const out = [];
+  for (const e of entries) {
+    if (e.type === "duration" || !movementById(e.exerciseId) || out.includes(e.exerciseId)) continue;
+    out.push(e.exerciseId);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+// Puts the log on a lift with its last values, for the card's number step.
+function homeStartLift(id) {
+  const m = movementById(id);
+  if (!m) return;
+  if (inferEntryTypeFor(id) === "duration") { startLogSameLift(id); return; }
+  endEntryEditIfActive();
+  endLadder();
+  selectedId = id;
+  movementExplicitlyChosen = true;
+  logEntryType = "reps";
+  const last = lastSetFor(id, false);
+  if (last) { weight = last.weight; reps = last.reps; sets = last.sets || 1; }
+  homeComposer = { step: "num", mode: "strength", ex: id, dateOff: 0 };
+  logDate = todayISO();
+  logDateExplicitlyChosen = false;
+}
+function homeSetDateOffset(off) {
+  homeComposer.dateOff = off;
+  logDate = localISODateDaysAgo(off);
+  logDateExplicitlyChosen = off > 0;
+}
+async function homeSave() {
+  const before = entries.length;
+  homeSetDateOffset(homeComposer.dateOff);
+  await saveSet();
+  if (entries.length > before) homeComposer = { step: "pick", mode: "strength", ex: null, dateOff: 0 };
+  render();
+}
+// "שוב כמו בפעם הקודמת" and the repeat icon on today's rows: one tap, the same set again.
+async function homeRepeat(entryId) {
+  const src = entryId ? entries.find((e) => e.id === entryId) : homeLastLift();
+  if (!src || !movementById(src.exerciseId)) return;
+  homeStartLift(src.exerciseId);
+  weight = src.weight; reps = src.reps; sets = src.sets || 1;
+  await homeSave();
+}
+// The best estimated 1RM on file for a lift; a row saved without its estimate is estimated here.
+function homeBestEst(id) {
+  return entriesFor(id).filter((e) => e.type !== "duration").reduce((m, e) => Math.max(m, Number(e.est1RM) || estimate1RM(e.weight, e.reps) || 0), 0);
+}
+function homeStepper(k, label, value, up) {
+  return `<div class="stepper${up ? " is-up" : ""}" role="group" aria-label="${esc(label)}">
+    <button type="button" data-action="home-inc" data-k="${k}" data-d="1" aria-label="${esc("הוספה ל" + label)}">${HOME_ICONS.plus}</button>
+    <div class="stepper__val"><span class="num">${esc(String(value))}</span><small>${esc(label)}</small></div>
+    <button type="button" data-action="home-inc" data-k="${k}" data-d="-1" aria-label="${esc("הורדה מ" + label)}">${HOME_ICONS.minus}</button></div>`;
+}
+function renderHomeComposer() {
+  const c = homeComposer;
+  if (c.step === "num" && movementById(c.ex)) {
+    const m = movementById(c.ex);
+    const last = lastSetFor(c.ex, false);
+    const best = homeBestEst(c.ex);
+    const est = estimate1RM(weight, reps);
+    const hit = best > 0 && est > best + 0.01;
+    const estText = `1RM משוער <span class="num">${esc(kgText(Math.round(est * 2) / 2))}</span> ק״ג`;
+    return `<section class="composer" data-home-composer="num" aria-labelledby="composerTitle">
+      <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="חזרה לבחירה">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(m.name)}</bdi></h2></div>
+      <p class="composer__last">${last ? `בפעם הקודמת: <span class="num">${esc(String(last.sets || 1))}×${esc(String(last.reps))} · ${esc(kgText(last.weight))}</span> ק״ג · ${esc(fmtDate(last.date))}` : "תרגיל חדש ביומן"}</p>
+      <div class="steppers">${homeStepper("w", "משקל · ק״ג", kgText(weight), !!last && weight > last.weight)}
+        <div class="steppers__pair">${homeStepper("s", "סטים", sets)}${homeStepper("r", "חזרות", reps)}</div></div>
+      <p class="composer__e1rm${hit ? " is-hit" : ""}" aria-live="polite" data-home-e1rm="${hit ? "above" : "below"}">${estText}${hit ? " · מעל השיא" : ""}</p>
+      <div class="composer__meta"><button type="button" class="pill" data-action="home-date">${HOME_ICONS.cal}${HOME_DAY_LABELS[c.dateOff] || "היום"}</button>
+        <button type="button" class="pill" data-action="switch-tab" data-tab="add">לרישום המלא</button></div>
+      <button type="button" class="primary-btn" data-action="home-save">שמירה</button></section>`;
+  }
+  const seg = `<div class="seg" role="group" aria-label="סוג אימון">${[["strength", "כוח"], ["wod", "WOD"]].map(([k, l]) => `<button type="button" data-action="home-mode" data-v="${k}" aria-pressed="${c.mode === k}">${l}</button>`).join("")}</div>`;
+  let body;
+  if (c.mode === "wod") {
+    const recent = [];
+    for (const e of wodEntries) { if (!recent.includes(e.wodId) && wodById(e.wodId)) recent.push(e.wodId); if (recent.length >= 3) break; }
+    body = `<div class="chips">${recent.map((id) => `<button type="button" class="chip" data-action="home-wod" data-id="${esc(id)}"><b><bdi>${esc(wodById(id).name)}</bdi></b><span>מהפעם הקודמת</span></button>`).join("")}
+      <button type="button" class="chip chip--ghost" data-action="switch-tab" data-tab="wod"><b>מהספרייה</b><span>או WOD חדש</span></button></div>`;
+  } else {
+    const last = homeLastLift();
+    const lastM = last && movementById(last.exerciseId);
+    const repeat = last && lastM ? `<button type="button" class="repeat" data-action="home-repeat" aria-label="${esc(`רישום חוזר: ${lastM.name}, ${last.sets || 1} סטים של ${last.reps} ב-${kgText(last.weight)} ק״ג`)}">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<b><bdi>${esc(lastM.name)}</bdi></b><span class="num">${esc(String(last.sets || 1))}×${esc(String(last.reps))} · ${esc(kgText(last.weight))}</span> ק״ג</span><span class="repeat__go">רישום</span></button>` : "";
+    const chips = homeRecentLiftIds(3).map((id) => {
+      const l = lastSetFor(id, false);
+      return `<button type="button" class="chip" data-action="home-ex" data-id="${esc(id)}"><b><bdi>${esc(movementById(id).name)}</bdi></b><span>${l ? `<span class="num">${esc(String(l.sets || 1))}×${esc(String(l.reps))} · ${esc(kgText(l.weight))}</span> · ${esc(fmtDate(l.date))}` : "תרגיל"}</span></button>`;
+    }).join("");
+    body = `${repeat}<div class="chips">${chips}<button type="button" class="chip chip--ghost" data-action="home-other"><b>תרגיל אחר</b><span>חיפוש ברשימה</span></button></div>`;
+  }
+  return `<section class="composer" data-home-composer="pick" aria-labelledby="composerTitle"><h2 id="composerTitle">מה עשיתם היום?</h2>${seg}${body}</section>`;
+}
+// Today's entries on Home: one row per set and WOD logged today, with "another like this".
+function renderHomeToday() {
+  const today = todayISO();
+  const sets = entries.filter((e) => e.date === today && movementById(e.exerciseId));
+  const wods = wodEntries.filter((w) => w.date === today && wodById(w.wodId));
+  if (!sets.length && !wods.length) return "";
+  const rows = sets.map((e) => {
+    const m = movementById(e.exerciseId);
+    return `<div class="row" data-home-today-row="set"><div class="row__main"><b><bdi>${esc(m.name)}</bdi>${e.isPR ? ' <span class="tag">שיא</span>' : ""}</b><span>${esc(formatLiftedSet(e))}</span></div>
+      ${e.type === "duration" ? "" : `<button type="button" class="icon-round" data-action="home-again" data-id="${esc(e.id)}" aria-label="${esc("עוד אחד כזה: " + m.name)}">${HOME_ICONS.repeat}</button>`}</div>`;
+  }).concat(wods.map((w) => `<div class="row" data-home-today-row="wod"><div class="row__main"><b><bdi>${esc(wodById(w.wodId).name)}</bdi></b><span>WOD</span></div></div>`));
+  return `<div class="rows">${rows.join("")}</div>`;
+}
+// Home's "next" card when nothing in the circle needs me: the recent lift that has waited longest
+// (three days or more), with its last set. From this device's log only.
+window.homeNextLift = function () {
+  const today = todayISO();
+  let pick = null;
+  for (const id of homeRecentLiftIds(5)) {
+    const l = lastSetFor(id, false);
+    if (!l || l.date >= today) continue;
+    const days = Math.round((Date.parse(today) - Date.parse(l.date)) / 86400000);
+    if (days < 3) continue;
+    if (!pick || l.date < pick.last.date) pick = { id, last: l, days };
+  }
+  if (!pick) return null;
+  const when = pick.days === 7 ? "לפני שבוע" : pick.days < 7 ? `לפני ${pick.days} ימים` : `ב-${fmtDate(pick.last.date)}`;
+  return { id: pick.id, name: movementById(pick.id).name, text: `${pick.last.sets || 1}×${pick.last.reps} · ${kgText(pick.last.weight)} ק״ג`, when };
+};
+window.renderHomeComposer = renderHomeComposer;
+window.renderHomeToday = renderHomeToday;
 // Real rep-max PRs dated in one month ("YYYY-MM"). One implementation for Progress's stat card
 // and Home's PR number (BL-82), so the two can never disagree.
 function prCountInMonth(monthPrefix) {
@@ -6546,7 +6689,7 @@ function renderHistoryTab() {
   return `
     <section class="scene-page ${PAGE_SCENES.history.className}" aria-labelledby="pageTitle-history">
       <div class="scene-page__intro">
-        <h1 id="pageTitle-history" class="scene-page__title">התקדמות</h1>
+        <h1 id="pageTitle-history" class="scene-page__title">יומן</h1>
       </div>
       <div class="scene-sheet">
 
@@ -7669,7 +7812,7 @@ function renderWodTab() {
   return `
     <section class="scene-page ${PAGE_SCENES.wod.className}" aria-labelledby="pageTitle-wod">
       <div class="scene-page__intro">
-        <h1 id="pageTitle-wod" class="scene-page__title">ספריית אימונים</h1>
+        <h1 id="pageTitle-wod" class="scene-page__title">יומן</h1>
       </div>
       <div class="scene-sheet">
 
@@ -7745,6 +7888,8 @@ function choosePickedMovement(id) {
   syncLogEntryTypeToSelection();
   applyLastSessionValues(id);
   endLadder();
+  // BL-102: "תרגיל אחר" on Home's card comes back to the card, on the picked lift's numbers.
+  if (tab === "home") homeStartLift(id);
 }
 
 // The log form's starting values for an EMOM: each station's own target -
@@ -8505,6 +8650,23 @@ document.addEventListener("click", (e) => {
   else if (action === "set-ladder-block-label") { setLadderBlockLabel(el.dataset.label); }
   else if (action === "prefill-last") { prefillFromLast(); }
   else if (action === "log-same-lift") { startLogSameLift(el.dataset.id); }
+  // BL-102: Home's logging card.
+  else if (action === "home-mode") { homeComposer = { step: "pick", mode: el.dataset.v === "wod" ? "wod" : "strength", ex: null, dateOff: 0 }; render(); }
+  else if (action === "home-ex") { homeStartLift(el.dataset.id); render(); }
+  else if (action === "home-back") { homeComposer = { step: "pick", mode: "strength", ex: null, dateOff: 0 }; render(); }
+  else if (action === "home-other") { openPicker("primary"); }
+  else if (action === "home-wod") { choosePickedWod(el.dataset.id); wodSubTab = "log"; tab = "wod"; render(); pageScrollTo(0); }
+  else if (action === "home-inc") {
+    const d = Number(el.dataset.d) || 0;
+    if (el.dataset.k === "w") weight = Math.max(0, Math.round((weight + d * 2.5) * 100) / 100);
+    else if (el.dataset.k === "r") reps = Math.max(1, Math.min(100, reps + d));
+    else if (el.dataset.k === "s") sets = Math.max(1, Math.min(20, sets + d));
+    render();
+  }
+  else if (action === "home-date") { homeSetDateOffset((homeComposer.dateOff + 1) % HOME_DAY_LABELS.length); render(); }
+  else if (action === "home-save") { homeSave(); }
+  else if (action === "home-repeat") { homeRepeat(null); }
+  else if (action === "home-again") { homeRepeat(el.dataset.id); }
   else if (action === "cancel-edit-entry") { cancelEditEntry(); }
   else if (action === "edit-entry") { startEditEntry(el.dataset.id); }
   else if (action === "view-log-wod-date-calendar") {

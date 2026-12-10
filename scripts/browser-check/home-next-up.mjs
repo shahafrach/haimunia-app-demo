@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// "הבא בתור" on Home (BL-80), in a real Chromium, RTL, at 390 and 320. One card at a time, the
-// most useful next step, two 44px buttons; either button retires it for the day, so it never
-// nags twice; "יום מנוחה" is a state that survives a reload and can be undone.
+// "הבא בתור" on Home (BL-80, S4 in BL-102), in a real Chromium, RTL, at 390 and 320. One card at
+// a time: a circle member's new PR first (two 44px buttons; either retires it for the day), else
+// the recent lift that waited longest. "היום יום מנוחה" is one tap under today's entries, a state
+// that survives a reload and can be undone.
 //
 // The clock is pinned to 15:00 on a Tuesday (Date only, timers run), so the afternoon rule is
 // deterministic. The backend is the in-page mock (lib/mockCloud.mjs).
@@ -51,7 +52,7 @@ async function open(browser, width, feed, { page: reuse } = {}) {
     await page.evaluate(async () => {
       const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
       let i = 0;
-      for (const ago of [9, 6, 1]) { await window.dbPut({ id: "s-" + i, ts: Date.now() - ago * 86400000 - i, updatedAt: Date.now(), exerciseId: "back-squat", type: "reps", weight: 60 + i * 5, reps: 5, sets: 1, date: day(ago), isPR: false, est1RM: 0, durationSeconds: 0, groupId: null, blockLabel: "" }); i++; }
+      for (const ago of [9, 6, 1]) { await window.dbPut({ id: "s-" + i, ts: Date.now() - ago * 86400000 - i, updatedAt: Date.now(), exerciseId: ago === 6 ? "deadlift" : "back-squat", type: "reps", weight: 60 + i * 5, reps: 5, sets: 1, date: day(ago), isPR: false, est1RM: 0, durationSeconds: 0, groupId: null, blockLabel: "" }); i++; }
       await window.reloadFromDb();
     });
   }
@@ -78,43 +79,30 @@ for (const width of [390, 320]) {
 
   await page.click('[data-community-action="c-next-react"]');
   await page.waitForFunction(() => !document.querySelector('[data-next-up="pr"]'), null, { timeout: 5000 });
-  check(`${width}: after the cheer the next card is the log question, still one card`, JSON.stringify(await cards(page)) === '["log"]', JSON.stringify(await cards(page)));
-  const logBtns = await buttons(page, '[data-next-up="log"]');
-  check(`${width}: "לרישום" and "יום מנוחה"`, logBtns.map((b) => b.t).join("|") === "לרישום|יום מנוחה", logBtns.map((b) => b.t).join("|"));
-  for (const b of logBtns) check(`${width}: "${b.t}" is a 44px target`, b.h >= 44 && b.w >= 44 && b.l >= -1 && b.r <= width + 1, JSON.stringify(b));
+  check(`${width}: after the cheer the next card is the lift that waited longest, still one card`, JSON.stringify(await cards(page)) === '["lift"]' && /Deadlift/.test(await page.textContent('[data-next-up="lift"]')), JSON.stringify(await cards(page)));
+  const liftBtns = await buttons(page, '[data-next-up="lift"]');
+  for (const b of liftBtns) check(`${width}: "${b.t}" is a 44px target`, b.h >= 44 && b.w >= 44 && b.l >= -1 && b.r <= width + 1, JSON.stringify(b));
 
-  await page.click('[data-community-action="c-next-rest"]');
+  await page.click('[data-community-action="c-next-home-rest"]');
   await page.waitForSelector('[data-next-up="rest"]', { timeout: 5000 });
-  check(`${width}: a rest day is a calm line, not a card`, JSON.stringify(await cards(page)) === '["rest"]' && /יום מנוחה/.test(await page.textContent('[data-next-up="rest"]')));
+  check(`${width}: a rest day is a calm line`, /יום מנוחה/.test(await page.textContent('[data-next-up="rest"]')));
   const undo = (await buttons(page, '[data-next-up="rest"]'))[0];
   check(`${width}: its undo is a 44px target`, undo && undo.h >= 44 && undo.w >= 44, JSON.stringify(undo));
 
   await open(browser, width, [PR_ROW], { page });
-  check(`${width}: after a reload the rest day holds and nothing nags again`, JSON.stringify(await cards(page)) === '["rest"]', JSON.stringify(await cards(page)));
+  check(`${width}: after a reload the rest day holds and the cheered PR does not come back`, (await cards(page)).includes("rest") && !(await cards(page)).includes("pr"), JSON.stringify(await cards(page)));
   await page.click('[data-community-action="c-next-rest-undo"]');
   await page.waitForFunction(() => !document.querySelector('[data-next-up="rest"]'), null, { timeout: 5000 });
-  check(`${width}: undoing the rest day does not bring back the question the same day`, (await cards(page)).length === 0, JSON.stringify(await cards(page)));
+  check(`${width}: the rest day undoes in one tap`, true);
   check(`${width}: no console errors`, errors.length === 0, errors.join(" | ").slice(0, 200));
   await page.close();
 }
-{ // "לרישום" opens the Log tab and retires the question for the day.
+{ // "לפתוח ברישום" opens the card's lift in the logging card, prefilled.
   const { page } = await open(browser, 390, []);
-  await page.waitForSelector('[data-next-up="log"]', { timeout: 8000 });
-  await page.click('[data-community-action="c-next-log"]');
-  await page.waitForFunction(() => window.haimuniaActiveTab === "add", null, { timeout: 5000 });
-  check("לרישום opens the Log tab", true);
-  await page.evaluate(() => window.switchAppTab("home"));
-  await page.waitForSelector("[data-week-ring]");
-  check("back on Home the question is gone for today", (await cards(page)).length === 0, JSON.stringify(await cards(page)));
-  await page.close();
-}
-{ // CONTROL: in the morning, with nothing seen, there is no log question (the afternoon rule is real).
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  await page.clock.setFixedTime(new Date("2026-12-08T08:00:00"));
-  await open(browser, 390, [], { page: await (async () => { await installMockCloud(page, tables, { user: { id: ME, is_anonymous: false } }); await page.addInitScript({ content: "window.__feed = [];" }); await page.addInitScript({ content: `(${rpcs.toString()})();` }); return page; })() });
-  await page.evaluate(async () => { const d = new Date(); d.setDate(d.getDate() - 1); await window.dbPut({ id: "m-1", ts: Date.now() - 86400000, updatedAt: Date.now(), exerciseId: "back-squat", type: "reps", weight: 60, reps: 5, sets: 1, date: d.toISOString().slice(0, 10), isPR: false, est1RM: 0, durationSeconds: 0, groupId: null, blockLabel: "" }); await window.reloadFromDb(); window.switchAppTab("home"); });
-  await page.waitForSelector("[data-week-ring]");
-  check("CONTROL: at 08:00 there is no log question", (await cards(page)).length === 0, JSON.stringify(await cards(page)));
+  await page.waitForSelector('[data-next-up="lift"]', { timeout: 8000 });
+  await page.click('[data-next-up="lift"] [data-action="home-ex"]');
+  await page.waitForSelector('[data-home-composer="num"]', { timeout: 5000 });
+  check("לפתוח ברישום opens the lift in the card", /Deadlift/.test(await page.textContent('[data-home-composer="num"]')));
   await page.close();
 }
 await browser.close();

@@ -95,6 +95,16 @@ for (const [tabId, label] of [
   await scan(page, label);
 }
 
+// BL-102: היום, the S4 Home with the logging card open, and its number step.
+await switchTab(page, "tabHomeBtn");
+await page.waitForSelector("[data-home-composer]", { timeout: 20000 });
+await scan(page, "Home (היום)");
+if (await page.locator('[data-action="home-ex"]').count()) {
+  await page.locator('[data-action="home-ex"]').first().click();
+  await page.waitForSelector('[data-home-composer="num"]', { timeout: 5000 });
+  await scan(page, "Home logging card, number step");
+}
+
 // The Community surface, signed in - where the structural findings were.
 await switchTab(page, "tabCommunityBtn");
 await page.waitForSelector("#communityHead", { timeout: 20000 });
