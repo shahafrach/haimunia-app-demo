@@ -867,20 +867,6 @@ function categoryPRCounts() {
   return counts;
 }
 function loggedDates() { return [...entries.map((e) => e.date), ...wodEntries.map((e) => e.date)]; }
-// BL-06: Sunday-first weeks (decisions.md), the same weeks as the ring and "weeks met". The old bucket divided local
-// midnight by 7 days from the epoch (a Thursday), so in Israel the streak's weeks ran Friday to Thursday. Counted on
-// calendar days (UTC dates), so neither the device's offset nor DST can move a boundary. 1970-01-04 was a Sunday.
-function weekBucket(iso) { return Math.round((Date.parse(BoxLogProgress.weekStartOf(iso) + "T00:00:00Z") / 86400000 - 3) / 7); }
-function longestWeekStreak() {
-  const buckets = [...new Set(loggedDates().map(weekBucket))].sort((a, b) => a - b);
-  let longest = 0, current = 0, prev = null;
-  for (const b of buckets) {
-    current = (prev !== null && b === prev + 1) ? current + 1 : 1;
-    longest = Math.max(longest, current);
-    prev = b;
-  }
-  return longest;
-}
 function totalSessions() { return new Set(loggedDates()).size; }
 // WHOLE LOCAL CALENDAR DAYS between an ISO date and today.
 //
@@ -939,14 +925,14 @@ function allTenureEarned() {
 // only once every other top-shelf badge is in, rather than its own separate
 // bar to clear. It's the one badge that ties every family together.
 function capstoneEarned() {
-  return allGoldPRsEarned() && longestWeekStreak() >= 26 && isWellRounded() && allTenureEarned();
+  return allGoldPRsEarned() && weeksMetEver() >= 26 && isWellRounded() && allTenureEarned();
 }
 
 const ACHIEVEMENTS = [
   {
     id: "capstone", group: "capstone", glyph: "home",
     name: brandChampionTitle(),
-    rule: "זהב בכל קבוצות השיאים + שבועות רצופים זהב + אתלט שלם + כל מדליות הוותק",
+    rule: "זהב בכל קבוצות השיאים + שבועות ביעד זהב + אתלט שלם + כל מדליות הוותק",
     earned: capstoneEarned,
     points: CAPSTONE_POINTS,
   },
@@ -971,11 +957,12 @@ const ACHIEVEMENTS = [
   }))),
   ...STREAK_TIERS.map((t) => ({
     id: `streak-${t.tier}`, group: "streak", tier: t.tier, glyph: "chevrons",
-    name: `שבועות רצופים — ${TIER_LABELS[t.tier]}`,
-    rule: `${t.need} ברציפות, אימון בכל אחד`,
-    earned: () => longestWeekStreak() >= t.need,
+    name: `שבועות ביעד — ${TIER_LABELS[t.tier]}`,
+    // BL-106: lifetime weeks met (the one count), never a run; a missed week takes nothing away.
+    rule: `${t.need} פעמים שהיעד השבועי הושג`,
+    earned: () => weeksMetEver() >= t.need,
     points: TIER_POINTS[t.tier],
-    need: t.need, current: () => longestWeekStreak(),
+    need: t.need, current: () => weeksMetEver(),
   })),
   ...SESSION_MILESTONES.map((n) => ({
     id: `sessions-${n}`, group: "milestone", glyph: "home",
@@ -1105,7 +1092,7 @@ function renderAchievementsContent() {
 
   const streakSection = `
     <div class="ach-section">
-      <div class="ach-section-head"><span class="ach-section-dot" style="background:var(--color-accent-fill);"></span><h2 class="ach-section-title">שבועות רצופים</h2></div>
+      <div class="ach-section-head"><span class="ach-section-dot" style="background:var(--color-accent-fill);"></span><h2 class="ach-section-title">שבועות ביעד</h2></div>
       <div class="ach-row">${ACHIEVEMENTS.filter((a) => a.group === "streak").map((a) => renderMedal(a, earnedMap[a.id])).join("")}</div>
     </div>`;
 
@@ -1179,12 +1166,10 @@ function communityMilestoneCodes() {
   for (const n of [1, 10, 25, 50, 100, 250]) {
     if (sessions >= n) codes.push(n === 1 ? "first_workout" : `sessions_${n}`);
   }
-  // longestWeekStreak() counts consecutive Sunday-first weeks that carry any logged
-  // training, so a member who trains three times a week clears the same bar
-  // as one who trains daily - the 3x-per-week tolerance the ticket asks for
-  // is a property of this number, nothing here re-checks a daily cadence.
-  const streak = longestWeekStreak();
-  for (const n of [4, 12, 26, 52]) if (streak >= n) codes.push(`consistency_weeks_${n}`);
+  // BL-106: the consistency codes count lifetime weeks met (weeksMetEver, the one count), not a run of
+  // weeks: a missed week takes nothing away. The codes keep their ids, so what was claimed stays claimed.
+  const metWeeks = weeksMetEver();
+  for (const n of [4, 12, 26, 52]) if (metWeeks >= n) codes.push(`consistency_weeks_${n}`);
   const prTotal = Object.values(categoryPRCounts()).reduce((s, n) => s + n, 0);
   for (const n of [1, 10, 25, 50, 100]) {
     if (prTotal >= n) codes.push(n === 1 ? "first_pr" : `pr_${n}`);
