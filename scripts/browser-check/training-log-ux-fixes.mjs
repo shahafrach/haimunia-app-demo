@@ -301,149 +301,28 @@ await page.evaluate(() => {
 });
 
 // ===========================================================================
-// FINDING 2 — never-logged is neutral, red is left to mean overdue
+// FINDING 2 — the volume-report flags. BL-107 (S4 journal days) removed the
+// category volume panel from the calendar (ia.md has no such panel), so its
+// flag colours have nothing left to measure. What stays: the day's note save
+// is a real 44px control in both themes.
 // ===========================================================================
-console.log("\n---- finding 2: the calendar's volume-report flags ----");
-// Three states have to be on screen at once for this to mean anything: a
-// category trained today, a category trained and left to lapse, and a
-// category never logged. Two of them are seeded through the real form.
+console.log("\n---- the calendar: no volume panel; the day's note save in both themes ----");
 await page.evaluate(() => window.scrollTo(0, 0));
-await selectMovement(page, "Back Squat");
-await page.waitForSelector("#bottomBarBtn", { state: "visible", timeout: 5000 });
-// 45 DAYS, NOT 20. When this check was written the overdue threshold was 14
-// days, so 20 was comfortably past it. It is 30 now (VOLUME_OVERDUE_DAYS, a
-// later real-phone report: at 14 days a member on a block programme saw four
-// of six rows red on an ordinary fortnight, which teaches that red here means
-// nothing). 20 days is deliberately NEUTRAL under the new rule, so seeding it
-// here would make the control below assert the absence of the very signal it
-// exists to prove is present. The finding this file pins - never-logged is
-// not red - is unchanged; only the fixture had to move past the new line.
-await logSetOn(page, isoDaysAgo(45));
-await dismissFirstLogArrival(page);
-
 await switchTab(page, "tabCalendarBtn");
-await page.waitForSelector(".report-flag", { timeout: 5000 });
-const flags = await page.evaluate(() =>
-  [...document.querySelectorAll(".report-row")].map((row) => {
-    const flag = row.querySelector(".report-flag");
-    const cs = getComputedStyle(flag);
-    return {
-      cat: row.querySelector("span[style*='font-weight']")?.textContent?.trim() || row.textContent.trim().slice(0, 12),
-      text: flag.textContent.trim(),
-      color: cs.color,
-      bg: cs.backgroundColor,
-    };
-  }),
-);
-console.log("    " + flags.map((f) => `${f.cat}="${f.text}" ${f.color}`).join("  ·  "));
-
-const overdue = flags.find((f) => f.cat === "Squat");
-const recent = flags.find((f) => f.cat === "Press");
-const never = flags.filter((f) => !["Squat", "Press"].includes(f.cat));
-
-// The control, and it comes first: red has to still be on this screen. An
-// assertion that never-logged "is not red" passes trivially on a screen
-// with no red left anywhere, which would be a different regression of the
-// same finding.
-// The Design session's tokens: colors are resolved from the token names, not pinned to one
-// theme's rgb() values.
-const tokenPaint = (name, prop) => page.evaluate(([n, pr]) => { const d = document.createElement("div"); d.style[pr] = `var(${n})`; document.body.appendChild(d); const v = getComputedStyle(d)[pr]; d.remove(); return v; }, [name, prop]);
-const DANGER = await tokenPaint("--color-danger", "color"), SUCCESS = await tokenPaint("--color-success", "color"), NEUTRAL_BG = await tokenPaint("--color-surface-sunken", "backgroundColor");
-check(
-  "control: a category trained 45 days ago is STILL flagged in red — red survives as the overdue signal",
-  !!overdue && overdue.color === DANGER && overdue.bg !== NEUTRAL_BG,
-  overdue ? `${overdue.text} ${overdue.color} on ${overdue.bg}` : "no overdue row on screen to compare against",
-);
-check(
-  "a category trained today is green, unchanged",
-  !!recent && recent.color === SUCCESS,
-  recent ? `${recent.text} ${recent.color}` : "no recent row",
-);
-check("there are never-logged categories on screen to assert about", never.length >= 3, `${never.length} rows`);
-for (const f of never) {
-  check(
-    `never-logged "${f.cat}" is not wearing overdue's red`,
-    overdue && f.color !== overdue.color && f.bg !== overdue.bg,
-    `${f.color} on ${f.bg}`,
-  );
-  check(
-    `never-logged "${f.cat}" carries the neutral treatment`,
-    f.bg === NEUTRAL_BG,
-    `${f.color} on ${f.bg}`,
-  );
-  check(
-    `never-logged "${f.cat}" no longer asserts "מעולם לא" about the member`,
-    f.text !== "מעולם לא" && f.text !== overdue?.text,
-    `reads "${f.text}"`,
-  );
-}
-
-// ===========================================================================
-// BOTH THEMES — the rule these four changes had to answer to
-// ===========================================================================
-// CLAUDE.md's first hard rule: a colour declared in one theme block and not
-// the other renders one theme's text on the other theme's background. The
-// three CSS changes here are deliberately colourless (#appToastDock is
-// position/pointer-events, .link-btn--tap is one min-height,
-// --scene-photo-height is a length) and finding 2's new state reuses the
-// --steel default that already shipped in both blocks - so there is nothing
-// to duplicate. That is a claim about the stylesheet, and this is the
-// measurement of it: every number and every colour above is re-read with
-// data-theme pinned to each value in turn. `:root[data-theme=...]` is what
-// an explicit member choice writes (theme-init.js), so it also wins over
-// whatever prefers-color-scheme the runner happens to report.
-console.log("\n---- both themes: the same geometry, and two legible flag palettes ----");
+await page.waitForTimeout(300);
+check("the calendar has no category volume panel", (await page.locator(".report-row").count()) === 0);
+await page.evaluate(() => { const d = document.querySelector("#calDetail .day-note"); if (d) d.open = true; });
 for (const theme of ["light", "dark"]) {
   await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
   await page.waitForTimeout(250);
-  const themed = await page.evaluate(() =>
-    [...document.querySelectorAll(".report-row")].map((row) => {
-      const flag = row.querySelector(".report-flag");
-      const cs = getComputedStyle(flag);
-      return {
-        cat: row.querySelector("span[style*='font-weight']")?.textContent?.trim() || "",
-        text: flag.textContent.trim(),
-        color: cs.color,
-        bg: cs.backgroundColor,
-      };
-    }),
-  );
-  const od = themed.find((f) => f.cat === "Squat");
-  const nv = themed.filter((f) => !["Squat", "Press"].includes(f.cat));
-  check(
-    `${theme} theme: the overdue flag still resolves to a colour at all`,
-    !!od && od.color !== "" && od.color !== "rgba(0, 0, 0, 0)",
-    od ? `${od.color} on ${od.bg}` : "no overdue row",
-  );
-  check(
-    `${theme} theme: never-logged and overdue are still two different colours`,
-    nv.length > 0 && nv.every((f) => f.color !== od.color),
-    `never-logged ${nv[0] && nv[0].color} vs overdue ${od && od.color}`,
-  );
-  check(
-    `${theme} theme: never-logged reads "טרם נרשם" in both, not a theme-specific string`,
-    nv.every((f) => f.text === "טרם נרשם"),
-    JSON.stringify(nv.map((f) => f.text)),
-  );
-  const themedNoteSave = await page.evaluate(() => {
-    const el = document.querySelector('.link-btn[data-action="save-session-note"]');
+  const h = await page.evaluate(() => {
+    const el = document.querySelector('[data-action="save-session-note"]');
     return el ? Math.round(el.getBoundingClientRect().height) : null;
   });
-  check(`${theme} theme: the session-note save is still 44px`, themedNoteSave >= 44, String(themedNoteSave));
+  check(`${theme} theme: the day's note save is at least 44px`, h >= 44, String(h));
 }
 await page.evaluate(() => { delete document.documentElement.dataset.theme; });
 await page.waitForTimeout(200);
-
-// finding 4, the save: "שמירת הערה" lives on this screen.
-console.log("\n---- finding 4 (cont.): the calendar's own .link-btn, which is a save ----");
-const calLinks = await linkButtons(page);
-const noteSave = calLinks.find((l) => l.action === "save-session-note");
-check("the session-note save is on screen", !!noteSave, JSON.stringify(calLinks.map((l) => l.action)));
-if (noteSave) {
-  check("Calendar: .link-btn[save-session-note] reaches 44px", noteSave.height >= 44, `${noteSave.width}x${noteSave.height}`);
-  check("Calendar: it still looks like a 13px underlined link", noteSave.fontSize === "13px" && noteSave.decoration === "underline",
-    `${noteSave.fontSize} / ${noteSave.decoration}`);
-}
 
 check("no console errors", errors.length === 0, errors.join(" | "));
 

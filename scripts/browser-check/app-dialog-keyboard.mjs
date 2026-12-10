@@ -73,7 +73,8 @@ for (const w of [60, 65]) {
 await switchTab(page, "tabCalendarBtn");
 await page.waitForTimeout(250);
 
-const binCount = () => page.locator("#calDetail button[data-action='delete-entry']").count();
+// BL-107: a day's set is a row that opens the edit sheet; the delete lives in that sheet.
+const binCount = () => page.locator("#calDetail button[data-action='edit-entry']").count();
 const startCount = await binCount();
 check("two logged sets are on the calendar day view to work with", startCount === 2, String(startCount));
 
@@ -93,7 +94,8 @@ async function dialogFocusables() {
 const activeAction = () => page.evaluate(() => document.activeElement?.dataset?.action || document.activeElement?.tagName?.toLowerCase() || "");
 
 async function openConfirm() {
-  await page.locator("#calDetail button[data-action='delete-entry']").last().click();
+  if (!(await page.locator("#editSheetOverlay").count())) await page.locator("#calDetail button[data-action='edit-entry']").last().click();
+  await page.locator("#editSheetOverlay button[data-action='delete-entry']").click();
   await readAppConfirm(page);
 }
 
@@ -138,9 +140,9 @@ check("Escape DISMISSED — it did not answer yes", (await binCount()) === start
 // than holding a node that is stale by the time the dialog closes.
 const restored = await page.evaluate(() => {
   const a = document.activeElement;
-  return { action: a?.dataset?.action || "", inCalendar: !!document.getElementById("calDetail")?.contains(a) };
+  return { action: a?.dataset?.action || "", inSheet: !!document.getElementById("editSheetOverlay")?.contains(a) };
 });
-check("focus returns to the bin icon that opened it, not to <body>", restored.action === "delete-entry" && restored.inCalendar, JSON.stringify(restored));
+check("focus returns to the delete button that opened it, not to <body>", restored.action === "delete-entry" && restored.inSheet, JSON.stringify(restored));
 
 // ---------- 4. A backdrop click dismisses, and is not deleting either ----------
 await openConfirm();

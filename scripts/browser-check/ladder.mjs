@@ -65,26 +65,24 @@ check("PR celebration stayed suppressed for all 5 rungs", celebrations === 0, `f
 
 await switchTab(page, "tabCalendarBtn");
 await page.waitForTimeout(200);
+// BL-107: the day is one card of rows: the ladder's name row, then one row per round (oldest first).
 const dayRows = await page.evaluate(() =>
-  [...document.querySelectorAll("#calDetail .log-row")].map((r) => r.textContent.replace(/\s+/g, " ").trim())
+  [...document.querySelectorAll("#calDetail .cal-day .rows")].map((r) => r.textContent.replace(/\s+/g, " ").trim()).filter((t) => t)
 );
 check("calendar groups the 5 rounds into one card", dayRows.length === 1 && dayRows[0].includes("5 סטים"), JSON.stringify(dayRows));
-check("all 5 weight/rep pairs present in order", dayRows[0]?.includes("6×60") && dayRows[0]?.includes("3×90"));
+const roundTexts = await page.evaluate(() => [...document.querySelectorAll("#calDetail .row--round")].map((r) => r.textContent.replace(/\s+/g, " ").trim()));
+check("all 5 weight/rep pairs present in order", roundTexts.length === 5 && roundTexts[0].includes("60 ק״ג · 1×6") && roundTexts[4].includes("90 ק״ג · 1×3"), JSON.stringify(roundTexts));
 
-const editButtons = page.locator("#calDetail button[data-action='edit-entry']");
+// BL-107: a round opens the edit sheet (Today's steppers); + is 2.5 kg.
+const editButtons = page.locator("#calDetail button.row--round[data-action='edit-entry']");
 await editButtons.nth(2).click();
-await page.waitForTimeout(150);
-await switchTab(page, "tabAddBtn");
-await page.waitForTimeout(150);
-await page.fill("[data-field='weight'].stepper-val", "82.5");
-await page.dispatchEvent("[data-field='weight'].stepper-val", "change");
-await page.click("[data-action='save-set']");
+await page.waitForSelector("#editSheetOverlay", { timeout: 5000 });
+await page.click("#editSheetOverlay [data-action='edit-inc'][data-k='w'][data-d='1']");
+await page.click("#editSheetOverlay [data-action='save-edit-sheet']");
 await page.waitForTimeout(250);
 await dismissCelebrationIfOpen(page);
-await switchTab(page, "tabCalendarBtn");
-await page.waitForTimeout(200);
-const afterEdit = await page.evaluate(() => document.querySelector("#calDetail .log-row")?.textContent || "");
-check("editing one round updates it in place, still grouped", afterEdit.includes("4×82.5") && afterEdit.includes("5 סטים"));
+const afterEdit = await page.evaluate(() => document.querySelector("#calDetail .cal-day .rows")?.textContent || "");
+check("editing one round updates it in place, still grouped", afterEdit.includes("82.5 ק״ג · 1×4") && afterEdit.includes("5 סטים"), afterEdit.replace(/\s+/g, " ").slice(0, 160));
 
 // Deleting a logged round now asks first (8afbc57). Previously the bin
 // icon deleted on mousedown with no dialog and no undo, while blocking a
@@ -92,11 +90,13 @@ check("editing one round updates it in place, still grouped", afterEdit.includes
 // the only data in it that cannot be recreated. The confirmation is the
 // fix, so this drives it rather than routing around it, and covers both
 // answers: cancel must destroy nothing, confirm must destroy exactly one.
-const rounds = () => page.locator("#calDetail button[data-action='delete-entry']").count();
+const rounds = () => page.locator("#calDetail button.row--round[data-action='edit-entry']").count();
 const delBefore = await rounds();
 
 // --- cancel: the safety property the confirmation exists for ---
-await page.locator("#calDetail button[data-action='delete-entry']").last().click();
+await page.locator("#calDetail button.row--round[data-action='edit-entry']").last().click();
+await page.waitForSelector("#editSheetOverlay", { timeout: 5000 });
+await page.click("#editSheetOverlay button[data-action='delete-entry']");
 const dialog = await readAppConfirm(page);
 check(
   "deleting a round asks first, and the question names the set it will destroy",
@@ -115,8 +115,8 @@ check("cancelling the confirmation deletes nothing", afterCancel === delBefore, 
 const undoAfterCancel = await page.locator("#appToastBar").count();
 check("a cancelled delete offers no undo, because nothing was undone", undoAfterCancel === 0);
 
-// --- confirm: still removes exactly one, and offers the undo ---
-await page.locator("#calDetail button[data-action='delete-entry']").last().click();
+// --- confirm: still removes exactly one, and offers the undo (the edit sheet is still open) ---
+await page.click("#editSheetOverlay button[data-action='delete-entry']");
 await readAppConfirm(page);
 await resolveAppConfirm(page, true);
 await page.waitForTimeout(200);

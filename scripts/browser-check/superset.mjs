@@ -101,7 +101,7 @@ await page.waitForTimeout(200);
 
 await switchTab(page, "tabCalendarBtn");
 await page.waitForTimeout(200);
-const dayCardText = await page.evaluate(() => document.querySelector("#calDetail .log-row")?.textContent.replace(/\s+/g, " ").trim() || "");
+const dayCardText = await page.evaluate(() => document.querySelector("#calDetail .cal-day .rows")?.textContent.replace(/\s+/g, " ").trim() || "");
 check("calendar folds the superset into one card spanning both exercise names", dayCardText.includes("Strict Press") && dayCardText.includes("Bench") && dayCardText.includes("סופרסט") && dayCardText.includes("בלוק B"), dayCardText);
 
 check("no console errors", errors.length === 0, errors.join(" | "));

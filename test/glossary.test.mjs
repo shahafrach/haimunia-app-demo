@@ -95,7 +95,7 @@ test("no medal is a run: medal names and the circles' achievement titles never s
   window.openAchievements();
   const names = [...window.document.querySelectorAll(".medal-badge .medal-name")].map((el) => el.textContent);
   assert.ok(names.length > 20, `${names.length} medal names`);
-  assert.ok(names.some((n) => n.startsWith("שבועות ביעד")), "the weeks medals are weeks met");
+  assert.ok(names.some((n) => /שבועות ביעד/.test(n)), "the weeks medals are weeks met");
   assert.deepEqual(names.filter((n) => /רצופ|ברצף|רצף/.test(n)), []);
   const meta = fs.readFileSync(path.join(root, "src/community/achievements.js"), "utf8");
   const titles = [...meta.matchAll(/title: "([^"]+)"/g)].map((m) => m[1]);

@@ -44,7 +44,7 @@ test("medals open as the יומן segment, not as a dialog", async () => {
 test("a locked medal is a lock in an untinted mark; tier medals carry no tier art", async () => {
   const window = await bootApp();
   window.openAchievements();
-  const bronze = badgeByName(window, "ברונזה");
+  const bronze = badgeByName(window, "Squat: 3 שיאים");
   assert.ok(bronze, "the PR tiers are still listed");
   assert.ok(bronze.classList.contains("locked") && !bronze.classList.contains("earned"), "a fresh install has it locked");
   const mark = bronze.querySelector(".medal-mark");
@@ -61,4 +61,17 @@ test("no medal carries an inline color", async () => {
   for (const el of badges) assert.equal(el.querySelector("[style]"), null);
   const capstone = badges.find((el) => el.classList.contains("capstone-badge"));
   assert.ok(capstone, "the capstone medal is still listed");
+  // BL-107: no metal tiers and no champion title in any medal's name.
+  const names = badges.map((b) => b.querySelector(".medal-name").textContent);
+  assert.deepEqual(names.filter((n) => /ברונזה|כסף|זהב|אלוף/.test(n)), []);
+});
+
+test("one calm list: earned medals first, then what is ahead; no next-medal bar (BL-107)", async () => {
+  const window = await bootApp();
+  window.openAchievements();
+  const page = window.document.querySelector("#content .scene-page--medals");
+  const heads = [...page.querySelectorAll("h2.day-h")].map((h) => h.textContent);
+  assert.deepEqual(heads, ["הושגו", "בהמשך"]);
+  assert.ok(!/המדליה הבאה/.test(page.textContent), "no next-medal bar");
+  assert.equal(page.querySelectorAll(".ach-section").length, 0, "no sections by category");
 });

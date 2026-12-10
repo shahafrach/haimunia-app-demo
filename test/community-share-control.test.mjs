@@ -36,26 +36,16 @@ test("the share control resolves a record to its training day by id, regardless 
   assert.match(cloudJs, /window\.communityDayItemFor\(type, id\)/);
 });
 
-test("the share control is wired into the day-entries list (Calendar's day-detail AND the Add tab's today's-sets card) and into Progress's detail cards", () => {
-  // Direction 06: renderCalDetail() used to build this markup inline; it now
-  // delegates to renderDayEntriesListHtml(), shared with renderLogTab()'s new
-  // "סיכום האימון" card so the Add tab shows today's actual logged sets
-  // instead of a one-line summary. Same underlying markup, one definition -
-  // assert against the shared function itself rather than either caller, so
-  // this doesn't silently stop covering one of them if a caller changes.
-  const listFnStart = appJs.indexOf("function renderDayEntriesListHtml(dayEntries, dayWods)");
-  assert.notEqual(listFnStart, -1, "renderDayEntriesListHtml must exist - Calendar's day-detail and the Add tab's today's-sets card share it");
-  const listFnEnd = appJs.indexOf("\nfunction ", listFnStart + 10);
-  const listBlock = appJs.slice(listFnStart, listFnEnd);
-  assert.match(listBlock, /window\.renderShareControl\("strength_entry", e\.id\)/);
-  assert.match(listBlock, /window\.renderShareControl\("wod_entry", e\.id\)/);
-
-  // Both callers actually delegate to it, rather than keeping their own copy.
-  assert.match(appJs.slice(appJs.indexOf("function renderCalDetail()")), /renderDayEntriesListHtml\(dayEntries, dayWods\)/);
+test("the share control is wired into the set's edit sheet (BL-107: יומן rows open it) and into the WOD detail card", () => {
+  // BL-107: a day's rows are S4 rows that open the edit sheet; the share control moved into that
+  // sheet with save and delete, beside the done screen's own circle chips.
+  const start = appJs.indexOf("function renderEditSheet()");
+  assert.notEqual(start, -1, "renderEditSheet must exist");
+  const end = appJs.indexOf("\nfunction ", start + 10);
+  assert.match(appJs.slice(start, end), /window\.renderShareControl\("strength_entry", e\.id\)/);
+  // Both callers of the day list still share one definition.
+  assert.match(appJs.slice(appJs.indexOf("function renderCalDetail()")), /renderDayEntriesListHtml\(/);
   assert.match(appJs.slice(appJs.indexOf("function renderLogTab()")), /renderDayEntriesListHtml\(dayEntries, \[\]\)/);
-
-  assert.match(appJs, /window\.renderShareControl\("strength_entry", hEntries\[0\]\.id\)/);
-  assert.match(appJs, /window\.renderShareControl\("strength_entry", durationEntries\[0\]\.id\)/);
 
   const wodDetailStart = appJs.indexOf("function renderWodDetailCard(w)");
   const wodDetailEnd = appJs.indexOf("\nfunction ", wodDetailStart + 10);

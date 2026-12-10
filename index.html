@@ -129,6 +129,9 @@
      Assistant stays for everything else. */
   .scene-page__title, .home-intro__greeting, .week-ring-label .big, .moment-pr-value, .celebration-title, .e1rm-value, .display-num{ font-family:var(--font-display); font-weight:600; letter-spacing:-.01em; }
   .scene-page__title, .home-intro__greeting{ font-size:var(--text-display); line-height:1.15; }
+  /* BL-107: every number and every heading in Rubik; body text stays Assistant. */
+  h1, h2, h3, .modal-title, .section-label, .ach-section-title{ font-family:var(--font-display); font-weight:600; }
+  .mono, .num, .tnum, .cal-daynum, .stat-value{ font-family:var(--font-display); }
   .mono, .num, .tnum{ font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; direction:ltr; unicode-bidi:isolate; }
   bdi{ font-variant-numeric:tabular-nums; }
   .flex{ display:flex; }
@@ -221,11 +224,11 @@
   .repeat__text{ flex:1; line-height:1.3; font-weight:600; font-size:0.9375rem; }
   .repeat__text b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; }
   .repeat__go{ font-weight:800; }
-  .composer .steppers{ display:grid; gap:10px; }
+  .composer .steppers, .edit-sheet .steppers{ display:grid; gap:10px; margin:0; }
   .steppers__pair{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap:10px; }
-  .composer .stepper{ display:grid; grid-template-columns:52px 1fr 52px; align-items:center; gap:0; padding:6px; border-radius:18px; background:var(--color-surface-2); }
-  .composer .stepper > button{ width:52px; height:52px; border-radius:14px; display:grid; place-items:center; background:var(--color-surface); box-shadow:var(--shadow-1); color:var(--color-text); }
-  .composer .stepper > button svg{ width:22px; height:22px; }
+  .composer .stepper, .edit-sheet .stepper{ display:grid; grid-template-columns:52px 1fr 52px; align-items:center; gap:0; padding:6px; border-radius:18px; background:var(--color-surface-2); }
+  .composer .stepper > button, .edit-sheet .stepper > button{ width:52px; height:52px; border-radius:14px; display:grid; place-items:center; background:var(--color-surface); box-shadow:var(--shadow-1); color:var(--color-text); }
+  .composer .stepper > button svg, .edit-sheet .stepper > button svg{ width:22px; height:22px; }
   .stepper__val{ text-align:center; min-width:0; }
   .stepper__val .num{ font-family:var(--font-display); font-size:1.875rem; font-weight:600; line-height:1.1; }
   .stepper__val small{ display:block; font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); }
@@ -455,7 +458,8 @@
   .tab-badge{ display:inline-flex; align-items:center; justify-content:center; min-width:16px; height:16px; padding:0 4px; margin-inline-start:6px; border-radius:var(--radius-pill); background:var(--btn-danger-bg); color:var(--btn-danger-fg); font-size:10px; font-weight:800; }
   /* The יומן segments (BL-101): one segmented control, S4's .seg. */
   .seg{ display:flex; gap:4px; padding:4px; border-radius:var(--radius-control); background:var(--color-surface-2); }
-  .seg > button{ flex:1; min-width:0; min-height:44px; padding:0 4px; border-radius:11px; font-weight:700; font-size:0.9375rem; color:var(--color-text-muted); }
+  .seg{ flex-wrap:wrap; }
+  .seg > button{ flex:1 1 auto; min-width:0; min-height:44px; padding:0 4px; border-radius:11px; font-weight:700; font-size:0.9375rem; color:var(--color-text-muted); }
   .seg > button[aria-pressed="true"]{ background:var(--color-surface); color:var(--color-text); box-shadow:var(--shadow-1); }
   .journal-seg{ margin:0 0 var(--space-md); }
   /* The foot of Me (BL-101): what's new, Settings, support, the version and the credit. */
@@ -526,11 +530,11 @@
   .icon-chip-steel{ background:var(--color-surface-sunken); color:var(--color-text-muted); }
   .cat-group{ margin-bottom:14px; }
   .cat-head{ display:flex; align-items:center; gap:6px; margin-bottom:6px; }
-  .cat-name{ color:var(--color-text-muted); font-size:var(--text-caption); font-weight:700; letter-spacing:.5px; text-transform:uppercase; }
+  .cat-name{ color:var(--color-text-muted); font-size:var(--text-caption); font-weight:700; letter-spacing:.3px; }
 
 /* ---- Calendar and history ----------------------------------------------------- */
   .cal-panel{ border-radius:var(--radius-sheet); padding:var(--space-md); margin-bottom:var(--space-md); overflow:hidden; }
-  .scene-page--history .cal-panel{ padding:0; border:0; background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+  .scene-page--history .cal-panel{ padding:16px 14px 14px; backdrop-filter:none; -webkit-backdrop-filter:none; }
   .cal-legend{ display:flex; align-items:center; gap:var(--space-md); flex-wrap:wrap; margin-top:var(--space-xs); }
   .cal-legend-item{ display:flex; align-items:center; gap:6px; color:var(--color-text-muted); font-size:var(--text-caption); }
   /* Audit L4 (2026-11): a day's set rows were two flex groups, so a long lift name wrapped
@@ -547,9 +551,9 @@
   .cal-header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
   .cal-nav-btn{ width:44px; height:44px; display:flex; align-items:center; justify-content:center; background:transparent; border:0; border-radius:var(--radius-control); color:var(--color-text); }
   .cal-month-label{ font-weight:800; font-size:var(--text-body); }
-  .cal-weekdays{ display:grid; grid-template-columns:repeat(7,1fr); gap:var(--space-xs); margin-bottom:6px; }
+  .cal-weekdays{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:var(--space-xs); margin-bottom:6px; }
   .cal-weekday{ text-align:center; color:var(--color-text-muted); font-size:var(--text-caption); font-weight:700; }
-  .cal-grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:2px; margin-bottom:12px; }
+  .cal-grid{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; margin-bottom:12px; }
   .cal-cell{ min-height:44px; height:44px; min-width:0; display:grid; grid-template-rows:1fr 7px; justify-items:center; align-items:center; border-radius:0; background:transparent; border:none; position:relative; }
   .cal-cell.empty{ background:transparent; border-color:transparent; }
   .cal-cell.selected{ background:transparent; }
@@ -673,6 +677,9 @@
   .li .grow{ flex:1 1 8rem; min-width:0; line-height:1.35; }
   .li .t{ display:block; font-family:var(--font-display); font-weight:600; font-size:1rem; }
   .li .s{ display:block; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
+  /* BL-107: a set ("72.5 ק״ג · 3×5") never breaks across two lines; the row wraps around it instead. */
+  .li .s .mono, .row__main .num{ white-space:nowrap; }
+  .row__note{ display:block; }
   .li .end{ min-width:3.6rem; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; text-align:end; line-height:1.25; }
   .li .end small{ display:block; font-family:var(--font-body); font-weight:700; font-size:0.875rem; color:var(--color-gain); }
   .chev{ width:20px; height:20px; flex:none; color:var(--color-text-muted); }
@@ -695,9 +702,10 @@
   .header-avatar[hidden]{ display:none; }
   .ach-count{ margin:0 4px 14px; font-weight:700; color:var(--color-text); }
   /* WOD (the library's own sub-tabs, S4 .seg; scoped so מעגלים keeps its own bar). */
-  .scene-page--library .subtabbar{ gap:4px; padding:4px; border:0; border-radius:var(--radius-control); background:var(--color-surface-2); }
-  .scene-page--library .subtabbtn{ border-radius:11px; font-size:0.9375rem; }
-  .scene-page--library .subtabbtn.active{ border:0; }
+  /* BL-107: under the יומן segments, the WOD views are quiet filter pills, not a second segmented control. */
+  .scene-page--library .subtabbar{ flex-wrap:wrap; gap:8px; padding:0; border:0; border-radius:0; background:none; }
+  .scene-page--library .subtabbtn{ flex:0 0 auto; min-height:40px; padding:0 14px; border-radius:20px; border:1.5px solid var(--color-line); background:none; font-size:0.9375rem; color:var(--color-text); box-shadow:none; }
+  .scene-page--library .subtabbtn.active{ border-color:transparent; background:var(--color-accent-soft); color:var(--color-accent-soft-ink); box-shadow:none; }
   .scene-page--library .wod-new-btn{ width:100%; margin-top:var(--space-md); }
   .moment-week-title{ font-weight:800; font-size:var(--text-body); }
   .moment-week-sub{ color:var(--color-text-muted); font-size:var(--text-label); }
@@ -991,8 +999,6 @@
   @media (prefers-reduced-motion: reduce){ *, *::before, *::after { transition:none !important; animation:none !important; } }
   @media (max-width:320px){
   .scene-page__title { overflow-wrap:anywhere; }
-  .scene-page--history .cal-panel { overflow-x:auto; }
-  .scene-page--history .cal-grid, .scene-page--history .cal-weekdays { min-width:294px; }
   .scene-summary-meta, .scene-page--add .log-row { flex-wrap:wrap; }
   }
   @media (min-width:900px){ .scene-page--add .steppers { grid-template-columns:repeat(3,minmax(0,1fr)); } .scene-page--add .steppers .stepper:last-child:nth-child(3) { grid-column:auto; } }
@@ -1142,6 +1148,54 @@
   .empty:not(.cal-cell){ padding:22px 16px; border:1.5px dashed var(--color-hair); border-radius:var(--radius-card); font-weight:600; font-size:0.9375rem; color:var(--color-text-muted); text-align:center; }
   .empty--error{ margin:var(--space-lg) 0; }
   .empty__title{ margin:0 0 4px; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; color:var(--color-text); }
+/* ---- יומן days and the edit sheet (BL-107, S4 "journalDays" and sheet "edit") -----------------
+   The calendar on a card with the month's training-day count and an אימון / מנוחה legend; the
+   days below, each a heading and a card of rows. A set opens a sheet with Today's steppers. */
+  .cal-month{ display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .cal-month-count{ font-size:0.875rem; font-weight:600; color:var(--color-text-muted); }
+  .cal-nav-btn{ min-width:44px; min-height:44px; display:grid; place-items:center; border-radius:var(--radius-pill); color:var(--color-text); }
+  /* BL-107: at 320 px with 200% text the seven columns shrink instead of scrolling sideways;
+     a day's square is at most its column, and its number may sit tight in it. */
+  .cal-daynum{ width:min(34px, 100%); min-width:0; max-width:100%; }
+  @media (max-width:360px){ .scene-page--history .cal-panel{ padding-inline:8px; } .cal-grid, .cal-weekdays{ gap:0; } }
+  .cal-cell.is-rest .cal-daynum{ box-shadow:inset 0 0 0 1.5px var(--color-border-strong); }
+  .cal-legend{ justify-content:flex-start; margin-top:10px; padding-inline:4px; }
+  .cal-legend-item{ font-size:0.875rem; font-weight:600; }
+  .cal-key{ width:14px; height:14px; border-radius:4px; display:inline-block; }
+  .cal-key--on{ background:var(--color-accent-fill); }
+  .cal-key--rest{ box-shadow:inset 0 0 0 1.5px var(--color-border-strong); }
+  .cal-day .rows{ margin:0; }
+  .cal-day .row .num{ font-family:var(--font-display); }
+  .rows > .row--group{ min-height:48px; padding-block:10px 4px; border-bottom:0; }
+  .rows > .row--round{ min-height:48px; padding-inline-start:28px; }
+  .day-note{ margin-top:10px; }
+  .day-note > summary{ list-style:none; display:inline-flex; align-items:center; min-height:44px; padding:0 4px; font-weight:700; color:var(--color-accent); cursor:pointer; }
+  .day-note > summary::-webkit-details-marker{ display:none; }
+  .day-note .text-input{ min-height:88px; border-radius:14px; resize:vertical; }
+  .day-note .chip-btn{ margin-top:8px; }
+  .edit-sheet .steppers{ margin-bottom:6px; }
+  .edit-sheet__note{ margin:8px 0 0; color:var(--color-text-muted); font-weight:600; }
+  .edit-sheet__btns{ display:flex; flex-direction:column; gap:10px; margin-top:18px; }
+  .edit-sheet__btns .chip-btn{ width:100%; min-height:52px; border-radius:16px; font-weight:700; font-size:1rem; }
+  .edit-sheet__btns .chip-btn.primary{ min-height:56px; border-radius:18px; font-family:var(--font-display); font-weight:600; font-size:1.125rem; }
+  .edit-sheet__share{ display:flex; justify-content:center; }
+  .done-medal{ margin:10px 0 0; font-weight:700; color:var(--color-text); }
+  .lift-chart{ display:block; width:100%; height:auto; margin-top:12px; }
+  .lift-chart__ln{ fill:none; stroke:var(--chart-line); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
+  .lift-chart__ar{ fill:var(--chart-area); stroke:none; opacity:.7; }
+  .lift-chart__pt{ fill:var(--color-surface); stroke:var(--chart-line); stroke-width:2; }
+  .lift-chart__pt.is-best{ fill:var(--chart-line); }
+  .lift-chart__note{ margin:4px 0 0; text-align:center; font-size:0.8125rem; color:var(--color-text-muted); }
+  .lift-chart text{ fill:var(--color-text-muted); font-family:var(--font-display); font-size:11px; font-weight:600; }
+  /* BL-107: the benchmarks are the records list's card too, one card of rows, not a card per row. */
+  .bench-rows > .exercise-row{ width:100%; margin:0; min-height:60px; padding:12px 16px; border:0; border-radius:0; border-bottom:1px solid var(--color-hair); background:none; box-shadow:none; }
+  .bench-rows > .exercise-row.active{ background:var(--color-surface-2); }
+  .bench-rows > .chart-card{ margin:0; border:0; border-radius:0; box-shadow:none; border-bottom:1px solid var(--color-hair); }
+  .bench-rows > :last-child{ border-bottom:0; }
+  .rm-row{ list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px; }
+  .rm{ flex:1 1 5.5rem; min-width:0; padding:10px 12px; border-radius:14px; background:var(--card-bg); box-shadow:var(--card-shadow); text-align:center; }
+  .rm small{ display:block; font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); }
+  .rm b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; overflow-wrap:anywhere; }
 </style>
 </head>
 <body>
@@ -1355,7 +1409,7 @@
 <div class="modal-overlay" id="wodBuilderOverlay" data-action="close-wod-builder" role="dialog" aria-modal="true" aria-labelledby="wodBuilderTitle">
   <div class="modal-sheet">
     <div class="modal-head">
-      <h2 class="modal-title" id="wodBuilderTitle">בניית אימון</h2>
+      <h2 class="modal-title" id="wodBuilderTitle">אימון חדש</h2>
       <button data-action="close-wod-builder" class="icon-btn" aria-label="סגירה" style="color:var(--color-text-muted);">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
@@ -1388,7 +1442,7 @@
       </div>
     </div>
     <div class="wodbuild-foot">
-      <button data-action="create-wod" class="save-btn" style="max-width:none;">צור אימון</button>
+      <button data-action="create-wod" class="save-btn" style="max-width:none;">יצירת אימון</button>
     </div>
   </div>
 </div>

@@ -515,42 +515,9 @@ check(
   todayPaint ? todayPaint.bg : "no cell",
 );
 
-const volumeRows = (page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll(".report-row")].map((row) => {
-      const flag = row.querySelector(".report-flag");
-      const counts = row.querySelector(".mono");
-      return {
-        cat: row.querySelector("span")?.textContent.trim(),
-        flagText: flag ? flag.textContent.trim() : null,
-        flagColor: flag ? getComputedStyle(flag).color : null,
-        counts: counts ? counts.textContent.trim() : null,
-      };
-    }));
-const vrows = await volumeRows(page);
-check("the volume card has rows", vrows.length >= 3, `${vrows.length} rows`);
-const neverLogged = vrows.filter((r) => r.flagText === "טרם נרשם");
-const notRecent = vrows.find((r) => /לפני 20 ימים/.test(r.flagText || ""));
-const overdue = vrows.find((r) => /לפני 45 ימים/.test(r.flagText || ""));
-check("a 20-day-old category is on screen", !!notRecent, JSON.stringify(vrows.map((r) => r.flagText)));
-check("a 45-day-old category is on screen", !!overdue, JSON.stringify(vrows.map((r) => r.flagText)));
-if (notRecent && overdue && neverLogged.length) {
-  check(
-    "20 days is neutral, not red — the same neutral a never-logged row takes",
-    notRecent.flagColor === neverLogged[0].flagColor,
-    `${notRecent.flagColor} vs never-logged ${neverLogged[0].flagColor}`,
-  );
-  check(
-    "45 days is still red, so red still means something",
-    overdue.flagColor !== notRecent.flagColor,
-    `overdue ${overdue.flagColor} vs not-recent ${notRecent.flagColor}`,
-  );
-}
-check(
-  "the counts row names both windows instead of printing a slash",
-  vrows.every((r) => r.counts && /ב-7 ימים/.test(r.counts) && /ב-30 ימים/.test(r.counts) && !/\d\/\d/.test(r.counts)),
-  JSON.stringify(vrows.map((r) => r.counts).slice(0, 3)),
-);
+// BL-107 (S4 journal days): the category volume card left the calendar (ia.md has no such panel).
+const volumeGone = await page.evaluate(() => document.querySelectorAll(".report-row").length === 0 && !/נפח ותדירות/.test(document.getElementById("content").textContent));
+check("the calendar has no category volume panel", volumeGone);
 
 // ---------------------------------------------------------------------------
 console.log("\n---- 2 + 9: the medals screen ----");
@@ -673,12 +640,6 @@ const darkToday = await page.evaluate(() => {
   return { bg: getComputedStyle(el).backgroundColor, energy };
 });
 check("dark theme: today still takes the accent", darkToday && darkToday.bg === darkToday.energy, JSON.stringify(darkToday));
-const darkVolume = await volumeRows(page);
-check(
-  "dark theme: the counts row keeps both window labels",
-  darkVolume.every((r) => r.counts && /ב-7 ימים/.test(r.counts) && /ב-30 ימים/.test(r.counts)),
-  JSON.stringify(darkVolume.map((r) => r.counts).slice(0, 2)),
-);
 await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
 await page.waitForSelector("#meHelp .s4-row"); // BL-107b: the foot's rows are Me's help group, S4 rows
 await page.waitForTimeout(250);

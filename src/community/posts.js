@@ -542,18 +542,6 @@
   function renderTextPostCard(post) { return postCardShell(post, postCardBody(post)); }
   function renderPhotoPostCard(post) { return postCardShell(post, postCardBody(post)); }
 
-  // A result line with its numbers in reading order (BL-107b): split on " · ", and in each part the
-  // number run is isolated left to right and the Hebrew unit after it ("100 ק״ג", "27:10 דק׳"). Part
-  // A's shared set formatter, when it lands, is the one place that writes a set; this reads any
-  // stored result_text, old or new.
-  const POST_UNIT_RE = /^(.*?)\s*(ק״ג|ק\x22ג|ק״מ|ק\x22מ|קמ|דק׳|דק'|דקות|סבבים|חזרות|שנ׳|ס״מ)$/;
-  function postResultHtml(text) {
-    return String(text).split(/\s*·\s*/).filter(Boolean).map((part) => {
-      const m = POST_UNIT_RE.exec(part.trim());
-      if (m && m[1]) return `<span class="post-res"><bdi dir="ltr" class="num">${esc(m[1])}</bdi> ${esc(m[2])}</span>`;
-      return /[\u0590-\u05FF]/.test(part) && !/\d/.test(part) ? `<span class="post-res">${esc(part)}</span>` : `<span class="post-res"><bdi dir="ltr" class="num">${esc(part)}</bdi></span>`;
-    }).join(" · ");
-  }
   // "היום", "אתמול", "לפני 3 ימים", or the short date past a week, for a YYYY-MM-DD day.
   function relativeDay(day) {
     const today = CirclesCore.jerusalemDay(new Date());
@@ -576,9 +564,10 @@
     const effort = m.effort || (post.rx === true ? "rx" : post.rx === false ? "scaled" : m.level ? "level" : "");
     const isPr = !!(m.is_pr || post.is_pr);
     const metaParts = [scoreTypeHtml(scoreType), effortHtml(effort, m.level)].filter(Boolean);
-    // BL-107b (S4 feed): what was done in one line, in ink Rubik: the name, then the result with each
-    // number run isolated so "3×5 · 100 ק״ג" reads in that order; the day is the head's relative time.
-    const detail = `<p class="post-what"><bdi>${esc(name)}</bdi>${result ? ` · ${postResultHtml(result)}` : ""}</p>
+    // BL-107b (S4 feed): what was done in one line, in ink Rubik: the name, then the stored result (the
+    // poster's setText() line, BL-107a) through the shared bidiUnit() reader, so its number runs keep
+    // their order; the day is the head's relative time.
+    const detail = `<p class="post-what"><bdi>${esc(name)}</bdi>${result ? ` · ${bidiUnit(result)}` : ""}</p>
       ${isPr || metaParts.length ? `<div class="post-tags">${isPr ? `<span class="tag">שיא</span>` : ""}${metaParts.length ? `<span class="post-meta">${metaParts.join(" · ")}</span>` : ""}</div>` : ""}`;
     return postCardShell(post, postCardBody(post, `<div class="post-result-block">${detail}</div>`));
   }
@@ -608,7 +597,7 @@
     const gain = m.improvement || pct;
     const day = String(m.achieved_on || post.occurred_on || "").slice(0, 10);
     const ago = day ? relativeDay(day) : "";
-    const result = `<div class="post-result-block"><p class="post-what"><bdi>${esc(movement)}</bdi>${newResult ? ` · ${postResultHtml(String(newResult))}` : ""}</p>
+    const result = `<div class="post-result-block"><p class="post-what"><bdi>${esc(movement)}</bdi>${newResult ? ` · ${bidiUnit(String(newResult))}` : ""}</p>
       <div class="post-tags"><span class="tag">שיא</span>${gain ? `<span class="post-gain"><bdi dir="ltr">${esc(String(gain))}</bdi> מהשיא הקודם</span>` : ""}${ago ? `<span class="post-meta">${esc(ago)}</span>` : ""}</div></div>`;
     return postCardShell(post, postCardBody(post, result));
   }
