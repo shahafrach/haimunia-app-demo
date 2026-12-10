@@ -162,8 +162,8 @@ export async function selectMovement(page, partialQuery) {
 // subtab with that WOD selected. benchmarks.mjs is what pins the empty
 // state's own copy and its doors out.
 export async function selectBenchmarkWod(page, id) {
-  await page.click("button.subtabbtn[data-subtab='benchmarks']");
-  await page.waitForTimeout(150);
+  // BL-115: no sub-tabs; back to the library when a WOD is open, then pick from it.
+  if (await page.locator("[data-action='wod-library']").count()) { await page.click("[data-action='wod-library']"); await page.waitForTimeout(150); }
   await page.click(`[data-action='select-benchmark'][data-id='${id}']`);
   await page.waitForTimeout(150);
 }

@@ -56,7 +56,7 @@ const emptyState = await page.evaluate(() => {
   return {
     text: c?.textContent || "",
     hasPicker: !!c?.querySelector("[data-action='open-wod-picker']"),
-    hasBuilder: !!c?.querySelector("[data-action='open-wod-builder']"),
+    hasBuilder: !!document.querySelector("#content [data-action='open-wod-builder']"), // BL-115: "+ WOD חדש" above the library
     // #wodLogDateInput is rendered only by the branch that dereferences a
     // selected WOD, so its absence is the load-bearing half: no form.
     hasLogForm: !!c?.querySelector("#wodLogDateInput"),
@@ -66,7 +66,7 @@ const emptyState = await page.evaluate(() => {
 });
 check(
   "the log subtab shows the pick-a-WOD empty state on a fresh load, not a pre-filled form",
-  emptyState.text.includes("בחרו אימון ונרשום אותו") && !emptyState.hasLogForm,
+  emptyState.text.includes("בחרו אימון ונרשום אותו") && !emptyState.hasLogForm, // BL-115: the library, with this as its heading
   emptyState.text.replace(/\s+/g, " ").trim().slice(0, 80),
 );
 check(
@@ -115,12 +115,9 @@ check("...at the spec's 13px, not buried under the body text", glosses.minPx >= 
 await page.evaluate(() => closeWodBuilder());
 await page.waitForFunction(() => !document.getElementById("wodBuilderOverlay")?.classList.contains("open"), { timeout: 5000 });
 
-// Reach the benchmarks subtab via its pill in the subtabbar.
-await page.click("button.subtabbtn[data-subtab='benchmarks']");
-await page.waitForTimeout(200);
-
-const pillActive = await page.evaluate(() => document.querySelector(".subtabbtn[data-subtab='benchmarks']").classList.contains("active"));
-check("benchmarks pill highlights on tap", pillActive);
+// BL-115: no sub-tab pills; the library is the WOD tab's first view.
+const noPills = await page.evaluate(() => !document.querySelector(".subtabbar"));
+check("the WOD tab has no second row of tabs", noPills);
 
 // No search/filter input exists in renderWodBenchmarksSection() as of
 // this app version — it lists the full WOD_LIBRARY directly with no
@@ -132,8 +129,8 @@ check("benchmarks list shows Girls and Heroes entries", listText.includes("Fran"
 
 await page.click("[data-action='select-benchmark'][data-id='grace']");
 await page.waitForTimeout(200);
-const logActive = await page.evaluate(() => document.querySelector(".subtabbtn[data-subtab='log']").classList.contains("active"));
-check("picking a benchmark switches to the log subtab", logActive);
+const logActive = await page.evaluate(() => !!document.querySelector("[data-action='wod-library']"));
+check("picking a benchmark opens it for logging, with one way back to the library", logActive);
 const wodName = await page.evaluate(() => document.querySelector(".exercise-select span")?.textContent || "");
 check("log form shows the picked benchmark", wodName === "Grace", wodName);
 
