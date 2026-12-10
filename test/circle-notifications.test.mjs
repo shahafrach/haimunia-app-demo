@@ -27,7 +27,8 @@ function twoCircles() {
   });
   return mock;
 }
-const activeCircle = (w) => w.document.querySelector('[data-community-action="c-pick"][aria-pressed="true"]').dataset.id;
+// מעגלים shows one circle at a time (BL-105): the one on screen is the one its gear opens.
+const activeCircle = (w) => w.document.querySelector('[data-community-action="c-gear-open"]').dataset.id;
 
 test("a tapped push opens the circle it is about, on the post it is about", async () => {
   const mock = twoCircles();
@@ -49,7 +50,8 @@ test("a week-card push opens that circle on its week", async () => {
   window.communityHandlePushDeepLink(`/circles?c=${CIRCLE_B}&week=1`);
   await waitFor(() => activeCircle(window) === CIRCLE_B, 4000);
   await waitFor(() => mock.callsTo("circle_week").some((c) => c.p_club_id === CIRCLE_B), 4000);
-  assert.equal(window.document.getElementById("circleTab-week").getAttribute("aria-selected"), "true", "the week tab is the one selected");
+  await waitFor(() => !!window.document.querySelector('[data-circle-week="ours"]'), 4000);
+  assert.ok(window.document.querySelector('[data-circle-week="ours"]'), "the circle opens on \"השבוע שלנו\", at the top of מעגלים");
 });
 
 test("a link with a circle and no post opens the circle's feed", async () => {
@@ -57,7 +59,8 @@ test("a link with a circle and no post opens the circle's feed", async () => {
   const window = await bootCircle(mock);
   window.communityHandlePushDeepLink(`/circles?c=${CIRCLE_B}`);
   await waitFor(() => activeCircle(window) === CIRCLE_B, 4000);
-  assert.equal(window.document.getElementById("circleTab-feed").getAttribute("aria-selected"), "true");
+  assert.ok(window.document.getElementById("c4FeedTitle"), "the feed is on screen");
+  await waitFor(() => mock.callsTo("circle_feed").some((c) => c.p_club_id === CIRCLE_B), 4000);
 });
 
 test("a push about a circle the member is no longer in says so and opens nothing else", async () => {

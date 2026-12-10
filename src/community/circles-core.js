@@ -103,6 +103,22 @@
   function circlesInviteUrl(base, token) {
     return String(base || "").replace(/#.*$/, "") + "#invite=" + token;
   }
+  /**
+   * A join code as it is shown and sent: upper case, 4-4 with a dash ("ABCD-2345").
+   * @param {string} code
+   */
+  function circlesFormatJoinCode(code) {
+    const c = String(code == null ? "" : code).replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+    return c.length === 8 ? c.slice(0, 4) + "-" + c.slice(4) : c;
+  }
+  /**
+   * The short link (BL-12b): the code after "#j=", which circlesParseInviteHash reads back.
+   * @param {string} base origin + pathname of the app
+   * @param {string} code
+   */
+  function circlesInviteShortUrl(base, code) {
+    return String(base || "").replace(/#.*$/, "") + "#j=" + encodeURIComponent(String(code || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase());
+  }
 
   // ---- What the server said, in Hebrew ---------------------------------------
   // join_circle returns a status instead of raising, on purpose (rpcs.md).
@@ -424,6 +440,8 @@
     extractInviteToken: circlesExtractInviteToken,
     normalizeJoinCode: circlesNormalizeJoinCode,
     inviteUrl: circlesInviteUrl,
+    inviteShortUrl: circlesInviteShortUrl,
+    formatJoinCode: circlesFormatJoinCode,
     joinStatusText: circlesJoinStatusText,
     circleErrorText: circlesCircleErrorText,
     founderErrorText: circlesFounderErrorText,

@@ -64,6 +64,7 @@ function circleRpcs() {
     m.onRpc("notif_unread_count", ok(0));
     m.onRpc("post_training_partners_for", ok([]));
     m.onRpc("create_circle_invite", ok("ab".repeat(32)));
+    m.onRpc("create_circle_invite_with_code", ok({ token: "ab".repeat(32), code: "BX4M9TQ2" }));
     m.onRpc("create_circle", (args, ctx) => {
       m.db.circle_members.push({ club_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", user_id: ctx.currentUser.id, role: "owner", joined_at: "2026-10-02T00:00:00Z", share_defaults: {},
         clubs: { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: args.p_name, type: args.p_type, emoji: args.p_emoji || "🔥", mode: "together", benchmark_enabled: false, invite_policy: "owner", welcome_line: "", benchmark: null, benchmark_month: null, created_by: ctx.currentUser.id } });
@@ -146,7 +147,7 @@ const browser = await chromium.launch();
   await page.fill('#communityProfile input[name="displayName"]', "דנה כהן");
   await page.click('#communityProfile [data-community-action="c-emoji-pick"][data-emoji="🦁"]');
   await page.click('#communityProfile button[type="submit"]');
-  await page.waitForSelector('[data-community-action="c-leave-ask"]', { timeout: 10000 });
+  await page.waitForSelector('[data-community-action="c-gear-open"]', { timeout: 10000 });
   check("join: the member lands in the circle they were invited to", (await page.textContent("#content")).includes("החבר'ה"));
   const l2 = await layout(page);
   check("join: still no sideways scroll", l2.scrollWidth <= l2.clientWidth + 1);
@@ -163,7 +164,10 @@ const browser = await chromium.launch();
   await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
   await dismissWelcomeModal(page);
   await switchTab(page, "tabCommunityBtn");
-  await page.waitForSelector('[data-community-action="c-create-open"]', { timeout: 8000 });
+  // מעגלים (BL-105): the circle's name opens the switcher, which has "מעגל חדש".
+  await page.waitForSelector('[data-community-action="c-switch-open"]', { timeout: 8000 });
+  await page.click('[data-community-action="c-switch-open"]');
+  await page.waitForSelector('[data-community-action="c-create-open"]', { timeout: 5000 });
   await page.click('[data-community-action="c-create-open"]');
   await page.waitForSelector("#circleCreate", { timeout: 5000 });
   const sheet = await page.evaluate(() => {
@@ -181,20 +185,32 @@ const browser = await chromium.launch();
   await page.waitForFunction(() => !document.querySelector("#circleCreate"), { timeout: 8000 });
   const call = await page.evaluate(() => window.__mock.rpcCalls.filter((c) => c.name === "create_circle").map((c) => c.args));
   check("create: create_circle got the type, name and emoji", call.length === 1 && call[0].p_type === "couple" && call[0].p_name === "אני והיא" && call[0].p_emoji === "🌟", JSON.stringify(call));
+  check("create: the new circle is the one on screen", ((await page.textContent('[data-community-action="c-switch-open"]')) || "").includes("אני והיא"));
+  await page.click('[data-community-action="c-switch-open"]');
+  await page.waitForSelector('[data-community-action="c-pick"]', { timeout: 5000 });
   const chips = await page.$$eval('[data-community-action="c-pick"]', (els) => els.map((e) => e.textContent.trim()));
   check("create: the switcher now lists both circles", chips.length === 2 && chips[1].includes("אני והיא"), chips.join(" | "));
+  const rowTaps = await page.$$eval('[data-community-action="c-pick"]', (els) => els.map((e) => e.getBoundingClientRect().height));
+  check("create: every circle in the switcher is a 44px tap target", rowTaps.every((h) => h >= 44), rowTaps.join(","));
   const l = await layout(page);
   check("create: the switcher does not widen the page", l.scrollWidth <= l.clientWidth + 1, `${l.scrollWidth} vs ${l.clientWidth}`);
-  // The invite sheet: create, then the link and its two buttons.
-  await page.click('[data-community-action="c-invite-open"]');
+  await page.click('[data-community-action="c-sheet-close"]');
+  await page.waitForFunction(() => !document.querySelector('[data-cloud-dialog="circleSheet"]'), { timeout: 5000 });
+  // The gear sheet: the invite (code, QR, short link), the target, the members, leave.
+  await page.click('[data-community-action="c-gear-open"]');
   await page.waitForSelector("#circleInvite", { timeout: 5000 });
   await page.click('#circleInvite button[type="submit"]');
   await page.waitForSelector("#circleInviteLink", { timeout: 5000 });
   const link = await page.inputValue("#circleInviteLink");
   const u = new URL(link);
-  check("invite: the link carries the token after #, never in the query", u.hash === "#invite=" + TOKEN && u.search === "", link);
+  check("invite: the short link carries the code after #, never in the query (BL-12b)", u.hash === "#j=BX4M9TQ2" && u.search === "" && !link.includes(TOKEN), link);
+  check("invite: the code in large type", (await page.textContent("[data-invite-code]")) === "BX4M-9TQ2");
+  const qr = await page.evaluate(() => { const q = document.querySelector("[data-invite-qr]"); if (!q) return null; const r = q.getBoundingClientRect(); return { w: r.width, h: r.height, modules: q.querySelector("path").getAttribute("d").split("M").length - 1 }; });
+  check("invite: a QR of the link, 180px, drawn by the vendored generator", qr && Math.round(qr.w) === 180 && qr.modules > 100, JSON.stringify(qr));
   const copy = await tapSize(page, '[data-community-action="c-invite-copy"]');
   check("invite: copy is a 44px tap target", copy && copy.h >= 44, JSON.stringify(copy));
+  const steps = await page.$$eval('[data-community-action="c-target-step"]', (els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+  check("gear: the target stepper's buttons are 52px", steps.length === 2 && steps.every((h) => h >= 52), steps.join(","));
   check("create: no console errors", errors.length === 0, errors.join(" | "));
   await page.close();
 }
@@ -291,51 +307,31 @@ const WEEK = [
   { user_id: ME, display_name: "אני", emoji: "💪", workouts: 4, target: 3, percent: 133, paused: false, weeks_met: 1 },
   { user_id: "33333333-3333-4333-8333-333333333333", display_name: "גל", emoji: "🌿", workouts: null, target: null, percent: null, paused: true, weeks_met: null },
 ];
+// "השבוע שלנו" (BL-105): seven columns, who trained on each day from the feed, joined when
+// together, my three numbers. No percent per member, no ranking.
+function isoDay(n = 0) { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 {
+  const FEED = [
+    { post_id: "w1", author_id: DANA, author_name: "דנה", author_emoji: "🦁", post_type: "POST_WORKOUT", title: "Fran", result_text: "4:12", body: null, metadata: {}, occurred_on: isoDay(0), published_at: new Date().toISOString(), reaction_counts: {}, my_reactions: [], unreacted_pr: false },
+  ];
   const { page, errors } = await newPage(browser, seed(), { id: ME, is_anonymous: false, email: "me@members.haimuniya.invalid" },
-    `window.__week = ${JSON.stringify(WEEK)};`);
+    `window.__week = ${JSON.stringify(WEEK)}; window.__feed = ${JSON.stringify(FEED)};`);
   await page.goto(target.url, { waitUntil: "networkidle" });
   await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
   await dismissWelcomeModal(page);
   await switchTab(page, "tabCommunityBtn");
-  await page.click('[data-community-action="c-section"][data-section="week"]');
-  await page.waitForSelector("[data-week-member]", { timeout: 8000 });
-  const cards = await page.$$eval("[data-week-member]", (els) => els.map((e) => ({ id: e.dataset.weekMember, text: e.textContent.replace(/\s+/g, " ").trim() })));
-  check("week: one card per member, in the server's order", cards.length === 3 && cards[0].id === DANA, cards.map((c) => c.id.slice(0, 2)).join(","));
-  check("week: percent of their own target", cards[1].text.includes("133%") && cards[0].text.includes("67%"));
-  check("week: the paused member is marked and has no percent", /בהפסקה/.test(cards[2].text) && !/%/.test(cards[2].text), cards[2].text);
-  check("week: weeks met are shown", /3 שבועות עמדו ביעד/.test(cards[0].text));
-  const bar = await page.evaluate((id) => {
-    const track = document.querySelector(`[data-week-member="${id}"] .week-bar`);
-    const fill = track.firstElementChild;
-    const t = track.getBoundingClientRect(), f = fill.getBoundingClientRect();
-    return { track: t.width, fill: f.width, right: t.right, fillRight: f.right };
-  }, ME);
-  check("week: the bar stops at full when the number does not", Math.abs(bar.fill - bar.track) <= 1, JSON.stringify(bar));
-  check("week: and fills from the right, the reading side", Math.abs(bar.fillRight - bar.right) <= 1, JSON.stringify(bar));
+  await page.waitForSelector('[data-circle-week="ours"] .c4-day.is-today .av', { timeout: 8000 });
+  const wk = await page.evaluate(() => {
+    const cols = [...document.querySelectorAll('[data-circle-week="ours"] .c4-day')].map((d) => { const r = d.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top }; });
+    const hero = document.querySelector('[data-circle-week="ours"]');
+    return { n: cols.length, sameRow: cols.every((c) => Math.abs(c.top - cols[0].top) < 2), rtl: cols[0].right > cols[6].right, inside: cols.every((c) => c.left >= 0 && c.right <= innerWidth), today: hero.querySelector(".c4-day.is-today").getAttribute("aria-label"), text: hero.textContent };
+  });
+  check("week: seven columns on one row, Sunday on the right", wk.n === 7 && wk.sameRow && wk.rtl && wk.inside, JSON.stringify(wk).slice(0, 200));
+  check("week: today names who trained", /דנה/.test(wk.today), wk.today);
+  check("week: no percent and no ranking in the hero", !/%|מקום|דירוג/.test(wk.text));
   const l = await layout(page);
   check("week: no sideways scroll", l.scrollWidth <= l.clientWidth + 1);
   check("week: no console errors", errors.length === 0, errors.join(" | "));
-  await page.close();
-}
-// A couple circle: the two weeks side by side.
-{
-  const tables = seed({ circle_members: [membership({ id: B, name: "הזוג", type: "couple", emoji: "💞" })] });
-  const { page, errors } = await newPage(browser, tables, { id: ME, is_anonymous: false, email: "me@members.haimuniya.invalid" },
-    `window.__week = ${JSON.stringify(WEEK.slice(0, 2))};`);
-  await page.goto(target.url, { waitUntil: "networkidle" });
-  await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
-  await dismissWelcomeModal(page);
-  await switchTab(page, "tabCommunityBtn");
-  await page.click('[data-community-action="c-section"][data-section="week"]');
-  await page.waitForSelector('[data-week-layout="pair"] [data-week-member]', { timeout: 8000 });
-  const pair = await page.$$eval("[data-week-member]", (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { id: e.dataset.weekMember, left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }));
-  check("couple: the two weeks are side by side (same row)", pair.length === 2 && Math.abs(pair[0].top - pair[1].top) < 2, JSON.stringify(pair));
-  check("couple: the first is on the right, the reading side", pair[0].right > pair[1].right, JSON.stringify(pair));
-  check("couple: neither card leaves the screen", pair.every((p) => p.left >= 0 && p.right <= VIEWPORT.width), JSON.stringify(pair));
-  const l = await layout(page);
-  check("couple: no sideways scroll", l.scrollWidth <= l.clientWidth + 1);
-  check("couple: no console errors", errors.length === 0, errors.join(" | "));
   await page.close();
 }
 
@@ -367,7 +363,7 @@ const MEMBER = { id: ME, is_anonymous: false, email: "me@members.haimuniya.inval
   await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
   await dismissWelcomeModal(page);
   await switchTab(page, "tabCommunityBtn");
-  await page.waitForSelector('[data-community-action="c-invite-open"]', { timeout: 8000 });
+  await page.waitForSelector('[data-community-action="c-gear-open"]', { timeout: 8000 });
   await page.evaluate(() => window.HaimuniaEvents.emit(window.PRODUCT_EVENTS.PR_CREATED, { record: {
     record_id: "rec-1", movement: "סקוואט", new_result: "105 ק״ג × 5", previous_result: "100 ק״ג × 5", improvement: "+5 ק״ג", new_value_numeric: 105, previous_value_numeric: 100 } }));
   await page.waitForSelector('[data-cloud-dialog="prPrompt"]', { timeout: 8000 });
@@ -394,7 +390,6 @@ const MEMBER = { id: ME, is_anonymous: false, email: "me@members.haimuniya.inval
   await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
   await dismissWelcomeModal(page);
   await switchTab(page, "tabCommunityBtn");
-  await page.click('[data-community-action="c-section"][data-section="week"]');
   await page.waitForSelector('[data-week-card="ready"]', { timeout: 10000 });
   const btn = await tapSize(page, '[data-week-card="ready"]');
   check("week card: the button is a 44px tap target inside the page width", btn && btn.h >= 44 && btn.left >= 0 && btn.right <= VIEWPORT.width, JSON.stringify(btn));

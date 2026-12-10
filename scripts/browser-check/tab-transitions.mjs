@@ -28,7 +28,8 @@ const club = { id: A, name: "החבר'ה", type: "friends", emoji: "🔥", mode:
 const seed = { profiles: [{ id: ME, handle: "m", display_name: "אני", emoji: "💪", recovery_verified_at: V }], circle_members: [{ club_id: A, user_id: ME, role: "owner", joined_at: "2026-10-01T00:00:00Z", share_defaults: {}, clubs: club }], member_targets: [], circle_targets: [], post_training_partners: [], workout_posts: [], benchmark_results: [], blocks: [], reactions: [], notifications: [], notification_preferences: [], analytics_events: [] };
 // Home's h1 is the greeting for the hour (BL-70), so it is matched by its shape.
 // BL-101: three tabs. יומן opens on its last segment, ימים (the calendar) the first time; BL-104: יומן's h1 is the member's name in its profile header ("אני" in this seed).
-const TABS = [["tabHomeBtn", /^(בוקר טוב|צהריים טובים|ערב טוב|לילה טוב)/], ["tabJournalBtn", "אני"], ["tabCommunityBtn", "מעגל"]];
+// BL-105: מעגלים shows one circle at a time and its h1 is that circle's name (the switcher).
+const TABS = [["tabHomeBtn", /^(בוקר טוב|צהריים טובים|ערב טוב|לילה טוב)/], ["tabJournalBtn", "אני"], ["tabCommunityBtn", club.name]];
 
 const target = await resolveLocalOnlyTarget();
 const browser = await chromium.launch();

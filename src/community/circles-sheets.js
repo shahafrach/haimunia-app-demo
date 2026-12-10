@@ -61,19 +61,66 @@
     </form>`);
   }
 
-  function inviteSheetHtml(c, sheet) {
-    const form = `<form id="circleInvite">
-      <div style="color:var(--color-text-muted);font-size:13px;line-height:1.6;margin-bottom:10px;">${bidiText("הקישור תקף שבוע, ואפשר להשתמש בו " + (c.type === "couple" ? "פעם אחת" : "עד חמש פעמים כברירת מחדל") + ". הוא מוצג רק עכשיו.")}</div>
-      ${field("circleInvite", "max_uses", "כמה אנשים יכולים להצטרף (אופציונלי)", `<input class="text-input" name="max_uses" inputmode="numeric" dir="ltr" maxlength="2" placeholder="${c.type === "couple" ? "1" : "5"}" value="${esc(uiDraft("circleInvite.max_uses", ""))}" data-draft="circleInvite.max_uses"/>`)}
-      <button class="save-btn" type="submit"${state.circles.busy.invite ? " disabled" : ""} style="margin-top:12px;">${state.circles.busy.invite ? "יוצרים…" : "יצירת קישור הזמנה"}</button>
-    </form>`;
+  // ---- The gear sheet (BL-105, proto "pageCircleSettings"; BL-12b's invite) --------------------
+  // Invite code and QR, my weekly target, the members, the owner's settings, leave. The invite
+  // is made on a tap: a code and a short link (#j=CODE, 202612080001), shown once, as large type
+  // and as a QR of the link. Closing the sheet forgets them.
+  function c4QrSvg(text) {
+    // vendor/qrcode.js's top-level `var qrcode` is window.qrcode; without it, no QR (the code and link stay).
+    const make = /** @type {any} */ (window).qrcode;
+    if (typeof make !== "function" || !text) return "";
+    let qr;
+    try { qr = make(0, "M"); qr.addData(text); qr.make(); } catch (e) { return ""; }
+    const n = qr.getModuleCount(), q = 3;
+    let d = "";
+    for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (qr.isDark(r, col)) d += `M${col + q} ${r + q}h1v1h-1z`;
+    return `<svg class="c4-qr" viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" role="img" aria-label="קוד QR להצטרפות למעגל" shape-rendering="crispEdges" data-invite-qr="1"><rect class="c4-qr__bg" width="${n + 2 * q}" height="${n + 2 * q}"/><path class="c4-qr__ink" d="${d}"/></svg>`;
+  }
+  function inviteSectionHtml(c, sheet) {
+    if (!canInvite(c)) return "";
+    const err = sheet.error ? `<div class="field-error" role="alert" style="margin:0 0 10px;">${esc(sheet.error)}</div>` : "";
+    if (!sheet.link) {
+      return `<div class="card c4-invite-card" data-invite-ready="0">${err}<p class="c4-eyebrow">הזמנה למעגל</p>
+        <p class="c4-invite__text">${bidiText("קוד וקישור לשבוע, למי שתרצו להזמין. הם מוצגים רק עכשיו.")}</p>
+        <form id="circleInvite"><details class="c4-more"><summary>כמה אנשים יכולים להצטרף</summary>${field("circleInvite", "max_uses", "מספר בין 1 ל-20 (אופציונלי)", `<input class="text-input" name="max_uses" inputmode="numeric" dir="ltr" maxlength="2" placeholder="${c.type === "couple" ? "1" : "5"}" value="${esc(uiDraft("circleInvite.max_uses", ""))}" data-draft="circleInvite.max_uses"/>`)}</details>
+        <button class="primary-btn" type="submit"${state.circles.busy.invite ? " disabled" : ""}>${C4_ICONS.qr}${state.circles.busy.invite ? "יוצרים…" : "יצירת קוד הזמנה"}</button></form></div>`;
+    }
     const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-    const made = `<div data-invite-ready="1">
-      <label class="field"><span class="field-label">קישור ההזמנה</span><input class="text-input" id="circleInviteLink" dir="ltr" readonly value="${esc(sheet.link || "")}" data-select-on-focus/></label>
-      <div class="footer-note" style="margin:6px 0 10px;">${esc("שלחו אותו רק למי שרוצים להזמין. מי שמקבל אותו יכול להצטרף למעגל.")}</div>
-      <div class="chip-row">${canShare ? `<button class="chip-btn primary" data-community-action="c-invite-share">שיתוף</button>` : ""}<button class="chip-btn${canShare ? "" : " primary"}" data-community-action="c-invite-copy">${sheet.copied ? "הועתק" : "העתקה"}</button></div>
-    </div>`;
-    return sheetFrame("circleInviteTitle", "הזמנה למעגל " + c.name, (sheet.error ? `<div class="field-error" role="alert" style="margin-bottom:10px;">${esc(sheet.error)}</div>` : "") + (sheet.link ? made : form));
+    return `<div class="card c4-invite-card" data-invite-ready="1">${err}<p class="c4-eyebrow">קוד הזמנה</p>
+      ${sheet.code ? `<p class="c4-code" dir="ltr" data-invite-code="1">${esc(CirclesCore.formatJoinCode(sheet.code))}</p>` : ""}${c4QrSvg(sheet.link)}
+      ${canShare ? `<button class="primary-btn" data-community-action="c-invite-share">${C4_ICONS.share}שליחת הזמנה</button>` : ""}
+      <button class="${canShare ? "c4-secondary" : "primary-btn"}" data-community-action="c-invite-copy">${sheet.copied ? "הועתק" : "העתקת הקישור"}</button>
+      <label class="field c4-linkfield"><span class="field-label">הקישור</span><input class="text-input" id="circleInviteLink" dir="ltr" readonly value="${esc(sheet.link || "")}" data-select-on-focus/></label>
+      <p class="c4-note">${bidiText("תקף שבוע. בטלפון אחר מקלידים את הקוד במסך ההצטרפות. שלחו רק למי שרוצים להזמין.")}</p></div>`;
+  }
+  function gearSheetHtml(c, sheet) {
+    const target = c4MyTarget(c);
+    const met = c4WeeksMetEver(target);
+    const owner = circleIsOwner(c);
+    const body = `${inviteSectionHtml(c, sheet)}
+      <p class="c4-group-h" id="c4TargetLabel">יעד שבועי</p>
+      <div class="c4-stepper" role="group" aria-labelledby="c4TargetLabel">
+        <button type="button" data-community-action="c-target-step" data-id="${esc(c.id)}" data-delta="1" aria-label="יותר אימונים בשבוע"${target >= 21 ? " disabled" : ""}>${C4_ICONS.plus}</button>
+        <div class="c4-stepper__val" aria-live="polite"><span class="num" data-target-value="1">${target}</span><small>אימונים בשבוע</small></div>
+        <button type="button" data-community-action="c-target-step" data-id="${esc(c.id)}" data-delta="-1" aria-label="פחות אימונים בשבוע"${target <= 1 ? " disabled" : ""}>${C4_ICONS.minus}</button></div>
+      <p class="c4-note">${bidiText(`לכל אחד, מול עצמו. שבוע שלא הושג לא מוחק כלום: ${met === 1 ? "השבוע שהושג נשמר" : met + " השבועות שהושגו נשמרים"}.`)}</p>
+      <p class="c4-group-h">חברים</p>${membersSectionHtml(c)}
+      ${owner ? `<button class="c4-row c4-row--btn" data-community-action="c-settings-open" data-id="${esc(c.id)}"><span class="c4-row__main"><b>שם, אימוג׳י ואתגר החודש</b><span>מי מזמין, שורת פתיחה, מצב המעגל</span></span>${C4_ICONS.chev}</button>` : ""}
+      <button class="c4-danger" data-community-action="c-leave-ask" data-id="${esc(c.id)}">${C4_ICONS.door}יציאה מהמעגל</button>`;
+    return sheetFrame("circleGearTitle", "הגדרות המעגל", body);
+  }
+  // The switcher: my circles, one shown at a time (the last one is remembered), new and join.
+  function switchSheetHtml() {
+    const cur = currentCircle();
+    const rows = state.circles.list.map((c) => {
+      const roster = state.circles.members[c.id];
+      const n = Array.isArray(roster) ? roster.length : 0;
+      const on = cur && c.id === cur.id;
+      return `<button class="c4-row c4-row--btn" data-community-action="c-pick" data-id="${esc(c.id)}" aria-current="${on ? "true" : "false"}" aria-pressed="${on ? "true" : "false"}"><span class="av av--lg" aria-hidden="true">${esc(c.emoji || "🙂")}</span><span class="c4-row__main"><b><bdi>${esc(c.name)}</bdi></b><span>${esc(c.type === "couple" ? "מעגל זוגי" : "מעגל חברים")}${n ? ` · ${n} ${n === 1 ? "חבר" : "חברים"}` : ""}</span></span>${on ? `<span class="c4-tag">מוצג</span>` : C4_ICONS.chev}</button>`;
+    }).join("");
+    return sheetFrame("circleSwitchTitle", "המעגלים שלי", `<div class="c4-rows">${rows}</div>
+      <p class="c4-note">${bidiText("מוצג מעגל אחד בכל פעם, והאפליקציה זוכרת את האחרון. כל אימון יכול להופיע בכמה מעגלים.")}</p>
+      <div class="c4-btns"><button class="c4-secondary" data-community-action="c-create-open">${C4_ICONS.plus}מעגל חדש</button><button class="c4-secondary" data-community-action="c-join-open">${C4_ICONS.qr}הצטרפות בקוד</button></div>`);
   }
 
   function founderSheetHtml(sheet) {
@@ -113,10 +160,10 @@
 
   function joinSheetHtml() {
     const j = state.circles.join;
-    return sheetFrame("circleJoinTitle", "הצטרפות למעגל", `<div style="color:var(--color-text-muted);font-size:13px;line-height:1.6;margin-bottom:10px;">${bidiText("הדביקו את קישור ההזמנה שקיבלתם. אפשר להיות עד 10 מעגלים.")}</div>
+    return sheetFrame("circleJoinTitle", "הצטרפות למעגל", `<div style="color:var(--color-text-muted);font-size:0.9375rem;line-height:1.6;margin-bottom:10px;">${bidiText("הקלידו את הקוד שקיבלתם, או הדביקו את הקישור. אפשר להיות עד 10 מעגלים.")}</div>
       ${j.error ? `<div class="field-error" role="alert" data-join-error="1" style="margin-bottom:10px;">${esc(j.error)}</div>` : ""}
       ${j.error && j.token && !j.busy ? `<button class="save-btn" data-community-action="c-join-retry" style="margin-bottom:12px;">נסו שוב</button>` : ""}
-      <form id="circleJoin">${field("circleJoin", "link", "קישור הזמנה", `<input class="text-input" name="link" dir="ltr" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://…#invite=…" value="${esc(j.draft || "")}" data-circle-join-draft required/>`)}<button class="save-btn" type="submit"${j.busy ? " disabled" : ""} style="margin-top:12px;">${j.busy ? "מצטרפים…" : "הצטרפות"}</button></form>`);
+      <form id="circleJoin">${field("circleJoin", "link", "קוד או קישור הזמנה", `<input class="text-input" name="link" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" value="${esc(j.draft || "")}" data-circle-join-draft required/>`)}<button class="save-btn" type="submit"${j.busy ? " disabled" : ""} style="margin-top:12px;">${j.busy ? "מצטרפים…" : "הצטרפות"}</button></form>`);
   }
 
   function renderCircleSheet() {
@@ -126,7 +173,8 @@
     if (sheet.kind === "create") return createSheetHtml();
     if (sheet.kind === "join") return joinSheetHtml();
     if (sheet.kind === "settings" && c) return settingsSheetHtml(c);
-    if (sheet.kind === "invite" && c) return inviteSheetHtml(c, sheet);
+    if ((sheet.kind === "gear" || sheet.kind === "invite") && c) return gearSheetHtml(c, sheet);
+    if (sheet.kind === "switch") return switchSheetHtml();
     if (sheet.kind === "founder") return founderSheetHtml(sheet);
     if (sheet.kind === "share") return shareSheetHtml(sheet);
     if (sheet.kind === "medal") return medalSheetHtml(sheet);
@@ -178,7 +226,7 @@
 
   // ---- The click vocabulary -----------------------------------------------------------
   function openCircleSheetFor(kind, clubId) {
-    const prefix = { create: "circleCreate.", settings: "circleSettings.", invite: "circleInvite." }[kind];
+    const prefix = { create: "circleCreate.", settings: "circleSettings.", invite: "circleInvite.", gear: "circleInvite." }[kind];
     if (prefix) for (const k of Object.keys(state.circles.drafts)) if (k.indexOf(prefix) === 0) delete state.circles.drafts[k];
     setFieldErrors(kind === "create" ? "circleCreate" : kind === "settings" ? "circleSettings" : "circleInvite", {});
     state.circles.sheet = { kind: kind, clubId: clubId || "", link: "", copied: false, error: "" };
@@ -195,12 +243,21 @@
       case "c-sheet-close": closeSheet(); return true;
       case "c-open-me": goToTab("me"); return true;
       case "c-open-circle": setCurrentCircle(id); state.circles.section = "feed"; goToTab("community"); ensureSectionLoaded(id); return true;
-      case "c-pick": setCurrentCircle(id); ensureSectionLoaded(id); rerender(); return true;
+      case "c-pick": setCurrentCircle(id); state.circles.section = "feed"; state.circles.sheet = null; ensureSectionLoaded(id); rerender(); return true;
+      case "c-switch-open": state.circles.sheet = { kind: "switch" }; rerender(); return true;
+      case "c-gear-open": openCircleSheetFor("gear", id); return true;
+      case "c-target-step": {
+        const c = circleById(id);
+        if (!c) return true;
+        const n = Math.max(1, Math.min(21, c4MyTarget(c) + (Number(el.dataset.delta) || 0)));
+        if (n !== c4MyTarget(c)) saveWeeklyTarget(c.id, n);
+        return true;
+      }
       case "c-section": setSection(el.dataset.section); return true;
       case "c-create-open": openCircleSheetFor("create"); return true;
       case "c-join-open": state.circles.join.error = ""; state.circles.sheet = { kind: "join" }; rerender(); return true;
       case "c-settings-open": openCircleSheetFor("settings", id); return true;
-      case "c-invite-open": openCircleSheetFor("invite", id); return true;
+      case "c-invite-open": openCircleSheetFor("gear", id); return true;
       case "c-founder-open": openFounderSheet(); return true;
       case "c-founder-create": createFounderLink(); return true;
       case "c-founder-share": shareFounderLink(); return true;
@@ -210,6 +267,7 @@
       case "c-leave-ask": {
         const c = circleById(id);
         if (!c) return true;
+        state.circles.sheet = null;
         const count = circleMemberCount(id);
         const last = count === 1;
         askConfirm({
@@ -222,6 +280,7 @@
         return true;
       }
       case "c-remove-ask":
+        state.circles.sheet = null;
         askConfirm({
           title: "הסרת חבר/ה", message: "להסיר את {subject} מהמעגל? הפוסטים שלו/ה במעגל יימחקו.", subject: el.dataset.name || "",
           confirmLabel: "הסרה", destructive: true, action: "remove-member", payload: { clubId: id, userId: el.dataset.user },

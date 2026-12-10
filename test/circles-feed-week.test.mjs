@@ -160,33 +160,38 @@ const WEEK = [
   { user_id: "33333333-3333-4333-8333-333333333333", display_name: "גל", emoji: "🌿", workouts: null, target: null, percent: null, paused: true, weeks_met: null },
 ];
 
-test("the week shows each member's percent of their own target, paused members marked, and weeks met", async () => {
-  const mock = createCirclesMock({ week: WEEK });
+// "השבוע שלנו" (BL-105): who trained on each day of this week, from the feed, joined when a
+// workout had a confirmed partner; my three numbers. No percent per member, no order, no ranking.
+function localDay(n = 0) { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+
+test("השבוע שלנו: who trained each day, joined when together, and my numbers, never a ranking", async () => {
+  const GAL = "33333333-3333-4333-8333-333333333333";
+  const today = localDay(0);
+  const mock = createCirclesMock({ week: WEEK, feed: [
+    feedRow({ post_id: "t1", occurred_on: today }),
+    feedRow({ post_id: "t2", author_id: GAL, author_name: "גל", author_emoji: "🌿", occurred_on: today, title: "ריצה" }),
+  ] });
+  mock.onRpc("post_training_partners_for", () => ({ data: [{ post_id: "t1", user_id: GAL, display_name: "גל", handle: "gal" }], error: null }));
   const window = await bootCircle(mock);
-  click(window, '[data-community-action="c-section"][data-section="week"]');
-  await waitFor(() => window.document.querySelectorAll("[data-week-member]").length === 3, 4000);
-  assert.deepEqual(mock.callsTo("circle_week")[0], { p_club_id: CIRCLE_A });
-  const dana = window.document.querySelector(`[data-week-member="${FRIEND}"]`).textContent;
-  assert.match(dana, /67%/);
-  assert.match(dana, /3 שבועות עמדו ביעד/);
-  assert.match(window.document.querySelector(`[data-week-member="${ME}"]`).textContent, /133%/);
-  assert.match(window.document.querySelector(`[data-week-member="${ME}"]`).textContent, /שבוע אחד עמד ביעד/);
-  const gal = window.document.querySelector('[data-week-member="33333333-3333-4333-8333-333333333333"]');
-  assert.match(gal.textContent, /בהפסקה/);
-  assert.ok(!/%/.test(gal.textContent), "a paused member shows no percent");
-  assert.ok(gal.querySelector("[data-week-paused]"));
-  // No ranking, no absolute counts, no streaks.
-  assert.ok(!/מקום|דירוג:|רצף/.test(text(window).replace("אין דירוג", "")));
-  assert.equal(window.document.querySelector("[data-week-layout]").dataset.weekLayout, "list");
-  assert.equal(window.document.querySelector(`[data-week-member="${ME}"] [role="progressbar"]`).getAttribute("aria-valuenow"), "100");
+  await waitFor(() => !!window.document.querySelector('[data-circle-week="ours"] .joined'), 4000);
+  assert.deepEqual(mock.callsTo("circle_week")[0], { p_club_id: CIRCLE_A }, "the week is still read, for its share card");
+  const hero = window.document.querySelector('[data-circle-week="ours"]');
+  const todayCol = hero.querySelector(".c4-day.is-today");
+  assert.match(todayCol.getAttribute("aria-label"), /דנה/);
+  assert.match(todayCol.getAttribute("aria-label"), /יחד: דנה וגל/);
+  assert.equal(todayCol.querySelectorAll(".av").length, 2, "גל trained once that day, with דנה: two avatars, not three");
+  assert.equal(hero.querySelector('[data-stat="together"] .num').textContent.trim(), "1");
+  assert.match(hero.querySelector('[data-stat="target"]').textContent, /היעד השבועי שלי/);
+  assert.match(hero.querySelector('[data-stat="weeks-met"]').textContent, /שבועות ביעד, סך הכול/);
+  // Who trained, never who trained more.
+  assert.ok(!/%|מקום|דירוג|רצף/.test(hero.textContent));
 });
 
-test("a couple circle shows the two weeks side by side", async () => {
+test("a couple circle says so under its name", async () => {
   const mock = createCirclesMock({ circles: [membership({ id: CIRCLE_B, type: "couple", name: "הזוג", emoji: "💞" })], week: WEEK.slice(0, 2) });
   const window = await bootCircle(mock);
-  click(window, '[data-community-action="c-section"][data-section="week"]');
-  await waitFor(() => window.document.querySelectorAll("[data-week-member]").length === 2, 4000);
-  assert.equal(window.document.querySelector("[data-week-layout]").dataset.weekLayout, "pair");
+  await waitFor(() => has(window, "מעגל זוגי"), 4000);
+  assert.ok(window.document.querySelector('[data-circle-week="ours"]'));
 });
 
 // ---- Benchmark of the month ------------------------------------------------------------------
@@ -205,11 +210,11 @@ test("the owner picks the benchmark from the eight named ones", async () => {
   assert.deepEqual(mock.callsTo("update_circle")[0], { p_club_id: CIRCLE_A, p_settings: { benchmark: "grace" } });
 });
 
-test("a member who is not the owner cannot pick", async () => {
+test("a member who is not the owner cannot pick, and sees no challenge card before one is picked", async () => {
   const mock = createCirclesMock({ circles: [membership({ benchmark_enabled: true }, { role: "member" })] });
   const window = await bootCircle(mock);
-  click(window, '[data-community-action="c-section"][data-section="benchmark"]');
-  await waitFor(() => has(window, "עוד לא בחר/ה בנצ'מרק"), 4000);
+  await waitFor(() => !!window.document.querySelector('[data-circle-week="ours"]'), 4000);
+  assert.ok(!window.document.querySelector("[data-circle-challenge]"), "no card for a challenge nobody picked");
   assert.ok(!window.document.querySelector('[data-community-action="c-bench-pick"]'));
 });
 
@@ -264,7 +269,7 @@ test("results are locked until the member logs theirs; then Rx and scaled are se
 test("a benchmark picked in an earlier month is not this month's benchmark", async () => {
   const mock = createCirclesMock({ circles: [membership({ benchmark_enabled: true, benchmark: "fran", benchmark_month: "2000-01-01" }, { role: "member" })] });
   const window = await bootCircle(mock);
-  click(window, '[data-community-action="c-section"][data-section="benchmark"]');
-  await waitFor(() => has(window, "עוד לא בחר/ה בנצ'מרק לחודש הזה"), 4000);
+  await waitFor(() => !!window.document.querySelector('[data-circle-week="ours"]'), 4000);
+  assert.ok(!window.document.querySelector("[data-circle-challenge]"), "last month's pick is not this month's challenge");
   assert.ok(!window.document.getElementById("circleBenchmark"), "no form for a stale pick");
 });

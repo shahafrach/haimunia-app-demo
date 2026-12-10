@@ -6,7 +6,7 @@
 // only the Supabase client is a stub.
 import { test } from "node:test";
 import assert from "node:assert";
-import { createCirclesMock, bootCommunity, waitFor, tick, click, membership, club, ME, CIRCLE_A, CIRCLE_B, TOKEN } from "./helpers/circles.mjs";
+import { createCirclesMock, bootCommunity, waitFor, tick, click, openSwitcher, membership, club, ME, CIRCLE_A, CIRCLE_B, TOKEN } from "./helpers/circles.mjs";
 import { passRecoveryCode } from "./helpers/boot.mjs";
 
 const text = (w) => w.document.getElementById("content").textContent;
@@ -82,7 +82,7 @@ test("a visitor with a link joins as an anonymous session, then upgrades to a us
   profile.elements.displayName.value = "דנה כהן";
   profile.elements.emoji.value = "🦁";
   profile.dispatchEvent(new window.Event("submit", { cancelable: true, bubbles: true }));
-  await waitFor(() => has(window, "החבר'ה") && !!window.document.querySelector('[data-community-action="c-leave-ask"]'), 4000);
+  await waitFor(() => has(window, "החבר'ה") && !!window.document.querySelector('[data-community-action="c-gear-open"]'), 4000);
   const saved = mock.db.profiles.find((p) => p.display_name === "דנה כהן");
   assert.ok(saved, "the display name was saved");
   assert.equal(saved.emoji, "🦁");
@@ -134,7 +134,9 @@ test("a signed-in member who opens a link joins one more circle, with no extra t
   await waitFor(() => has(window, "הזוג"), 4000);
   assert.equal(window.location.hash, "");
   // Two circles now, and the new one is on screen.
+  openSwitcher(window);
   assert.equal(window.document.querySelectorAll('[data-community-action="c-pick"]').length, 2);
+  assert.equal(window.document.querySelector('[data-community-action="c-pick"][aria-current="true"]').dataset.id, CIRCLE_B);
 });
 
 test("a member who is already in the circle is told so, not shown an error", async () => {

@@ -290,6 +290,10 @@
     const base = window.location.origin + window.location.pathname;
     return CIRCLES.inviteUrl(base, token);
   }
+  function inviteShortLinkFor(code) {
+    const base = window.location.origin + window.location.pathname;
+    return CIRCLES.inviteShortUrl(base, code);
+  }
   async function createInvite(form) {
     const sheet = state.circles.sheet;
     const c = circleById(sheet && sheet.clubId);
@@ -305,23 +309,35 @@
     circlesBusy("invite", true);
     sheet.error = "";
     rerender();
-    const { data, error } = await client.rpc("create_circle_invite", args);
+    // BL-12b: the invite carries a short code (202612080001). The link is the short one, #j=CODE,
+    // which a member can also type; the token is the fallback when no code came back.
+    const { data, error } = await client.rpc("create_circle_invite_with_code", args);
     circlesBusy("invite", false);
-    if (error || !data) { sheet.error = CIRCLES.circleErrorText(error, "יצירת ההזמנה נכשלה"); return rerender(); }
-    // The raw token exists exactly once, here. It is kept only in this open
-    // sheet and is gone when the sheet closes.
-    sheet.link = inviteLinkFor(String(data));
+    const token = data && typeof data === "object" ? String(data.token || "") : "";
+    const code = data && typeof data === "object" ? String(data.code || "") : "";
+    if (error || (!token && !code)) { sheet.error = CIRCLES.circleErrorText(error, "יצירת ההזמנה נכשלה"); return rerender(); }
+    // The raw token and code exist exactly once, here. They are kept only in this open
+    // sheet and are gone when the sheet closes.
+    sheet.code = code;
+    sheet.link = code ? inviteShortLinkFor(code) : inviteLinkFor(token);
     sheet.uses = args.p_max_uses || null;
     rerender();
   }
   // Web Share needs a tap of its own: it cannot be called after the network
   // round trip above and still count as part of that tap. Copy is the fallback
   // for browsers without it (and for a refused or cancelled share).
+  // The message with the link: who invites to what, and the code for an installed app on an iPhone,
+  // where a link opened in Safari never reaches the app (BL-12b).
+  function inviteMessage(sheet) {
+    const text = sharingInviteText(circleById(sheet.clubId));
+    const code = CIRCLES.formatJoinCode(sheet.code);
+    return code ? text + "\nהקוד להצטרפות באפליקציה: " + code : text;
+  }
   async function shareInvite() {
     const sheet = state.circles.sheet;
     if (!sheet || !sheet.link) return;
     const c = circleById(sheet.clubId);
-    const text = sharingInviteText(c);
+    const text = inviteMessage(sheet);
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
         await navigator.share({ title: brandName(), text: text, url: sheet.link });
@@ -339,7 +355,7 @@
     let ok = false;
     try {
       // The message and the link, so a paste into WhatsApp says who invited to what and for how long.
-      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(sharingInviteText(circleById(sheet.clubId)) + "\n" + sheet.link); ok = true; }
+      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(inviteMessage(sheet) + "\n" + sheet.link); ok = true; }
     } catch (e) { ok = false; }
     sheet.copied = ok;
     sheet.error = ok ? "" : "ההעתקה לא הצליחה. אפשר ללחוץ על הקישור, לסמן אותו ולהעתיק ידנית.";
@@ -958,13 +974,14 @@
   const membersTried = {};
   function ensureSectionLoaded(clubId) {
     if (!clubId || !client || !state.user) return;
-    const sec = state.circles.section;
+    // מעגלים (BL-105) is one screen: the feed (which also draws "השבוע שלנו"), the week (its share
+    // card), and the month's challenge when the circle has a current one.
     const f = state.circles.feed[clubId];
     const w = state.circles.week[clubId];
     const b = state.circles.benchmark[clubId];
-    if (sec === "feed" && !(f && (f.loaded || f.loading || f.error))) loadFeed(clubId);
-    else if (sec === "week" && !(w && (w.loaded || w.loading || w.error))) loadWeek(clubId);
-    else if (sec === "benchmark" && !(b && (b.loaded || b.loading || b.error))) loadBenchmark(clubId);
+    if (!(f && (f.loaded || f.loading || f.error))) loadFeed(clubId);
+    if (!(w && (w.loaded || w.loading || w.error))) loadWeek(clubId);
+    if (benchmarkIsCurrent(circleById(clubId)) && !(b && (b.loaded || b.loading || b.error))) loadBenchmark(clubId);
     // The member count in the header and the roster come from the same read.
     if (!state.circles.members[clubId] && !membersTried[clubId]) { membersTried[clubId] = true; loadMembers(clubId); }
   }

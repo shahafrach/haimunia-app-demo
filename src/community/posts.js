@@ -96,7 +96,10 @@
   function memberAvatarHtml(post, name, size) {
     const emoji = post && post.author && post.author.emoji;
     if (!emoji) return avatarHtml(name, size);
-    return `<span aria-hidden="true" class="avatar-badge" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.55)}px;background:var(--color-surface);border:1px solid var(--color-border);">${esc(emoji)}</span>`;
+    // S4 (BL-105): the author's emoji on their member tint, the same one "השבוע שלנו" gives them.
+    const tint = post && post.author_id && typeof window.circleTintFor === "function" ? window.circleTintFor(post.author_id) : "";
+    const bg = tint ? `background:var(--color-tint-${tint});border:0;` : "background:var(--color-surface);border:1px solid var(--color-border);";
+    return `<span aria-hidden="true" class="avatar-badge" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.55)}px;${bg}">${esc(emoji)}</span>`;
   }
 
   function postHeadHtml(post, opts) {

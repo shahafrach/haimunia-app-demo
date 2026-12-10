@@ -164,7 +164,7 @@ test("closing the sheet leaves the button; it does not open again by itself", as
   click(window, '[data-community-action="c-sheet-close"]');
   await waitFor(() => !window.document.getElementById("circleCreate"), 4000);
   await waitFor(() => !!window.document.querySelector('[data-community-action="c-create-open"]'), 4000);
-  assert.ok(has(window, "עוד אין לך מעגל"));
+  assert.ok(has(window, "יחד זה קל יותר"), "the no-circle card of מעגלים (BL-105)");
 });
 
 test("a link that is expired or already used reads as Hebrew, and nothing is joined", async () => {

@@ -115,7 +115,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       }
       if (!state.signupStarted && state.ui.recovery.view === "form") return recoveryFormHtml();
       if (!state.signupStarted && state.ui.gateView !== "login") {
-        return gateCard(`<div style="font-weight:800;font-size:20px;margin-bottom:8px;">המעגלים שלך</div>
+        return gateCard(`<div data-gate-pitch="1" style="font-weight:800;font-size:20px;margin-bottom:8px;">המעגלים שלך</div>
           <div style="color:var(--color-text);font-size:15px;line-height:1.5;margin-bottom:12px;">${bidiText("מעגל הוא קבוצה קטנה של חברים או זוג, שרואים זה את האימונים, השיאים והשבוע של זה.")}</div>
           <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:18px;">${bidiText("הכניסה בקישור הזמנה שמקבלים מחבר/ה במעגל. הקישור לא נוגע ליומן האימונים הפרטי שלכם.")}</div>
           ${signupExplainerHtml()}
@@ -145,6 +145,9 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // Me needs no circle: a member who has left their last one must still be
     // able to reach sign-out, export and account deletion.
     const meWithoutCircle = !!(opts && opts.allowNoCircle && !state.user.is_anonymous && state.profile && String(state.profile.display_name || "").trim());
+    // A member with an account who is in no circle and has no first-owner code (one who left their
+    // last circle): my week, and one card to join with a code (BL-105). The sign-up path keeps the step.
+    if (!inAny && !state.redemption && !j.token && !state.user.is_anonymous && state.profile && String(state.profile.display_name || "").trim() && state.profile.recovery_verified_at && !(opts && opts.allowNoCircle)) return renderNoCircleJoin();
     if (!inAny && !state.redemption && !meWithoutCircle) return renderJoinStep();
     if (state.user.is_anonymous) {
       return gateCard(`${renderJoinProgress(1)}<div style="font-weight:800;font-size:18px;margin-bottom:6px;">יצירת חשבון</div><div style="color:var(--color-text-muted);font-size:13px;line-height:1.7;margin-bottom:14px;">${CREDENTIALS_INTRO_TEXT}</div><form id="communityCredentials">${field("communityCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" data-live-validate="username" data-live-validate-form="communityCredentials" required/>`)}${field("communityCredentials", "password", "סיסמה", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="new-password" placeholder="${esc(PASSWORD_RULE_TEXT)}" data-live-validate="password" data-live-validate-form="communityCredentials" required/>`)}${field("communityCredentials", "passwordConfirm", "אימות סיסמה", `<input class="text-input" name="passwordConfirm" type="password" dir="ltr" autocomplete="new-password" placeholder="הקלידו שוב" data-live-validate="passwordConfirm" data-live-validate-form="communityCredentials" required/>`)}<button class="save-btn" type="submit" style="margin-top:12px;">יצירת חשבון</button></form>${uiMessageHtml()}`);
@@ -181,6 +184,16 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       ${uiMessageHtml()}`);
   }
 
+  // No circle and no right to open one: my week, and the join card with the one join field (a code
+  // or a link) and, folded away, the first-owner code.
+  function renderNoCircleJoin() {
+    const j = state.circles.join;
+    const form = `${j.error ? `<div class="field-error" role="alert" data-join-error="1" style="margin:12px 0 0;">${esc(j.error)}</div>` : ""}
+      <form id="circleJoin" class="c4-joinform">${field("circleJoin", "link", "קוד או קישור הזמנה", `<input class="text-input" name="link" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" value="${esc(j.draft || "")}" data-circle-join-draft required/>`)}<button class="primary-btn" type="submit"${j.busy ? " disabled" : ""}>${j.busy ? "מצטרפים…" : "הצטרפות"}</button></form>
+      <details class="c4-more"><summary>יש לי קוד לפתיחת מעגל</summary><form id="communityInviteCode">${field("communityInviteCode", "code", "קוד פתיחה", `<input class="text-input" name="code" dir="ltr" inputmode="text" autocomplete="off" autocapitalize="off" maxlength="128" placeholder="קוד פתיחה" value="${esc(state.ui.inviteCodeDraft)}" data-invite-code required/>`)}<button class="c4-secondary" type="submit"${state.ui.redeemingCode ? " disabled" : ""}>${state.ui.redeemingCode ? "בודקים…" : "אישור קוד"}</button></form></details>${uiMessageHtml()}`;
+    return c4NoCircleHtml(form);
+  }
+
   // The way to Me from a screen that has no avatar: for a member with an
   // account and a profile, whose circles are gone.
   function meLinkHtml() {
@@ -198,11 +211,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       state.circles.founderLanding = false;
       if (!state.circles.sheet && typeof openCircleSheetFor === "function") openCircleSheetFor("create");
     }
-    return gateCard(`<div style="font-weight:800;font-size:18px;margin-bottom:6px;">עוד אין לך מעגל</div>
-      <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:14px;">${bidiText("אפשר ליצור מעגל ולהזמין אליו חברים, או להצטרף למעגל קיים עם קישור הזמנה.")}</div>
-      <button class="save-btn" data-community-action="c-create-open">יצירת מעגל</button>
-      <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px;"><button class="gate-alt" data-community-action="c-join-open">יש לי קישור הזמנה</button>${meLinkHtml()}</div>
-      ${state.circles.join.error ? `<div class="field-error" role="alert" style="margin-top:10px;">${esc(state.circles.join.error)}</div>` : ""}${uiMessageHtml()}`);
+    const err = state.circles.join.error ? `<div class="field-error" role="alert" style="margin-top:10px;">${esc(state.circles.join.error)}</div>` : "";
+    return c4NoCircleHtml(`<div class="c4-btns"><button class="primary-btn" data-community-action="c-create-open">פתיחת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button></div>${err}${uiMessageHtml()}`);
   }
 
   // The profile: display name and emoji, nothing else (decisions.md).
@@ -444,30 +454,245 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
   function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }
 
-  // ---- Circle ---------------------------------------------------------------------------
-  function circleSwitcherHtml(c) {
-    const chips = state.circles.list.map((x) => `<button class="subtabbtn${x.id === c.id ? " active" : ""}" style="flex:0 0 auto;min-width:72px;padding:8px 12px;" data-community-action="c-pick" data-id="${esc(x.id)}" aria-pressed="${x.id === c.id ? "true" : "false"}"><span aria-hidden="true">${esc(x.emoji)}</span> ${esc(x.name)}</button>`).join("");
-    const add = `<button class="subtabbtn" style="flex:0 0 auto;min-width:44px;padding:8px 12px;" data-community-action="c-create-open" aria-label="מעגל חדש">+</button>`;
-    return `<div class="subtabbar" role="group" aria-label="המעגלים שלי" style="overflow-x:auto;gap:4px;">${chips}${add}</div>`;
+  // ---- מעגלים (BL-105, brand/s4/proto.html "viewCircles") --------------------------------------
+  // One circle at a time. Its name is the switcher; the gear opens invite, target, members and
+  // leave. The hero is "השבוע שלנו": seven days, the avatars of who trained on each day, joined
+  // when they trained together, a moon on my rest day. It says who trained and never who trained
+  // more: no counts per person, no order but the members' own. Under it my three numbers, the
+  // month's challenge as a calm card, and the feed with the three reactions.
+  // Every number here comes from data the app already has: the feed's posts (who trained, which
+  // day), the confirmed training partners of those posts, the private log on this device (my days,
+  // my rest days, the weeks I met my target) and my target for this circle.
+  const C4_ICONS = {
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
+    qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2M20 14v6h-6M17 17v3"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>',
+    door: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4H6v16h8M10 12h11M18 9l3 3-3 3"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
+  };
+  const C4_TINTS = ["sky", "sage", "lilac", "sun"];
+  // A member's tint: I am sun; the others take sky, sage, lilac, sun in the order they joined the
+  // circle on screen. Before the roster loads, a stable pick from the id, so a tint never flickers
+  // between two renders of the same list.
+  function circleTintFor(userId) {
+    if (!userId) return "";
+    if (state.user && userId === state.user.id) return "sun";
+    const c = currentCircle();
+    const list = (c && state.circles.members[c.id]) || [];
+    const others = list.filter((m) => !state.user || m.user_id !== state.user.id);
+    const at = others.findIndex((m) => m.user_id === userId);
+    if (at >= 0) return C4_TINTS[at % C4_TINTS.length];
+    let h = 0;
+    for (const ch of String(userId)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return C4_TINTS[h % C4_TINTS.length];
   }
-  function circleHeaderHtml(c) {
-    const count = circleMemberCount(c.id);
-    const actions = [
-      canInvite(c) ? `<button class="chip-btn primary" data-community-action="c-invite-open" data-id="${esc(c.id)}">הזמנה</button>` : "",
-      circleIsOwner(c) ? `<button class="chip-btn" data-community-action="c-settings-open" data-id="${esc(c.id)}">הגדרות המעגל</button>` : "",
-      `<button class="chip-btn danger" data-community-action="c-leave-ask" data-id="${esc(c.id)}">עזיבת המעגל</button>`,
-    ].join("");
-    return `<div class="chart-card" id="communityHead" style="margin-bottom:12px;">
-      <div class="flex" style="align-items:center;gap:12px;"><span aria-hidden="true" style="font-size:30px;">${esc(c.emoji)}</span><div style="min-width:0;"><div style="font-weight:800;font-size:18px;">${bidiText(c.name)}</div><div style="color:var(--color-text-muted);font-size:12.5px;">${esc((c.type === "couple" ? "מעגל זוגי" : "מעגל חברים") + (c.mode === "weekly_competition" ? " · תחרות שבועית" : "") + (count ? " · " + (count === 1 ? "חבר/ה אחד" : count + " חברים") : ""))}</div></div></div>
-      ${c.welcome_line ? `<div style="margin-top:10px;font-size:14px;line-height:1.6;" data-welcome-line="1">${bidiText(c.welcome_line)}</div>` : ""}
-      <div class="chip-row" style="margin-top:10px;">${actions}</div></div>`;
+  window.circleTintFor = circleTintFor;
+  function c4Av(emoji, tint, cls) {
+    return `<span class="av${tint ? " av--" + tint : ""}${cls ? " " + cls : ""}" aria-hidden="true">${esc(emoji || "🙂")}</span>`;
   }
-  function circleSectionTabsHtml(c) {
-    const secs = [["feed", "הפיד"], ["week", "השבוע"]];
-    if (c.benchmark_enabled) secs.push(["benchmark", "בנצ'מרק"]);
-    secs.push(["members", "חברים"]);
-    const cur = secs.some((s) => s[0] === state.circles.section) ? state.circles.section : "feed";
-    return `<div class="subtabbar" role="tablist" aria-label="תצוגת המעגל">${secs.map((s) => `<button class="subtabbtn${cur === s[0] ? " active" : ""}" id="circleTab-${s[0]}" role="tab" aria-selected="${cur === s[0]}" aria-controls="circlePanel" tabindex="${cur === s[0] ? "0" : "-1"}" data-community-action="c-section" data-section="${s[0]}">${esc(s[1])}</button>`).join("")}</div>`;
+  // The days of this week, Sunday first, from the private log (homeSummary's week: date, trained,
+  // today, future). Falls back to the calendar alone when the log is not ready yet.
+  function c4Week() {
+    const sum = typeof window.homeSummary === "function" ? window.homeSummary() : null;
+    if (sum && Array.isArray(sum.week) && sum.week.length === 7) return sum.week;
+    const now = new Date();
+    const today = typeof todayISO === "function" ? todayISO() : CirclesCore.jerusalemDay(now);
+    const out = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + i);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      out.push({ date: iso, trained: false, today: iso === today, future: iso > today });
+    }
+    return out;
+  }
+  // "6–12 בדצמבר", or "28 בנובמבר – 4 בדצמבר" across a month.
+  function c4WeekRange(week) {
+    const d = (iso) => new Date(iso + "T12:00:00");
+    const a = d(week[0].date), b = d(week[6].date);
+    const month = (x) => x.toLocaleDateString("he-IL", { month: "long" });
+    return a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ב${month(b)}` : `${a.getDate()} ב${month(a)} – ${b.getDate()} ב${month(b)}`;
+  }
+  // Who trained on each day of the week in circle c, as groups: one group per workout post with its
+  // confirmed partners (two or more people = trained together), one per member otherwise. Me from
+  // the log on this device, and my rest day as a moon. Each person once a day.
+  function c4WeekPeople(c, week) {
+    const me = state.user ? state.user.id : "me";
+    const myEmoji = (state.profile && state.profile.emoji) || (typeof window.communityProfileEmoji === "function" && window.communityProfileEmoji()) || "💪";
+    const myName = "אני";
+    const days = week.map(() => ({ groups: [], rest: false }));
+    const roster = c ? (state.circles.members[c.id] || []) : [];
+    const who = (id, fallback) => {
+      if (id === me) return { id, emoji: myEmoji, name: myName };
+      const m = roster.find((r) => r.user_id === id);
+      return { id, emoji: (m && m.emoji) || (fallback && fallback.emoji) || "🙂", name: (m && m.display_name) || (fallback && fallback.name) || "חבר/ה" };
+    };
+    const f = c ? state.circles.feed[c.id] : null;
+    for (const r of (f && f.rows) || []) {
+      if (r.post_type !== "POST_WORKOUT" && r.post_type !== "POST_PR") continue;
+      const i = week.findIndex((d) => d.date === String(r.occurred_on || r.published_at || "").slice(0, 10));
+      if (i < 0) continue;
+      const partners = r.post_type === "POST_WORKOUT" ? (state.posts.partners[r.post_id] || []) : [];
+      const ids = [r.author_id].concat(partners.map((p) => p.user_id)).filter((x, k, all) => x && all.indexOf(x) === k);
+      const day = days[i];
+      const fresh = ids.filter((id) => !day.groups.some((g) => g.people.some((p) => p.id === id)));
+      if (!fresh.length) {
+        // Everyone here is already on the day; a together post still joins them.
+        if (ids.length > 1) {
+          const host = day.groups.find((g) => g.people.some((p) => p.id === ids[0]));
+          if (host) ids.forEach((id) => { if (!host.people.some((p) => p.id === id)) host.people.push(who(id)); });
+        }
+        continue;
+      }
+      if (ids.length > 1) {
+        // Fold anyone already listed alone on this day into the together group.
+        day.groups = day.groups.filter((g) => !(g.people.length === 1 && ids.includes(g.people[0].id)));
+        const fallback = (id) => {
+          if (id === r.author_id) return { emoji: r.author_emoji, name: r.author_name };
+          const p = partners.find((x) => x.user_id === id);
+          return p ? { name: p.display_name || (p.handle ? "@" + p.handle : "") } : null;
+        };
+        day.groups.push({ people: ids.map((id) => who(id, fallback(id))), together: true });
+      } else {
+        day.groups.push({ people: [who(r.author_id, { emoji: r.author_emoji, name: r.author_name })], together: false });
+      }
+    }
+    // My own days come from the log, which knows them even when nothing was shared.
+    week.forEach((d, i) => {
+      const listed = days[i].groups.some((g) => g.people.some((p) => p.id === me));
+      if (d.trained && !listed) days[i].groups.unshift({ people: [who(me)], together: false });
+      else if (!d.trained && !d.future && !listed && isRestDay(d.date)) days[i].rest = true;
+    });
+    // Together groups first, and inside a group me first: the order is stable, never a ranking.
+    days.forEach((d) => {
+      d.groups.sort((a, b) => (b.together ? 1 : 0) - (a.together ? 1 : 0));
+      d.groups.forEach((g) => g.people.sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : 0)));
+    });
+    return days;
+  }
+  // The seven columns. A column shows up to four avatars and "+N" past that.
+  const C4_COL_MAX = 4;
+  function c4StripHtml(week, people) {
+    const cols = week.map((d, i) => {
+      const day = people[i];
+      let shown = 0, more = 0;
+      const parts = [];
+      for (const g of day.groups) {
+        const room = C4_COL_MAX - shown;
+        if (room <= 0) { more += g.people.length; continue; }
+        const take = g.people.slice(0, room);
+        more += g.people.length - take.length;
+        shown += take.length;
+        const avs = take.map((p) => c4Av(p.emoji, p.id === "me" ? "sun" : circleTintFor(p.id))).join("");
+        parts.push(g.together && take.length > 1 ? `<span class="joined">${avs}</span>` : avs);
+      }
+      if (more) parts.push(`<span class="av av--more" aria-hidden="true">+${more}</span>`);
+      if (day.rest) parts.push(`<span class="moon" aria-hidden="true">${HOME_MOON}</span>`);
+      const names = day.groups.flatMap((g) => g.people.map((p) => p.name));
+      const together = day.groups.filter((g) => g.together).map((g) => "יחד: " + g.people.map((p) => p.name).join(" ו"));
+      const said = `${WEEKDAYS[i]}${d.today ? ", היום" : ""}: ${names.length ? names.join(", ") : day.rest ? "" : "אין רישום"}${day.rest ? (names.length ? ", " : "") + "אני (מנוחה)" : ""}${together.length ? ". " + together.join(". ") : ""}`;
+      return `<div class="c4-day${d.today ? " is-today" : d.future ? " is-future" : ""}" role="listitem" aria-label="${esc(said)}"><span class="dl" aria-hidden="true">${d.today ? "היום" : WEEK_LETTERS[i]}</span><div class="col">${parts.join("")}</div></div>`;
+    }).join("");
+    return `<div class="c4-wk" role="list" aria-label="השבוע, יום אחר יום">${cols}</div>`;
+  }
+  // The weeks I met my target, ever: every week from my first logged day to this one, against
+  // today's target. A missed week resets nothing (decisions.md, "Targets and metrics").
+  function c4WeeksMetEver(target) {
+    const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
+    if (!days.length || !window.BoxLogProgress) return 0;
+    const first = days.slice().sort()[0];
+    const today = typeof todayISO === "function" ? todayISO() : CirclesCore.jerusalemDay(new Date());
+    const weeks = Math.max(1, Math.ceil((Date.parse(today) - Date.parse(first)) / (7 * 86400000)) + 1);
+    return window.BoxLogProgress.weeksYear(days, target, today, weeks).metCount;
+  }
+  function c4MyTarget(c) {
+    const t = c && state.circles.mine.targets[c.id];
+    return typeof t === "number" && t > 0 ? t : (typeof DEFAULT_WEEKLY_TARGET === "number" ? DEFAULT_WEEKLY_TARGET : 3);
+  }
+  // Workouts this week in the circle that two or more members did together (a workout post with a
+  // confirmed partner).
+  function c4TogetherCount(people) {
+    return people.reduce((n, d) => n + d.groups.filter((g) => g.together && g.people.length > 1).length, 0);
+  }
+  function c4StatsHtml(c, week, people) {
+    const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
+    const done = CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(new Date()));
+    const target = c4MyTarget(c);
+    const paused = homeSignedIn() && isPausedNow();
+    const met = c4WeeksMetEver(target);
+    const stat = (big, label, attr) => `<div class="c4-stat"${attr || ""}><b><span class="num">${big}</span></b><span>${esc(label)}</span></div>`;
+    return `<div class="c4-stats">${paused ? stat("—", "בהפסקה השבוע", ' data-stat="target"') : stat(`<bdi>${done}/${target}</bdi>`, "היעד השבועי שלי", ' data-stat="target"')}${stat(met, "שבועות ביעד, סך הכול", ' data-stat="weeks-met"')}${c ? stat(c4TogetherCount(people), "אימונים יחד השבוע", ' data-stat="together"') : ""}</div>`;
+  }
+  function c4OursHtml(c) {
+    const week = c4Week();
+    const people = c4WeekPeople(c, week);
+    const range = c4WeekRange(week);
+    if (!c) {
+      const n = week.filter((d) => d.trained).length;
+      return `<section class="c4-ours" data-circle-week="mine" aria-labelledby="c4WeekTitle"><p class="c4-eyebrow">השבוע שלי · <bdi>${esc(range)}</bdi></p>
+        <h2 id="c4WeekTitle"><span class="num">${n}</span> ${n === 1 ? "אימון" : "אימונים"} השבוע</h2>${c4StripHtml(week, people)}${c4StatsHtml(null, week, people)}</section>`;
+    }
+    const total = people.reduce((n, d) => n + d.groups.reduce((k, g) => k + g.people.length, 0), 0);
+    const roster = state.circles.members[c.id] || [];
+    const legend = roster.length ? `<div class="c4-legend">${roster.map((m) => `<span>${c4Av(m.emoji, circleTintFor(m.user_id))}${state.user && m.user_id === state.user.id ? "אני" : bidiText(m.display_name || "חבר/ה")}</span>`).join("")}<span>${C4_ICONS.link}מחוברים: התאמנו יחד</span></div>` : "";
+    const f = state.circles.feed[c.id];
+    const loading = !f || (!f.loaded && f.loading);
+    return `<section class="c4-ours" data-circle-week="ours"${loading ? ' aria-busy="true"' : ""} aria-labelledby="c4WeekTitle"><p class="c4-eyebrow">השבוע שלנו · <bdi>${esc(range)}</bdi></p>
+      <h2 id="c4WeekTitle"><span class="num">${total}</span> ${total === 1 ? "אימון" : "אימונים"} ביחד השבוע</h2>${c4StripHtml(week, people)}${legend}${c4StatsHtml(c, week, people)}</section>`;
+  }
+  // The title row: the circle's name opens the switcher, the gear opens the circle's sheet.
+  function c4HeadHtml(c) {
+    const many = state.circles.list.length > 1;
+    const title = c
+      ? `<button class="cswitch" data-community-action="c-switch-open" aria-haspopup="dialog" aria-label="${esc(`מעגל: ${c.name}. ${many ? "החלפת מעגל" : "המעגלים שלי"}`)}"><span class="t"><bdi>${esc(c.name)}</bdi></span>${C4_ICONS.down}</button>`
+      : `<span class="t">מעגלים</span>`;
+    const gear = c ? `<button class="c4-gear" data-community-action="c-gear-open" data-id="${esc(c.id)}" aria-haspopup="dialog" aria-label="הגדרות המעגל והזמנה">${C4_ICONS.gear}</button>` : "";
+    return `<div class="scene-page__intro c4-head"${c ? ' id="communityHead"' : ""}><h1 id="pageTitle-community" class="scene-page__title">${title}</h1>${gear}</div>`;
+  }
+  function c4SubHtml(c) {
+    const roster = state.circles.members[c.id];
+    const n = Array.isArray(roster) ? roster.length : 0;
+    const stack = (roster || []).slice(0, 4).map((m) => c4Av(m.emoji, circleTintFor(m.user_id))).join("");
+    const kind = c.type === "couple" ? "מעגל זוגי" : "כל אחד מול היעד שלו";
+    return `<p class="c4-sub">${stack ? `<span class="stack">${stack}</span>` : ""}<span>${n ? `<span class="num">${n}</span> ${n === 1 ? "חבר" : "חברים"} · ` : ""}${esc(kind)}${c.mode === "weekly_competition" ? " · תחרות שבועית באחוזים" : ""}</span></p>
+      ${c.welcome_line ? `<p class="c4-welcome" data-welcome-line="1">${bidiText(c.welcome_line)}</p>` : ""}`;
+  }
+  // The month's challenge: the circle's benchmark of the month, a calm card. "רישום התוצאה" opens
+  // the form in place (section "benchmark"); others' results show only after mine (the database
+  // decides, decisions.md).
+  function c4ChallengeHtml(c) {
+    if (!c.benchmark_enabled) return "";
+    const current = benchmarkIsCurrent(c);
+    if (!current && !circleIsOwner(c)) return "";
+    const open = state.circles.section === "benchmark";
+    const month = new Date().toLocaleDateString("he-IL", { month: "long" });
+    const b = state.circles.benchmark[c.id];
+    const mine = current && b && state.user ? b.rows.find((r) => r.user_id === state.user.id) : null;
+    const best = current ? benchmarkPrefill(c.benchmark) : "";
+    const desc = current ? benchmarkDesc(c.benchmark) : "";
+    const line = current
+      ? `${desc ? `<bdi>${esc(desc)}</bdi>. ` : ""}${best ? `בפעם הקודמת: <span class="num"><bdi>${esc(best)}</bdi></span>.` : ""}`
+      : "עוד לא נבחר אתגר לחודש הזה.";
+    const action = mine
+      ? `<p class="c4-done">נרשם: <span class="num"><bdi>${esc(mine.result)}</bdi></span>. כל הכבוד.</p><button class="link-btn c4-link" data-community-action="c-section" data-section="${open ? "feed" : "benchmark"}" aria-expanded="${open}">${open ? "סגירה" : "התוצאות במעגל"}</button>`
+      : `<button class="link-btn c4-link" data-community-action="c-section" data-section="${open ? "feed" : "benchmark"}" aria-expanded="${open}">${open ? "סגירה" : current ? "רישום התוצאה" : "בחירת אתגר"}</button>`;
+    return `<section class="c4-sec" aria-labelledby="c4ChallengeTitle"><div class="c4-calm" data-circle-challenge="${current ? "current" : "none"}"><span class="next-card__glyph">${HOME_TARGET}</span>
+      <div class="c4-calm__body"><p class="c4-eyebrow">אתגר ${esc(month)} · כל אחד מול עצמו</p><h2 id="c4ChallengeTitle">${current ? `<bdi>${esc(benchmarkName(c.benchmark))}</bdi>` : "אתגר החודש"}</h2>
+      <p class="c4-calm__text">${line}</p>${action}</div></div>
+      ${open ? `<div class="c4-challenge-open">${circleBenchmarkSectionHtml(c)}</div>` : ""}</section>`;
+  }
+  function c4FeedHtml(c) {
+    return `<section class="c4-sec c4-feed" aria-labelledby="c4FeedTitle"><div class="sec-h"><h2 id="c4FeedTitle">מה קורה במעגל</h2></div>${feedSectionHtml(c)}</section>`;
+  }
+  // No circle: my own week in the same card, then one card to start or join a circle.
+  function c4NoCircleHtml(extra) {
+    return c4OursHtml(null) + `<section class="card c4-invite" data-circles-empty="1" aria-labelledby="c4InviteTitle"><div class="c4-art" aria-hidden="true"><span></span><span></span></div>
+      <h2 id="c4InviteTitle">יחד זה קל יותר</h2><p class="c4-invite__text">${bidiText("מעגל הוא זוג או כמה חברים. רואים מי התאמן השבוע, מגיבים, וממשיכים יחד. בלי טבלאות ובלי ניקוד.")}</p>
+      ${extra || `<div class="c4-btns"><button class="primary-btn" data-community-action="c-create-open">פתיחת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button></div>`}</section>
+      <p class="c4-foot">${bidiText("הרישום עובד גם לבד. הכול נשמר אצלכם.")}</p>`;
   }
 
   function feedSectionHtml(c) {
@@ -481,37 +706,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       return `<div class="log-list" id="communityHeldPosts">${cards}</div>${f.done ? "" : `<button class="chip-btn" data-community-action="c-feed-more" style="margin:10px auto;display:block;"${f.loading ? " disabled" : ""}>${f.loading ? "טוען…" : "עוד"}</button>`}`;
     }
     if (!state.circles.feed[c.id] || (!f.loaded && f.loading)) return `<div class="empty" aria-busy="true">טוען…</div>`;
-    if (f.error && !f.loaded) return `<div class="chart-card"><div style="color:var(--color-text-muted);font-size:13px;margin-bottom:10px;">לא הצלחנו לטעון את הפיד.</div><button class="chip-btn" data-community-action="c-feed-retry">ניסיון חוזר</button></div>`;
+    if (f.error && !f.loaded) return `<div class="card c4-error"><p>לא הצלחנו לטעון את הפיד.</p><button class="chip-btn" data-community-action="c-feed-retry">ניסיון חוזר</button></div>`;
     return `<div class="empty" data-empty="feed">${esc(c.type === "couple" ? "עוד אין כלום כאן. אימון שתשמרו יופיע אצל שניכם." : "עוד אין כלום בפיד. שיא שתשתפו, או אימון בהגדרת שיתוף מלאה, יופיעו כאן.")}</div>`;
-  }
-
-  // The week: each member's percent of their OWN target, paused marked, weeks
-  // met. Never a ranking, never an absolute number. Couples see their two
-  // weeks side by side.
-  function weekCardHtml(m) {
-    let figure;
-    if (m.paused) figure = `<div style="color:var(--color-text-muted);font-weight:700;" data-week-paused="1">בהפסקה</div>`;
-    else if (m.hidden) figure = `<div style="color:var(--color-text-muted);">לא משתף/ת</div>`;
-    else if (m.percent == null) figure = `<div style="color:var(--color-text-muted);">${esc(m.workouts != null ? m.workouts + " אימונים" : "")}</div>`;
-    else figure = `<div class="mono" style="color:var(--color-accent);font-weight:800;font-size:22px;"><bdi>${m.percent}%</bdi></div>`;
-    const bar = m.paused || m.percent == null ? "" : `<div class="week-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${m.barPercent}" aria-label="${esc("אחוז מהיעד של " + m.name)}"><span style="width:${m.barPercent}%;"></span></div>`;
-    const met = m.weeksMet != null ? `<div style="color:var(--color-text-muted);font-size:12px;margin-top:4px;">${esc(m.weeksMet === 1 ? "שבוע אחד עמד ביעד" : m.weeksMet + " שבועות עמדו ביעד")}</div>` : "";
-    return `<div class="chart-card" data-week-member="${esc(m.userId)}"${m.isMe ? ' data-week-me="1"' : ""} style="margin:0;">
-      <div class="flex" style="align-items:center;gap:8px;margin-bottom:6px;"><span aria-hidden="true" style="font-size:22px;">${esc(m.emoji)}</span><span style="font-weight:800;min-width:0;">${bidiText(m.name)}${m.isMe ? ` <span style="color:var(--color-text-muted);font-weight:600;">(אני)</span>` : ""}</span></div>
-      ${figure}${bar}${met}</div>`;
-  }
-  function weekSectionHtml(c) {
-    const w = state.circles.week[c.id];
-    if (!w || (!w.loaded && w.loading)) return `<div class="empty" aria-busy="true">טוען…</div>`;
-    if (w.error && !w.loaded) return `<div class="chart-card"><div style="color:var(--color-text-muted);font-size:13px;margin-bottom:10px;">לא הצלחנו לטעון את השבוע.</div><button class="chip-btn" data-community-action="c-week-retry">ניסיון חוזר</button></div>`;
-    const view = CirclesCore.weekView(w.rows, state.user.id);
-    const grid = c.type === "couple"
-      ? `<div class="week-pair" data-week-layout="pair">${view.map(weekCardHtml).join("")}</div>`
-      : `<div class="week-list" data-week-layout="list">${view.map(weekCardHtml).join("")}</div>`;
-    const note = c.mode === "weekly_competition"
-      ? "תחרות שבועית: משווים אחוז מהיעד האישי, אף פעם לא מספרים מוחלטים."
-      : "כל אחד מול היעד של עצמו. אין דירוג. השבוע מתחיל ביום ראשון.";
-    return grid + `<div class="footer-note" style="margin-top:10px;">${esc(note)}</div>` + sharingWeekButtonHtml(c);
   }
 
   function circleBenchmarkSectionHtml(c) {
@@ -552,30 +748,24 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     try { const best = typeof formatWodBest === "function" ? formatWodBest(id) : "—"; return best && best !== "—" ? best : ""; } catch (e) { return ""; }
   }
 
+  // The roster in the gear sheet: avatar on its tint, name, the owner's mark; an owner can remove
+  // anyone but an owner.
   function membersSectionHtml(c) {
     const list = state.circles.members[c.id];
     if (!list) return `<div class="empty" aria-busy="true">טוען…</div>`;
     const owner = circleIsOwner(c);
-    return `<div class="log-list">${list.map((m) => `<div class="log-row" data-member="${esc(m.user_id)}"><span style="min-width:0;"><span aria-hidden="true">${esc(m.emoji)}</span> ${bidiText(m.display_name || "חבר/ה")}${m.role === "owner" ? ` <span class="badge-tag">${esc(c.type === "couple" ? "בעלות משותפת" : "בעלות")}</span>` : ""}${m.user_id === state.user.id ? " (אני)" : ""}</span>
+    return `<div class="c4-rows">${list.map((m) => `<div class="c4-row" data-member="${esc(m.user_id)}">${c4Av(m.emoji, circleTintFor(m.user_id), "av--lg")}<span class="c4-row__main"><b>${bidiText(m.display_name || "חבר/ה")}${m.user_id === state.user.id ? " (אני)" : ""}</b>${m.role === "owner" ? `<span>${esc(c.type === "couple" ? "בעלות משותפת" : "פתח/ה את המעגל")}</span>` : ""}</span>
         ${owner && m.role !== "owner" && m.user_id !== state.user.id ? `<button class="chip-btn danger" data-community-action="c-remove-ask" data-id="${esc(c.id)}" data-user="${esc(m.user_id)}" data-name="${esc(m.display_name || "")}">הסרה</button>` : ""}</div>`).join("")}</div>`;
   }
 
   function renderCircleScreen() {
     const gate = renderCircleGate();
-    if (gate) return circleScene("community", "מעגל", gate);
+    // Signed out, the pitch to sign up sits under my own week: the log works alone.
+    if (gate) return circleScene("community", "מעגלים", (/data-gate-pitch="1"/.test(gate) ? c4OursHtml(null) : "") + gate);
     const c = currentCircle();
-    if (!c) return circleScene("community", "מעגל", renderFirstCircle());
-    const sec = state.circles.section;
-    let body;
-    if (sec === "week") body = weekSectionHtml(c);
-    else if (sec === "benchmark" && c.benchmark_enabled) body = circleBenchmarkSectionHtml(c);
-    else if (sec === "members") body = membersSectionHtml(c);
-    else body = feedSectionHtml(c);
-    const titles = { feed: "הפיד", week: "השבוע", benchmark: "בנצ'מרק החודש", members: "חברים" };
-    const shown = sec === "benchmark" && !c.benchmark_enabled ? "feed" : (titles[sec] ? sec : "feed");
-    const inner = circleSwitcherHtml(c) + circleHeaderHtml(c) + pendingTagsHtml() + circleSectionTabsHtml(c)
-      + `<div role="tabpanel" id="circlePanel" aria-labelledby="circleTab-${shown}"><div class="ach-section">${sectionHead("var(--color-accent)", esc(titles[shown]))}</div>${body}</div>`;
-    return circleScene("community", "מעגל", inner);
+    if (!c) return circleScene("community", "מעגלים", renderFirstCircle(), c4HeadHtml(null));
+    const inner = c4SubHtml(c) + pendingTagsHtml() + c4OursHtml(c) + sharingWeekButtonHtml(c) + c4ChallengeHtml(c) + c4FeedHtml(c);
+    return circleScene("community", c.name, `<div class="c4">${inner}</div>`, c4HeadHtml(c));
   }
 
   // ---- Me ---------------------------------------------------------------------------------

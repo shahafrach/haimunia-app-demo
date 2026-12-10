@@ -11,6 +11,7 @@ export const FRIEND2 = "33333333-3333-4333-8333-333333333333";
 export const CIRCLE_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 export const CIRCLE_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 export const TOKEN = "ab".repeat(32);
+export const CODE = "BX4M9TQ2";
 
 export function club(over = {}) {
   return Object.assign({
@@ -54,6 +55,7 @@ export function createCirclesMock(opts = {}) {
     create_circle: () => ({ data: CIRCLE_B, error: null }),
     update_circle: () => ({ data: null, error: null }),
     create_circle_invite: () => ({ data: TOKEN, error: null }),
+    create_circle_invite_with_code: () => ({ data: { token: TOKEN, code: CODE }, error: null }),
     leave_circle: () => ({ data: null, error: null }),
     remove_member: () => ({ data: null, error: null }),
     confirm_trained_together: () => ({ data: null, error: null }),
@@ -77,6 +79,21 @@ export async function bootCircle(mock, bootOpts = {}) {
   window.document.getElementById("tabCommunityBtn").click();
   await waitFor(() => !!window.document.getElementById("communityHead") || !!window.document.querySelector("[data-community-action='c-invite-open'], [data-community-action='c-leave-ask']"), 4000);
   return window;
+}
+
+/** מעגלים (BL-105): invite, target, members, settings and leave live in the gear sheet. */
+export function openGear(window) {
+  const el = window.document.querySelector('[data-community-action="c-gear-open"]');
+  if (!el) throw new Error("no gear on screen");
+  el.click();
+  return window.document.querySelector('[data-cloud-dialog="circleSheet"]');
+}
+/** מעגלים (BL-105): the circle's name opens the switcher (my circles, new, join). */
+export function openSwitcher(window) {
+  const el = window.document.querySelector('[data-community-action="c-switch-open"]');
+  if (!el) throw new Error("no switcher on screen");
+  el.click();
+  return window.document.querySelector('[data-cloud-dialog="circleSheet"]');
 }
 
 export function click(window, selector) {

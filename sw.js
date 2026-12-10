@@ -76,6 +76,7 @@ const OPTIONAL_ASSETS = [
   "./src/dormancy.js",
   "./src/outbox.js",
   "./vendor/supabase.js",
+  "./vendor/qrcode.js",
   // Settings links to these two styled pages (app.js), not the raw .md
   // source files - precaching the .md files meant the actual legal pages
   // a member taps were never cached and silently fell back to the network
