@@ -296,7 +296,13 @@ export function createMockSupabase(seedTables = {}) {
           const keyCols = (api._onConflict || "id").split(",");
           for (const p of list) {
             const idx = rows(table).findIndex((r) => keyCols.every((k) => r[k] === p[k]));
-            if (idx >= 0) rows(table)[idx] = { ...rows(table)[idx], ...p }; else rows(table).push(p);
+            // Postgres: ON CONFLICT DO UPDATE must see the existing row through the SELECT policy, and
+            // a removed post is not visible, so the write is refused (42501), not merged.
+            if (idx >= 0 && table === "workout_posts" && rows(table)[idx].deleted_at) {
+              return { error: { code: "42501", message: 'new row violates row-level security policy (USING expression) for table "workout_posts"' } };
+            }
+            if (idx >= 0) rows(table)[idx] = { ...rows(table)[idx], ...p };
+            else rows(table).push(table === "workout_posts" && !p.id ? { id: "wp-" + (rows(table).length + 1), ...p } : p);
           }
           if (table === "profiles") ensureDefaultCircle(list);
           return { error: null };

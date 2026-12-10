@@ -780,6 +780,11 @@
   // Circles the member ticked by hand on the done screen this session, per day: they stay ticked
   // even where the circle's own settings would not send the day (the share sheet's rule).
   const doneForced = {};
+  // Circles ticked by hand where the DAY could not be written (a day post the member deleted
+  // earlier the same day stays on the server, removed, and RLS refuses to bring it back): the
+  // record still goes there. A failed day write must not take the record's tick with it
+  // (03-privacy: friends unticked for the squat, ticked again for the deadlift, nothing sent).
+  const doneRecordOnly = {};
   // withPr: a record rides on the same chips, so a circle that takes records starts ticked too
   // (the old PR prompt's default), unless the member moved it out for this day.
   window.communityDoneCircles = function (day, withPr) {
@@ -787,7 +792,7 @@
     const skips = skipsFor(day);
     const auto = new Set(CIRCLES.defaultWorkoutCircles(state.circles.list, skips).map((c) => c.id));
     if (withPr) for (const c of state.circles.list) if (!skips.includes(c.id) && CIRCLES.effectiveDefaults(c).share_prs) auto.add(c.id);
-    for (const id of doneForced[day] || []) if (!skips.includes(id)) auto.add(id);
+    for (const id of doneForced[day] || []) if (!skips.includes(id) || (withPr && doneRecordOnly[day] && doneRecordOnly[day].has(id))) auto.add(id);
     const forced = doneForced[day] || new Set();
     return state.circles.list.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji || "", on: auto.has(c.id),
       // A record goes where the circle takes records, or where the member ticked it by hand.
@@ -799,6 +804,8 @@
     if (!client || !state.user || !c || !day) return;
     const on = typeof isOn === "boolean" ? isOn : CIRCLES.defaultWorkoutCircles(state.circles.list, skipsFor(day)).some((x) => x.id === clubId);
     const forced = doneForced[day] || (doneForced[day] = new Set());
+    const recordOnly = doneRecordOnly[day] || (doneRecordOnly[day] = new Set());
+    recordOnly.delete(clubId);
     if (on) {
       forced.delete(clubId);
       setSkip(day, clubId, true);
@@ -810,7 +817,7 @@
       setSkip(day, clubId, false);
       const summary = typeof window.communityDaySummary === "function" ? window.communityDaySummary(day) : null;
       const row = summary && summary.lines.length ? CIRCLES.workoutPostRow(summary, c, Object.assign({}, CIRCLES.effectiveDefaults(c), { share_workouts: true }), state.user.id) : null;
-      if (row) { const res = await writeDayRows([row]); if (res.error) { setSkip(day, clubId, true); setMessage(failText("השינוי לא הושלם", res.error)); } }
+      if (row) { const res = await writeDayRows([row]); if (res.error) { setSkip(day, clubId, true); recordOnly.add(clubId); setMessage(failText("השינוי לא הושלם", res.error)); } }
     }
     delete state.circles.feed[clubId];
   };

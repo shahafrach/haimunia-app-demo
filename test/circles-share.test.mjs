@@ -25,6 +25,14 @@ function spyOnPosts(mock) {
         upserts.push({ payload: JSON.parse(JSON.stringify(payload)), opts });
         return up.call(b, payload, opts);
       };
+      // A day that already has a live post is written with an update (no 'post_create' token spent):
+      // counted here as the same day-row write.
+      const upd = b.update;
+      b.update = (payload) => {
+        const live = (mock.db.workout_posts || []).find((r) => !r.deleted_at && ["author_id", "club_id", "source_type", "source_record_id"].every((k) => r[k] === payload[k]));
+        if (live) upserts.push({ payload: Object.assign(JSON.parse(JSON.stringify(payload)), { id: live.id }), via: "update" });
+        return upd.call(b, payload);
+      };
     }
     return b;
   };
@@ -137,6 +145,7 @@ test("a second set on the same day updates the day's post instead of making anot
   await waitFor(() => upserts.length === 2, 4000);
   assert.equal(upserts[0].payload.source_record_id, upserts[1].payload.source_record_id);
   assert.equal(mock.db.workout_posts.length, 1, "one row for the day in that circle");
+  assert.equal(upserts[1].via, "update", "the second write is an update: no INSERT, so no 'post_create' token, which pr_share needs");
 });
 
 test("after a save a bar says where it went, and 'change' opens the circles for this workout", async () => {
@@ -276,6 +285,42 @@ test("ticking a circle that was off sends the record there and only there", asyn
   await waitFor(() => mock.callsTo("pr_share").length >= 1, 4000);
   await tick(200);
   assert.deepEqual(mock.callsTo("pr_share").map((c) => c.p_club_id), [CIRCLE_B], "the record goes to the couple only, never to the unticked friends circle");
+});
+
+// The e2e privacy sequence (03-privacy steps 9-11): two records the same day. The first goes to the
+// couple only (friends unticked); the second goes to the friends only (couple unticked, friends
+// ticked again). Each "סיום" sends exactly one pr_share, to that circle.
+test("two records on one day, each to one circle: the chips decide, one pr_share each, never the other circle", async () => {
+  const mock = createCirclesMock({ circles: [FRIENDS(), membership({ id: CIRCLE_B, name: "הזוג", type: "couple" })] });
+  const window = await ready(mock);
+  const chip = (id) => window.document.querySelector(`.cchip[data-id="${id}"]`);
+  const setChip = async (id, on) => {
+    await waitFor(() => !!chip(id), 4000);
+    if ((chip(id).getAttribute("aria-pressed") === "true") === on) return;
+    click(window, `.cchip[data-id="${id}"]`);
+    await waitFor(() => chip(id) && (chip(id).getAttribute("aria-pressed") === "true") === on, 4000);
+    await tick(80);
+  };
+  await prPrompt(window, mock, "Seq Squat");
+  await setChip(CIRCLE_A, false);
+  await setChip(CIRCLE_B, true);
+  finish(window);
+  await waitFor(() => mock.callsTo("pr_share").length === 1, 4000);
+  assert.deepEqual(mock.callsTo("pr_share").map((c) => c.p_club_id), [CIRCLE_B], "the first record: the couple only");
+  await tick(150);
+  // As on the server: the day's post in the friends circle was removed when it was unticked, and it
+  // stays there, removed, so ticking the friends again cannot write the day back (RLS, 42501).
+  assert.ok(mock.db.workout_posts.some((r) => r.club_id === CIRCLE_A && r.deleted_at), "the friends' day post was removed");
+  await clearDecks(window, 300);
+  await prPrompt(window, mock, "Seq Deadlift");
+  await setChip(CIRCLE_B, false);
+  await setChip(CIRCLE_A, true);
+  finish(window);
+  await waitFor(() => mock.callsTo("pr_share").length === 2, 4000);
+  await tick(200);
+  const second = mock.callsTo("pr_share").slice(1);
+  assert.deepEqual(second.map((c) => c.p_club_id), [CIRCLE_A], "the second record: the friends only");
+  assert.ok(second[0].record_id && second[0].record_id !== mock.callsTo("pr_share")[0].record_id, "its own record");
 });
 
 test("a PR share made offline is queued once per circle and drains with p_club_id intact", async () => {
