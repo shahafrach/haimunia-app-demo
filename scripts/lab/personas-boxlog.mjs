@@ -137,7 +137,7 @@ export async function K(E) {
   await run.step("4 the Circle tab without an account: create or join, and sign in", async (t) => {
     await tab(page, "circle");
     t.check(await page.locator('[data-community-action="show-login"]').count() > 0, "the sign-in is offered");
-    t.check(await page.locator('[data-community-action="c-leave-ask"]').count() === 0, "no circle is shown");
+    t.check(await page.locator('[data-circle-week="ours"]').count() === 0, "no circle is shown");
   });
   await run.screen(page, "circle-gate");
   await run.step("5 Progress", async (t) => { await tab(page, "progress"); t.check(await visible(page, "#content"), "Progress is on the screen"); });
@@ -293,20 +293,20 @@ export async function N(E) {
     // The username field also offers the passkey quietly (conditional mediation); the virtual authenticator answers
     // it with no tap, so the phone can be signed in before the button is tapped. Either way is a Face ID sign-in.
     const t0 = Date.now();
-    const first = await two.page.waitForSelector('[data-community-action="passkey-signin"], [data-community-action="c-leave-ask"]', { timeout: 30000 })
-      .then((h) => h.getAttribute("data-community-action"), () => null);
+    const first = await two.page.waitForSelector('[data-community-action="passkey-signin"], [data-circle-week="ours"]', { timeout: 30000 })
+      .then((h) => h.getAttribute("data-community-action") || "in-circle", () => null);
     run.note(`N step 2: the sign-in screen settled on ${first || "nothing"} after ${Math.round((Date.now() - t0) / 100) / 10} s`);
-    let how = first === "c-leave-ask" ? "the quiet offer, before the button" : "nothing";
+    let how = first === "in-circle" ? "the quiet offer, before the button" : "nothing";
     if (first === "passkey-signin") {
       await run.screen(two.page, "sign-in");
       // The quiet offer may have signed the phone in during the screen checks; then the button is gone.
-      if (await two.page.locator('[data-community-action="c-leave-ask"]').count()) how = "the quiet offer, during the screen checks";
+      if (await two.page.locator('[data-circle-week="ours"]').count()) how = "the quiet offer, during the screen checks";
       else {
         how = "the Face ID button";
         await two.page.locator('[data-community-action="passkey-signin"]').first().click({ timeout: 5000 }).catch(() => { how = "the quiet offer, as the button was tapped"; });
       }
     }
-    const inCircle = first === "c-leave-ask" || await two.page.waitForSelector('[data-community-action="c-leave-ask"]', { timeout: 25000 }).then(() => true, () => false);
+    const inCircle = first === "in-circle" || await two.page.waitForSelector('[data-circle-week="ours"]', { timeout: 25000 }).then(() => true, () => false);
     const typed = two.log.bodies.filter((b) => /grant_type=password/.test(b.path));
     t.check(inCircle, "signed in with Face ID, and the circle is on the Circle tab", inCircle ? `by ${how}` : `by ${how}: ` + (await two.page.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 200))));
     t.check(typed.length === 0, "no password sign-in on the new phone", typed.map((b) => b.path).join(", "));
