@@ -154,19 +154,18 @@ test("a matched result is not a new best - the earlier attempt keeps it", async 
 // 2. The screen
 // ===========================================================================
 
-test("all eight named benchmarks are there from day one, before the member has done any", async () => {
+test("a new member sees no list of untried benchmarks; one tried benchmark is its only row (BL-115)", async () => {
+  // Reversed by BL-115 (5.2.0 review, item 12): eight "טרם נוסה" rows were the first thing a new
+  // member met under שיאים. The named WODs live in the library (יומן › WOD), where they are logged.
   const window = await bootApp();
   turnKeyOn(window);
   openProgress(window);
-
-  assert.deepEqual(rows(window).map((b) => b.dataset.id), THE_EIGHT.map((id) => `wod:${id}`),
-    "the list is the club's, not the member's - a benchmark never attempted is the most useful row a newcomer has");
-  for (const id of THE_EIGHT) {
-    assert.ok(window.wodById(id), `${id} is a real WOD_LIBRARY entry, not a name this section invented`);
-    assert.match(rowFor(window, `wod:${id}`).textContent, /טרם נוסה/, `${id} says it has never been attempted`);
-  }
-  assert.equal(area(window).querySelectorAll("[data-benchmark-retest]").length, 0,
-    "and none of them is 'due for a retest' - there is nothing to re-test");
+  assert.equal(rows(window).length, 0, "no untried rows");
+  assert.equal(area(window).firstElementChild, null, "and no empty heading");
+  for (const id of THE_EIGHT) assert.ok(window.wodById(id), `${id} is still a real WOD_LIBRARY entry`);
+  await seedWod(window, "fran", daysAgo(window, 3), 300, true);
+  openProgress(window);
+  assert.deepEqual(rows(window).map((b) => b.dataset.id), ["wod:fran"]);
 });
 
 test("an attempt shows up with its best, its history and a chart", async () => {
@@ -212,8 +211,7 @@ test("a logged lift is not a benchmark row - it already has its card in the exer
   openProgress(window);
 
   assert.ok(window.bestEst1RM(mov.id) > 0, "the lift has an estimated 1RM to show");
-  assert.equal(rows(window).length, THE_EIGHT.length, "the section is the eight named workouts and nothing else");
-  assert.ok(rows(window).every((b) => b.dataset.id.startsWith("wod:")), "no lift rows");
+  assert.ok(rows(window).every((b) => b.dataset.id.startsWith("wod:")), "no lift rows (BL-115: and no untried benchmark rows)");
   assert.equal(area(window).textContent.includes("Test Bench Squat"), false, "the lift's name is not in the section");
   assert.equal(window.benchmarkItems().some((i) => i.kind !== "wod"), false);
 });
@@ -306,7 +304,7 @@ test("the section works offline, with no session and no network", async () => {
   // cloud.js is not loaded in this window at all, so if the section renders,
   // it rendered off the disk.
   window.render();
-  assert.equal(rows(window).length, 8, "a member who signed in once keeps the section in a basement gym");
+  assert.equal(rows(window).length, 1, "a member who signed in once keeps the section in a basement gym (BL-115: the tried one)");
   assert.match(rowFor(window, "wod:diane").textContent, /3:30/, "with their own results, which were always local");
 });
 
@@ -322,7 +320,7 @@ test("a benchmark attempt is an ordinary wod_entry, queued through the path ever
   // Logged the way a member logs it: through the WOD tab, at Fran, the same
   // form and the same save this app has always had.
   window.document.getElementById("tabWodBtn").click();
-  window.document.querySelector('[data-action="switch-wod-subtab"][data-subtab="benchmarks"]').click();
+  /* BL-115: the WOD library is the tab's first view */ (typeof d !== "undefined" ? d : window.document).querySelector('[data-action="wod-library"]')?.click();
   window.document.querySelector('[data-action="select-benchmark"][data-id="fran"]').click();
   window.applyFieldValue("wod-step", "wodMinutes", 4);
   window.applyFieldValue("wod-step", "wodSeconds", 5);
@@ -366,6 +364,7 @@ test("the section writes nothing - opening and browsing it queues no records at 
 test("benchmarks sit below the member's exercises, the order haimunia-app shows", async () => {
   const window = await bootApp();
   await seedLift(window, "Test Bench Order", daysAgo(window, 3), 80, 5);
+  await seedWod(window, "grace", daysAgo(window, 4), 200, true); // BL-115: a tried benchmark, so the section shows
   turnKeyOn(window);
   openProgress(window);
   const doc = window.document;

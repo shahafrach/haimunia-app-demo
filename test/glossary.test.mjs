@@ -93,8 +93,11 @@ test("no medal is a run: medal names and the circles' achievement titles never s
   const { bootApp } = await import("./helpers/boot.mjs");
   const window = await bootApp();
   window.openAchievements();
-  const names = [...window.document.querySelectorAll(".medal-badge .medal-name")].map((el) => el.textContent);
-  assert.ok(names.length > 20, `${names.length} medal names`);
+  // BL-115: the page draws only earned medals and the next three, so the names are read from their definitions.
+  const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+  const block = app.slice(app.indexOf("const ACHIEVEMENTS = ["), app.indexOf("];", app.indexOf("const ACHIEVEMENTS = [")));
+  const names = [...block.matchAll(/name: (`[^`]*`|"[^"]*")/g)].map((m) => m[1]);
+  assert.ok(names.length > 5, `${names.length} medal names`);
   assert.ok(names.some((n) => /שבועות ביעד/.test(n)), "the weeks medals are weeks met");
   assert.deepEqual(names.filter((n) => /רצופ|ברצף|רצף/.test(n)), []);
   const meta = fs.readFileSync(path.join(root, "src/community/achievements.js"), "utf8");

@@ -258,7 +258,7 @@ test("no rendered .mono readout puts a Hebrew unit in an LTR box without stating
   offenders.wodLog = unisolatedMonoNodes(window);
   const benchTab = doc.querySelector("button.subtabbtn[data-subtab='benchmarks']");
   if (benchTab) { benchTab.click(); offenders.wodBenchmarks = unisolatedMonoNodes(window); }
-  const histTab = doc.querySelector("button.subtabbtn[data-subtab='history']");
+  const histTab = doc.querySelector("[data-action='switch-wod-subtab'][data-subtab='history']"); // BL-115: a link above the library
   if (histTab) { histTab.click(); offenders.wodHistory = unisolatedMonoNodes(window); }
 
   // The medals overlay.

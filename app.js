@@ -489,7 +489,7 @@ let calSelectedDate = todayISO();
 // WOD tab state
 let wodEntries = [];
 let customWods = [];
-let wodSubTab = "log";
+let wodSubTab = "log"; // BL-115: "log" with no WOD picked is the library
 // COMM-360: null (not WOD_LIBRARY[0].id/"Fran") until the user actually
 // picks one, unlike selectedId - there's no internal logic depending on
 // this always being a valid WOD, so a real null works. wodById(null) is
@@ -994,7 +994,7 @@ const ACHIEVEMENTS = [
   {
     id: "well-rounded", group: "milestone", glyph: "chevrons",
     name: "אתלט שלם",
-    rule: "תרגיל אחד לפחות מכל קבוצה (סקוואט/דדליפט/לחיצה/אולימפי/משיכה)",
+    rule: "תרגיל אחד לפחות מכל סוג (סקוואט, דדליפט, לחיצות, הרמות אולימפיות, משיכות)",
     earned: () => isWellRounded(),
     points: MILESTONE_POINTS,
   },
@@ -1057,7 +1057,13 @@ function renderAchievementsContent() {
       <span class="row__main"><b>תאריך התחלה</b><span>פותח את מדליות הוותק</span></span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span>
     </button>`;
   const earned = ACHIEVEMENTS.filter((a) => earnedMap[a.id]);
-  const ahead = ACHIEVEMENTS.filter((a) => !earnedMap[a.id]);
+  // BL-115: never a wall of locks. Ahead are the three closest (countable ones by how much is left,
+  // as a share of the goal), then the rest is one quiet line. The 59 definitions stay (the server
+  // and earned medals keep their ids); only what is drawn changes.
+  const left = (a) => (typeof a.need === "number" && typeof a.current === "function" ? Math.max(0, a.need - a.current()) / a.need : 2);
+  const locked = ACHIEVEMENTS.filter((a) => !earnedMap[a.id] && a.group !== "capstone" && a.group !== "rx");
+  const ahead = locked.slice().sort((a, b) => left(a) - left(b)).slice(0, 3);
+  const later = ACHIEVEMENTS.filter((a) => !earnedMap[a.id]).length - ahead.length;
   // BL-106 (S4): מדליות is a יומן segment, a page of its own (the "medals" route), not a sheet.
   return `
     <section class="scene-page scene-page--medals" aria-labelledby="pageTitle-medals">
@@ -1069,6 +1075,7 @@ function renderAchievementsContent() {
     <h2 class="day-h">בהמשך</h2>
     ${boxStartPrompt ? `<div class="rows ach-start-rows">${boxStartPrompt}</div>` : ""}
     <div class="ach-grid">${ahead.map((a) => renderMedal(a, false)).join("")}</div>
+    ${later > 0 ? `<p class="records-note ach-later">ועוד ${later === 1 ? "מדליה אחת" : `<span class="num">${later}</span> מדליות`} בהמשך הדרך.</p>` : ""}
       </div>
     </section>
   `;
@@ -1090,6 +1097,11 @@ async function loadSeenAchievements() {
   // existing progress doesn't trigger a flood of celebrations on next open.
   seenAchievementIds = new Set(ACHIEVEMENTS.filter((a) => a.earned()).map((a) => a.id));
   dbSetSetting(SEEN_ACHIEVEMENTS_KEY, [...seenAchievementIds]).catch(() => {});
+}
+function backfillSeenAchievements() {
+  let added = false;
+  for (const a of ACHIEVEMENTS) if (!seenAchievementIds.has(a.id) && a.earned()) { seenAchievementIds.add(a.id); added = true; }
+  if (added) dbSetSetting(SEEN_ACHIEVEMENTS_KEY, [...seenAchievementIds]).catch(() => {});
 }
 function newlyEarnedAchievements() {
   return ACHIEVEMENTS.filter((a) => a.earned() && !seenAchievementIds.has(a.id));
@@ -1527,7 +1539,7 @@ function renderMomentBody(m) {
   const e = m.entry || null;
   const mov = e ? movementById(e.exerciseId) : null;
   const pr = m.donePr || null;
-  const title = m.wodPr ? `שיא חדש ב-⁨${m.wodPr.name}⁩` : pr ? "שיא אישי חדש" : m.prs[0] ? "שיא אישי חדש" : m.week.weekJustMet ? "היעד השבועי הושג" : momentState && momentState.manual ? "סיכום האימון" : "האימון נשמר";
+  const title = m.wodPr ? `שיא חדש ב-⁨${m.wodPr.name}⁩` : pr ? "שיא אישי חדש" : m.prs[0] ? "שיא אישי חדש" :  momentState && momentState.manual ? "סיכום האימון" : "האימון נשמר";
   // The name and the numbers each keep their own direction inside the Hebrew line (S4 "describe").
   const subHtml = e && mov ? `<bdi>${esc(mov.name)}</bdi> · <span class="num">${bidiUnit(setText(e))}</span>`
     : m.wodPr ? `<span class="num">${esc(m.wodPr.result)}</span>` : `${esc(fmtDate(m.date))}${m.sets ? ` · ${esc(String(m.sets))} סטים` : ""}`;
@@ -3995,6 +4007,7 @@ async function importDataFromFile(file) {
 // re-sanitized on the way in, so records written by an older build of the app
 // cannot poison the render path either.
 async function reloadFromDb() {
+  const before = entries.length + wodEntries.length;
   try {
     entries = sanitizeList(await dbLoadAll(), sanitizeEntry).sort((a, b) => (b.ts || 0) - (a.ts || 0));
     customMovements = sanitizeList(await dbLoadMovements(), sanitizeMovement);
@@ -4007,6 +4020,10 @@ async function reloadFromDb() {
     customWodMovementTags = sanitizeList(await dbLoadWodMovementTags(), sanitizeWodMovementTag);
     storageOK = true;
     storageErrMsg = "";
+    // BL-115: history that arrives in bulk (a restore, an import, another device's sync) earns its
+    // medals quietly, the way the first open does (loadSeenAchievements): the next save must not
+    // announce "5 מדליות חדשות" for what was already done before it.
+    if (entries.length + wodEntries.length > before + 1) backfillSeenAchievements();
     return true;
   } catch (e) {
     noteStorageError(e);
@@ -5653,7 +5670,10 @@ function renderLiftPage(m, byExercise) {
     if (best) summary = `<div class="card lift-card"><p class="eyebrow">ההחזקה הכי ארוכה</p><p class="lift-card__big mono">${bidiUnit(formatDuration(best))}</p>${renderLiftChart(holds, "שניות")}</div>`;
   }
   const sets = list.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.ts || 0) - (a.ts || 0)));
-  const rows = sets.map((e) => `<button class="row" data-action="edit-entry" data-id="${esc(e.id)}"><span class="row__main"><b><span class="num">${bidiUnit(setText(e))}</span>${e.isPR ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${esc(fmtDate(e.date))}</span>${e.type !== "duration" && e.weight > 0 ? ` · 1RM משוער <span class="num">${esc(halfKg(Number(e.est1RM) || estimate1RM(e.weight, e.reps)))}</span>` : ""}</span></span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("");
+  // BL-115: "שיא" only on a set that beat the best before it (the same rule as the day rows), not on
+  // every early set that was trivially the best so far.
+  const celebratableIds = celebratablePrEntryIds();
+  const rows = sets.map((e) => `<button class="row" data-action="edit-entry" data-id="${esc(e.id)}"><span class="row__main"><b><span class="num">${bidiUnit(setText(e))}</span>${isFlameworthyEntry(e, celebratableIds) ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${esc(fmtDate(e.date))}</span>${e.type !== "duration" && e.weight > 0 ? ` · 1RM משוער <span class="num">${esc(halfKg(Number(e.est1RM) || estimate1RM(e.weight, e.reps)))}</span>` : ""}</span></span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("");
   return `<div class="lift-page" data-lift-page="${esc(m.id)}">${back}${summary}${renderRepMaxRow(m)}
     <p class="day-h">כל הסטים</p><div class="rows">${rows}</div>
     <button type="button" class="secondary-btn lift-page__log" data-action="home-ex" data-id="${esc(m.id)}">רישום <bdi>${esc(m.name)}</bdi> היום</button></div>`;
@@ -5666,7 +5686,9 @@ function renderJournalHeader(h1Id) {
   const face = emoji || (shownMemberName() ? shownMemberName().trim().charAt(0) : "") || "🙂";
   const circles = typeof window.communityCircleIds === "function" ? window.communityCircleIds().length : 0;
   const days = new Set(entries.map((e) => e.date).concat(wodEntries.map((w) => w.date))).size;
-  const where = circles === 0 ? "עוד בלי מעגל" : circles === 1 ? "במעגל אחד" : `ב-<span class="num">${circles}</span> מעגלים`;
+  // BL-112: by state: no account (the log lives on this phone), signed in with no circle, in circles.
+  const signedIn = typeof window.isCommunitySignedIn === "function" && window.isCommunitySignedIn();
+  const where = !signedIn ? "ביומן במכשיר הזה" : circles === 0 ? "עוד בלי מעגל" : circles === 1 ? "במעגל אחד" : `ב-<span class="num">${circles}</span> מעגלים`;
   return `<header class="journal-head"><button type="button" class="journal-head__av" data-action="switch-tab" data-tab="me" aria-label="אני: הפרופיל וההגדרות"><span class="av av--lg">${esc(face)}</span></button>
     <div class="journal-head__text"><h1 id="${h1Id}" class="journal-head__name">${bidiText(name)}</h1><p class="journal-head__sub">${where} · <span class="num">${days}</span> ${days === 1 ? "אימון" : "אימונים"}</p></div></header>`;
 }
@@ -6257,7 +6279,10 @@ function renderBenchmarkArea() {
   else { el.removeAttribute("role"); el.removeAttribute("aria-label"); }
 }
 function benchmarkSectionHtml() {
-  const items = benchmarkItems();
+  // BL-115: only the benchmarks the member has tried; a new member gets no list of eight "טרם נוסה"
+  // (the WOD library under יומן › WOD is where an untried one is found and logged).
+  const items = benchmarkItems().filter((i) => i.all && i.all.length);
+  if (!items.length) return "";
   const due = items.filter((i) => i.retestDue);
   return `
     <h2 class="section-label">בנצ'מרקים</h2>
@@ -6372,6 +6397,7 @@ function startLogSameLift(id) {
 // moment after a set) holds here too. WODs, timed holds, ladders and supersets keep the full
 // log screens, one tap away.
 const HOME_ICONS = {
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
   repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 0 1-13.7 5.6L4 15M4 20v-5h5"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
@@ -6471,7 +6497,7 @@ function renderHomeComposer() {
     const repeat = last && lastM ? `<button type="button" class="repeat" data-action="home-repeat">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<b><bdi>${esc(lastM.name)}</bdi></b><span class="num">${bidiUnit(setText(last))}</span></span><span class="repeat__go">רישום</span></button>` : "";
     const chips = homeRecentLiftIds(3).map((id) => {
       const l = lastSetFor(id, false);
-      return `<button type="button" class="chip" data-action="home-ex" data-id="${esc(id)}"><b><bdi>${esc(movementById(id).name)}</bdi></b><span>${l ? `<span class="num">${bidiUnit(setText(l))}</span> · ${esc(fmtDate(l.date))}` : "תרגיל"}</span></button>`;
+      return `<button type="button" class="chip" data-action="home-ex" data-id="${esc(id)}"><b><bdi>${esc(movementById(id).name)}</bdi></b><span>${l ? `<span class="num">${bidiUnit(setText(l))}</span><span class="chip__when">${esc(fmtDate(l.date))}</span>` : "תרגיל"}</span></button>`;
     }).join("");
     body = `${repeat}<div class="chips">${chips}<button type="button" class="chip chip--ghost" data-action="home-other"><b>תרגיל אחר</b><span>חיפוש ברשימה</span></button></div>`;
   }
@@ -6483,12 +6509,17 @@ function renderHomeToday() {
   const sets = entries.filter((e) => e.date === today && movementById(e.exerciseId));
   const wods = wodEntries.filter((w) => w.date === today && wodById(w.wodId));
   if (!sets.length && !wods.length) return "";
+  const inCircle = typeof window.communityCircleIds === "function" && window.communityCircleIds().length > 0;
+  const celebratableIds = celebratablePrEntryIds();
+  const shareBtn = (name) => inCircle ? `<button type="button" class="icon-round" data-community-action="c-share-open" data-day="${esc(today)}" aria-label="${esc("שיתוף: " + name)}">${HOME_ICONS.share}</button>` : "";
   const rows = sets.map((e) => {
     const m = movementById(e.exerciseId);
-    return `<div class="row" data-home-today-row="set"><div class="row__main"><b><bdi>${esc(m.name)}</bdi>${e.isPR ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${bidiUnit(setText(e))}</span></span></div>
-      ${e.type === "duration" ? "" : `<button type="button" class="icon-round" data-action="home-again" data-id="${esc(e.id)}" aria-label="${esc("עוד אחד כזה: " + m.name)}">${HOME_ICONS.repeat}</button>`}</div>`;
-  }).concat(wods.map((w) => `<div class="row" data-home-today-row="wod"><div class="row__main"><b><bdi>${esc(wodById(w.wodId).name)}</bdi></b><span>WOD</span></div></div>`));
-  return `<div class="rows">${rows.join("")}</div>`;
+    return `<div class="row" data-home-today-row="set"><div class="row__main"><b><bdi>${esc(m.name)}</bdi>${isFlameworthyEntry(e, celebratableIds) ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${bidiUnit(setText(e))}</span></span></div>
+      ${e.type === "duration" ? "" : `<button type="button" class="icon-round" data-action="home-again" data-id="${esc(e.id)}" aria-label="${esc("עוד אחד כזה: " + m.name)}">${HOME_ICONS.repeat}</button>`}${shareBtn(m.name)}</div>`;
+  }).concat(wods.map((w) => `<div class="row" data-home-today-row="wod"><div class="row__main"><b><bdi>${esc(wodById(w.wodId).name)}</bdi></b><span>WOD</span></div>${shareBtn(wodById(w.wodId).name)}</div>`));
+  // BL-115 (S4 Today): a share icon on each entry and "שיתוף היום" under them, both opening the
+  // day's circle sheet (which circles see today). Only for a member who is in a circle.
+  return `<div class="rows">${rows.join("")}</div>${inCircle ? `<button type="button" class="secondary-btn home-share-day" data-community-action="c-share-open" data-day="${esc(today)}">${HOME_ICONS.share}שיתוף היום</button>` : ""}`;
 }
 // Home's "next" card when nothing in the circle needs me: the recent lift that has waited longest
 // (three days or more), with its last set. From this device's log only.
@@ -7171,17 +7202,15 @@ function renderWodLogSection() {
   // here / what fills it / a real action), with the builder offered as the
   // secondary path since wodBuilder is otherwise reachable only from inside
   // the picker.
+  // BL-115 (S4): with no WOD picked this is the library itself: search (my own WODs too), then the
+  // named WODs by group. Tapping one opens it for logging; "+ WOD חדש" sits above (renderWodTab).
   if (!w) return `
-    <div class="flex col items-center" style="padding:32px 20px; gap:10px; text-align:center;">
-      <span style="display:inline-flex; width:28px; height:28px; color:var(--color-text-muted);">${ICONS.stopwatchIcon}</span>
-      <h2 style="font-size:15px; font-weight:700; color:var(--color-text);">בחרו אימון ונרשום אותו</h2>
-      <div style="font-size:13px; color:var(--color-text-muted);">אימונים מוכרים, או אימון משלכם.</div>
-      <button class="exercise-select" data-action="open-wod-picker" style="width:100%; min-height:56px; margin-top:4px;">
-        <span style="font-weight:800; font-size:16px;">בחירת אימון</span>
-        <span class="flex items-center gap-6" style="color:var(--color-text-muted); font-size:12px; font-weight:600;">${ICONS.chevronsLeft}</span>
-      </button>
-      <button class="secondary-btn wod-new-btn" data-action="open-wod-builder" data-name="">יצירת אימון משלי</button>
-    </div>`;
+    <button class="exercise-select wod-search" data-action="open-wod-picker">
+      <span style="font-weight:700;">חיפוש בכל האימונים, גם שלי</span>
+      <span class="flex items-center gap-6" style="color:var(--color-text-muted);">${ICONS.chevronsLeft}</span>
+    </button>
+    <h2 class="sr-only">בחרו אימון ונרשום אותו</h2>
+    ${renderWodBenchmarksSection()}`;
   const best = formatWodBest(selectedWodId);
   const isToday = wodLogDate === todayISO();
   const dayWods = wodEntries.filter((e) => e.date === wodLogDate);
@@ -7539,12 +7568,12 @@ function renderWodTab() {
       <div class="scene-sheet">
 
     ${!storageOK ? `<div class="footer-note" style="color:var(--color-danger); background:color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); border:1px solid var(--color-danger); border-radius:12px; padding:10px 14px; margin-bottom:12px;" role="alert">${esc(storageErrMsg)}</div>` : ""}
-    <div class="subtabbar" role="tablist" aria-label="תצוגת ספריית האימונים">
-      <button class="subtabbtn ${wodSubTab === "log" ? "active" : ""}" id="wodSubtab-log" data-action="switch-wod-subtab" data-subtab="log" role="tab" aria-selected="${wodSubTab === "log"}" aria-controls="wodContent" tabindex="${wodSubTab === "log" ? "0" : "-1"}">רישום</button>
-      <button class="subtabbtn ${wodSubTab === "history" ? "active" : ""}" id="wodSubtab-history" data-action="switch-wod-subtab" data-subtab="history" role="tab" aria-selected="${wodSubTab === "history"}" aria-controls="wodContent" tabindex="${wodSubTab === "history" ? "0" : "-1"}">היסטוריה</button>
-      <button class="subtabbtn ${wodSubTab === "benchmarks" ? "active" : ""}" id="wodSubtab-benchmarks" data-action="switch-wod-subtab" data-subtab="benchmarks" role="tab" aria-selected="${wodSubTab === "benchmarks"}" aria-controls="wodContent" tabindex="${wodSubTab === "benchmarks" ? "0" : "-1"}">קטלוג</button>
-    </div>
-    <div id="wodContent" role="tabpanel" aria-labelledby="wodSubtab-${wodSubTab}"></div>
+    <!-- BL-115 (S4 יומן › WOD): no second row of tabs. The library first, "+ WOD חדש" above it and
+         "התוצאות שלי" beside it; a picked WOD (or my results) has one way back to the library. -->
+    <div class="wod-top">${wodSubTab === "log" && !wodById(selectedWodId)
+      ? `<button type="button" class="secondary-btn wod-new-top" data-action="open-wod-builder" data-name="">+ WOD חדש</button><button type="button" class="link-btn wod-view-link" data-action="switch-wod-subtab" data-subtab="history">התוצאות שלי</button>`
+      : `<button type="button" class="link-btn wod-back" data-action="wod-library">${ICONS.chevronsLeft.replace("m15 6-6 6 6 6", "m9 6 6 6-6 6")}לספריית ה-WOD</button>`}</div>
+    <div id="wodContent" role="region" aria-label="${wodSubTab === "history" ? "התוצאות שלי" : wodSubTab === "log" && !wodById(selectedWodId) ? "ספריית האימונים" : "רישום אימון"}"></div>
       </div>
     </section>
   `;
@@ -8485,30 +8514,13 @@ document.addEventListener("click", (e) => {
   else if (action === "ask-clear") { confirmClear = true; render(); }
   else if (action === "do-clear") { clearAllData(); }
   else if (action === "cancel-clear") { confirmClear = false; render(); }
+  else if (action === "wod-library") { selectedWodId = null; wodSubTab = "log"; render(); pageScrollTo(0); }
   else if (action === "switch-wod-subtab") {
+    // BL-115: the WOD views are the library and one step away from it; the whole tab re-renders so
+    // the top row (new / my results / back) follows, and render() sets the save bar.
     wodSubTab = el.dataset.subtab;
-    // The pill buttons themselves live in renderWodTab(), which only runs
-    // on a full top-level tab switch — renderWodContent() alone only swaps
-    // #wodContent's innerHTML, so without this the highlighted pill stayed
-    // stuck on whichever subtab was active when the WOD tab was first
-    // opened, even though the content underneath switched correctly.
-    document.querySelectorAll(".subtabbar .subtabbtn").forEach((btn) => {
-      const active = btn.dataset.subtab === wodSubTab;
-      btn.classList.toggle("active", active);
-      btn.setAttribute("aria-selected", String(active));
-      btn.setAttribute("tabindex", active ? "0" : "-1");
-    });
-    const wodPanel = document.getElementById("wodContent");
-    if (wodPanel) wodPanel.setAttribute("aria-labelledby", "wodSubtab-" + wodSubTab);
-    renderWodContent();
-    // Same reasoning as the pill highlight above: the fixed bottom bar's
-    // visibility/action is normally set inside the full render(), which
-    // this partial update deliberately skips - sync it here too, or
-    // switching away from the log sub-tab leaves a stale save-wod button
-    // pinned for a WOD you're no longer even looking at.
-    const w = wodSubTab === "log" ? wodById(selectedWodId) : null;
-    document.getElementById("bottomBar").style.display = w ? "flex" : "none";
-    syncWodSaveCta(w);
+    render();
+    pageScrollTo(0);
   }
   else if (action === "open-wod-picker") { openWodPicker(); }
   else if (action === "close-wod-picker") {

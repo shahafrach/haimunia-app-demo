@@ -1196,6 +1196,21 @@
   .rm{ flex:1 1 5.5rem; min-width:0; padding:10px 12px; border-radius:14px; background:var(--card-bg); box-shadow:var(--card-shadow); text-align:center; }
   .rm small{ display:block; font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); }
   .rm b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; overflow-wrap:anywhere; }
+/* ---- Home and יומן fixes (BL-115, 5.2.0 review) ----------------------------------------------
+   A recent chip says its set and, under it, its date (no dangling "·"). At 320 px with 200% text the
+   repeat bar wraps as a block, not a word per line, and the week's days keep their 34 px circles. */
+  .chip__when{ display:block; }
+  .scene-page--progress .section-label{ margin:22px 4px 10px; }
+  .wod-top{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-bottom:var(--space-md); }
+  .wod-new-top{ flex:1 1 12rem; min-height:52px; }
+  .wod-view-link, .wod-back{ min-height:44px; display:inline-flex; align-items:center; gap:4px; color:var(--color-accent); font-weight:700; text-decoration:none; }
+  .home-share-day{ width:100%; margin-top:10px; }
+  .home-share-day svg, .rows .icon-round svg{ width:22px; height:22px; }
+  .composer .repeat{ flex-wrap:wrap; }
+  .repeat__text{ flex:1 1 9rem; min-width:0; }
+  .week .daycol{ flex:1 1 0; min-width:34px; }
+  .week .d{ flex:none; }
+  @media (max-width:360px){ .week{ padding-inline:8px; } .week .days{ gap:2px; } }
 </style>
 </head>
 <body>

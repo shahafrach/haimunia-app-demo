@@ -31,7 +31,7 @@ import { bootApp } from "./helpers/boot.mjs";
 async function openWodLogForm(window) {
   const d = window.document;
   d.getElementById("tabWodBtn").click();
-  d.querySelector('[data-action="switch-wod-subtab"][data-subtab="benchmarks"]').click();
+  /* BL-115: the WOD library is the tab's first view */ (typeof d !== "undefined" ? d : window.document).querySelector('[data-action="wod-library"]')?.click();
   d.querySelector('[data-action="select-benchmark"]').click();
   return d;
 }

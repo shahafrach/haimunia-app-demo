@@ -25,7 +25,7 @@ test("the fixed bottom bar shows the Log tab's save-set action once a movement i
 test("switching to the WOD tab with a WOD selected pins the save-wod action to the same bottom bar", async () => {
   const window = await bootApp();
   window.document.getElementById("tabWodBtn").click();
-  window.document.querySelector('[data-action="switch-wod-subtab"][data-subtab="benchmarks"]').click();
+  /* BL-115: the WOD library is the tab's first view */
   window.document.querySelector('[data-action="select-benchmark"]').click();
   const btn = window.document.getElementById("bottomBarBtn");
   assert.equal(btn.dataset.action, "save-wod");
@@ -38,8 +38,10 @@ test("switching to the WOD tab with a WOD selected pins the save-wod action to t
 test("the bottom bar hides again on the WOD tab once no WOD is selected (history/benchmarks sub-tabs)", async () => {
   const window = await bootApp();
   window.document.getElementById("tabWodBtn").click();
-  window.document.querySelector('[data-action="switch-wod-subtab"][data-subtab="benchmarks"]').click();
+  /* BL-115: the WOD library is the tab's first view */
   window.document.querySelector('[data-action="select-benchmark"]').click();
+  // BL-115: from a picked WOD, back to the library, then "התוצאות שלי".
+  window.document.querySelector('[data-action="wod-library"]').click();
   window.document.querySelector('[data-action="switch-wod-subtab"][data-subtab="history"]').click();
   assert.equal(window.document.getElementById("bottomBar").style.display, "none");
 });

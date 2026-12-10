@@ -1,35 +1,21 @@
-// Bug fix: the WOD tab's רישום/היסטוריה pill buttons live in renderWodTab(),
-// which only runs on a full top-level tab switch. switch-wod-subtab's
-// handler used to only call renderWodContent() (swaps #wodContent's
-// innerHTML), leaving the highlighted pill stuck on whichever subtab was
-// active when the WOD tab was first opened — the content switched
-// correctly, but the highlight didn't follow. Reported by the user with a
-// screenshot: היסטוריה highlighted while the רישום (log) form was showing.
+// BL-115 (5.2.0 review, item 10): the WOD tab has no second row of tabs. It opens on the library;
+// "+ WOD חדש" and "התוצאות שלי" sit above it; a picked WOD, or my results, has one way back.
 import { test } from "node:test";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
 
-test("switching WOD subtabs moves the pill highlight, not just the content", async () => {
+test("the WOD tab opens on the library, with no sub-tab bar, and each view has one way back", async () => {
   const window = await bootApp();
-  window.document.getElementById("tabWodBtn").click();
-  // COMM-360: selectedWodId defaults to unset, so the log subtab's own
-  // content starts as the pick-a-WOD empty state (no form) - pick a real
-  // WOD first so the log-form assertion below (unrelated to this test's
-  // own subject, the pill highlight) has something to find.
-  window.document.querySelector('[data-action="switch-wod-subtab"][data-subtab="benchmarks"]').click();
-  window.document.querySelector('[data-action="select-benchmark"]').click();
-  const isActive = (subtab) => window.document.querySelector(`.subtabbtn[data-subtab='${subtab}']`).classList.contains("active");
-
-  assert.equal(isActive("log"), true, "log (רישום) is the default subtab and should start highlighted");
-  assert.equal(isActive("history"), false);
-
-  window.document.querySelector(".subtabbtn[data-subtab='history']").click();
-  assert.equal(isActive("history"), true, "clicking היסטוריה should highlight it");
-  assert.equal(isActive("log"), false, "רישום should no longer be highlighted");
-  assert.ok(window.document.getElementById("wodHistoryListArea"), "content underneath should have switched to history too");
-
-  window.document.querySelector(".subtabbtn[data-subtab='log']").click();
-  assert.equal(isActive("log"), true, "clicking רישום again should move the highlight back");
-  assert.equal(isActive("history"), false);
-  assert.ok(window.document.getElementById("wodPartnerTagInput"), "content underneath should have switched back to the log form");
+  const d = window.document;
+  d.getElementById("tabWodBtn").click();
+  assert.equal(d.querySelector(".subtabbar"), null, "no nested tabs");
+  assert.ok(d.querySelector('#wodContent [data-action="select-benchmark"]'), "the library is the first view");
+  assert.ok(d.querySelector('.wod-top [data-action="open-wod-builder"]'), "+ WOD חדש above it");
+  d.querySelector('[data-action="switch-wod-subtab"][data-subtab="history"]').click();
+  assert.ok(d.querySelector('.wod-top [data-action="wod-library"]'), "my results: one way back");
+  d.querySelector('[data-action="wod-library"]').click();
+  d.querySelector('#wodContent [data-action="select-benchmark"]').click();
+  assert.ok(d.querySelector('.wod-top [data-action="wod-library"]'), "a picked WOD: the same way back");
+  d.querySelector('[data-action="wod-library"]').click();
+  assert.ok(d.querySelector('#wodContent [data-action="select-benchmark"]'), "and back on the library");
 });

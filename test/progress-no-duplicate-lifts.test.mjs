@@ -43,7 +43,8 @@ const occurrences = (text, needle) => text.split(needle).length - 1;
 for (const benchmarks of [true]) {
   test(`each lift appears exactly once on the progress screen (benchmarks ${benchmarks ? "on" : "off"})`, async () => {
     const { window, page } = await progressScreen();
-    if (benchmarks) assert.ok(window.document.getElementById("benchmarkArea").firstElementChild, "the benchmarks section is on screen");
+    // BL-115: the benchmarks section lists only tried benchmarks; with none tried it is empty, and
+    // the lifts still appear once each.
     for (const name of LIFTS) {
       assert.equal(occurrences(page.textContent, name), 1, `"${name}" is on the progress screen once, not twice`);
       const rowsNamingIt = [...page.querySelectorAll("button")].filter((b) => b.textContent.includes(name));

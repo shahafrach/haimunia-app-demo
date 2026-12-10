@@ -369,8 +369,7 @@ test("the offline WOD catalogue (no Community account needed) opens the real Com
   const mock = createMockSupabase({});
   const window = await bootCommunity(mock, { syncEnabled: false });
   window.document.getElementById("tabWodBtn").click();
-  await waitFor(() => !!window.document.querySelector("button.subtabbtn[data-subtab='benchmarks']"), 3000);
-  window.document.querySelector("button.subtabbtn[data-subtab='benchmarks']").click();
+  // BL-115: the WOD library (with its glossary link) is the tab's first view.
   await waitFor(() => !!window.document.querySelector("[data-action='open-wod-glossary']"), 3000);
   window.document.querySelector("[data-action='open-wod-glossary']").click();
   await waitFor(() => window.document.querySelectorAll(".term-glossary-item").length > 0, 3000);

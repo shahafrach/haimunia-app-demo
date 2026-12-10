@@ -323,11 +323,18 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   const HOME_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
   const HOME_TARGET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.5" fill="currentColor"/></svg>';
 
+  // BL-112: the first-run line says what is true for this member: without an account the log stays on
+  // the phone; signed in, it is backed up and the circles see only what the member shares.
+  function homeFirstRunLine() {
+    const lead = "בוחרים תרגיל, רושמים סט אחד, ושומרים. השבוע, השיאים והשבועות ביעד יופיעו כאן.";
+    if (!homeSignedIn()) return `${lead} הכול נשאר במכשיר שלכם, בלי חשבון.`;
+    return state.circles.list.length ? `${lead} המעגל רואה רק מה שתבחרו לשתף.` : `${lead} היומן נשמר גם בחשבון שלכם.`;
+  }
   // First run: nothing logged yet.
   function homeFirstRunHtml() {
     return `<section class="home-first" data-home-first-run="1" aria-labelledby="homeFirstTitle">
       <h2 id="homeFirstTitle" class="home-first__title">מתחילים כאן</h2>
-      <p class="home-first__text">${bidiText("בוחרים תרגיל, רושמים סט אחד, ושומרים. השבוע, השיאים והשבועות ביעד יופיעו כאן. הכול נשאר במכשיר שלכם, בלי חשבון.")}</p></section>`;
+      <p class="home-first__text">${bidiText(homeFirstRunLine())}</p></section>`;
   }
 
   // BL-07 (club Q-79): what Home knows about the member's circles. "list" and "none" come from this session's own
@@ -422,9 +429,11 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     }
     const lift = typeof window.homeNextLift === "function" ? window.homeNextLift() : null;
     if (lift) {
-      return card("הבא בתור", `<bdi>${esc(lift.name)}</bdi>: בפעם הקודמת <span class="num">${esc(lift.text)}</span>, ${esc(lift.when)}.`,
+      return card("הבא בתור", `<bdi>${esc(lift.name)}</bdi>: בפעם הקודמת <span class="num">${bidiUnit(lift.text)}</span>, ${esc(lift.when)}.`,
         `<button class="link-btn" data-action="home-ex" data-id="${esc(lift.id)}">לפתוח ברישום</button>`, ' data-next-up="lift"');
     }
+    // BL-115: a new member always has a next step: the first workout, in the card above.
+    if (!sum || !sum.hasData) return card("הבא בתור", bidiText("האימון הראשון: בוחרים תרגיל בכרטיס למעלה ושומרים."), "", ' data-next-up="first"');
     return "";
   }
 
@@ -451,7 +460,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const composer = typeof window.renderHomeComposer === "function" ? window.renderHomeComposer() : "";
     const fullLog = `<button class="link-btn home-log-cta" data-action="switch-tab" data-tab="add">הרישום המלא: סולם, סופרסט, החזקה בזמן</button>`;
     const own = !sum ? `<div class="empty">טוען…</div>`
-      : homeWeekStripHtml(sum) + composer + fullLog + (sum.hasData ? homeTodayHtml() + homeNextCardHtml(sum) : homeFirstRunHtml() + homeNextCardHtml(sum));
+      : homeWeekStripHtml(sum) + composer + fullLog + (sum.hasData ? homeTodayHtml() + homeNextCardHtml(sum) : homeFirstRunHtml() + homeTodayHtml() + homeNextCardHtml(sum));
     return circleScene("home", "היום", (signedIn ? pendingTagsHtml() : "") + own, homeIntroHtml());
   }
   function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }
