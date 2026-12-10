@@ -81,7 +81,7 @@ const heightAfter = await measureFooterLabel();
 check("the control's own rendered size actually grew (zoom is applying, not just the attribute)", heightAfter > heightBefore * 1.1, `${heightBefore} -> ${heightAfter}`);
 
 check("no horizontal overflow on the main tab at the larger size", await noOverflow());
-await page.click("button[data-action='close-settings']");
+await page.evaluate(() => window.switchAppTab("home")); // BL-107b: Settings is Me; leaving it is a tab change
 await page.waitForTimeout(150);
 
 await page.reload({ waitUntil: "networkidle" });

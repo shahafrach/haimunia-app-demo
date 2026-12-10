@@ -567,8 +567,12 @@ let measureValues = bag(); // per-type stepper input value, keyed by typeId
 
 let importMessage = "";
 let importMsgTimeout = null;
+// BL-107b: these confirmations (a note saved, a backup imported, a set saved from a sheet) used to be
+// drawn only inside the Settings sheet, so outside it they were never seen. They are a toast now,
+// wherever the member is.
 function setImportMessage(msg) {
   importMessage = msg;
+  if (msg) showToast(msg);
   clearTimeout(importMsgTimeout);
   importMsgTimeout = setTimeout(() => { importMessage = ""; render(); }, 5000);
 }
@@ -6753,7 +6757,6 @@ function renderSettingsBody() {
     </div>
     <p class="s4-note"${storageOK ? "" : ' style="color:var(--color-danger);" role="alert"'}>${storageLine}</p>
     ${staleBackupNote}
-    ${importMessage ? `<p class="s4-note" role="status" aria-live="polite" style="color:var(--color-accent);">${esc(importMessage)}</p>` : ""}
     <p class="s4-note">קובץ הגיבוי הוא טקסט פשוט (JSON) וכולל את יומן האימונים המלא, התרגילים והאימונים שהוספתם, משקל גוף ומדידות — בלי השם שלכם ובלי הגדרות. הוא יורד לתיקיית ההורדות של המכשיר ונשאר שם: במכשיר משותף כל מי שמשתמש בו יכול לפתוח אותו. שמרו אותו במקום בטוח, ומחקו אותו מההורדות אם אינכם צריכים אותו שם.</p></section>`;
   const help = s4Group("עזרה והתאמה", `<div class="s4-rows">
       ${s4Row({ icon: "spark", title: "מה חדש באפליקציה", attrs: 'data-action="open-release-notes"', end: (unseen ? `<span class="tab-badge" aria-label="${unseen} חדשים">${unseen}</span>` : "") + S4_CHEV })}
