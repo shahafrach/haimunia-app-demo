@@ -50,25 +50,30 @@ test("held posts render one card per row, each tagged with its post_type", async
   }
 });
 
-test("the workout card shows the training detail from the linked record, with a PR badge", async () => {
+test("the workout card shows the training detail from the linked record, with the record tag", async () => {
   const window = await bootCommunity(seeded(), { syncEnabled: false });
   await openFeed(window);
   const card = window.document.querySelector('[data-post-id="w1"]');
   assert.match(card.textContent, /Fran/);
   assert.match(card.textContent, /3:21/);
   assert.match(card.textContent, /Rx/);
-  assert.ok(card.querySelector(".pr-badge"), "a PR badge is shown when the result is a record");
+  // BL-107b: a record has one name, "שיא", as a tag; no English "PR" badge.
+  assert.equal(card.querySelector(".post-tags .tag").textContent, "שיא", "the record tag is shown when the result is a record");
+  assert.ok(!/\bPR\b/.test(card.textContent), "no English PR badge");
+  assert.ok(card.querySelector(".post-what bdi"), "the name and result are isolated");
   assert.equal(card.querySelector('[data-community-action="open-source"]'), null, "there is no link into somebody else's private log: it is not on this device");
 });
 
-test("the PR card shows movement, new and previous result and improvement", async () => {
+test("the PR card is one line of lift and new result, then the record tag, the gain and when (BL-107b)", async () => {
   const window = await bootCommunity(seeded(), { syncEnabled: false });
   await openFeed(window);
   const card = window.document.querySelector('[data-post-id="pr1"]');
-  assert.match(card.textContent, /Back Squat/);
-  assert.match(card.textContent, /140/);
-  assert.match(card.textContent, /132/);
-  assert.match(card.textContent, /\+8/);
+  assert.match(card.querySelector(".post-what").textContent, /Back Squat/);
+  assert.match(card.querySelector(".post-what").textContent, /140/);
+  assert.match(card.querySelector(".post-gain").textContent, /\+8/);
+  assert.equal(card.querySelector(".post-tags .tag").textContent, "שיא");
+  assert.equal(card.querySelector(".log-list"), null, "no שיפור/תאריך table");
+  assert.ok(!/\bPR\b|שיפור|תאריך|\d{1,2}\.\d{1,2}\.\d{4}/.test(card.textContent), "no English badge, no table labels, no full dates");
 });
 
 test("the achievement card shows the badge, title and explanation", async () => {

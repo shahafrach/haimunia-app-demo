@@ -180,11 +180,11 @@ async function runAppDialogs(browser) {
   check("appConfirm: back closes it AND dismisses — same non-answer as Escape/backdrop, not a yes", binCountAfterBack === binCountBefore, `${binCountBefore} -> ${binCountAfterBack}`);
 
   // ---- navMenu: retired in BL-101 (S4 has no hamburger; no control opens it) ----
-  // ---- settings -----------------------------------------------------------
+  // ---- settings: folded into Me (BL-107b), no longer a dialog. The support sheet from Me's help group is.
   await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
-  await page.click(".me-foot [data-action='open-settings']");
-  await page.waitForFunction(() => document.getElementById("settingsOverlay")?.classList.contains("open"), { timeout: 5000 });
-  await checkBackCloses(page, "settings", "#settingsOverlay");
+  await page.click("#meHelp [data-action='open-support']");
+  await page.waitForFunction(() => document.getElementById("supportOverlay")?.classList.contains("open"), { timeout: 5000 });
+  await checkBackCloses(page, "support (from Me)", "#supportOverlay");
 
   // ---- picker: full 4-affordance sample -----------------------------------
   // Unlike navMenu/settings/achievements above, picker keeps the DEFAULT
@@ -324,9 +324,10 @@ async function runCloudMemberDialogs(browser) {
   check("circleSheet: closing via back did not create a circle", circlesAfter === circlesBefore, `expected ${circlesBefore}, got ${circlesAfter}`);
 
   // ---- notifCenter --------------------------------------------------------
-  await page.evaluate(() => window.switchAppTab("home"));
-  await page.waitForSelector('[data-community-action="feed-notifications"]', { timeout: 5000 });
-  await page.click('[data-community-action="feed-notifications"]');
+  // BL-107b: no bell on Today; the notifications are a row in Me.
+  await page.evaluate(() => window.switchAppTab("me"));
+  await page.waitForSelector('#content [data-community-action="feed-notifications"]', { timeout: 5000 });
+  await page.click('#content [data-community-action="feed-notifications"]');
   await page.waitForSelector('[data-cloud-dialog="notifCenter"]', { timeout: 5000 });
   await checkBackCloses(page, "notifCenter", '[data-cloud-dialog="notifCenter"]');
 

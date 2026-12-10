@@ -188,9 +188,9 @@
    * @typedef {Object} WeekMember
    * @property {string} name
    * @property {string} [emoji]
-   * @property {number} [percent]       percent of the member's OWN weekly target
+   * @property {boolean} [trained]     trained at least once this week
+   * @property {number} [percent]       legacy input, read only as "trained" when above 0
    * @property {boolean} [paused]
-   * @property {number} [weeksMet]
    *
    * @typedef {Object} WeekData
    * @property {string} circleName
@@ -226,20 +226,12 @@
   }
   /** @param {WeekMember} m */
   function buildMemberRow(m) {
+    // BL-107b: the week card says who trained, never who trained more: no percent, no bar, no weeks
+    // met beside each other (BL-73). `trained` comes from the caller; old data falls back to a percent.
     const x = m || /** @type {WeekMember} */ ({});
     const paused = x.paused === true;
-    const percentText = paused ? null : formatPercent(x.percent);
-    const pct = paused || percentText === null ? 0 : Math.min(Number(x.percent), 100) / 100;
-    const met = Number.isFinite(Number(x.weeksMet)) ? Math.max(0, Math.floor(Number(x.weeksMet))) : 0;
-    return {
-      name: truncate(x.name, NAME_MAX),
-      emoji: truncate(x.emoji, 2),
-      paused,
-      percentText,
-      fraction: pct,
-      done: !paused && percentText !== null && Number(x.percent) >= 100,
-      metText: met > 0 ? weeksMetText(met) : "",
-    };
+    const trained = !paused && (x.trained === true || (x.trained == null && Number(x.percent) > 0));
+    return { name: truncate(x.name, NAME_MAX), emoji: truncate(x.emoji, 2), paused, trained };
   }
 
   // ---- Canvas plumbing ----------------------------------------------------
@@ -474,35 +466,22 @@
         ctx.fillStyle = r.paused ? c.muted : c.text;
         ctx.font = `700 ${nameSize}px ${FONT_SANS}`;
         const label = (r.emoji ? r.emoji + " " : "") + isolate(r.name);
-        const pctW = compact ? 120 : 170;
-        ctx.fillText(fitText(ctx, label, colW - pctW - 12), right, base);
+        const markW = compact ? 150 : 200;
+        ctx.fillText(fitText(ctx, label, colW - markW - 12), right, base);
         ctx.textAlign = "left";
         if (r.paused) {
           ctx.fillStyle = c.muted;
           ctx.font = `600 ${nameSize}px ${FONT_SANS}`;
-          ctx.fillText("מושהה", left, base);
-        } else if (r.percentText) {
-          ctx.fillStyle = r.done ? c.success : c.progress;
-          ctx.font = `800 ${Math.round(nameSize * 1.2)}px ${FONT_MONO}`;
-          ctx.fillText(ltr(r.percentText), left, base);
+          ctx.fillText("בהפסקה", left, base);
+        } else if (r.trained) {
+          ctx.fillStyle = c.success;
+          ctx.font = `700 ${nameSize}px ${FONT_SANS}`;
+          ctx.fillText("✓ התאמנו", left, base);
         }
-        // Bar: percent of the member's own target, capped at a full bar.
-        const bh = Math.max(8, Math.round(rowH * 0.1));
-        const by = ry + rowH * 0.56;
+        // A quiet rule between rows; nothing that measures one member against another.
         ctx.fillStyle = c.surface;
-        roundRect(ctx, left, by, colW, bh, bh / 2);
+        roundRect(ctx, left, ry + rowH * 0.62, colW, 3, 1.5);
         ctx.fill();
-        if (!r.paused && r.fraction > 0) {
-          ctx.fillStyle = r.done ? c.success : c.progress;
-          roundRect(ctx, right - colW * r.fraction, by, colW * r.fraction, bh, bh / 2);
-          ctx.fill();
-        }
-        if (r.metText && rowH >= 70) {
-          ctx.textAlign = "right";
-          ctx.fillStyle = c.muted;
-          ctx.font = `500 ${Math.max(20, Math.round(nameSize * 0.7))}px ${FONT_SANS}`;
-          ctx.fillText(r.metText, right, by + bh + Math.max(22, nameSize * 0.8));
-        }
       });
     });
     drawFooter(ctx, c, "");

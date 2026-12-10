@@ -111,7 +111,7 @@ test("Me: a member with no code is prompted once; creating one asks for the pass
   await waitFor(() => !!window.document.querySelector('[data-community-action="c-open-me"]'), 4000);
   click(window, '[data-community-action="c-open-me"]');
   await waitFor(() => !!window.document.querySelector('#recoveryPanel[data-recovery-has="0"]'), 4000);
-  assert.match(text(window), /עוד אין לך קוד שחזור/);
+  assert.match(text(window), /עוד אין לכם קוד שחזור/);
   click(window, '[data-community-action="recovery-rotate-open"]');
   await waitFor(() => !!window.document.getElementById("communityRecoveryRotate"), 3000);
   set(window, '#communityRecoveryRotate [name="password"]', "wrong");

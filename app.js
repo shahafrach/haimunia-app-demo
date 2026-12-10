@@ -15,7 +15,7 @@ let barWeight = 20;
 // Single source of truth for the app version. After bumping this, run
 // `npm run sync-version` to copy it into SW_VERSION in sw.js — `npm test`
 // fails if the two drift apart.
-const APP_VERSION = "5.1.0";
+const APP_VERSION = "5.2.0";
 
 // A movement typed into the WOD builder that isn't in the built-in list
 // above - persisted (see WODTAGSTORE), same "custom X" pattern as
@@ -196,6 +196,8 @@ function getNavItems() {
 // needs to open a tab by name goes through here: same effect as tapping it.
 window.switchAppTab = function (name) {
   if (!VALID_TABS.includes(name)) return;
+  // Leaving Me disarms its delete-everything confirm (COMM-339, Settings folded into Me in BL-107b).
+  if (name !== "me") confirmClear = false;
   tab = name;
   closeNavMenu();
   render();
@@ -221,17 +223,27 @@ function renderJournalSegments() {
 }
 // The avatar in the header, on every tab (BL-101): the member's emoji once signed in, else the
 // first letter of the private log's name, else a neutral face. One tap opens Me.
+// The emoji picked at first run (BL-107b), for a member with no circles profile; 🙂 until then.
+const LOCAL_EMOJI_KEY = "haimunia-demo:emoji";
+function localEmoji() {
+  try { const v = localStorage.getItem(LOCAL_EMOJI_KEY); return v && v.length <= 16 ? v : "🙂"; } catch (e) { return "🙂"; }
+}
 function renderHeaderAvatar() {
   const btn = document.getElementById("meAvatarBtn");
   if (!btn) return;
   const emoji = typeof window.communityProfileEmoji === "function" ? window.communityProfileEmoji() : "";
   const name = shownMemberName();
-  const face = emoji || (name ? name.trim().charAt(0) : "") || "🙂";
+  // BL-107b: the avatar is an emoji, never a letter: the circles' emoji, else the one picked at first run.
+  const face = emoji || localEmoji();
   if (btn.textContent !== face) btn.textContent = face;
   btn.classList.toggle("is-current", tab === "me");
   // יומן has its own big avatar in its header (BL-104), so the small one steps aside there.
   btn.hidden = TAB_GROUP[tab] === "journal";
-  btn.setAttribute("aria-label", name ? `אני, ${name}: הפרופיל וההגדרות` : "אני: הפרופיל וההגדרות");
+  // There is no bell (S4): news waits in Me, and the avatar carries a dot while there is some.
+  const social = typeof window.communityUnreadCount === "function" ? window.communityUnreadCount() : 0;
+  const news = social + unseenReleaseNotes().length;
+  btn.classList.toggle("has-news", news > 0);
+  btn.setAttribute("aria-label", (name ? `אני, ${name}: הפרופיל וההגדרות` : "אני: הפרופיל וההגדרות") + (news ? (social ? `, ${social === 1 ? "התראה חדשה" : social + " התראות חדשות"}` : ", יש עדכון") : ""));
 }
 // Renders the nav menu's user-info card + the 5 primary rows (+ Community's
 // own sub-tab preview, when signed in). Called unconditionally from
@@ -326,10 +338,40 @@ function renderNavSettingsRow() {
 }
 // The foot of Me (BL-101): what used to live in the menu, now one place every member reaches
 // from the avatar, signed in or not: what's new, Settings, support, the version and the credit.
+// BL-107b: Settings is folded into Me (renderSettingsBody draws Me's app groups), so the foot is the
+// wordmark, the credit once and the version on its own line. Nothing above it repeats.
 function renderMeFooter() {
-  return `<div class="me-foot"><div class="rows">${renderNavSettingsRow()}</div>
-    <div class="footer-note me-foot__version">${esc(brandName())} · v${APP_VERSION}</div>
-    <div class="footer-note me-foot__credit" dir="ltr">&copy; Shahaf Rachmany, all rights reserved</div></div>`;
+  return `<div class="me-foot"><p class="me-foot__credit"><span class="bl-wm"><svg class="bl-mark" viewBox="0 0 64 64" width="18" height="18" aria-hidden="true"><use href="#boxlogMark"/></svg>${esc(brandName())}</span></p>
+    <p class="me-foot__credit" dir="ltr">&copy; Shahaf Rachmany, all rights reserved</p>
+    <p class="me-foot__version"><bdi>${esc("גרסה " + APP_VERSION)}</bdi></p></div>`;
+}
+// S4 rows (brand/s4/proto.html "pageMe"): a group heading over one card of rows. A row is an icon
+// tile, a title and a quiet line, and a chevron, a switch or a control at its end.
+const S4_ROW_ICONS = {
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M12 11v6M9 14l3 3 3-3"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M12 17v-6M9 14l3-3 3 3"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
+  help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.2a3 3 0 0 1 5.6 1c0 2-2.8 2.5-2.8 4"/><path d="M12 17.5h.01"/></svg>',
+  map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+};
+const S4_CHEV = '<svg class="s4-row__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+/** One S4 row. attrs carry the action; end is "chev", "" or markup. */
+function s4Row({ icon = "", title, sub = "", attrs = "", end = "chev", tag = "button", cls = "" }) {
+  const ico = icon ? `<span class="s4-row__ico" aria-hidden="true">${S4_ROW_ICONS[icon] || icon}</span>` : "";
+  const tail = end === "chev" ? S4_CHEV : end;
+  const type = tag === "button" ? ' type="button"' : "";
+  return `<${tag} class="s4-row${cls ? " " + cls : ""}"${type} ${attrs}>${ico}<span class="s4-row__main"><b>${title}</b>${sub ? `<span>${sub}</span>` : ""}</span>${tail}</${tag}>`;
+}
+// The circles layer (circles-ui.js) draws Me's own groups with the same rows.
+window.S4_CHEV = S4_CHEV;
+function s4Group(title, body, attrs) {
+  return `<section class="s4-group"${attrs || ""}>${title ? `<h2 class="s4-group__h">${esc(title)}</h2>` : ""}${body}</section>`;
 }
 function renderNavMenuList() {
   // Fresh-eyes audit: for a regular member every main destination already
@@ -524,8 +566,12 @@ let measureValues = bag(); // per-type stepper input value, keyed by typeId
 
 let importMessage = "";
 let importMsgTimeout = null;
+// BL-107b: these confirmations (a note saved, a backup imported, a set saved from a sheet) used to be
+// drawn only inside the Settings sheet, so outside it they were never seen. They are a toast now,
+// wherever the member is.
 function setImportMessage(msg) {
   importMessage = msg;
+  if (msg) showToast(msg);
   clearTimeout(importMsgTimeout);
   importMsgTimeout = setTimeout(() => { importMessage = ""; render(); }, 5000);
 }
@@ -885,6 +931,8 @@ function capstoneEarned() {
   return allGoldPRsEarned() && weeksMetEver() >= 26 && isWellRounded() && allTenureEarned();
 }
 
+// BL-10R: medal names in Hebrew (the stored category keys stay English).
+const MEDAL_CAT_HE = { Squat: "סקוואט", Deadlift: "דדליפט", Press: "לחיצות", Olympic: "הרמות אולימפיות", Pull: "משיכות" };
 const ACHIEVEMENTS = [
   {
     id: "capstone", group: "capstone", glyph: "home",
@@ -897,14 +945,14 @@ const ACHIEVEMENTS = [
   ...ACHIEVEMENT_PR_CATEGORIES.flatMap((cat) => PR_TIERS.map((t) => ({
     id: `pr-${cat}-${t.tier}`, group: "pr", tier: t.tier, cat, glyph: "bar",
     // BL-107: named by the count, not by a metal (ia.md: no tiers, no points).
-    name: `${CATEGORY_LABELS[cat]}: ${t.need} שיאים`,
+    name: `${MEDAL_CAT_HE[cat] || CATEGORY_LABELS[cat]}: ${t.need} שיאים`,
     // The caption is read directly under the medal's own name, so it does
     // not repeat it: the name already says which group and which tier, and
     // "Squat — ברונזה / 3 שיאים אישיים בקבוצת Squat" spent its only line of
     // 11px text saying "Squat" a second time instead of saying what the
     // three are. Same edit, same reason, on every rule below that restated
     // its own name.
-    rule: "שיא אישי בכל תרגיל של הקבוצה נספר",
+    rule: "כל שיא אישי בתרגילים האלה נספר",
     earned: () => (categoryPRCounts()[cat] || 0) >= t.need,
     points: TIER_POINTS[t.tier],
     // need/current: fresh-eyes audit, "next up" nudge. Explicit fields
@@ -1001,7 +1049,6 @@ function renderAchievementsContent() {
   // first detected (claimNewlyEarned()) and never removed - so it doubles as
   // the "stays earned" record with no new persisted state needed.
   for (const a of ACHIEVEMENTS) earnedMap[a.id] = a.earned() || seenAchievementIds.has(a.id);
-  const earnedCount = ACHIEVEMENTS.filter((a) => earnedMap[a.id]).length;
 
   // BL-107 (S4): one calm list, what was earned first, then what is still ahead. No sections by
   // category, no next-medal bar, no tiers. Each medal keeps its id, so what was earned stays earned.
@@ -1017,7 +1064,6 @@ function renderAchievementsContent() {
       ${renderJournalHeader("pageTitle-medals")}
       <div class="scene-sheet">
     <p class="records-note">בלי ניקוד. מה שהושג נשאר.</p>
-    <p class="ach-count"><span class="num">${earnedCount}</span> מתוך <span class="num">${ACHIEVEMENTS.length}</span> מדליות</p>
     <h2 class="day-h">הושגו</h2>
     ${earned.length ? `<div class="ach-grid">${earned.map((a) => renderMedal(a, true)).join("")}</div>` : `<div class="empty">עוד אין מדליה. הראשונה מגיעה עם האימונים הראשונים.</div>`}
     <h2 class="day-h">בהמשך</h2>
@@ -1257,7 +1303,7 @@ function celebrateFirstLog(label) {
   const badges = claimNewlyEarned();
   showCelebration(label, badges, {
     arrival: true,
-    title: "הרישום הראשון שלך נשמר",
+    title: "הרישום הראשון שלכם נשמר",
     sub: "מכאן זה מצטבר. כל אימון שתרשמו יופיע ביומן ובגרפים.",
   });
 }
@@ -1502,7 +1548,7 @@ function renderMomentBody(m) {
   const medal = m.medalLine ? `<p class="done-medal" role="status">${bidiText(m.medalLine)}</p>` : "";
   return `<div class="done"><div class="done-tick" aria-hidden="true">${DONE_ICONS.check}</div>
     <h2 class="moment-headline" id="momentTitle" tabindex="-1">${bidiText(title)}</h2>
-    <p class="done-sub">${subHtml}</p>${band}${weeks}${medal}</div>${doneCirclesHtml(m)}`;
+    <p class="done-sub">${subHtml}</p>${band}${weeks}${medal}</div>${momentState && momentState.shareNote ? `<p class="done-note" role="status" data-done-share-note="1">${esc(momentState.shareNote)}</p>` : ""}${doneCirclesHtml(m)}`;
 }
 // The WhatsApp step: the card as it will look, a personal line, send.
 function renderDoneShare(m) {
@@ -1596,9 +1642,11 @@ async function sendDoneShare() {
     if (file) result = await window.boxlogShareCards.shareCard(file, st.line, { includeText: !!st.line });
   } catch (err) { result = "failed"; }
   if (momentState !== st) return;
-  if (result === "shared") showToast("נשלח לאפליקציה שבחרתם.");
-  else if (result === "downloaded") showToast("התמונה נשמרה במכשיר, אפשר לצרף אותה ידנית.");
-  else if (result === "failed") showToast("לא הצלחנו לשתף את התמונה במכשיר הזה.");
+  // What happened to the image is said on the done sheet itself (a toast would sit under the sheet,
+  // unseen, and was not painted until some later render).
+  st.shareNote = result === "shared" ? "התמונה נשלחה לאפליקציה שבחרתם."
+    : result === "downloaded" ? "התמונה נשמרה במכשיר, אפשר לצרף אותה ידנית."
+    : result === "failed" ? "לא הצלחנו לשתף את התמונה במכשיר הזה." : "";
   // Back to the done step either way: the circle chips, סיום and the undo are still the member's.
   st.share = "none";
   st.step = "done";
@@ -1763,7 +1811,9 @@ function updateNotificationsBadge() {
   // Audit L6 (2026-11): an icon with nothing behind it read as a mystery. It
   // shows only with a count on it; "מה חדש" is a text row in the menu and in
   // Settings at all times.
-  if (btn) btn.hidden = count === 0;
+  // BL-107b: no bell in S4; the count shows as a dot on the avatar (renderHeaderAvatar) and in Me.
+  if (btn) btn.hidden = true;
+  try { renderHeaderAvatar(); } catch (e) { /* the avatar is drawn on the next render */ }
 }
 // Prefers the real community notification center when there's something
 // unread there; falls back to the offline release-notes overlay otherwise
@@ -2381,8 +2431,8 @@ async function saveSet(sanityConfirmed) {
         // previous best of 0 ק״ג would be a lie in the one place the app is
         // asking the member to trust it.
         message: reference > 0
-          ? `הסט הכי כבד שלך ב${movSuffix} עד היום הוא ${reference} ק״ג.`
-          : `זה הסט הראשון שלך ב${movSuffix}, אז אין עדיין סט קודם להשוות אליו — והמשקל הזה גבוה מהטווח הרגיל.`,
+          ? `הסט הכי כבד שלכם ב${movSuffix} עד היום הוא ${reference} ק״ג.`
+          : `זה הסט הראשון שלכם ב${movSuffix}, אז אין עדיין סט קודם להשוות אליו — והמשקל הזה גבוה מהטווח הרגיל.`,
         confirmLabel: "כן, זה נכון", cancelLabel: "תיקון",
         action: "save-set",
       });
@@ -3068,7 +3118,6 @@ function renderEditSheet() {
   const nums = es.type === "duration"
     ? `<div class="steppers">${editSheetStepper("w", "משקל · ק״ג", Math.round(es.weight * 100) / 100)}</div><p class="edit-sheet__note">זמן ההחזקה: <span class="num">${bidiUnit(formatDuration(es.durationSeconds))}</span></p>`
     : `<div class="steppers">${editSheetStepper("w", "משקל · ק״ג", Math.round(es.weight * 100) / 100)}<div class="steppers__pair">${editSheetStepper("r", "חזרות", es.reps)}${editSheetStepper("s", "סטים", es.sets)}</div></div>`;
-  const share = typeof window.renderShareControl === "function" ? window.renderShareControl("strength_entry", e.id) : "";
   return `<div class="modal-overlay open confirm-overlay" id="editSheetOverlay" data-action="close-edit-sheet" role="dialog" aria-modal="true" aria-labelledby="editSheetTitle">
       <div class="modal-sheet confirm-sheet edit-sheet">
         <h2 id="editSheetTitle" class="confirm-sheet__title">עריכת אימון</h2>
@@ -3076,7 +3125,6 @@ function renderEditSheet() {
         ${nums}
         <div class="edit-sheet__btns">
           <button type="button" class="chip-btn primary" data-action="save-edit-sheet">שמירת שינויים</button>
-          ${share ? `<div class="edit-sheet__share">${share}</div>` : ""}
           <button type="button" class="chip-btn danger" data-action="delete-entry" data-id="${esc(e.id)}">מחיקה</button>
         </div>
       </div>
@@ -3363,7 +3411,7 @@ function openWelcomeModal(editing) {
   const skipBtn = document.getElementById("welcomeSkipBtn");
   // The name is an isolate with a non-breaking hyphen: "ל-BOX-LOG" as plain text broke into "BOX--" / "LOG".
   if (title) title.textContent = welcomeEditing ? "עריכת פרופיל" : "ברוכים הבאים ל\u05BE\u2066BOX\u2011LOG\u2069";
-  if (subtitle) subtitle.textContent = "איך נקרא לך?";
+  if (subtitle) subtitle.textContent = "איך נקרא לכם?";
   // Design spec §1.2 S1. The rule this enforces: no two consecutive primary
   // buttons in a flow may carry the same label. The explainer's primary
   // (set in openOnboarding()) used to read the identical בואו נתחיל, and
@@ -3384,6 +3432,8 @@ function openWelcomeModal(editing) {
     input.value = welcomeEditing ? (userName || "") : "";
     setTimeout(() => input.focus(), 50);
   }
+  welcomeEmoji = localEmoji() === "🙂" ? "💪" : localEmoji();
+  renderWelcomeEmojis();
   // The box-start date leaves first run entirely (§1.4). It exists only to
   // unlock the three tenure badges, and asking a brand-new member for it
   // before they have trained even once is what produced the audit's
@@ -3401,6 +3451,31 @@ function openWelcomeModal(editing) {
     boxInput.max = todayISO();
     boxInput.value = welcomeEditing ? (boxStartDate || "") : "";
   }
+}
+// The first run's emoji choice (BL-107b, proto "onboard 0"): kept on this device only.
+const WELCOME_EMOJIS = ["💪", "🐢", "🦊", "🌿", "🪨", "🐻", "⚡", "🌊", "🔥", "🏃"];
+let welcomeEmoji = "💪";
+function renderWelcomeEmojis() {
+  const el = document.getElementById("welcomeEmojis");
+  if (!el) return;
+  // Built as nodes, not an HTML string: nothing here reaches an innerHTML sink.
+  el.replaceChildren(...WELCOME_EMOJIS.map((e) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.action = "welcome-emoji";
+    b.dataset.emoji = e;
+    b.setAttribute("aria-pressed", String(welcomeEmoji === e));
+    b.setAttribute("aria-label", e);
+    b.textContent = e;
+    return b;
+  }));
+}
+function pickWelcomeEmoji(e) {
+  if (!WELCOME_EMOJIS.includes(e)) return;
+  welcomeEmoji = e;
+  renderWelcomeEmojis();
+  const btn = document.querySelector(`#welcomeEmojis [data-emoji="${cssSel(e)}"]`);
+  if (btn) btn.focus();
 }
 function closeWelcomeModal() {
   document.body.style.overflow = "";
@@ -3443,6 +3518,7 @@ function saveWelcomeForm(name) {
   // Reading it unconditionally is deliberate: it keeps ONE save path, so
   // editing the profile can never silently discard a date the member typed.
   saveBoxStartDate(boxInput ? boxInput.value : "");
+  try { localStorage.setItem(LOCAL_EMOJI_KEY, welcomeEmoji); } catch (e) { /* private mode: 🙂 stays */ }
   saveUserName(name);
   // Design spec §1.2. This function used to open the five-screen explainer
   // straight after the welcome sheet - a second full-screen gate whose
@@ -4653,8 +4729,8 @@ async function saveWod(sanityConfirmed) {
     askAppConfirm({
       title: `${wodWeight} ק״ג — לוודא?`,
       message: prevBest > 0
-        ? `התוצאה הטובה שלך ב-${w.name} עד היום היא ${prevBest} ק״ג.`
-        : `זו התוצאה הראשונה שלך ב-${w.name}, אז אין עדיין תוצאה להשוות אליה — והמשקל הזה גבוה מהטווח הרגיל.`,
+        ? `התוצאה הטובה שלכם ב-${w.name} עד היום היא ${prevBest} ק״ג.`
+        : `זו התוצאה הראשונה שלכם ב-${w.name}, אז אין עדיין תוצאה להשוות אליה — והמשקל הזה גבוה מהטווח הרגיל.`,
       confirmLabel: "כן, זה נכון", cancelLabel: "תיקון",
       action: "save-wod",
     });
@@ -4983,7 +5059,7 @@ function renderStrengthPctChips(est) {
         ${STRENGTH_PCT_CHIPS.map((pct) => {
           const loadKg = roundToIncrement(est * pct / 100, pctIncrement);
           const shown = formatPlateKg(loadKg);
-          return `<button type="button" class="mono" data-action="set-weight-from-pct" data-pct="${pct}" data-kg="${esc(String(loadKg))}" aria-label="${esc(`${pct} אחוז — ${shown} ק״ג, מילוי מהיר`)}" style="${chipStyle}">${pct}% <span style="color:var(--color-text);">${shown}</span></button>`;
+          return `<button type="button" class="mono" data-action="set-weight-from-pct" data-pct="${pct}" data-kg="${esc(String(loadKg))}" style="${chipStyle}">${pct}% <span style="color:var(--color-text);">${shown}</span><span class="sr-only"> ק״ג, מילוי מהיר</span></button>`;
         }).join("")}
       </div>
       <div style="color:var(--color-text-muted); font-size:11px; font-weight:700; letter-spacing:.5px; margin:10px 0 6px;" id="pctIncrementLabel">עיגול לקפיצה של</div>
@@ -5295,12 +5371,13 @@ function renderLogTab() {
     <div class="stat-row">
       ${est ? `<div class="stat-card stat-hero"><div class="stat-label">1RM משוער</div><div class="stat-value mono" style="color:var(--color-accent);">${est} ק״ג</div></div>` : ""}
       ${bestHold ? `<div class="stat-card stat-hero"><div class="stat-label">שיא החזקה</div><div class="stat-value mono" style="color:var(--color-accent);">${formatDuration(bestHold)}</div></div>` : ""}
-      ${last ? `<button data-action="prefill-last" class="stat-card stat-hero" style="text-align:right;" aria-label="מילוי הנתונים מהאימון האחרון — ${isDuration ? formatDuration(last.durationSeconds) : `${last.weight} על ${last.reps}`}">
+      ${last ? `<button data-action="prefill-last" class="stat-card stat-hero" style="text-align:right;">
         <div class="flex items-center justify-between gap-6">
           <span class="stat-label">אימון אחרון</span>
           <span style="color:var(--color-text-muted);">${ICONS.repeat}</span>
         </div>
-        <div class="stat-value mono">${isDuration ? formatDuration(last.durationSeconds) : `${last.weight}×${last.reps}`}</div>
+        <div class="stat-value mono">${bidiUnit(setText(last))}</div>
+        <span class="sr-only">. מילוי הנתונים מהאימון האחרון</span>
       </button>` : ""}
     </div>` : ""}
 
@@ -5332,7 +5409,7 @@ function renderLogTab() {
             const fillable = !isDuration && typeof e.weight === "number" && typeof e.reps === "number";
             const label = `${esc(fmtDate(e.date))}: <span style="color:var(--color-text);">${bidiUnit(setText(e))}</span>`;
             if (!fillable) return `<span class="mono" style="background:var(--color-surface-sunken); border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:700; color:var(--color-text-muted);">${label}</span>`;
-            return `<button type="button" class="mono" data-action="prefill-from-recent" data-weight="${esc(String(e.weight))}" data-reps="${esc(String(e.reps))}" data-sets="${esc(String(e.sets || 1))}" aria-label="${esc(`מילוי מהיר: ${setText(e)} מ־${fmtDate(e.date)}`)}" style="background:var(--color-surface-sunken); border:1px solid var(--color-border); border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:700; color:var(--color-text-muted); min-height:44px; cursor:pointer;">${label}</button>`;
+            return `<button type="button" class="mono" data-action="prefill-from-recent" data-weight="${esc(String(e.weight))}" data-reps="${esc(String(e.reps))}" data-sets="${esc(String(e.sets || 1))}" style="background:var(--color-surface-sunken); border:1px solid var(--color-border); border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:700; color:var(--color-text-muted); min-height:44px; cursor:pointer;">${label}<span class="sr-only">. מילוי מהיר</span></button>`;
           }).join("")}
         </div>
       </div>`;
@@ -6203,7 +6280,7 @@ function prItems() {
   return items.sort((a, b) => b.pr.date.localeCompare(a.pr.date) || b.pr.ts - a.pr.ts);
 }
 
-// "השבוע שלך": the screen the weekly push opens. All of it is computed here from the log on this device
+// "השבוע שלכם": the screen the weekly push opens. All of it is computed here from the log on this device
 // (body weight and the training log never leave it); the push itself carries no numbers.
 
 // What Home shows about the member's own training, all of it from this device:
@@ -6391,7 +6468,7 @@ function renderHomeComposer() {
   } else {
     const last = homeLastLift();
     const lastM = last && movementById(last.exerciseId);
-    const repeat = last && lastM ? `<button type="button" class="repeat" data-action="home-repeat" aria-label="${esc(`רישום חוזר: ${lastM.name}, ${last.sets || 1} סטים של ${last.reps} ב-${kgText(last.weight)} ק״ג`)}">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<b><bdi>${esc(lastM.name)}</bdi></b><span class="num">${bidiUnit(setText(last))}</span></span><span class="repeat__go">רישום</span></button>` : "";
+    const repeat = last && lastM ? `<button type="button" class="repeat" data-action="home-repeat">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<b><bdi>${esc(lastM.name)}</bdi></b><span class="num">${bidiUnit(setText(last))}</span></span><span class="repeat__go">רישום</span></button>` : "";
     const chips = homeRecentLiftIds(3).map((id) => {
       const l = lastSetFor(id, false);
       return `<button type="button" class="chip" data-action="home-ex" data-id="${esc(id)}"><b><bdi>${esc(movementById(id).name)}</bdi></b><span>${l ? `<span class="num">${bidiUnit(setText(l))}</span> · ${esc(fmtDate(l.date))}` : "תרגיל"}</span></button>`;
@@ -6455,7 +6532,7 @@ function renderHistoryTab() {
     ${activeExercises().length > 6 ? `
     <div class="search-box" style="margin:0 0 12px;">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <input id="historySearch" dir="auto" placeholder="חיפוש בתרגילים שלך" aria-label="חיפוש בתרגילים שלך" value="${esc(historySearch)}" />
+      <input id="historySearch" dir="auto" placeholder="חיפוש בתרגילים שלכם" aria-label="חיפוש בתרגילים שלכם" value="${esc(historySearch)}" />
     </div>` : ""}
 
     <div id="historyListArea" role="region" aria-label="שיאים כלל-זמנים"></div>
@@ -6486,167 +6563,50 @@ function renderHistoryTab() {
 // "always regenerated into a normally-hidden container" treatment as
 // renderNavMenuList().
 function renderSettingsBody() {
+  // BL-107b: Settings is folded into Me. These are Me's app groups (display, the data on this
+  // device, help, about), drawn once, in S4 rows, signed in or not. openSettings() opens Me here.
   const hasData = entries.length || wodEntries.length || bodyweightEntries.length || measureTypes.length;
   const days = daysSinceLastExport();
-  // iOS evicts unvisited IndexedDB after ~7 days; a local export is the
-  // only safety net for someone not already covered by automatic cloud
-  // backup, so their threshold has to sit under that window. Someone
-  // already synced to the cloud has a real copy elsewhere, so the local
-  // export nudge stays the old, far less urgent 30-day cadence.
+  // iOS evicts unvisited IndexedDB after ~7 days; a local export is the only safety net for someone
+  // not already covered by automatic cloud backup, so their threshold sits under that window.
   const cloudCovered = typeof window.cloudSyncActive === "function" && window.cloudSyncActive();
   const staleThreshold = cloudCovered ? 30 : 5;
-  // COMM-355: same threshold, now in the .settings-warn icon+box treatment
-  // (COMM-323) instead of a plain colored line.
   const staleBackupNote = hasData && (days === null || days >= staleThreshold)
     ? `<div class="settings-warn" role="status">⚠️<span>${esc(days === null ? "עדיין לא ביצעתם גיבוי — לא הורדתם קובץ גיבוי" : `קובץ הגיבוי האחרון שהורדתם הוא מלפני ${days} ימים`)} — ייצוא גיבוי למטה</span></div>`
     : "";
   const backupSettingsPanel = typeof window.renderBackupSettingsPanel === "function" ? window.renderBackupSettingsPanel() : "";
-  const profileName = typeof window.communityProfileName === "function" ? window.communityProfileName() : "";
-  const shownName = shownMemberName();
-  const initial = shownName ? shownName.trim().charAt(0) : "";
-  // COMM-323: card-based redesign - .settings-pane of .settings-block
-  // cards instead of the old flat .divider-label + bare .card list. The
-  // profile card reuses .who (the exact same avatar+name component the nav
-  // menu already renders) rather than a near-duplicate; every
-  // Community-only row (cloud/backup panel, legal links) is preserved as
-  // its own section, not dropped.
-  return `
-    <div class="settings-pane">
-      <div class="settings-club-edge" aria-hidden="true"></div>
-      <div class="who" style="margin:0;">
-        <div class="who-avatar">${esc(initial)}</div>
-        <div style="flex:1; min-width:0;">
-          <div class="who-name">${shownName ? bidiText(shownName) : "אורח/ת"}</div>
-          <div class="who-sub">${profileName ? "השם שרואים במעגלים" : "פרופיל אישי"}</div>
-        </div>
-        <button class="icon-chip icon-chip-steel" data-action="edit-user-name" aria-label="עריכת פרופיל">${ICONS.edit}</button>
-      </div>
-      <!-- Audit M6, M7: the account part of the settings is Me; one row leads there from here, signed in or not. -->
-      <button class="exercise-row" data-action="open-me" style="margin:10px 0 0;">
-        <div style="text-align:right;">
-          <div style="font-weight:700; font-size:13.5px;">${profileName ? "החשבון והמעגלים שלי" : "כניסה או הרשמה"}</div>
-          <div style="color:var(--color-text-muted); font-size:12px; margin-top:2px;">${profileName ? "פרופיל, יעד שבועי, שיתוף, התראות ואבטחה" : "למעגלים עם חברים, גיבוי בענן והתראות. היומן עובד גם בלי"}</div>
-        </div>
-        <span style="color:var(--color-text-muted); flex-shrink:0;">${ICONS.chevronsLeft}</span>
-      </button>
-
-      <div class="settings-block">
-        <div class="settings-block-title">מראה</div>
-        ${renderAppearanceSection()}
-        ${renderTextScaleRow()}
-      </div>
-
-      <!-- Design spec §1.5. Every surface the first-run sequence defers has
-           to have somewhere to live, or deferring it is just deleting it.
-           This card is that somewhere: the explainer that is no longer a
-           gate, the install prompt that no longer fires on load, and the
-           box-start date that no longer appears on the welcome sheet. Each
-           row is the permanent home of exactly one thing §1.2 moved out of
-           the member's first minute. -->
-      <div class="settings-block">
-        <div class="settings-block-title">עזרה והתאמה</div>
-        <button class="exercise-row" data-action="open-onboarding" style="margin-bottom:8px;">
-          <span style="font-weight:700; font-size:13.5px;">סיור באפליקציה</span>
-          <span style="color:var(--color-text-muted); flex-shrink:0;">${ICONS.chevronsLeft}</span>
-        </button>
-        <!-- Fresh-eyes audit: this used to be the header's always-visible
-             icon, which meant the least exciting thing in the app (a
-             changelog) had the most prominent real estate on every screen.
-             Settings is its permanent home now - still one tap away, just
-             not competing with the community notification badge for the
-             one slot every screen shares. -->
-        <button class="exercise-row" data-action="open-release-notes" style="margin-bottom:8px;">
-          <span style="font-weight:700; font-size:13.5px;">מה חדש באפליקציה</span>
-          <span class="flex items-center gap-6" style="flex-shrink:0;">${unseenReleaseNotes().length ? `<span class="tab-badge" aria-hidden="true">${unseenReleaseNotes().length}</span>` : ""}<span style="color:var(--color-text-muted);">${ICONS.chevronsLeft}</span></span>
-        </button>
-        ${isStandalone() ? "" : `
-        <button class="exercise-row" data-action="show-install-hint" style="margin-bottom:8px;">
-          <span style="font-weight:700; font-size:13.5px;">התקנה במסך הבית</span>
-          <span style="color:var(--color-text-muted); flex-shrink:0;">${ICONS.chevronsLeft}</span>
-        </button>`}
-        <button class="exercise-row" data-action="edit-box-start-date" style="margin-bottom:8px;">
-          <div style="text-align:right;">
-            <div style="font-weight:700; font-size:13.5px;">מתי התחלתי להתאמן</div>
-            <div style="color:var(--color-text-muted); font-size:12px; margin-top:2px;">${boxStartDate ? esc(fmtDate(boxStartDate)) : "לא הוגדר — פותח את מדליות הוותק"}</div>
-          </div>
-          <span style="color:var(--color-text-muted); flex-shrink:0;">${ICONS.chevronsLeft}</span>
-        </button>
-        <!-- Real device report, 2026-09-15. Until this row existed the app
-             had no route at all for "this is broken" or "I need help" - the
-             four defects found in the first real-phone session reached a
-             developer only because the tester happened to be one. Filed
-             under עזרה rather than as its own block: a member looking for
-             help looks here first, and a fifth top-level settings card for
-             one row would bury it further down the same screen. -->
-        <button class="exercise-row" data-action="open-support" style="margin-bottom:0;">
-          <div style="text-align:right;">
-            <div style="font-weight:700; font-size:13.5px;">פנייה</div>
-            <div style="color:var(--color-text-muted); font-size:12px; margin-top:2px;">תקלה, שאלה, גישה למידע או מחיקתו</div>
-          </div>
-          <span style="color:var(--color-text-muted); flex-shrink:0;">${ICONS.chevronsLeft}</span>
-        </button>
-      </div>
-
-      ${backupSettingsPanel ? `<div class="settings-block">
-        <div class="settings-block-title">הגנה על הנתונים שלי</div>
-        ${backupSettingsPanel}
-      </div>` : ""}
-
-      <div class="settings-block">
-        <!-- Retitled from the bare "נתונים וגיבוי": the card above this one
-             is CLOUD backup, and both used the word גיבוי for two unrelated
-             things, which is why members read the two cards as contradicting
-             each other. This half is a file you download and keep yourself,
-             and the title now says so. The cloud half is cloud.js's to word. -->
-        <div class="settings-block-title">קובץ גיבוי להורדה</div>
-        <div class="footer-note"${storageOK ? "" : ' style="color:var(--color-danger);" role="alert"'}>${storageOK ? esc(typeof cloudStorageStatusText === "function" ? cloudStorageStatusText() : "נשמר במכשיר הזה בלבד, ללא שרת") : esc(storageErrMsg || "שמירה נכשלה — בדקו את מקום האחסון")}</div>
-        ${staleBackupNote}
-        <div class="flex items-center justify-center gap-10" style="margin-bottom:8px; flex-wrap:wrap;">
-          <button class="link-btn" data-action="export-data">ייצוא גיבוי</button>
-          <span style="color:var(--color-border); font-size:11px;">·</span>
-          <button class="link-btn" data-action="import-data">ייבוא גיבוי</button>
-        </div>
-        ${importMessage ? `<div class="footer-note" role="status" aria-live="polite" style="color:var(--color-accent); margin-bottom:8px;">${esc(importMessage)}</div>` : ""}
-        <div class="footer-note" style="margin-bottom:0;">קובץ הגיבוי הוא טקסט פשוט (JSON) וכולל את יומן האימונים המלא, התרגילים והאימונים שהוספתם, משקל גוף ומדידות — בלי השם שלכם ובלי הגדרות. הוא יורד לתיקיית ההורדות של המכשיר ונשאר שם: במכשיר משותף כל מי שמשתמש בו יכול לפתוח אותו. שמרו אותו במקום בטוח, ומחקו אותו מההורדות אם אינכם צריכים אותו שם</div>
-      </div>
-
-      <div class="settings-block">
-        <div class="settings-block-title">משפטי</div>
-        <div class="flex items-center justify-center gap-8"><a class="link-btn" href="./privacy.html" target="_blank" rel="noopener">פרטיות</a><span aria-hidden="true">·</span><a class="link-btn" href="./terms.html" target="_blank" rel="noopener">תנאי שימוש</a></div>
-        <div class="footer-note" dir="ltr" style="text-align:center; margin-top:10px;">&copy; Shahaf Rachmany, all rights reserved</div>
-      </div>
-
-      <div class="settings-block">
-        <!-- Design spec §4.4. The title here was "אזור מסוכן", a calque of
-             the developer idiom "danger zone", printed in var(--color-danger).
-             The beginner persona read it as the app reporting a fault with
-             her PHONE, not as a heading over a control to approach slowly:
-             a red warning that fires before she has touched anything is
-             indistinguishable from an error message. The heading now names
-             what the section DOES, and the red moves off it and stays where
-             it belongs - on the .chip-btn.danger control itself, which
-             test/audit-ux-fixes.test.mjs pins - so the colour warns about an
-             action rather than about the app.
-             The rest of the block moved to the same register. It now says
-             what actually gets deleted and that clearAllData() downloads a
-             backup file first (it has done that since the audit and never
-             told anyone, which is the single most reassuring fact on this
-             screen), and the confirm names its subject instead of asking a
-             bare "למחוק הכל?" - the rule the askAppConfirm comment above
-             already sets for every other destructive action in this file. -->
-        <div class="settings-block-title">מחיקת נתונים</div>
-        <div class="footer-note">מוחק מהמכשיר הזה את יומן האימונים, התרגילים והאימונים שהוספתם, משקל הגוף והמדידות. לפני המחיקה יורד אוטומטית קובץ גיבוי, כדי שתמיד תהיה דרך חזרה</div>
-        ${!confirmClear
-          ? `<div style="text-align:center;"><button class="chip-btn danger" data-action="ask-clear">מחיקת כל הנתונים</button></div>`
-          : `
-          <div class="flex items-center justify-center gap-10">
-            <span style="color:var(--color-text-muted); font-size:11px;">למחוק את הכל מהמכשיר הזה?</span>
-            <button class="chip-btn primary danger" data-action="do-clear">כן, מחיקה</button>
-            <button class="chip-btn" data-action="cancel-clear">ביטול</button>
-          </div>`}
-      </div>
-      <div class="footer-note" style="text-align:center; margin-top:2px;">© ${new Date().getFullYear()} Shahaf Rachmany · v${APP_VERSION}</div>
-    </div>`;
+  const storageLine = storageOK ? esc(typeof cloudStorageStatusText === "function" ? cloudStorageStatusText() : "נשמר במכשיר הזה בלבד, ללא שרת") : esc(storageErrMsg || "שמירה נכשלה — בדקו את מקום האחסון");
+  const unseen = unseenReleaseNotes().length;
+  const display = s4Group("תצוגה", `<div class="s4-card s4-card--pad">${renderAppearanceSection()}${renderTextScaleRow()}</div>`, ' id="meDisplay"');
+  const cloud = backupSettingsPanel ? s4Group("גיבוי לענן", `<div class="s4-card s4-card--pad s4-backup">${backupSettingsPanel}</div>`, ' id="meCloud"') : "";
+  const data = `<section class="s4-group settings-block" id="meData"><h2 class="s4-group__h settings-block-title">קובץ גיבוי להורדה</h2>
+    <div class="s4-rows">
+      ${s4Row({ icon: "file", title: "ייצוא גיבוי", sub: "כל האימונים בקובץ אחד", attrs: 'data-action="export-data"' })}
+      ${s4Row({ icon: "upload", title: "ייבוא גיבוי", sub: "טעינת קובץ גיבוי קיים", attrs: 'data-action="import-data"' })}
+    </div>
+    <p class="s4-note"${storageOK ? "" : ' style="color:var(--color-danger);" role="alert"'}>${storageLine}</p>
+    ${staleBackupNote}
+    <p class="s4-note">קובץ הגיבוי הוא טקסט פשוט (JSON) וכולל את יומן האימונים המלא, התרגילים והאימונים שהוספתם, משקל גוף ומדידות — בלי השם שלכם ובלי הגדרות. הוא יורד לתיקיית ההורדות של המכשיר ונשאר שם: במכשיר משותף כל מי שמשתמש בו יכול לפתוח אותו. שמרו אותו במקום בטוח, ומחקו אותו מההורדות אם אינכם צריכים אותו שם.</p></section>`;
+  const help = s4Group("עזרה והתאמה", `<div class="s4-rows">
+      ${s4Row({ icon: "spark", title: "מה חדש באפליקציה", attrs: 'data-action="open-release-notes"', end: (unseen ? `<span class="tab-badge" aria-label="${unseen} חדשים">${unseen}</span>` : "") + S4_CHEV })}
+      ${s4Row({ icon: "map", title: "סיור באפליקציה", attrs: 'data-action="open-onboarding"' })}
+      ${isStandalone() ? "" : s4Row({ icon: "home", title: "התקנה במסך הבית", attrs: 'data-action="show-install-hint"' })}
+      ${s4Row({ icon: "cal", title: "מתי התחלתי להתאמן", sub: boxStartDate ? esc(fmtDate(boxStartDate)) : "לא הוגדר", attrs: 'data-action="edit-box-start-date"' })}
+      ${s4Row({ icon: "help", title: "פנייה", sub: "תקלה, שאלה, גישה למידע או מחיקתו", attrs: 'data-action="open-support"' })}
+    </div>`, ' id="meHelp"');
+  const about = s4Group("אודות", `<div class="s4-rows">
+      ${s4Row({ icon: "lock", title: "פרטיות", sub: "מה נשמר ואיפה. משקל גוף לא יוצא מהמכשיר.", tag: "a", attrs: 'href="./privacy.html" target="_blank" rel="noopener"' })}
+      ${s4Row({ icon: "info", title: "תנאי שימוש", tag: "a", attrs: 'href="./terms.html" target="_blank" rel="noopener"' })}
+    </div>`, ' id="meAbout"');
+  // Deleting the log on this device: headed by what it does, the red on the control only, the confirm
+  // in place naming its subject, ביטול first (BL-106).
+  const clear = `<section class="s4-group settings-block" id="meClear"><h2 class="s4-group__h settings-block-title">מחיקת נתונים</h2>
+    ${!confirmClear
+      ? `<button class="s4-danger danger" data-action="ask-clear">${S4_ROW_ICONS.trash}מחיקת כל הנתונים מהמכשיר</button>`
+      : `<div class="s4-card s4-card--pad" role="group" aria-label="מחיקת כל הנתונים"><p class="s4-note" style="margin:0 0 10px;">למחוק את הכל מהמכשיר הזה? לפני המחיקה יורד קובץ גיבוי.</p>
+          <span class="s4-btns"><button class="s4-btn" data-action="cancel-clear">ביטול</button><button class="s4-btn s4-btn--danger danger" data-action="do-clear">כן, מחיקה</button></span></div>`}
+    <p class="s4-note">מוחק מהמכשיר הזה את יומן האימונים, התרגילים והאימונים שהוספתם, משקל הגוף והמדידות. לפני המחיקה יורד אוטומטית קובץ גיבוי, כדי שתמיד תהיה דרך חזרה.</p></section>`;
+  return `<div class="settings-pane me-app" id="meAppGroups">${display}${cloud}${data}${help}${about}${clear}</div>`;
 }
 
 function updateLogQuickUI(field) {
@@ -6953,6 +6913,9 @@ function render() {
     const seg = renderJournalSegments();
     content = content.includes('<div class="scene-sheet">') ? content.replace('<div class="scene-sheet">', () => '<div class="scene-sheet">' + seg) : seg + content;
   } else if (tab === "me") {
+    // Me's app groups (Settings, folded in) are drawn by Me itself, before the account actions; when
+    // the circles layer is missing they are added here, so the display and the backup never vanish.
+    try { if (!content.includes('id="meAppGroups"')) content += renderSettingsBody(); } catch (err) { console.error("me groups render error:", err); }
     try { content += renderMeFooter(); } catch (err) { console.error("me footer render error:", err); }
   }
   try { renderHeaderAvatar(); } catch (err) { console.error("header avatar render error:", err); }
@@ -6969,11 +6932,9 @@ function render() {
     try { const html = renderNavMenuList(); if (lastNavMenuHtml !== html || !navMenuListEl.firstChild) { navMenuListEl.innerHTML = html; lastNavMenuHtml = html; } }
     catch (err) { console.error("nav menu render error:", err); }
   }
+  // BL-107b: Settings lives in Me now (renderSettingsBody draws Me's app groups); the old sheet stays empty.
   const settingsBodyEl = document.getElementById("settingsBody");
-  if (settingsBodyEl) {
-    try { const html = renderSettingsBody(); if (lastSettingsHtml !== html || !settingsBodyEl.firstChild) { settingsBodyEl.innerHTML = html; lastSettingsHtml = html; } }
-    catch (err) { console.error("settings render error:", err); }
-  }
+  if (settingsBodyEl && settingsBodyEl.firstChild) settingsBodyEl.innerHTML = "";
   const bottomTabBarEl = document.getElementById("bottomTabBar");
   if (bottomTabBarEl) {
     // Written only when it changed. The Circle and Home tabs load their data
@@ -7492,7 +7453,7 @@ function renderWodHistorySection() {
     <h2 class="section-label">שיאים כלל-זמנים</h2>
     <div class="search-box" style="margin:0 0 12px;">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <input id="wodHistorySearch" dir="auto" placeholder="חיפוש באימונים שלך" aria-label="חיפוש באימונים שלך" value="${esc(wodHistorySearch)}" />
+      <input id="wodHistorySearch" dir="auto" placeholder="חיפוש באימונים שלכם" aria-label="חיפוש באימונים שלכם" value="${esc(wodHistorySearch)}" />
     </div>` : `<h2 class="sr-only">שיאים כלל-זמנים</h2>`}
     <div id="wodHistoryListArea" role="region" aria-label="שיאים כלל-זמנים"></div>
   `;
@@ -7860,7 +7821,13 @@ function setSettingsInert(inert) {
 // also reached from a row inside the nav menu, and nothing closed the menu
 // underneath it either.
 function openSettings() {
+  // BL-107b: Settings is folded into Me; "הגדרות" opens Me on its display group.
   closeNavMenu();
+  if (typeof window.switchAppTab === "function") {
+    window.switchAppTab("me");
+    setTimeout(() => { const g = document.getElementById("meDisplay"); if (g && g.scrollIntoView) g.scrollIntoView({ block: "start" }); }, 0);
+    return;
+  }
   settingsOpen = true;
   settingsOpenerEl = document.activeElement;
   document.body.style.overflow = "hidden";
@@ -7885,7 +7852,8 @@ function restoreFocus(el) {
   if (twin && typeof twin.focus === "function") twin.focus();
 }
 function closeSettings() {
-  if (!settingsOpen) return;
+  // BL-107b: Settings is Me now; closing it still disarms the delete-everything confirm.
+  if (!settingsOpen) { if (confirmClear) { confirmClear = false; render(); } return; }
   settingsOpen = false;
   // COMM-339: reset the armed "delete everything" confirm on close, not just
   // on an explicit cancel/confirm inside clearAllData() - otherwise a user
@@ -8484,8 +8452,11 @@ document.addEventListener("click", (e) => {
   else if (action === "done-undo") { const e = momentState && momentState.model.entry; closeMoment(); if (e) deleteEntry(e.id); }
   else if (action === "done-circle") {
     if (typeof window.communityDoneToggle === "function") {
-      el.setAttribute("aria-pressed", el.getAttribute("aria-pressed") === "true" ? "false" : "true");
-      Promise.resolve(window.communityDoneToggle(el.dataset.day, el.dataset.id, el.getAttribute("aria-pressed") === "true")).then(() => { if (momentState) paintMoment(); });
+      // communityDoneToggle takes what the chip showed BEFORE the tap. Passing the new state turned
+      // every tap around: unticking a circle kept it (and the record went there), ticking one dropped it.
+      const wasOn = el.getAttribute("aria-pressed") === "true";
+      el.setAttribute("aria-pressed", wasOn ? "false" : "true");
+      Promise.resolve(window.communityDoneToggle(el.dataset.day, el.dataset.id, wasOn)).then(() => { if (momentState) paintMoment(); });
     }
   }
   else if (action === "open-moment") { openWorkoutMoment(buildMomentModel(logDate === todayISO() ? todayISO() : logDate), { manual: true }); }
@@ -8506,7 +8477,9 @@ document.addEventListener("click", (e) => {
     const text = document.getElementById("sessionNoteInput");
     saveSessionNote(el.dataset.date, text ? text.value : "");
   }
-  else if (action === "select-history") { historyId = historyId === el.dataset.id ? null : el.dataset.id; renderHistoryListArea(); }
+  // BL-10R: a full render, so the lift's page carries only that lift (the benchmark, body-weight and
+  // measure areas belong to the records list and are left out of the page's markup).
+  else if (action === "select-history") { historyId = historyId === el.dataset.id ? null : el.dataset.id; render(); pageScrollTo(0); }
   else if (action === "export-data") { exportData(); }
   else if (action === "import-data") { triggerImport(); }
   else if (action === "ask-clear") { confirmClear = true; render(); }
@@ -8625,6 +8598,7 @@ document.addEventListener("click", (e) => {
   else if (action === "delete-measure-type") { askDeleteMeasureType(el.dataset.id); }
   else if (action === "save-measurement") { saveMeasurement(el.dataset.id); }
   else if (action === "delete-measurement-entry") { askDeleteMeasurementEntry(el.dataset.id); }
+  else if (action === "welcome-emoji") { pickWelcomeEmoji(el.dataset.emoji); }
   else if (action === "save-user-name") { saveWelcomeForm(document.getElementById("welcomeNameInput").value); }
   else if (action === "skip-user-name") { saveWelcomeForm(""); }
   else if (action === "cancel-welcome-name") { closeWelcomeModal(); }

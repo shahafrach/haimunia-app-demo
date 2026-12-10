@@ -383,7 +383,7 @@
     const plates = Math.min(d, t);
     const left = t - plates;
     let line;
-    if (paused) line = "בהפסקה. המוט מחכה לך בלי לחץ";
+    if (paused) line = "בהפסקה. המוט מחכה לכם בלי לחץ";
     else if (d >= t) line = "המוט מלא, היעד השבועי הושג";
     else if (d === 0) line = "שבוע חדש, המוט מחכה לצלחת הראשונה";
     else line = left === 1 ? "עוד אימון אחד והמוט מלא" : `עוד ${left} אימונים והמוט מלא`;

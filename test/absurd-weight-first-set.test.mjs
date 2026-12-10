@@ -56,8 +56,8 @@ test("a movement's FIRST set at an absurd weight asks before saving - the case t
   assert.equal(confirmIsOpen(window), true, "the first set of a movement is questioned, not saved unseen");
   const overlay = confirmOverlay(window);
   assert.match(overlay.textContent, /400/, "the dialog names the number being questioned");
-  assert.match(overlay.textContent, /הסט הראשון שלך/, "and says why it cannot compare - there is no previous set");
-  assert.doesNotMatch(overlay.textContent, /הסט הכי כבד שלך/,
+  assert.match(overlay.textContent, /הסט הראשון שלכם/, "and says why it cannot compare - there is no previous set");
+  assert.doesNotMatch(overlay.textContent, /הסט הכי כבד שלכם/,
     "and never the comparison message, which here would claim a previous best of 0 ק״ג - a lie in the one place the app is asking to be trusted");
   assert.doesNotMatch(overlay.textContent, /(?<![0-9])0 ק״ג/, "no zero-kilo previous best anywhere in it");
   assert.equal(window.entriesFor(mov.id).length, 0, "and nothing is written while the question is open");
@@ -125,7 +125,7 @@ test("once the athlete has one set on file, their own history takes over again -
   // And the proportional half still fires where it always did.
   await logSet(window, 1200, 1);
   assert.equal(confirmIsOpen(window), true, "3x their own best still asks");
-  assert.match(confirmText(window), /הסט הכי כבד שלך/, "and with the comparison it can actually make");
+  assert.match(confirmText(window), /הסט הכי כבד שלכם/, "and with the comparison it can actually make");
 });
 
 test("a load WOD's first attempt gets the same guard, including the first Rx attempt at a WOD scaled many times", async () => {
@@ -137,7 +137,7 @@ test("a load WOD's first attempt gets the same guard, including the first Rx att
   answerWodRx(window, false);
   await window.saveWod();
   assert.equal(confirmIsOpen(window), true, "a first load-WOD attempt is questioned too");
-  assert.match(confirmText(window), /התוצאה הראשונה שלך/, "naming the reason, not a previous best it does not have");
+  assert.match(confirmText(window), /התוצאה הראשונה שלכם/, "naming the reason, not a previous best it does not have");
   assert.equal(window.wodEntriesFor(wod.id).length, 0, "nothing written while the question is open");
   window.document.querySelector('[data-action="app-confirm-yes"]').click();
   await waitFor(() => window.wodEntriesFor(wod.id).length === 1, 3000);
@@ -151,7 +151,7 @@ test("a load WOD's first attempt gets the same guard, including the first Rx att
   await window.saveWod();
   assert.equal(confirmIsOpen(window), true,
     "the first Rx attempt has no Rx best to be proportional to, so the ceiling is what stands between it and a typo");
-  assert.match(confirmText(window), /התוצאה הראשונה שלך/);
+  assert.match(confirmText(window), /התוצאה הראשונה שלכם/);
   assert.equal(window.wodEntriesFor(wod.id).length, 1, "still just the scaled one");
 });
 

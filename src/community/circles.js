@@ -231,6 +231,9 @@
     setFieldErrors("circleCreate", {});
     state.circles.sheet = null;
     const firstCircle = !inCircles();
+    // BL-107b: the weekly target chosen on the create sheet, for the new circle (a failure keeps the default).
+    const target = form.elements.target ? Math.floor(Number(form.elements.target.value)) : 0;
+    if (target >= 1 && target <= 21) { try { await client.rpc("set_weekly_target", { p_club_id: String(data), p_target: target }); } catch (e) { /* the default 3 stands */ } }
     await loadMyCircles();
     setCurrentCircle(String(data));
     state.circles.section = "feed";
@@ -321,7 +324,19 @@
     sheet.code = code;
     sheet.link = code ? inviteShortLinkFor(code) : inviteLinkFor(token);
     sheet.uses = args.p_max_uses || null;
+    // BL-107b: the gear shows the code at once. It is kept in memory for this session (never stored),
+    // so reopening the gear shows the same code instead of spending another invite of the day's 20.
+    INVITE_CACHE[c.id] = { code: sheet.code, link: sheet.link, uses: sheet.uses };
     rerender();
+  }
+  const INVITE_CACHE = {};
+  /** The gear's invite: this session's code for the circle, or a new one made now. */
+  function prepareGearInvite(sheet) {
+    const c = circleById(sheet && sheet.clubId);
+    if (!c || !canInvite(c)) return;
+    const hit = INVITE_CACHE[c.id];
+    if (hit) { sheet.code = hit.code; sheet.link = hit.link; sheet.uses = hit.uses; return; }
+    createInvite(null);
   }
   // Web Share needs a tap of its own: it cannot be called after the network
   // round trip above and still count as part of that tap. Copy is the fallback
@@ -391,7 +406,7 @@
   }
   function founderShareText() {
     const name = state.profile && state.profile.display_name ? String(state.profile.display_name).trim() : "";
-    return (name ? name + " שולח/ת לך" : "קישור") + " להתחלת מעגל משלך ב-" + brandName() + ". הקישור תקף 7 ימים ופותח רק מעגל שלך.";
+    return (name ? name + " שולח/ת לכם" : "קישור") + " להתחלת מעגל משלך ב-" + brandName() + ". הקישור תקף 7 ימים ופותח רק מעגל שלכם.";
   }
   // Web Share needs a tap of its own, so it is a button on the sheet that shows
   // the link; copy is the fallback for browsers without it and for a refusal.
@@ -765,6 +780,11 @@
   // Circles the member ticked by hand on the done screen this session, per day: they stay ticked
   // even where the circle's own settings would not send the day (the share sheet's rule).
   const doneForced = {};
+  // Circles ticked by hand where the DAY could not be written (a day post the member deleted
+  // earlier the same day stays on the server, removed, and RLS refuses to bring it back): the
+  // record still goes there. A failed day write must not take the record's tick with it
+  // (03-privacy: friends unticked for the squat, ticked again for the deadlift, nothing sent).
+  const doneRecordOnly = {};
   // withPr: a record rides on the same chips, so a circle that takes records starts ticked too
   // (the old PR prompt's default), unless the member moved it out for this day.
   window.communityDoneCircles = function (day, withPr) {
@@ -772,7 +792,7 @@
     const skips = skipsFor(day);
     const auto = new Set(CIRCLES.defaultWorkoutCircles(state.circles.list, skips).map((c) => c.id));
     if (withPr) for (const c of state.circles.list) if (!skips.includes(c.id) && CIRCLES.effectiveDefaults(c).share_prs) auto.add(c.id);
-    for (const id of doneForced[day] || []) if (!skips.includes(id)) auto.add(id);
+    for (const id of doneForced[day] || []) if (!skips.includes(id) || (withPr && doneRecordOnly[day] && doneRecordOnly[day].has(id))) auto.add(id);
     const forced = doneForced[day] || new Set();
     return state.circles.list.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji || "", on: auto.has(c.id),
       // A record goes where the circle takes records, or where the member ticked it by hand.
@@ -784,6 +804,8 @@
     if (!client || !state.user || !c || !day) return;
     const on = typeof isOn === "boolean" ? isOn : CIRCLES.defaultWorkoutCircles(state.circles.list, skipsFor(day)).some((x) => x.id === clubId);
     const forced = doneForced[day] || (doneForced[day] = new Set());
+    const recordOnly = doneRecordOnly[day] || (doneRecordOnly[day] = new Set());
+    recordOnly.delete(clubId);
     if (on) {
       forced.delete(clubId);
       setSkip(day, clubId, true);
@@ -795,7 +817,7 @@
       setSkip(day, clubId, false);
       const summary = typeof window.communityDaySummary === "function" ? window.communityDaySummary(day) : null;
       const row = summary && summary.lines.length ? CIRCLES.workoutPostRow(summary, c, Object.assign({}, CIRCLES.effectiveDefaults(c), { share_workouts: true }), state.user.id) : null;
-      if (row) { const res = await writeDayRows([row]); if (res.error) { setSkip(day, clubId, true); setMessage(failText("השינוי לא הושלם", res.error)); } }
+      if (row) { const res = await writeDayRows([row]); if (res.error) { setSkip(day, clubId, true); recordOnly.add(clubId); setMessage(failText("השינוי לא הושלם", res.error)); } }
     }
     delete state.circles.feed[clubId];
   };
@@ -907,7 +929,7 @@
     if (error) return setMessage(CIRCLES.circleErrorText(error, "האישור נכשל"));
     state.circles.pendingTags = state.circles.pendingTags.filter((t) => t.post_id !== postId);
     clearWeekCache();
-    setMessage("האימון המשותף נספר לשבוע שלך");
+    setMessage("האימון המשותף נספר לשבוע שלכם");
   }
   async function declineTag(postId) {
     if (!postId) return;
@@ -972,7 +994,7 @@
   // Loads what the section on screen needs, once. A failed load is not
   // retried by a render (that would be a loop); the retry button is.
   const membersTried = {};
-  function ensureSectionLoaded(clubId) {
+  function ensureSectionLoaded(clubId, opts) {
     if (!clubId || !client || !state.user) return;
     // מעגלים (BL-105) is one screen: the feed (which also draws "השבוע שלנו"), the week (its share
     // card), and the month's challenge when the circle has a current one.
@@ -983,7 +1005,10 @@
     if (!(w && (w.loaded || w.loading || w.error))) loadWeek(clubId);
     if (benchmarkIsCurrent(circleById(clubId)) && !(b && (b.loaded || b.loading || b.error))) loadBenchmark(clubId);
     // The member count in the header and the roster come from the same read.
-    if (!state.circles.members[clubId] && !membersTried[clubId]) { membersTried[clubId] = true; loadMembers(clubId); }
+    // Picking a circle reads its roster again (BL-10R): a partner who joined after this phone first
+    // read it was missing from "השבוע שלנו" until a reload (e2e 03-privacy, noa-couple-feed).
+    if (opts && opts.freshMembers) { membersTried[clubId] = true; loadMembers(clubId); }
+    else if (!state.circles.members[clubId] && !membersTried[clubId]) { membersTried[clubId] = true; loadMembers(clubId); }
   }
   function reactionStateFor(postId) {
     const r = state.engagement.reactions[postId];

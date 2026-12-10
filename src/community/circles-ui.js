@@ -105,30 +105,30 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       // invited to and give both doors (join, or "I already have an account").
       if (j.token && !state.signupStarted && state.ui.gateView !== "login") {
         return gateCard(`<div style="font-weight:800;font-size:20px;margin-bottom:8px;">הוזמנת להצטרף למעגל</div>
-          <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:18px;">${bidiText("מעגל הוא קבוצה קטנה וסגורה של חברים שרואים זה את האימונים והשיאים של זה. היומן הפרטי שלך נשאר במכשיר.")}</div>
+          <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:18px;">${bidiText("מעגל הוא קבוצה קטנה וסגורה של חברים שרואים זה את האימונים והשיאים של זה. היומן הפרטי שלכם נשאר במכשיר.")}</div>
           ${signupExplainerHtml()}
           <button class="save-btn" data-community-action="start-signup">הצטרפות למעגל</button>
           <div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px;">
-            <span style="color:var(--color-text-muted);font-size:14px;">${bidiText("כבר יש לך חשבון?")}</span>
+            <span style="color:var(--color-text-muted);font-size:14px;">${bidiText("כבר יש לכם חשבון?")}</span>
             <button class="gate-alt" data-community-action="show-login">התחברות</button>
           </div>${uiMessageHtml()}`);
       }
       if (!state.signupStarted && state.ui.recovery.view === "form") return recoveryFormHtml();
       if (!state.signupStarted && state.ui.gateView !== "login") {
-        return gateCard(`<div data-gate-pitch="1" style="font-weight:800;font-size:20px;margin-bottom:8px;">המעגלים שלך</div>
+        return gateCard(`<div data-gate-pitch="1" style="font-weight:800;font-size:20px;margin-bottom:8px;">המעגלים שלכם</div>
           <div style="color:var(--color-text);font-size:15px;line-height:1.5;margin-bottom:12px;">${bidiText("מעגל הוא קבוצה קטנה של חברים או זוג, שרואים זה את האימונים, השיאים והשבוע של זה.")}</div>
           <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:18px;">${bidiText("הכניסה בקישור הזמנה שמקבלים מחבר/ה במעגל. הקישור לא נוגע ליומן האימונים הפרטי שלכם.")}</div>
           ${signupExplainerHtml()}
           <button class="save-btn" data-community-action="start-signup">יש לי קישור הזמנה</button>
           <div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px;">
-            <span style="color:var(--color-text-muted);font-size:14px;">${bidiText("כבר יש לך חשבון?")}</span>
+            <span style="color:var(--color-text-muted);font-size:14px;">${bidiText("כבר יש לכם חשבון?")}</span>
             <button class="gate-alt" data-community-action="show-login">התחברות</button>
           </div>${uiMessageHtml()}`);
       }
       if (!state.signupStarted) {
-        return gateCard(`<button class="gate-back" data-community-action="gate-back">‹ חזרה</button>
+        return gateCard(`<button class="gate-back" data-community-action="gate-back" aria-label="חזרה"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
           <div style="font-weight:800;font-size:20px;margin:6px 0 8px;">התחברות</div>
-          <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:14px;">${bidiText("התחברות מחזירה את הפרופיל והמעגלים שלך, גם במכשיר חדש.")}</div>
+          <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:14px;">${bidiText("התחברות מחזירה את הפרופיל והמעגלים שלכם, גם במכשיר חדש.")}</div>
           ${passkeySignInHtml("login")}<form id="communityLogin">${field("communityLogin", "username", LOGIN_IDENTIFIER_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username webauthn" placeholder="${esc(LOGIN_IDENTIFIER_LABEL)}" required/>`)}${field("communityLogin", "password", "סיסמה", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" required/>`)}<button class="save-btn" type="submit" style="margin-top:12px;">התחברות</button></form>
           ${uiMessageHtml()}${LOGIN_RECOVERY_NOTE}`);
       }
@@ -153,7 +153,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       return gateCard(`${renderJoinProgress(1)}<div style="font-weight:800;font-size:18px;margin-bottom:6px;">יצירת חשבון</div><div style="color:var(--color-text-muted);font-size:13px;line-height:1.7;margin-bottom:14px;">${CREDENTIALS_INTRO_TEXT}</div><form id="communityCredentials">${field("communityCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" data-live-validate="username" data-live-validate-form="communityCredentials" required/>`)}${field("communityCredentials", "password", "סיסמה", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="new-password" placeholder="${esc(PASSWORD_RULE_TEXT)}" data-live-validate="password" data-live-validate-form="communityCredentials" required/>`)}${field("communityCredentials", "passwordConfirm", "אימות סיסמה", `<input class="text-input" name="passwordConfirm" type="password" dir="ltr" autocomplete="new-password" placeholder="הקלידו שוב" data-live-validate="passwordConfirm" data-live-validate-form="communityCredentials" required/>`)}<button class="save-btn" type="submit" style="margin-top:12px;">יצירת חשבון</button></form>${uiMessageHtml()}`);
     }
     if (!state.profile || !String(state.profile.display_name || "").trim()) {
-      return gateCard(`${renderJoinProgress(2)}<div style="font-weight:800;font-size:18px;margin-bottom:6px;">איך יקראו לך במעגל?</div><div style="color:var(--color-text-muted);font-size:13px;line-height:1.7;margin-bottom:14px;">${CLUB_NAME_HINT_TEXT}</div>${profileFormHtml("communityProfile", {}, false)}${uiMessageHtml()}`);
+      return gateCard(`${renderJoinProgress(2)}<div style="font-weight:800;font-size:18px;margin-bottom:6px;">איך יקראו לכם במעגל?</div><div style="color:var(--color-text-muted);font-size:13px;line-height:1.7;margin-bottom:14px;">${CLUB_NAME_HINT_TEXT}</div>${profileFormHtml("communityProfile", {}, false)}${uiMessageHtml()}`);
     }
     if (!state.profile.recovery_verified_at) {
       verifyRecovery();
@@ -170,7 +170,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function renderJoinStep() {
     const j = state.circles.join;
     const waiting = j.token && !j.error;
-    return gateCard(`<button class="gate-back" data-community-action="gate-back">‹ חזרה</button>${renderJoinProgress(0)}
+    return gateCard(`<button class="gate-back" data-community-action="gate-back" aria-label="חזרה"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${renderJoinProgress(0)}
       <div style="font-weight:800;font-size:18px;margin:0 0 6px;">${waiting ? "מצטרפים למעגל…" : "קישור הזמנה"}</div>
       <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:14px;">${bidiText("הדביקו את קישור ההזמנה שקיבלתם מחבר/ה במעגל. הקישור לא נוגע ליומן האימונים הפרטי שלכם.")}</div>
       ${j.error ? `<div class="field-error" role="alert" data-join-error="1" style="margin-bottom:10px;">${esc(j.error)}</div>` : ""}
@@ -190,7 +190,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const j = state.circles.join;
     const form = `${j.error ? `<div class="field-error" role="alert" data-join-error="1" style="margin:12px 0 0;">${esc(j.error)}</div>` : ""}
       <form id="circleJoin" class="c4-joinform">${field("circleJoin", "link", "קוד או קישור הזמנה", `<input class="text-input" name="link" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" value="${esc(j.draft || "")}" data-circle-join-draft required/>`)}<button class="primary-btn" type="submit"${j.busy ? " disabled" : ""}>${j.busy ? "מצטרפים…" : "הצטרפות"}</button></form>
-      <details class="c4-more"><summary>יש לי קוד לפתיחת מעגל</summary><form id="communityInviteCode">${field("communityInviteCode", "code", "קוד פתיחה", `<input class="text-input" name="code" dir="ltr" inputmode="text" autocomplete="off" autocapitalize="off" maxlength="128" placeholder="קוד פתיחה" value="${esc(state.ui.inviteCodeDraft)}" data-invite-code required/>`)}<button class="c4-secondary" type="submit"${state.ui.redeemingCode ? " disabled" : ""}>${state.ui.redeemingCode ? "בודקים…" : "אישור קוד"}</button></form></details>${uiMessageHtml()}`;
+      <details class="c4-more"><summary>יש לי קוד ליצירת מעגל</summary><form id="communityInviteCode">${field("communityInviteCode", "code", "קוד פתיחה", `<input class="text-input" name="code" dir="ltr" inputmode="text" autocomplete="off" autocapitalize="off" maxlength="128" placeholder="קוד פתיחה" value="${esc(state.ui.inviteCodeDraft)}" data-invite-code required/>`)}<button class="c4-secondary" type="submit"${state.ui.redeemingCode ? " disabled" : ""}>${state.ui.redeemingCode ? "בודקים…" : "אישור קוד"}</button></form></details>${uiMessageHtml()}`;
     return c4NoCircleHtml(form);
   }
 
@@ -212,7 +212,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       if (!state.circles.sheet && typeof openCircleSheetFor === "function") openCircleSheetFor("create");
     }
     const err = state.circles.join.error ? `<div class="field-error" role="alert" style="margin-top:10px;">${esc(state.circles.join.error)}</div>` : "";
-    return c4NoCircleHtml(`<div class="c4-btns"><button class="primary-btn" data-community-action="c-create-open">פתיחת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button></div>${err}${uiMessageHtml()}`);
+    return c4NoCircleHtml(`<div class="c4-btns"><button class="primary-btn" data-community-action="c-create-open">יצירת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button></div>${err}${uiMessageHtml()}`);
   }
 
   // The profile: display name and emoji, nothing else (decisions.md).
@@ -222,7 +222,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // On Me (showExtras) the form sits inside the profile card's "עריכה" (BL-106): no card or title of its own.
     return `<form id="${formId}"${showExtras ? ' class="me-edit-form"' : ""}>
       ${field(formId, "displayName", CLUB_NAME_LABEL, `<input class="text-input" name="displayName" dir="auto" value="${esc(name)}" data-draft="${formId}.displayName" placeholder="למשל דנה כהן" maxlength="40" required/>`)}
-      ${field(formId, "emoji", "האימוג'י שלך", `<input class="text-input" name="emoji" dir="auto" value="${esc(emoji)}" data-draft="${formId}.emoji" maxlength="16" required/>`)}
+      ${field(formId, "emoji", "האימוג'י שלכם", `<input class="text-input" name="emoji" dir="auto" value="${esc(emoji)}" data-draft="${formId}.emoji" maxlength="16" required/>`)}
       <div class="chip-row" role="group" aria-label="בחירת אימוג'י">${EMOJI_CHOICES.map((e) => `<button type="button" class="chip-btn" data-community-action="c-emoji-pick" data-emoji="${esc(e)}" data-form="${formId}" aria-label="${esc(e)}">${e}</button>`).join("")}</div>
       <button class="${showExtras ? "chip-btn primary" : "save-btn"}" type="submit" style="margin-top:12px;">${showExtras ? "שמירה" : "המשך"}</button>
     </form>`;
@@ -236,10 +236,10 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       <div style="font-weight:800;font-size:15px;margin-bottom:6px;">התאמנו יחד?</div>
       ${tags.map((t) => {
         const day = t.day ? shortHebDate(t.day) : "";
-        return `<div class="log-row" style="flex-wrap:wrap;gap:8px;"><span style="min-width:0;"><span aria-hidden="true">${esc(t.emoji)}</span> ${bidiText(t.by)} <span style="color:var(--color-text-muted);">${esc("תייג/ה אותך באימון" + (day ? " מ-" : ""))}${day ? `<bdi>${esc(day)}</bdi>` : ""}</span></span>
+        return `<div class="log-row" style="flex-wrap:wrap;gap:8px;"><span style="min-width:0;"><span aria-hidden="true">${esc(t.emoji)}</span> ${bidiText(t.by)} <span style="color:var(--color-text-muted);">${esc("תייג/ה אתכם באימון" + (day ? " מ-" : ""))}${day ? `<bdi>${esc(day)}</bdi>` : ""}</span></span>
           <span class="chip-row" style="margin:0;"><button class="chip-btn primary" data-community-action="c-tag-confirm" data-id="${esc(t.post_id)}"${state.circles.busy["tag:" + t.post_id] ? " disabled" : ""}>התאמנו יחד</button><button class="chip-btn" data-community-action="c-tag-decline" data-id="${esc(t.post_id)}">לא</button></span></div>`;
       }).join("")}
-      <div class="footer-note" style="margin-top:8px;">${esc("רק אחרי האישור האימון נספר גם לשבוע שלך.")}</div>
+      <div class="footer-note" style="margin-top:8px;">${esc("רק אחרי האישור האימון נספר גם לשבוע שלכם.")}</div>
     </div>`;
   }
 
@@ -327,7 +327,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function homeFirstRunHtml() {
     return `<section class="home-first" data-home-first-run="1" aria-labelledby="homeFirstTitle">
       <h2 id="homeFirstTitle" class="home-first__title">מתחילים כאן</h2>
-      <p class="home-first__text">${bidiText("בוחרים תרגיל, רושמים סט אחד, ושומרים. השבוע, השיאים והשבועות ביעד יופיעו כאן. הכול נשאר במכשיר שלך, בלי חשבון.")}</p></section>`;
+      <p class="home-first__text">${bidiText("בוחרים תרגיל, רושמים סט אחד, ושומרים. השבוע, השיאים והשבועות ביעד יופיעו כאן. הכול נשאר במכשיר שלכם, בלי חשבון.")}</p></section>`;
   }
 
   // BL-07 (club Q-79): what Home knows about the member's circles. "list" and "none" come from this session's own
@@ -412,7 +412,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       const here = known === "none";
       const create = here ? `data-community-action="c-create-open"` : `data-action="switch-tab" data-tab="community"`;
       const join = here ? `data-community-action="c-join-open"` : `data-action="switch-tab" data-tab="community"`;
-      return card("הבא בתור", bidiText(HOME_NO_CIRCLE_LINE), `<button class="chip-btn" ${create}>יצירת מעגל</button><button class="chip-btn" ${join}>הצטרפות עם קישור</button>`, ' data-home-circles="none"');
+      return card("הבא בתור", bidiText(HOME_NO_CIRCLE_LINE), `<button class="chip-btn" ${create}>יצירת מעגל</button><button class="chip-btn" ${join}>הצטרפות בקוד</button>`, ' data-home-circles="none"');
     }
     const pr = homeSignedIn() ? circlePrsForNextUp().find((p) => !nextUpSeen().includes("pr:" + p.id)) : null;
     if (pr) {
@@ -440,7 +440,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const toMe = signedIn ? 'data-community-action="c-open-me"' : 'data-action="switch-tab" data-tab="me"';
     return `<header class="home-intro"${signedIn ? ' id="communityHead"' : ' data-home-head="1"'}>
       <div class="home-intro__top"><p class="home-intro__date">${bidiText(date)}</p>
-        <div class="home-intro__actions">${signedIn ? renderNotificationBell() : ""}</div></div>
+        <div class="home-intro__actions"></div></div>
       <h1 id="pageTitle-home" class="home-intro__greeting"><button class="home-greet" ${toMe}>${esc(hello)}${name ? `, <bdi>${esc(name)}</bdi>` : ""}</button></h1>
     </header>`;
   }
@@ -700,7 +700,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function c4NoCircleHtml(extra) {
     return c4OursHtml(null) + `<section class="card c4-invite" data-circles-empty="1" aria-labelledby="c4InviteTitle"><div class="c4-art" aria-hidden="true"><span></span><span></span></div>
       <h2 id="c4InviteTitle">יחד זה קל יותר</h2><p class="c4-invite__text">${bidiText("מעגל הוא זוג או כמה חברים. רואים מי התאמן השבוע, מגיבים, וממשיכים יחד. בלי טבלאות ובלי ניקוד.")}</p>
-      ${extra || `<div class="c4-btns"><button class="primary-btn" data-community-action="c-create-open">פתיחת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button></div>`}</section>
+      ${extra || `<div class="c4-btns"><button class="primary-btn" data-community-action="c-create-open">יצירת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button></div>`}</section>
       <p class="c4-foot">${bidiText("הרישום עובד גם לבד. הכול נשמר אצלכם.")}</p>`;
   }
 
@@ -759,12 +759,15 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
 
   // The roster in the gear sheet: avatar on its tint, name, the owner's mark; an owner can remove
   // anyone but an owner.
+  // The roster in the gear sheet: owners first, then the join order; avatar on its tint, name, the
+  // owner's line. An owner removes with a quiet row action ("הסרה"), and a confirm names the cost.
   function membersSectionHtml(c) {
     const list = state.circles.members[c.id];
     if (!list) return `<div class="empty" aria-busy="true">טוען…</div>`;
     const owner = circleIsOwner(c);
-    return `<div class="c4-rows">${list.map((m) => `<div class="c4-row" data-member="${esc(m.user_id)}">${c4Av(m.emoji, circleTintFor(m.user_id), "av--lg")}<span class="c4-row__main"><b>${bidiText(m.display_name || "חבר/ה")}${m.user_id === state.user.id ? " (אני)" : ""}</b>${m.role === "owner" ? `<span>${esc(c.type === "couple" ? "בעלות משותפת" : "פתח/ה את המעגל")}</span>` : ""}</span>
-        ${owner && m.role !== "owner" && m.user_id !== state.user.id ? `<button class="chip-btn danger" data-community-action="c-remove-ask" data-id="${esc(c.id)}" data-user="${esc(m.user_id)}" data-name="${esc(m.display_name || "")}">הסרה</button>` : ""}</div>`).join("")}</div>`;
+    const sorted = list.slice().sort((a, b) => (a.role === "owner" ? 0 : 1) - (b.role === "owner" ? 0 : 1));
+    return `<div class="c4-rows">${sorted.map((m) => `<div class="c4-row" data-member="${esc(m.user_id)}">${c4Av(m.emoji, circleTintFor(m.user_id), "av--lg")}<span class="c4-row__main"><b>${bidiText(m.display_name || "חבר/ה")}${m.user_id === state.user.id ? " (אני)" : ""}</b>${m.role === "owner" ? `<span>${esc(c.type === "couple" ? "בעלות משותפת" : "פתחו את המעגל")}</span>` : ""}</span>
+        ${owner && m.role !== "owner" && m.user_id !== state.user.id ? `<button class="c4-quiet" data-community-action="c-remove-ask" data-id="${esc(c.id)}" data-user="${esc(m.user_id)}" data-name="${esc(m.display_name || "")}" aria-label="${esc("הסרה של " + (m.display_name || "חבר") + " מהמעגל")}">הסרה</button>` : ""}</div>`).join("")}</div>`;
   }
 
   function renderCircleScreen() {
@@ -778,87 +781,89 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
 
   // ---- Me ---------------------------------------------------------------------------------
+  // ---- Me (BL-107b, S4 "pageMe") ------------------------------------------------------------
+  // Grouped list cards: a quiet heading, one card of rows, a switch or a stepper at the row's end.
+  // The switches are real checkboxes with role="switch" (one control, the same change events), drawn
+  // as S4 switches. Settings is folded in (renderSettingsBody, app.js): nothing here repeats it.
+  function meSwitchRow(label, sub, attrs, on, ariaLabel) {
+    return `<label class="s4-row s4-row--switch"><span class="s4-row__main"><b>${esc(label)}</b>${sub ? `<span>${sub}</span>` : ""}</span><input type="checkbox" role="switch" class="s4-switch" ${attrs}${on ? " checked" : ""} aria-label="${esc(ariaLabel || label)}"/></label>`;
+  }
+  function meGroup(title, body, attrs) {
+    return `<section class="s4-group"${attrs || ""}><h2 class="s4-group__h">${esc(title)}</h2>${body}</section>`;
+  }
+  const ME_SHARE_LABELS = [
+    ["share_workouts", "אימונים", "מה עשיתי"],
+    ["share_prs", "שיאים", ""],
+    ["share_percent", "ההתקדמות ביעד", "באחוזים מהיעד שלי"],
+    ["share_weekly_count", "מספר האימונים בשבוע", ""],
+    ["show_weights", "משקלים מוחלטים", "בלי זה מופיע רק האחוז"],
+  ];
   function shareSettingsHtml() {
-    const labels = [
-      ["share_workouts", "לשתף אימונים (מה עשיתי)"],
-      ["share_prs", "לשתף שיאים"],
-      ["share_percent", "לשתף אחוז מהיעד"],
-      ["share_weekly_count", "לשתף את מספר האימונים השבועי"],
-      ["show_weights", "להראות משקלים מוחלטים"],
-    ];
     if (!state.circles.list.length) return "";
-    return `<div class="ach-section" id="circleShareSettings" style="margin-top:18px;">${sectionHead("var(--color-accent)", "מה אני משתף")}
-      <div style="color:var(--color-text-muted);font-size:12px;line-height:1.6;margin-bottom:8px;">ההגדרה שלכם תמיד קובעת. מה שמוסתר לא נשלח לשרת בכלל. משקל הגוף נשאר במכשיר.</div>
+    const many = state.circles.list.length > 1;
+    return meGroup("מה אני משתף", `<p class="s4-note s4-note--top">ההגדרה שלכם תמיד קובעת. מה שמוסתר לא נשלח לשרת בכלל. משקל הגוף נשאר במכשיר.</p>
       ${state.circles.list.map((c) => {
         const d = CirclesCore.effectiveDefaults(c);
-        return `<div class="chart-card" style="margin-bottom:10px;"><div style="font-weight:800;margin-bottom:6px;"><span aria-hidden="true">${esc(c.emoji)}</span> ${bidiText(c.name)}</div>
-          <div class="log-list">${labels.map((l) => `<label class="log-row" style="justify-content:space-between;gap:12px;cursor:pointer;min-height:44px;align-items:center;"><span style="font-size:13px;">${esc(l[1])}</span><input type="checkbox" data-share-setting="${l[0]}" data-circle="${esc(c.id)}"${d[l[0]] ? " checked" : ""} aria-label="${esc(l[1] + " ב" + c.name)}"/></label>`).join("")}</div></div>`;
-      }).join("")}
-    </div>`;
+        return `${many ? `<p class="s4-subh"><bdi>${esc(c.name)}</bdi></p>` : ""}<div class="s4-rows">${ME_SHARE_LABELS.map((l) => meSwitchRow(l[1], l[2] ? esc(l[2]) : "", `data-share-setting="${l[0]}" data-circle="${esc(c.id)}"`, d[l[0]], l[1] + " ב" + c.name)).join("")}</div>`;
+      }).join("")}`, ' id="circleShareSettings"');
   }
   function targetAndPauseHtml() {
     if (!state.circles.list.length) return "";
     const mine = state.circles.mine;
-    const targetField = (c) => {
+    const many = state.circles.list.length > 1;
+    const row = (c) => {
       const cur = mine.targets[c.id] || 0;
-      const opts = [];
-      for (let n = 1; n <= 21; n++) opts.push(`<option value="${n}"${cur === n ? " selected" : ""}>${n}</option>`);
-      return `<label class="field"><span class="field-label"><span aria-hidden="true">${esc(c.emoji)}</span> ${bidiText(c.name)}: כמה אימונים בשבוע</span><select class="text-input" data-weekly-target="1" data-circle="${esc(c.id)}" aria-label="${esc("יעד שבועי ב" + c.name)}"><option value=""${cur ? "" : " selected"}>עוד לא נקבע</option>${opts.join("")}</select></label>`;
+      const n = cur || c4MyTarget(c);
+      return `<div class="s4-row s4-row--static" data-target-row="${esc(c.id)}"><span class="s4-row__main"><b>${many ? `<bdi>${esc(c.name)}</bdi>` : "אימונים בשבוע"}</b><span>${cur ? (many ? "אימונים בשבוע" : "כל אימון נספר") : "עוד לא נקבע"}</span></span>
+        <span class="s4-step" role="group" aria-label="${esc("יעד שבועי ב" + c.name)}"><button type="button" data-community-action="c-target-step" data-id="${esc(c.id)}" data-delta="-1" aria-label="פחות אימונים בשבוע"${n <= 1 ? " disabled" : ""}>${C4_ICONS.minus}</button><span class="num" data-target-value="${esc(c.id)}" aria-live="polite">${n}</span><button type="button" data-community-action="c-target-step" data-id="${esc(c.id)}" data-delta="1" aria-label="יותר אימונים בשבוע"${n >= 21 ? " disabled" : ""}>${C4_ICONS.plus}</button></span></div>`;
     };
     const paused = isPausedNow();
-    return `<div class="ach-section" id="circleTargetPanel" style="margin-top:18px;">${sectionHead("var(--color-accent)", "יעד שבועי והפסקה")}
-      ${state.circles.list.map(targetField).join("")}
-      <div class="footer-note" style="margin:6px 0 10px;">כל אימון נספר. כל מעגל רואה כמה אחוז מהיעד שלו עשיתם. שבוע שלא עמדתם בו לא מאפס כלום. ההפסקה אחת לכל המעגלים.</div>
-      ${paused
-        ? `<div style="font-size:13px;margin-bottom:8px;">${esc("את/ה בהפסקה עד " + shortHebDate(mine.pausedUntil) + ". המעגל רואה \"בהפסקה\".")}</div><button class="chip-btn primary" data-community-action="c-pause" data-days="0">חזרה מהפסקה</button>`
-        : `<div class="field-label" style="margin-bottom:4px;">הפסקה (נפגעתי, חופשה)</div><div class="chip-row"><button class="chip-btn" data-community-action="c-pause" data-days="7">שבוע</button><button class="chip-btn" data-community-action="c-pause" data-days="14">שבועיים</button><button class="chip-btn" data-community-action="c-pause" data-days="30">חודש</button></div>`}
-    </div>`;
+    const pause = paused
+      ? `<div class="s4-card s4-card--pad"><p class="s4-note" style="margin:0 0 10px;">${esc("אתם בהפסקה עד " + shortHebDate(mine.pausedUntil) + ". המעגל רואה \"בהפסקה\".")}</p><button class="s4-btn" data-community-action="c-pause" data-days="0">חזרה מהפסקה</button></div>`
+      : `<p class="s4-subh">הפסקה (פציעה, חופשה)</p><div class="seg" role="group" aria-label="הפסקה"><button type="button" data-community-action="c-pause" data-days="7" aria-pressed="false">שבוע</button><button type="button" data-community-action="c-pause" data-days="14" aria-pressed="false">שבועיים</button><button type="button" data-community-action="c-pause" data-days="30" aria-pressed="false">חודש</button></div>`;
+    return meGroup("יעד שבועי", `<div class="s4-rows">${state.circles.list.map(row).join("")}</div>
+      <p class="s4-note">כל אימון נספר. שבוע שלא עמדתם בו לא מאפס כלום. ההפסקה אחת לכל המעגלים.</p>${pause}`, ' id="circleTargetPanel"');
   }
   // Any member can send a friend a link to start a circle of their own.
-  const FOUNDER_EXPLAIN_TEXT = "החבר/ה מקבלים קישור, נרשמים ופותחים מעגל משלהם. הם לא מצטרפים למעגלים שלך, ואתם לא רואים שום דבר ממה שהם עושים. הקישור תקף 7 ימים, לשימוש אחד.";
+  const FOUNDER_EXPLAIN_TEXT = "החברים מקבלים קישור, נרשמים ופותחים מעגל משלהם. הם לא מצטרפים למעגלים שלכם, ואתם לא רואים שום דבר ממה שהם עושים. הקישור תקף 7 ימים, לשימוש אחד.";
   function founderLinkPanelHtml() {
-    return `<div class="ach-section" id="founderLinkPanel" style="margin-top:18px;">${sectionHead("var(--color-accent)", "חבר שרוצה מעגל משלו")}
-      <div class="footer-note" style="margin:0 0 10px;">${bidiText(FOUNDER_EXPLAIN_TEXT)}</div>
-      <button class="chip-btn" data-community-action="c-founder-open">קישור לחבר שרוצה מעגל משלו</button>
-    </div>`;
+    return meGroup("חבר שרוצה מעגל משלו", `<div class="s4-rows">${s4Row({ icon: C4_ICONS.link, title: "קישור לחבר שרוצה מעגל משלו", sub: "תקף 7 ימים, לשימוש אחד", attrs: 'data-community-action="c-founder-open"' })}</div>
+      <p class="s4-note">${bidiText(FOUNDER_EXPLAIN_TEXT)}</p>`, ' id="founderLinkPanel"');
   }
   function renderMeScreen() {
+    const appGroups = typeof renderSettingsBody === "function" ? renderSettingsBody() : "";
     const gate = renderCircleGate({ allowNoCircle: true });
-    if (gate) return circleScene("me", "אני", gate);
+    if (gate) return circleScene("me", "אני", `<div class="me-s4">${gate}${appGroups}</div>`);
     const p = state.profile || {};
     const marksOn = termMarksSwitchOn();
     const marksRetired = marksOn && !termMarksVisible();
-    const termMarkPanel = `<div class="ach-section" style="margin-top:18px;">${sectionHead("var(--color-text-muted)", "מונחים והסברים")}
-      <label class="log-row" style="justify-content:space-between;gap:12px;cursor:pointer;">
-        <span style="font-size:13px;">סימוני הסבר על מונחים<span style="color:var(--color-text-muted);display:block;font-size:11px;line-height:1.5;">${bidiText(marksRetired ? "העיגול הקטן עם ? ליד מונחים כמו AMRAP. הוא מפסיק להופיע אחרי שפותחים שלושה הסברים, וזה כבר קרה — אפשר להחזיר אותו בכל רגע." : "העיגול הקטן עם ? ליד מונחים כמו AMRAP. הוא נעלם מעצמו אחרי שפותחים שלושה הסברים.")}</span></span>
-        <input type="checkbox" data-term-marks="1"${marksOn ? " checked" : ""} aria-label="סימוני הסבר על מונחים"/>
-      </label>
-      <button class="chip-btn" data-community-action="term-glossary-open" style="margin-top:10px;">כל המונחים</button>
-    </div>`;
-    // BL-106 (S4 "pageMe"): who I am in one card, "עריכה" opens the name and emoji in place; then
-    // the groups; the account actions last. The foot (Settings, what's new, support, version) follows.
+    const terms = meGroup("מונחים והסברים", `<div class="s4-rows">${meSwitchRow("סימוני הסבר על מונחים", bidiText(marksRetired ? "העיגול עם ? ליד מונחים כמו AMRAP. הוא מפסיק להופיע אחרי שלושה הסברים, וזה כבר קרה. אפשר להחזיר אותו." : "העיגול עם ? ליד מונחים כמו AMRAP. נעלם אחרי שפותחים שלושה הסברים."), 'data-term-marks="1"', marksOn)}
+      ${s4Row({ icon: "help", title: "כל המונחים", attrs: 'data-community-action="term-glossary-open"' })}</div>`);
+    // Who I am in one card; "עריכה" opens the name and emoji in place (BL-106).
     const n = state.circles.list.length;
     const where = n ? (n === 1 ? "במעגל אחד" : `ב-${n} מעגלים`) : "עוד בלי מעגל";
     const head = `<details class="card me-card" id="communityHead" data-me-edit="1"${state.ui.meEditOpen ? " open" : ""}>
       <summary class="me-card__sum"><span class="me-card__av" aria-hidden="true">${esc(p.emoji || "🙂")}</span><span class="me-card__who"><span class="me-card__name">${bidiText(p.display_name || "")}</span><span class="me-card__sub">${esc(where)}</span></span><span class="me-card__edit">עריכה</span></summary>
       ${profileFormHtml("communityProfile", p, true)}
     </details>`;
+    // The bell's list, as a row: notifications are reached from Me (no bell on Today or Me).
+    const unread = state.notif && state.notif.unreadLoaded ? (Number(state.notif.unread) || 0) : 0;
+    const inbox = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>', title: "ההתראות שקיבלתי", sub: unread ? (unread === 1 ? "התראה אחת חדשה" : `${unread} חדשות`) : "", attrs: `data-community-action="feed-notifications" aria-haspopup="dialog" aria-label="${esc("ההתראות שקיבלתי" + (unread ? (unread === 1 ? ", התראה אחת חדשה" : `, ${unread} חדשות`) : ""))}"`, end: (unread ? `<span class="tab-badge" aria-hidden="true">${unread}</span>` : "") + S4_CHEV })}</div>`;
+    const security = meGroup("כניסה ושמירה", `${recoveryPanelHtml()}${passkeyPanelHtml()}${mfaPanelHtml()}
+      <div class="s4-rows s4-rows--gap">${s4Row({ icon: "upload", title: "סנכרון היסטוריה פרטית", sub: "מעלה לענן אימונים מהיומן במכשיר הזה", attrs: 'data-community-action="migrate"' })}</div>`, ' id="meSecurity"');
     const inner = head
-      + `<div class="me-bell">${renderNotificationBell()}</div>`
-      + targetAndPauseHtml() + shareSettingsHtml() + renderMyAchievements() + renderSharePromptPrefPanel() + renderBlockedMembersPanel() + renderNotifPrefsPanel() + termMarkPanel
-      + recoveryPanelHtml()
-      + passkeyPanelHtml()
-      + mfaPanelHtml()
+      + targetAndPauseHtml() + shareSettingsHtml() + renderSharePromptPrefPanel()
+      + renderMyAchievements()
+      + security
+      + `<div class="me-notif">${renderNotifPrefsPanel()}${inbox}</div>`
+      + renderBlockedMembersPanel() + terms
       + founderLinkPanelHtml()
-      + `<div class="ach-section me-data">${sectionHead("var(--color-text-muted)", "היומן שלי")}
-          <button class="chip-btn secondary" type="button" data-community-action="migrate">סנכרון היסטוריה פרטית</button>
-          ${selfExportButtonHtml("margin:0;")}
-        </div>`
+      + appGroups
       + `<div class="me-account">
-          <button class="chip-btn" data-community-action="sign-out">התנתקות</button>
-          <button class="chip-btn danger" data-community-action="delete-account">בקשת מחיקת חשבון</button>
+          <button class="s4-btn" data-community-action="sign-out">התנתקות</button>
+          <button class="s4-danger" data-community-action="delete-account">מחיקת החשבון</button>
         </div>`;
-    return circleScene("me", "אני", inner);
+    return circleScene("me", "אני", `<div class="me-s4">${inner}</div>`);
   }
 
   window.renderCommunityApp = function () { resetTermMarkBudget(); return renderCircleScreen(); };

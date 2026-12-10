@@ -13,13 +13,15 @@ function openMedals(window) {
   window.document.getElementById("tabJournalBtn").click();
   window.document.querySelector('.journal-seg [data-tab="medals"]').click();
 }
+// BL-107b: Settings is folded into Me and is no longer a dialog. The dialog these checks open from
+// Me is the support sheet (Me › עזרה והתאמה › פנייה), registered in APP_DIALOGS the same way.
 async function openSettings(window) {
   openMe(window);
   await new Promise((r) => setTimeout(r, 20));
-  window.document.querySelector(".me-foot [data-action='open-settings']").click();
+  window.document.querySelector("#meHelp [data-action='open-support']").click();
   await new Promise((r) => setTimeout(r, 20));
 }
-const settingsOpen = (window) => window.document.getElementById("settingsOverlay").classList.contains("open");
+const settingsOpen = (window) => window.document.getElementById("supportOverlay").classList.contains("open");
 function openMe(window) {
   window.document.getElementById("meAvatarBtn").click();
 }
@@ -44,15 +46,15 @@ test("the medals page reads 'מדליות', not 'עיטורים', and opens in t
     "no dialog is open on the medals page");
 });
 
-test("real-user report, root cause: opening settings from Me closes Me, instead of leaving it open underneath", async () => {
+test("real-user report, root cause: opening a sheet from Me leaves nothing else open underneath", async () => {
   // A sheet left open behind the one opened from it is what made Escape/back
   // close the WRONG (hidden) dialog: currentAppDialog() returns the first
   // APP_DIALOGS entry whose isOpen() is true, in registration order.
   const window = await bootApp();
   await openSettings(window);
   assert.equal(settingsOpen(window), true);
-  assert.deepEqual([...window.document.querySelectorAll(".modal-overlay.open")].map((e) => e.id).filter((id) => id !== "welcomeOverlay"), ["settingsOverlay"],
-    "nothing is left open underneath Settings");
+  assert.deepEqual([...window.document.querySelectorAll(".modal-overlay.open")].map((e) => e.id).filter((id) => id !== "welcomeOverlay"), ["supportOverlay"],
+    "nothing is left open underneath the sheet");
 });
 
 // Live bug hunt (2026-09-11): same root cause as the achievements/nav-menu
@@ -100,7 +102,7 @@ test("closing a dialog normally (its own close button) consumes the reserved bac
   const window = await bootApp();
   await openSettings(window);
 
-  window.document.querySelector("#settingsOverlay [data-action='close-settings']").click();
+  window.document.querySelector("#supportOverlay button[data-action='close-support']").click();
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(settingsOpen(window), false);
 
@@ -122,7 +124,8 @@ test("Me ends with the app version and the credit line (BL-101: it was the menu'
   await new Promise((r) => setTimeout(r, 20));
   const foot = window.document.querySelector(".me-foot");
   assert.ok(foot, "Me has its foot");
-  assert.match(foot.textContent, /v\d+\.\d+\.\d+/, "Me names the running app version");
+  assert.match(foot.querySelector(".me-foot__version").textContent, /גרסה \d+\.\d+\.\d+/, "Me names the running app version, on its own line");
+  assert.equal((window.document.getElementById("content").textContent.match(/Shahaf Rachmany/g) || []).length, 1, "the credit appears once");
   assert.match(foot.textContent, /BOX-LOG/, "the footer names the app, not a bare version number");
   assert.match(foot.textContent, /Shahaf Rachmany, all rights reserved/);
 });
@@ -208,13 +211,12 @@ test("real-user report: rapid double-tap on save-wod creates exactly one entry, 
 test("real-user report: wiping all data from inside Settings does not leave Settings and Welcome open at the same time", async () => {
   const window = await bootApp();
   openMe(window);
-  window.document.querySelector('.me-foot [data-action="open-settings"]').click();
-  assert.equal(window.document.getElementById("settingsOverlay").classList.contains("open"), true);
+  assert.ok(window.document.querySelector('#content [data-action="ask-clear"]'), "the wipe is started from Me (Settings is folded in)");
 
   await window.clearAllData();
 
   const openOverlays = [...window.document.querySelectorAll(".modal-overlay.open")].map((el) => el.id);
   assert.equal(openOverlays.length, 1, `exactly one dialog should be open, found: ${openOverlays.join(", ") || "(none)"}`);
   assert.equal(window.document.getElementById("welcomeOverlay").classList.contains("open"), true, "Welcome is the one dialog that should be open, since the name was just wiped");
-  assert.equal(window.document.getElementById("settingsOverlay").classList.contains("open"), false, "Settings must have been closed, not left open underneath");
+  assert.equal(window.document.getElementById("settingsOverlay").classList.contains("open"), false, "no settings sheet underneath");
 });

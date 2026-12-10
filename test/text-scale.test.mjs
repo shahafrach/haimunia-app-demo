@@ -53,6 +53,7 @@ test("loadTextScalePref reads a previously-saved preference back from localStora
 
 test("the footer's text-scale row reflects the current selection, and only offers רגיל/גדול", async () => {
   const window = await bootApp();
+  window.switchAppTab("me"); // BL-107b: the display controls are in Me
   assert.equal(window.document.querySelector("[data-action='set-text-scale'][data-pref='xlarge']"), null, "the removed xlarge option should not be offered in the UI");
 
   window.setTextScalePref("large");

@@ -98,10 +98,10 @@ for (const scheme of ["light", "dark"]) {
   await page.waitForSelector("#communityHead", { timeout: 8000 }); // BL-106: the profile card; its form opens on "עריכה"
   const me = await facts(page);
   check(`${palette}/${scheme} Me: no sideways scroll`, me.overflow <= 1, String(me.overflow));
-  // Appearance is set in one place, Settings; Me links there (audit M7, 2026-11).
-  check(`${palette}/${scheme} Me: no second set of appearance controls, a link to Settings instead`,
-    (await page.locator('#content [data-appearance-root] [data-action="set-theme"]').count()) === 0
-      && (await page.locator('#content [data-action="open-settings"]').count()) >= 1);
+  // BL-107b: Settings is folded into Me, so appearance is set in one place, Me's display group.
+  check(`${palette}/${scheme} Me: one set of appearance controls, in Me, and no second settings page`,
+    (await page.locator('#content #meDisplay [data-action="set-theme"]').count()) === 3
+      && (await page.locator('#content [data-action="open-settings"]').count()) === 0);
   check(`${palette}/${scheme}: no console errors`, errors.length === 0, errors.join(" | "));
   await ctx.close();
 }
@@ -111,13 +111,13 @@ for (const scheme of ["light", "dark"]) {
   const { ctx, page } = await open({ scheme: "light" });
   const before = (await facts(page)).bg;
   await openSettings(page);
-  check("one brand: Settings has no palette picker", (await page.locator('#settingsBody [data-action="set-palette"], #settingsBody .palette-opt').count()) === 0);
-  await page.click('#settingsBody [data-action="set-theme"][data-pref="dark"]');
+  check("one brand: Settings has no palette picker", (await page.locator('#content #meDisplay [data-action="set-palette"], #content .palette-opt').count()) === 0);
+  await page.click('#content #meDisplay [data-action="set-theme"][data-pref="dark"]');
   await page.waitForTimeout(150);
   const after = await facts(page);
   check("theme switch: the attribute changes at once", after.theme === "dark");
   check("theme switch: the page color changes with it", after.bg !== before, `${before} -> ${after.bg}`);
-  check("theme switch: the choice is marked", await page.getAttribute('#settingsBody [data-action="set-theme"][data-pref="dark"]', "aria-checked") === "true");
+  check("theme switch: the choice is marked", await page.getAttribute('#content #meDisplay [data-action="set-theme"][data-pref="dark"]', "aria-checked") === "true");
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForSelector("#app", { state: "visible" });
   check("theme switch: it survives a reload", (await facts(page)).theme === "dark");
@@ -132,11 +132,11 @@ for (const scheme of ["light", "dark"]) {
   const blur = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--glass-filter").trim());
   check("transparency: off by default, nothing is blurred", (await blur()) === "none", await blur());
   await openSettings(page);
-  await page.click('#settingsBody [data-action="set-transparency"][data-pref="on"]');
+  await page.click('#content #meDisplay [data-action="set-transparency"][data-pref="on"]');
   await page.waitForTimeout(150);
   check("transparency: on blurs the bars", /blur/.test(await blur()), await blur());
   check("transparency: on is stamped for the next load", await page.evaluate(() => localStorage.getItem("haimunia-demo:transparency")) === "on");
-  await page.click('#settingsBody [data-action="set-transparency"][data-pref="off"]');
+  await page.click('#content #meDisplay [data-action="set-transparency"][data-pref="off"]');
   await page.waitForTimeout(150);
   check("transparency: off removes the blur again", (await blur()) === "none");
   await ctx.close();

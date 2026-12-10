@@ -289,9 +289,9 @@ export async function switchTab(page, tabId) {
 // actually be open before returning.
 export async function openSettings(page) {
   // BL-101 (S4): Settings is a row at the foot of Me, which the header avatar opens.
+  // BL-107b: Settings is folded into Me; "Settings" is Me's display group and what follows it.
   await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
-  await page.locator(".me-foot [data-action='open-settings']").first().click();
-  await page.waitForFunction(() => document.getElementById("settingsOverlay")?.classList.contains("open"), { timeout: 5000 });
+  await page.waitForSelector("#content #meDisplay", { timeout: 5000 });
 }
 
 // Clicks the dim backdrop of a modal-overlay - a point genuinely outside

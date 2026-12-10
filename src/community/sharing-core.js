@@ -87,7 +87,7 @@
     const app = sharingIso(o && o.appName);
     const inApp = app ? " ב-" + app : "";
     const head = inviter
-      ? inviter + " מזמין/ה אותך להצטרף למעגל " + circle + inApp + "."
+      ? inviter + " מזמין/ה אתכם להצטרף למעגל " + circle + inApp + "."
       : "הוזמנת להצטרף למעגל " + circle + inApp + ".";
     return head + " הקישור תקף " + SHARING_INVITE_DAYS + " ימים:";
   }
@@ -192,7 +192,8 @@
         label: sharingWeekLabel(w.weekStart),
         members: core.weekView(w.rows, "")
           .filter((m) => !m.hidden)
-          .map((m) => ({ name: m.name, emoji: m.emoji, percent: m.percent == null ? undefined : m.percent, paused: m.paused, weeksMet: m.weeksMet == null ? undefined : m.weeksMet })),
+          // BL-107b: who trained this week, never how much: no percent and no weeks met side by side.
+          .map((m) => ({ name: m.name, emoji: m.emoji, paused: m.paused, trained: !m.paused && ((m.workouts || 0) > 0 || (m.percent || 0) > 0) })),
       })),
     };
   }

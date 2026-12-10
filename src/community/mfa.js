@@ -218,7 +218,7 @@
   function mfaChallengeHtml() {
     const m = mfaUi();
     if (m.recover) {
-      return gateCard(`<button class="gate-back" data-community-action="mfa-recover-close">‹ חזרה</button>
+      return gateCard(`<button class="gate-back" data-community-action="mfa-recover-close" aria-label="חזרה"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         <div style="font-weight:800;font-size:20px;margin:6px 0 8px;">אין גישה לאפליקציית האימות</div>
         <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:14px;">${bidiText("מקלידים את קוד השחזור ששמרתם. האימות הדו-שלבי יכבה, ותקבלו קוד שחזור חדש. אחר כך אפשר להפעיל אימות דו-שלבי מחדש ב״אני״.")}</div>
         <form id="communityMfaRecover">${field("communityMfaRecover", "code", "קוד שחזור", `<input class="text-input" name="code" dir="ltr" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required/>`)}

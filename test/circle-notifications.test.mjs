@@ -69,7 +69,7 @@ test("a push about a circle the member is no longer in says so and opens nothing
   const left = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
   window.communityHandlePushDeepLink(`/circles?c=${left}&post=p-gone`);
-  await waitFor(() => /המעגל הזה כבר לא זמין לך/.test(window.document.getElementById("content").textContent), 4000);
+  await waitFor(() => /המעגל הזה כבר לא זמין לכם/.test(window.document.getElementById("content").textContent), 4000);
   assert.equal(activeCircle(window), CIRCLE_A, "the member stays where they were");
   assert.ok(!mock.callsTo("circle_feed").some((c) => c.p_club_id === left), "and nothing about that circle is read");
 });

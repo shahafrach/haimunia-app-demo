@@ -198,8 +198,7 @@ const browser = await chromium.launch();
   await page.waitForFunction(() => !document.querySelector('[data-cloud-dialog="circleSheet"]'), { timeout: 5000 });
   // The gear sheet: the invite (code, QR, short link), the target, the members, leave.
   await page.click('[data-community-action="c-gear-open"]');
-  await page.waitForSelector("#circleInvite", { timeout: 5000 });
-  await page.click('#circleInvite button[type="submit"]');
+  // BL-107b: the code shows at once, no extra tap.
   await page.waitForSelector("#circleInviteLink", { timeout: 5000 });
   const link = await page.inputValue("#circleInviteLink");
   const u = new URL(link);

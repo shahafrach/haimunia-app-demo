@@ -22,7 +22,7 @@ const SW_UNROUTED = /Error resolving “lab-local\.supabase\.co”/;
 const OFFLINE = /ERR_INTERNET_DISCONNECTED|Failed to fetch|NetworkError|network connection was lost|offline|Load failed/i;
 // BL-101 (S4): three tabs. The log is reached from היום's log button, progress (שיאים) from the
 // יומן segments; each entry is the taps a member makes, in order.
-const TABS = { home: ["#tabHomeBtn"], circle: ["#tabCommunityBtn"], log: ["#tabHomeBtn", ".home-log-cta"], progress: ["#tabJournalBtn", '.journal-seg [data-tab="history"]'] };
+const TABS = { home: ["#tabHomeBtn"], circle: ["#tabCommunityBtn"], log: ["#tabHomeBtn", ".home-log-cta"], progress: ["#tabJournalBtn", '.journal-seg [data-tab="history"]'], days: ["#tabJournalBtn", '.journal-seg [data-tab="calendar"]'] };
 
 async function openApp(page, url) {
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 });
@@ -64,7 +64,8 @@ async function signIn(page, who, t, { settle = "" } = {}) {
   await page.locator('#communityLogin input[name="username"]').fill(who.username);
   await page.locator('#communityLogin input[name="password"]').fill(who.password);
   await page.press('#communityLogin input[name="password"]', "Enter");
-  const inCircle = await page.waitForSelector('[data-community-action="c-leave-ask"]', { timeout: 25000 }).then(() => true, () => false);
+  // S4 (BL-105): signed in to a circle, the Circle tab opens on its "השבוע שלנו" (leave is in the gear sheet now).
+  const inCircle = await page.waitForSelector('[data-circle-week="ours"]', { timeout: 25000 }).then(() => true, () => false);
   if (t) t.check(inCircle, "signed in, and the circle is on the Circle tab", inCircle ? "" : (await page.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 200))));
   await clearIncidentals(page);
   return inCircle;
@@ -136,7 +137,7 @@ export async function K(E) {
   await run.step("4 the Circle tab without an account: create or join, and sign in", async (t) => {
     await tab(page, "circle");
     t.check(await page.locator('[data-community-action="show-login"]').count() > 0, "the sign-in is offered");
-    t.check(await page.locator('[data-community-action="c-leave-ask"]').count() === 0, "no circle is shown");
+    t.check(await page.locator('[data-circle-week="ours"]').count() === 0, "no circle is shown");
   });
   await run.screen(page, "circle-gate");
   await run.step("5 Progress", async (t) => { await tab(page, "progress"); t.check(await visible(page, "#content"), "Progress is on the screen"); });
@@ -166,13 +167,14 @@ export async function L(E) {
   await run.step("2 Noa signs in on her phone", async (t) => { await openApp(page, E.boxlog.url); await firstRun(page, "נועה"); await signIn(page, a, t); });
   await run.screen(page, "circle-feed");
   await run.step("3 the week: the two of them side by side", async (t) => {
-    await page.locator('[data-community-action="c-section"][data-section="week"]').first().click();
-    const pair = await page.waitForSelector('[data-week-layout="pair"]', { timeout: 15000 }).then(() => true, () => false);
-    t.check(pair, "the week is laid out as a pair");
-    const cards = await page.locator("[data-week-member]").count();
-    t.check(cards === 2, "two week cards", String(cards));
-    const txt = await page.locator('[data-week-layout="pair"]').first().innerText().catch(() => "");
-    t.check(!/ק["״]?ג|kg/i.test(txt), "no weights on the week cards", txt.replace(/\s+/g, " ").slice(0, 120));
+    // S4 (BL-105): "השבוע שלנו" is the circle page itself, with one legend entry per member ("אני" for the viewer).
+    await tab(page, "circle");
+    const ours = await page.waitForSelector('[data-circle-week="ours"]', { timeout: 15000 }).then(() => true, () => false);
+    t.check(ours, "the circle opens on the couple's week");
+    const legend = await page.locator('[data-circle-week="ours"] .c4-legend').first().innerText().catch(() => "");
+    t.check(/אני/.test(legend) && /אבי/.test(legend), "the week names the two of them, side by side", legend.replace(/\s+/g, " ").slice(0, 120));
+    const txt = await page.locator('[data-circle-week="ours"]').first().innerText().catch(() => "");
+    t.check(!/ק["״]?ג|kg/i.test(txt), "no weights on the week", txt.replace(/\s+/g, " ").slice(0, 120));
   });
   await run.screen(page, "week-pair");
   await run.step("4 she logs 87.5 kg x 5: shared with Avi, the weight is not", async (t) => {
@@ -212,20 +214,26 @@ export async function M(E) {
     await openApp(page, E.boxlog.url);
     await firstRun(page, "יואב");
     await signIn(page, friend, t);
-    t.check(await page.getByText("אימון של דנה").first().waitFor({ timeout: 15000 }).then(() => true, () => false), "Dana's post is in the feed");
+    // S4 (BL-105/107b): the feed is "מה קורה במעגל" on the circle page; a card names its author.
+    await tab(page, "circle");
+    t.check(await page.locator(".c4-feed [data-post-id]").filter({ hasText: "דנה" }).first().waitFor({ timeout: 15000 }).then(() => true, () => false), "Dana's post is in the feed");
   });
   await run.screen(page, "circle-feed");
   await run.step("3 the week: each against their own target, no ranking", async (t) => {
-    await page.locator('[data-community-action="c-section"][data-section="week"]').first().click();
-    t.check(await page.waitForSelector('[data-week-layout="list"]', { timeout: 15000 }).then(() => true, () => false), "the week is a list");
-    t.check(await page.locator("[data-week-member]").count() === 2, "both members");
-    t.check(await page.getByText("אין דירוג").count() > 0, "it says there is no ranking");
-    t.check(await page.locator('[data-community-action="c-settings-open"]').count() === 0, "a member has no circle settings");
+    // S4 (BL-105): the week is the circle page's "השבוע שלנו"; my target is mine, and nothing ranks.
+    await tab(page, "circle");
+    t.check(await page.waitForSelector('[data-circle-week="ours"]', { timeout: 15000 }).then(() => true, () => false), "the circle opens on the week");
+    const legend = await page.locator('[data-circle-week="ours"] .c4-legend').first().innerText().catch(() => "");
+    t.check(/אני/.test(legend) && /דנה/.test(legend), "both members", legend.replace(/\s+/g, " ").slice(0, 120));
+    const txt = await page.locator('[data-circle-week="ours"]').first().innerText().catch(() => "");
+    t.check(!/דירוג|מקום|%/.test(txt), "no ranking and no percents", txt.replace(/\s+/g, " ").slice(0, 160));
   });
   await run.screen(page, "week-together");
   await run.step("4 the members", async (t) => {
-    await page.locator('[data-community-action="c-section"][data-section="members"]').first().click();
-    t.check(await page.getByText("דנה").first().waitFor({ timeout: 10000 }).then(() => true, () => false), "Dana is listed");
+    // S4: the gear sheet lists the members; a member has no circle settings in it.
+    await page.locator('[data-community-action="c-gear-open"]').first().click();
+    t.check(await page.locator("[data-cloud-dialog]").getByText("דנה").first().waitFor({ timeout: 10000 }).then(() => true, () => false), "Dana is listed");
+    t.check(await page.locator('[data-community-action="c-settings-open"]').count() === 0, "a member has no circle settings");
   });
   await run.screen(page, "members");
   await run.step("5 body weight never left the phone", async (t) => bodyWeightCheck(run, t));
@@ -257,7 +265,7 @@ export async function N(E) {
     if (!(await signIn(old.page, me, t, { settle: '[data-community-action="passkey-signin"]' }))) return;
     await tab(old.page, "home");
     await old.page.locator('#meAvatarBtn:visible, .journal-head__av').first().click();
-    await old.page.waitForSelector("#communityProfile", { timeout: 10000 });
+    await old.page.waitForSelector("#communityHead.me-card", { timeout: 10000 }); // S4 Me: the profile card
     const ready = await old.page.waitForSelector('#passkeyPanel [data-passkey-enroll="ready"]', { timeout: 20000 }).then(() => true, () => false);
     t.check(ready, "Me offers Face ID right after the password sign-in", ready ? "" : await old.page.locator("#passkeyPanel").first().innerText().catch(() => "no #passkeyPanel"));
     if (!ready) return;
@@ -285,20 +293,20 @@ export async function N(E) {
     // The username field also offers the passkey quietly (conditional mediation); the virtual authenticator answers
     // it with no tap, so the phone can be signed in before the button is tapped. Either way is a Face ID sign-in.
     const t0 = Date.now();
-    const first = await two.page.waitForSelector('[data-community-action="passkey-signin"], [data-community-action="c-leave-ask"]', { timeout: 30000 })
-      .then((h) => h.getAttribute("data-community-action"), () => null);
+    const first = await two.page.waitForSelector('[data-community-action="passkey-signin"], [data-circle-week="ours"]', { timeout: 30000 })
+      .then((h) => h.getAttribute("data-community-action") || "in-circle", () => null);
     run.note(`N step 2: the sign-in screen settled on ${first || "nothing"} after ${Math.round((Date.now() - t0) / 100) / 10} s`);
-    let how = first === "c-leave-ask" ? "the quiet offer, before the button" : "nothing";
+    let how = first === "in-circle" ? "the quiet offer, before the button" : "nothing";
     if (first === "passkey-signin") {
       await run.screen(two.page, "sign-in");
       // The quiet offer may have signed the phone in during the screen checks; then the button is gone.
-      if (await two.page.locator('[data-community-action="c-leave-ask"]').count()) how = "the quiet offer, during the screen checks";
+      if (await two.page.locator('[data-circle-week="ours"]').count()) how = "the quiet offer, during the screen checks";
       else {
         how = "the Face ID button";
         await two.page.locator('[data-community-action="passkey-signin"]').first().click({ timeout: 5000 }).catch(() => { how = "the quiet offer, as the button was tapped"; });
       }
     }
-    const inCircle = first === "c-leave-ask" || await two.page.waitForSelector('[data-community-action="c-leave-ask"]', { timeout: 25000 }).then(() => true, () => false);
+    const inCircle = first === "in-circle" || await two.page.waitForSelector('[data-circle-week="ours"]', { timeout: 25000 }).then(() => true, () => false);
     const typed = two.log.bodies.filter((b) => /grant_type=password/.test(b.path));
     t.check(inCircle, "signed in with Face ID, and the circle is on the Circle tab", inCircle ? `by ${how}` : `by ${how}: ` + (await two.page.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 200))));
     t.check(typed.length === 0, "no password sign-in on the new phone", typed.map((b) => b.path).join(", "));
@@ -329,7 +337,7 @@ export async function O(E) {
   await run.step("5 Me", async (t) => {
     await tab(page, "home");
     await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click();
-    t.check(await page.waitForSelector("#communityProfile", { timeout: 10000 }).then(() => true, () => false), "Me opens");
+    t.check(await page.waitForSelector("#communityHead.me-card", { timeout: 10000 }).then(() => true, () => false), "Me opens");
   });
   await run.screen(page, "me");
   await run.step("6 body weight never left the phone", async (t) => bodyWeightCheck(run, t));
@@ -418,24 +426,27 @@ export async function R(E) {
     setId = await two.evaluate(() => (typeof entries !== "undefined" && entries[0] ? entries[0].id : null)); // eslint-disable-line no-undef
   });
   await run.step("2 tab 2 deletes it; tab 1, still showing it, edits it; no resurrection", async (t) => {
-    await tab(two, "log");
-    await two.locator("[data-action='delete-entry']:visible").first().click();
+    // S4 (BL-107): a set in יומן › ימים opens the edit sheet, and the delete is in it.
+    await tab(two, "days");
+    await two.locator("#calDetail [data-action='edit-entry']:visible").first().click();
+    await two.waitForSelector("#editSheetOverlay", { timeout: 8000 });
+    await two.locator("#editSheetOverlay [data-action='delete-entry']").first().click();
     await two.waitForSelector("#appConfirmOverlay [data-action='app-confirm-yes']", { timeout: 8000 });
     await run.screen(two, "delete-confirm");
     await two.locator("#appConfirmOverlay [data-action='app-confirm-yes']").first().click();
     await sleep(500);
     t.check(await count(two) === 0, "deleted in tab 2");
     await one1.bringToFront();
-    await tab(one1, "log");
+    await tab(one1, "days");
     await sleep(800);
     let edit = "no stale copy to edit";
-    if (await one1.locator("[data-action='edit-entry']:visible").count()) {
-      await one1.locator("[data-action='edit-entry']:visible").first().click();
+    if (await one1.locator("#calDetail [data-action='edit-entry']:visible").count()) {
+      await one1.locator("#calDetail [data-action='edit-entry']:visible").first().click();
       await sleep(500);
-      // Save only if an edit actually opened. BL-63 refuses a stale copy, and then the form is in add mode.
-      if (await one1.locator("[data-action='cancel-edit-entry']").count()) {
+      // Save only if the edit sheet actually opened on the stale copy (S4, BL-107).
+      if (await one1.locator("#editSheetOverlay [data-action='save-edit-sheet']").count()) {
         edit = "edit opened and saved";
-        await one1.locator("#bottomBarBtn").first().click();
+        await one1.locator("#editSheetOverlay [data-action='save-edit-sheet']").first().click();
         await sleep(800);
       } else edit = "edit refused";
       await clearIncidentals(one1);

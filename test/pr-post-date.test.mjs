@@ -5,9 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert";
 import fs from "node:fs";
 
-test("the PR post's date row uses the shared date formatter", () => {
+test("the PR post says when as a relative day, never a full date (BL-107b)", () => {
   const src = fs.readFileSync(new URL("../src/community/posts.js", import.meta.url), "utf8");
-  const row = src.split("\n").find((l) => l.includes('["תאריך"'));
-  assert.ok(row, "the date row exists");
-  assert.match(row, /shortHebDate\(/);
+  assert.ok(!src.includes('["תאריך"'), "no date row in a table");
+  assert.match(src, /const ago = day \? relativeDay\(day\) : ""/, "the record card's day goes through relativeDay");
 });

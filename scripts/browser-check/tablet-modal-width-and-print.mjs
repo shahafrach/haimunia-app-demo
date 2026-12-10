@@ -42,14 +42,15 @@ for (const width of [600, 700, 850]) {
   await page.goto(target.url, { waitUntil: "networkidle" });
   await page.waitForSelector("#app", { state: "visible" });
   await dismissWelcomeModal(page);
-  await openSettings(page);
-
-  const sheetWidth = await page.evaluate(() => document.querySelector("#settingsOverlay .modal-sheet")?.getBoundingClientRect().width);
+  // BL-107b: Settings is folded into Me; the support sheet is the full sheet measured here.
+  await page.evaluate(() => window.openSupport());
+  await page.waitForFunction(() => document.getElementById("supportOverlay")?.classList.contains("open"), { timeout: 5000 });
+  const sheetWidth = await page.evaluate(() => document.querySelector("#supportOverlay .modal-sheet")?.getBoundingClientRect().width);
   // 512 = #app's own 480px mobile content measure + its 16px padding each
   // side (see the fix's own comment in index.html) - a small render-rounding
   // tolerance, not a loosened bar: the bug produced a sheet equal to the
   // FULL viewport width (600/700/850), nowhere close to this cap.
-  check(`${width}px viewport: Settings sheet is capped near the mobile content measure, not stretched to the full viewport`, sheetWidth <= 520, `sheetWidth=${sheetWidth}`);
+  check(`${width}px viewport: the support sheet is capped near the mobile content measure, not stretched to the full viewport`, sheetWidth <= 520, `sheetWidth=${sheetWidth}`);
   check(`${width}px viewport: no console errors`, errors.length === 0, errors.join(" | "));
   await page.close();
 }
@@ -63,9 +64,9 @@ for (const width of [600, 700, 850]) {
   await dismissWelcomeModal(page);
   // The desktop sidebar is gone (strip gym), so the hamburger is the one path
   // at every width.
-  await openSettings(page);
-  await page.waitForFunction(() => document.getElementById("settingsOverlay")?.classList.contains("open"), { timeout: 5000 });
-  const sheetWidth = await page.evaluate(() => document.querySelector("#settingsOverlay .modal-sheet")?.getBoundingClientRect().width);
+  await page.evaluate(() => window.openSupport());
+  await page.waitForFunction(() => document.getElementById("supportOverlay")?.classList.contains("open"), { timeout: 5000 });
+  const sheetWidth = await page.evaluate(() => document.querySelector("#supportOverlay .modal-sheet")?.getBoundingClientRect().width);
   check("1280px viewport: the existing ≥900px 592px cap still applies (not silently overridden by the new base cap)", sheetWidth <= 600, `sheetWidth=${sheetWidth}`);
   await page.close();
 }

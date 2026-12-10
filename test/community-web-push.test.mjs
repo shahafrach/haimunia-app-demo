@@ -115,7 +115,7 @@ test("with the device flag explicitly off, nothing mentions push and no Push API
   const push = stubPushApis(window);
   await openAccount(window);
 
-  const row = notifPrefControl(window, "reaction").closest(".log-row");
+  const row = notifPrefControl(window, "reaction").closest(".s4-row");
   assert.doesNotMatch(row.textContent, /דחיפה/, "no push mention on the row");
   pickNotifPref(window, "reaction", true);
   await waitFor(() => mock.db.notification_preferences.length === 1, 4000);
@@ -151,7 +151,7 @@ test("flag on: turning a switch on asks permission, subscribes with the VAPID ke
   assert.equal(row.revoked_at, null, "a fresh subscription is not revoked");
 
   await waitFor(() => mock.db.notification_preferences.some((r) => r.type === "trained_together" && r.channel === "push"), 4000);
-  await waitFor(() => /פעיל/.test(notifPrefControl(window, "trained_together").closest(".log-row").textContent), 4000);
+  await waitFor(() => /פעיל/.test(notifPrefControl(window, "trained_together").closest(".s4-row").textContent), 4000);
   assert.ok(window.document.querySelector('[data-community-action="notif-push-disable"]'), "a device-level turn-off control is offered");
 });
 

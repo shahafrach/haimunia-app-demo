@@ -12,7 +12,17 @@
   // sibling of pr_share's "is this record already a post in THIS circle" lookup
   // on the server, and the two must name the same four columns.
   const WORKOUT_POST_CONFLICT = "author_id,club_id,source_type,source_record_id";
-  function upsertWorkoutSharePost(row) {
+  // An update first, the upsert only when the day has no live post in that circle yet. Every
+  // INSERT reaching workout_posts spends a 'post_create' token (the SEC-003 trigger fires before
+  // ON CONFLICT turns it into an update), the same 20-per-10-minutes bucket pr_share draws on, so
+  // re-upserting the day after every set used up the bucket and the day's PR share came back
+  // rate_limited (03-privacy, noa-deadlift-pr). An UPDATE spends nothing.
+  async function upsertWorkoutSharePost(row) {
+    const { data, error } = await client.from("workout_posts").update(row)
+      .eq("author_id", row.author_id).eq("club_id", row.club_id)
+      .eq("source_type", row.source_type).eq("source_record_id", row.source_record_id)
+      .is("deleted_at", null).select("id");
+    if (!error && Array.isArray(data) && data.length) return { error: null };
     return client.from("workout_posts").upsert(row, { onConflict: WORKOUT_POST_CONFLICT });
   }
   // The queued action name. NOT in OUTBOX_ACTIONS, and for exactly the reason
@@ -151,8 +161,9 @@
   const POST_TYPE_LABELS = {
     POST_TEXT: "",
     POST_PHOTO: "תמונה",
-    POST_WORKOUT: "אימון",
-    POST_PR: "שיא אישי",
+    // BL-107b (S4): a workout needs no label; a record has one name, "שיא".
+    POST_WORKOUT: "",
+    POST_PR: "", // BL-10R: the card body carries the one "שיא" tag
     POST_ACHIEVEMENT: "הישג",
     POST_SYSTEM: "מהמעגל",
   };
@@ -541,30 +552,33 @@
   function renderTextPostCard(post) { return postCardShell(post, postCardBody(post)); }
   function renderPhotoPostCard(post) { return postCardShell(post, postCardBody(post)); }
 
+  // "היום", "אתמול", "לפני 3 ימים", or the short date past a week, for a YYYY-MM-DD day.
+  function relativeDay(day) {
+    const today = CirclesCore.jerusalemDay(new Date());
+    const diff = Math.round((Date.parse(today + "T12:00:00Z") - Date.parse(day + "T12:00:00Z")) / 86400000);
+    if (!isFinite(diff)) return "";
+    if (diff <= 0) return "היום";
+    if (diff === 1) return "אתמול";
+    if (diff < 7) return `לפני ${diff} ימים`;
+    if (diff < 14) return "לפני שבוע";
+    if (diff < 60) return `לפני ${Math.floor(diff / 7)} שבועות`;
+    if (diff < 365) return `לפני ${Math.floor(diff / 30)} חודשים`;
+    return diff < 730 ? "לפני שנה" : `לפני ${Math.floor(diff / 365)} שנים`;
+  }
+
   function renderWorkoutPostCard(post) {
     const m = post.metadata || {};
     const name = m.workout_name || post.title || "אימון";
-    const when = m.workout_date || post.occurred_on || "";
     const result = m.result_text || post.result_text || "";
     const scoreType = m.score_type || post.score_type || "";
     const effort = m.effort || (post.rx === true ? "rx" : post.rx === false ? "scaled" : m.level ? "level" : "");
     const isPr = !!(m.is_pr || post.is_pr);
-    // The PR badge is the first term a beginner meets in the feed and the one
-    // they are most likely to misread as a comparison against other members.
-    // Marked here, once, and the sheet says so in as many words.
-    const prBadge = isPr ? ` <span class="pr-badge badge-tag">PR</span>${termMark("pr")}` : "";
-    // Design spec section 3. Both halves of this line used to be printed with
-    // a bare esc(): the score type as app.js's raw storage value (`amrap`),
-    // the effort as a bare `Rx`. Both are now display forms with a first-
-    // occurrence `?`, and both are pre-escaped HTML - hence .join() on the
-    // already-built strings rather than .map(esc).
     const metaParts = [scoreTypeHtml(scoreType), effortHtml(effort, m.level)].filter(Boolean);
-    const detail = `<div class="post-title">${bidiText(name)}${prBadge}</div>
-      ${when ? `<div style="color:var(--color-text-muted);font-size:12px;">${esc(shortHebDate(when))}</div>` : ""}
-      ${result ? `<div class="mono post-result">${bidiUnit(result)}</div>` : ""}
-      ${metaParts.length ? `<div style="color:var(--color-text-muted);font-size:12px;">${metaParts.join(" · ")}</div>` : ""}`;
-    // `detail` is this type's RESULT BLOCK and so goes last, after the photo
-    // and after whatever the member wrote about it.
+    // BL-107b (S4 feed): what was done in one line, in ink Rubik: the name, then the stored result (the
+    // poster's setText() line, BL-107a) through the shared bidiUnit() reader, so its number runs keep
+    // their order; the day is the head's relative time.
+    const detail = `<p class="post-what"><bdi>${esc(name)}</bdi>${result ? ` · ${bidiUnit(result)}` : ""}</p>
+      ${isPr || metaParts.length ? `<div class="post-tags">${isPr ? `<span class="tag">שיא</span>` : ""}${metaParts.length ? `<span class="post-meta">${metaParts.join(" · ")}</span>` : ""}</div>` : ""}`;
     return postCardShell(post, postCardBody(post, `<div class="post-result-block">${detail}</div>`));
   }
 
@@ -587,15 +601,14 @@
     // improvement; the kilograms row appears only when the member chose to show them.
     const pct = m.improvement_pct != null && isFinite(Number(m.improvement_pct)) ? "+" + Number(m.improvement_pct) + "%"
       : (/^\+\d+(\.\d+)?%$/.test(String(post.result_text || "")) ? String(post.result_text) : "");
-    const rows = [
-      ["תוצאה חדשה", m.new_result || m.new_value],
-      ["תוצאה קודמת", m.previous_result || m.previous_value],
-      ["שיפור", m.improvement || pct],
-      // The shared post date formatter, not the raw ISO day (audit L3).
-      ["תאריך", (m.achieved_on || post.occurred_on) ? shortHebDate(String(m.achieved_on || post.occurred_on).slice(0, 10)) : ""],
-    ].filter((r) => r[1] != null && r[1] !== "");
-    const result = `<div class="post-result-block"><div class="post-title">${bidiText(movement)} <span class="pr-badge badge-tag">PR</span></div>
-      <div class="log-list" style="margin-top:6px;">${rows.map((r) => `<div class="log-row"><span>${esc(r[0])}</span><span class="mono" style="color:var(--color-accent);">${bidiUnit(r[1])}</span></div>`).join("")}</div></div>`;
+    // BL-107b (S4 feed): the lift and the new result in one line, then one line of "שיא", the gain and
+    // when it happened. No table, no English badge, no full dates.
+    const newResult = m.new_result || m.new_value || "";
+    const gain = m.improvement || pct;
+    const day = String(m.achieved_on || post.occurred_on || "").slice(0, 10);
+    const ago = day ? relativeDay(day) : "";
+    const result = `<div class="post-result-block"><p class="post-what"><bdi>${esc(movement)}</bdi>${newResult ? ` · ${bidiUnit(String(newResult))}` : ""}</p>
+      <div class="post-tags"><span class="tag">שיא</span>${gain ? `<span class="post-gain"><bdi dir="ltr">${esc(String(gain))}</bdi> מהשיא הקודם</span>` : ""}${ago ? `<span class="post-meta">${esc(ago)}</span>` : ""}</div></div>`;
     return postCardShell(post, postCardBody(post, result));
   }
 

@@ -248,7 +248,7 @@ test("each notification type is one row with one switch", async () => {
     assert.equal(box.type, "checkbox");
     assert.equal(box.getAttribute("role"), "switch");
     assert.equal(box.checked, box.dataset.type === "reaction", "off until the member turns it on (a reaction to your own post is the one default)");
-    assert.equal(box.closest(".log-row").querySelectorAll("input").length, 1, "one control per row");
+    assert.equal(box.closest(".s4-row").querySelectorAll("input").length, 1, "one control per row");
   }
 });
 

@@ -97,7 +97,7 @@ test("the staff sentence is deleted from the gate and rewritten in member terms 
 
   await openCommunityLogin(window);
   const login = window.document.getElementById("content").textContent;
-  assert.match(login, /התחברות מחזירה את הפרופיל והמעגלים שלך/,
+  assert.match(login, /התחברות מחזירה את הפרופיל והמעגלים שלכם/,
     "the login screen answers the question a member on THAT screen is actually asking");
   assert.ok(!/הרשאות הצוות/.test(login));
 });
@@ -278,40 +278,18 @@ test("MEASURED: the duplicate input[name=username] - what the split fixed, and t
   // maybeAutoStartBackup() can create this session off a saved set, with no
   // invite code and no Community involvement at all.
   await mock.client.auth.signInAnonymously();
-  await waitFor(() => creds().length > 0, 4000);
-  const onChoice = creds();
-  assert.equal(onChoice.length, 1, "and even with a backup session the gate itself still contributes none");
-  assert.ok(onChoice[0].closest("#settingsBody"),
-    "the one field present is the Settings backup form, not the gate - which is the actual cause");
+  // BL-107b: Settings is folded into Me, so its backup form is drawn only on Me, never behind a closed
+  // sheet: with a backup session the circles gate still carries no credential field at all.
+  window.switchAppTab("community");
+  await waitForCommunityGate(window);
+  assert.equal(creds().length, 0, "no hidden second username field anywhere while מעגלים is on screen");
 
   d.querySelector('#content [data-community-action="show-login"]').click();
   await waitFor(() => !!d.getElementById("communityLogin"), 3000);
-
-  // LANDED. app.js now marks #settingsOverlay inert while it is closed, which
-  // is the fix this test was written to wait for.
-  //
-  // Two credential fields still EXIST in the document - #settingsBody is
-  // still populated on every render, deliberately, because several checks
-  // legitimately read it while the sheet is closed. What has changed is that
-  // only one of them is real: `inert` takes the closed sheet out of the
-  // accessibility tree, out of the tab order and out of hit-testing, so a
-  // screen reader announces one username field, Tab reaches one, and a
-  // password manager has one to fill. That is what "the duplicate is gone"
-  // has to mean here, and it is asserted as such rather than by counting
-  // nodes, which would only be measuring where the markup happens to live.
-  const settingsOverlay = d.getElementById("settingsOverlay");
-  assert.equal(settingsOverlay.hasAttribute("inert"), true,
-    "the closed settings sheet must be inert, or its backup form is a second live username field");
   const live = creds().filter((el) => !el.closest("[inert]"));
   assert.equal(live.length, 1, "exactly one credential field is reachable at a time");
-  assert.ok(live[0].closest("#communityLogin"),
-    "and it is the login form the member is actually looking at, not the one behind a closed sheet");
-
-  // ...and it lifts when the sheet is opened, or Settings would be unusable.
-  window.openSettings();
-  assert.equal(settingsOverlay.hasAttribute("inert"), false, "an open sheet must not be inert");
-  window.closeSettings();
-  assert.equal(settingsOverlay.hasAttribute("inert"), true, "and it goes back when the sheet closes");
+  assert.ok(live[0].closest("#communityLogin"), "and it is the login form the member is looking at");
+  assert.equal(d.getElementById("settingsBody").children.length, 0, "the old settings sheet draws nothing");
 });
 
 test("signing out returns a member to the choice screen, not to a bare login form", async () => {

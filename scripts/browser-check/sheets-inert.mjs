@@ -70,14 +70,14 @@ check(`every body-level sheet (${ids.length}) makes the page and the bars inert,
 await tapTab("community");
 check("after the sheets, the tab bar takes the tap", (await state()).activeTab === "community");
 
-// 2. Settings for real, then the app confirm on top
+// 2. A sheet from Me for real (BL-107b: Settings is part of Me; the support sheet is the sheet), then the app confirm on top
 await page.evaluate(() => window.switchAppTab("home"));
 await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
-await page.click('.me-foot [data-action="open-settings"]');
-await page.waitForSelector("#settingsOverlay.open");
+await page.click('#meHelp [data-action="open-support"]');
+await page.waitForSelector("#supportOverlay.open");
 await frame();
 const settingsOpen = await state();
-const settingsLive = await page.evaluate(() => !document.getElementById("settingsOverlay").hasAttribute("inert"));
+const settingsLive = await page.evaluate(() => !document.getElementById("supportOverlay").hasAttribute("inert"));
 check("Settings open (menu -> הגדרות): the page and the bars are inert, Settings is not", settingsOpen.shell && settingsOpen.wrap && settingsLive, JSON.stringify(settingsOpen));
 await page.evaluate(() => window.askAppConfirm({ title: "בדיקה", message: "בדיקה", action: "bl02-none" }));
 await page.waitForSelector("#appConfirmOverlay");
@@ -86,7 +86,7 @@ const conf = await page.evaluate(() => {
   const o = document.getElementById("appConfirmOverlay");
   const no = o.querySelector('[data-action="app-confirm-no"]').getBoundingClientRect();
   const at = document.elementFromPoint(no.left + no.width / 2, no.top + no.height / 2);
-  return { confirmInert: !!o.closest("[inert]"), shell: document.getElementById("appShell").hasAttribute("inert"), header: !!document.querySelector("#main")?.closest("[inert]") || !!document.querySelector("#content > :not(#appConfirmOverlay)[inert]"), hit: !!at && !!at.closest('[data-action="app-confirm-no"]'), settingsLive: !document.getElementById("settingsOverlay").closest("[inert]") };
+  return { confirmInert: !!o.closest("[inert]"), shell: document.getElementById("appShell").hasAttribute("inert"), header: !!document.querySelector("#main")?.closest("[inert]") || !!document.querySelector("#content > :not(#appConfirmOverlay)[inert]"), hit: !!at && !!at.closest('[data-action="app-confirm-no"]'), settingsLive: !document.getElementById("supportOverlay").closest("[inert]") };
 });
 check("a confirm on top of Settings (rendered inside #appShell) is not inert and takes the tap; its container is not inert", !conf.confirmInert && !conf.shell && conf.hit, JSON.stringify(conf));
 check("with the confirm open, the page around it in #content is inert", conf.header, JSON.stringify(conf));
@@ -134,18 +134,18 @@ check("both closed: no inert left", cleared.marks === 0 && !cleared.shell && !cl
 // 4. keyboard focus back to the opener
 // BL-101: Settings from the foot of Me (the menu this used was retired).
 await page.evaluate(() => window.switchAppTab("me"));
-await page.focus('.me-foot [data-action="open-settings"]');
+await page.focus('#meHelp [data-action="open-support"]');
 await page.keyboard.press("Enter");
-await page.waitForSelector("#settingsOverlay.open");
+await page.waitForSelector("#supportOverlay.open");
 await page.waitForTimeout(150);
 await page.keyboard.press("Escape");
 await page.waitForTimeout(300);
 const back = await page.evaluate(() => document.activeElement?.getAttribute("data-action"));
-check("keyboard: Settings closed with Escape gives focus back to its row", back === "open-settings", String(back));
+check("keyboard: Settings closed with Escape gives focus back to its row", back === "open-support", String(back));
 
 // 5. app chrome stays live over a sheet
-await page.evaluate(() => { document.getElementById("updateBanner").style.display = "block"; window.openSettings(); });
-await page.waitForSelector("#settingsOverlay.open");
+await page.evaluate(() => { document.getElementById("updateBanner").style.display = "block"; window.openSupport(); });
+await page.waitForSelector("#supportOverlay.open");
 await frame();
 const chrome = await page.evaluate(() => {
   const b = document.getElementById("updateBanner"), dock = document.getElementById("appToastDock");
@@ -155,7 +155,7 @@ const chrome = await page.evaluate(() => {
 });
 check("a sheet open: the update banner is not inert and takes the tap", !chrome.banner && chrome.bannerHit, JSON.stringify(chrome));
 check("a sheet open: the toast dock is not inert, the tab bar beside it is", chrome.dockThere && !chrome.dock && chrome.bar, JSON.stringify(chrome));
-await page.evaluate(() => { window.closeSettings(); document.getElementById("updateBanner").style.display = "none"; });
+await page.evaluate(() => { window.closeSupport(); document.getElementById("updateBanner").style.display = "none"; });
 await frame();
 check("closed: no inert left", (await state()).marks === 0, JSON.stringify(await state()));
 

@@ -28,20 +28,31 @@
     </div>`;
   }
 
+  // BL-107b (S4 "create" sheet): the kind as a segmented choice (radios, so the form keeps one value),
+  // the name, the emoji, and my weekly target as a stepper.
   function createSheetHtml() {
     const type = uiDraft("circleCreate.type", "friends");
-    const typeRow = (value, title, hint) => `<label class="log-row" style="gap:10px;cursor:pointer;align-items:flex-start;"><input type="radio" name="type" value="${value}" data-draft="circleCreate.type"${type === value ? " checked" : ""}/><span style="min-width:0;"><span style="font-weight:800;">${esc(title)}</span><span style="display:block;color:var(--color-text-muted);font-size:12px;line-height:1.5;">${esc(hint)}</span></span></label>`;
+    const target = Math.max(1, Math.min(21, Number(uiDraft("circleCreate.target", 3)) || 3));
+    const opt = (value, title) => `<label class="c4-segopt"><input type="radio" name="type" value="${value}" data-draft="circleCreate.type"${type === value ? " checked" : ""}/><span>${esc(title)}</span></label>`;
+    const hint = type === "couple"
+      ? "שניים, שניכם בעלי המעגל. רואים את השבוע זה של זו, והאימונים מלאים. משקלים מוסתרים."
+      : "עד 20 חברים, בלי דירוג. רואים מי התאמן, שיאים ואחוזים מהיעד.";
     return sheetFrame("circleCreateTitle", "יצירת מעגל", `<form id="circleCreate">
-      <div class="field-label">סוג המעגל</div>
-      <div class="log-list" role="radiogroup" aria-label="סוג המעגל">
-        ${typeRow("friends", "חברים", "עד 20 חברים, בלי דירוג. אימונים נשלחים כספירה שבועית, שיאים ואחוזים מהיעד נראים.")}
-        ${typeRow("couple", "זוג", "שניים, שניהם בעלי המעגל. רואים את השבוע זה של זו זה לצד זה, והאימונים מלאים. משקלים מוסתרים.")}
-      </div>
+      <p class="c4-group-h" id="circleCreateTypeLabel">סוג המעגל</p>
+      <div class="seg c4-typeseg" role="radiogroup" aria-labelledby="circleCreateTypeLabel">${opt("friends", "חברים")}${opt("couple", "זוג")}</div>
+      <p class="c4-note">${esc(hint)}</p>
       ${(state.ui.fieldErrors.circleCreate || {}).type ? `<span class="field-error" role="alert">${esc(state.ui.fieldErrors.circleCreate.type)}</span>` : ""}
-      ${field("circleCreate", "name", "שם המעגל", `<input class="text-input" name="name" dir="auto" maxlength="40" value="${esc(uiDraft("circleCreate.name", ""))}" data-draft="circleCreate.name" placeholder="למשל החבר'ה מהקבוצה" required/>`)}
-      ${field("circleCreate", "emoji", "אימוג'י", `<input class="text-input" name="emoji" dir="auto" maxlength="16" value="${esc(uiDraft("circleCreate.emoji", "🔥"))}" data-draft="circleCreate.emoji"/>`)}
-      <div class="chip-row" role="group" aria-label="בחירת אימוג'י">${EMOJI_CHOICES.map((e) => `<button type="button" class="chip-btn" data-community-action="c-emoji-pick" data-emoji="${esc(e)}" data-form="circleCreate" aria-label="${esc(e)}">${e}</button>`).join("")}</div>
-      <button class="save-btn" type="submit"${state.circles.busy.create ? " disabled" : ""} style="margin-top:14px;">${state.circles.busy.create ? "יוצרים…" : "יצירת המעגל"}</button>
+      ${field("circleCreate", "name", "שם המעגל", `<input class="text-input" name="name" dir="auto" maxlength="40" value="${esc(uiDraft("circleCreate.name", ""))}" data-draft="circleCreate.name" placeholder="למשל: שנינו, חבורת הבוקר" required/>`)}
+      ${field("circleCreate", "emoji", "אימוג׳י", `<input class="text-input" name="emoji" dir="auto" maxlength="16" value="${esc(uiDraft("circleCreate.emoji", "🔥"))}" data-draft="circleCreate.emoji"/>`)}
+      <div class="chip-row c4-emojis" role="group" aria-label="בחירת אימוג׳י">${EMOJI_CHOICES.map((e) => `<button type="button" class="chip-btn" data-community-action="c-emoji-pick" data-emoji="${esc(e)}" data-form="circleCreate" aria-label="${esc(e)}" aria-pressed="${uiDraft("circleCreate.emoji", "🔥") === e}">${e}</button>`).join("")}</div>
+      <p class="c4-group-h" id="circleCreateTargetLabel">היעד השבועי שלי</p>
+      <input type="hidden" name="target" value="${target}"/>
+      <div class="c4-stepper" role="group" aria-labelledby="circleCreateTargetLabel">
+        <button type="button" data-community-action="c-create-target" data-delta="1" aria-label="יותר אימונים בשבוע"${target >= 21 ? " disabled" : ""}>${C4_ICONS.plus}</button>
+        <div class="c4-stepper__val" aria-live="polite"><span class="num">${target}</span><small>אימונים בשבוע</small></div>
+        <button type="button" data-community-action="c-create-target" data-delta="-1" aria-label="פחות אימונים בשבוע"${target <= 1 ? " disabled" : ""}>${C4_ICONS.minus}</button></div>
+      <p class="c4-note">לכל אחד, מול עצמו. אפשר לשנות אחר כך בגלגל השיניים.</p>
+      <button class="primary-btn" type="submit"${state.circles.busy.create ? " disabled" : ""}>${state.circles.busy.create ? "יוצרים…" : "יצירת המעגל"}</button>
     </form>`);
   }
 
@@ -79,6 +90,9 @@
   function inviteSectionHtml(c, sheet) {
     if (!canInvite(c)) return "";
     const err = sheet.error ? `<div class="field-error" role="alert" style="margin:0 0 10px;">${esc(sheet.error)}</div>` : "";
+    if (!sheet.link && state.circles.busy.invite) {
+      return `<div class="card c4-invite-card" data-invite-ready="0" aria-busy="true"><p class="c4-eyebrow">קוד הזמנה</p><p class="c4-code c4-code--wait" aria-hidden="true">····-····</p><p class="c4-note">מכינים קוד…</p></div>`;
+    }
     if (!sheet.link) {
       return `<div class="card c4-invite-card" data-invite-ready="0">${err}<p class="c4-eyebrow">הזמנה למעגל</p>
         <p class="c4-invite__text">${bidiText("קוד וקישור לשבוע, למי שתרצו להזמין. הם מוצגים רק עכשיו.")}</p>
@@ -91,7 +105,9 @@
       ${canShare ? `<button class="primary-btn" data-community-action="c-invite-share">${C4_ICONS.share}שליחת הזמנה</button>` : ""}
       <button class="${canShare ? "c4-secondary" : "primary-btn"}" data-community-action="c-invite-copy">${sheet.copied ? "הועתק" : "העתקת הקישור"}</button>
       <label class="field c4-linkfield"><span class="field-label">הקישור</span><input class="text-input" id="circleInviteLink" dir="ltr" readonly value="${esc(sheet.link || "")}" data-select-on-focus/></label>
-      <p class="c4-note">${bidiText("תקף שבוע. בטלפון אחר מקלידים את הקוד במסך ההצטרפות. שלחו רק למי שרוצים להזמין.")}</p></div>`;
+      <p class="c4-note">${bidiText("תקף שבוע. בטלפון אחר מקלידים את הקוד במסך ההצטרפות. שלחו רק למי שרוצים להזמין.")}</p>
+      <form id="circleInvite" class="c4-newcode"><details class="c4-more"><summary>קוד חדש, או הגבלת מספר המצטרפים</summary>${field("circleInvite", "max_uses", "כמה אנשים יכולים להצטרף (1 עד 20, אופציונלי)", `<input class="text-input" name="max_uses" inputmode="numeric" dir="ltr" maxlength="2" placeholder="${c.type === "couple" ? "1" : "5"}" value="${esc(uiDraft("circleInvite.max_uses", ""))}" data-draft="circleInvite.max_uses"/>`)}
+        <button class="c4-secondary" type="submit"${state.circles.busy.invite ? " disabled" : ""}>${state.circles.busy.invite ? "יוצרים…" : "יצירת קוד חדש"}</button></details></form></div>`;
   }
   function gearSheetHtml(c, sheet) {
     const target = c4MyTarget(c);
@@ -120,7 +136,7 @@
     }).join("");
     return sheetFrame("circleSwitchTitle", "המעגלים שלי", `<div class="c4-rows">${rows}</div>
       <p class="c4-note">${bidiText("מוצג מעגל אחד בכל פעם, והאפליקציה זוכרת את האחרון. כל אימון יכול להופיע בכמה מעגלים.")}</p>
-      <div class="c4-btns"><button class="c4-secondary" data-community-action="c-create-open">${C4_ICONS.plus}מעגל חדש</button><button class="c4-secondary" data-community-action="c-join-open">${C4_ICONS.qr}הצטרפות בקוד</button></div>`);
+      <div class="c4-btns"><button class="c4-secondary" data-community-action="c-create-open">${C4_ICONS.plus}יצירת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">${C4_ICONS.qr}הצטרפות בקוד</button></div>`);
   }
 
   function founderSheetHtml(sheet) {
@@ -230,6 +246,7 @@
     if (prefix) for (const k of Object.keys(state.circles.drafts)) if (k.indexOf(prefix) === 0) delete state.circles.drafts[k];
     setFieldErrors(kind === "create" ? "circleCreate" : kind === "settings" ? "circleSettings" : "circleInvite", {});
     state.circles.sheet = { kind: kind, clubId: clubId || "", link: "", copied: false, error: "" };
+    if (kind === "gear" || kind === "invite") prepareGearInvite(state.circles.sheet);
     rerender();
   }
   function goToTab(name) {
@@ -243,9 +260,15 @@
       case "c-sheet-close": closeSheet(); return true;
       case "c-open-me": goToTab("me"); return true;
       case "c-open-circle": setCurrentCircle(id); state.circles.section = "feed"; goToTab("community"); ensureSectionLoaded(id); return true;
-      case "c-pick": setCurrentCircle(id); state.circles.section = "feed"; state.circles.sheet = null; ensureSectionLoaded(id); rerender(); return true;
+      case "c-pick": setCurrentCircle(id); state.circles.section = "feed"; state.circles.sheet = null; ensureSectionLoaded(id, { freshMembers: true }); rerender(); return true;
       case "c-switch-open": state.circles.sheet = { kind: "switch" }; rerender(); return true;
       case "c-gear-open": openCircleSheetFor("gear", id); return true;
+      case "c-create-target": {
+        const cur = Math.max(1, Math.min(21, Number(uiDraft("circleCreate.target", 3)) || 3));
+        state.circles.drafts["circleCreate.target"] = Math.max(1, Math.min(21, cur + (Number(el.dataset.delta) || 0)));
+        rerender();
+        return true;
+      }
       case "c-target-step": {
         const c = circleById(id);
         if (!c) return true;

@@ -1,6 +1,6 @@
 // BL-07 (club Q-79): a member never sees "no circle yet" while their circles load. Home showed the create/join card
 // whenever state.circles.list was empty, including before the session or the list had loaded, so every member
-// opened the app to "עוד אין לך מעגל" (or the signed-out pitch) and then their circles. Now Home knows three things:
+// opened the app to "עוד אין לכם מעגל" (or the signed-out pitch) and then their circles. Now Home knows three things:
 // the list (this session's load), no circle (this session's load, empty), and "not yet", where it shows the last
 // list this device saw, or keeps the card's place empty. The Circle tab and Me wait for the session check too.
 import { test } from "node:test";
@@ -9,7 +9,7 @@ import { bootCommunity, waitFor } from "./helpers/boot.mjs";
 import { createCirclesMock, membership, club, ME, CIRCLE_A } from "./helpers/circles.mjs";
 
 const HINT_KEY = "haimunia-demo:homeCirclesHint";
-const NO_CIRCLE_TEXT = /עוד אין לך מעגל|מעגל הוא קבוצה קטנה|יחד זה קל יותר/;
+const NO_CIRCLE_TEXT = /עוד אין לכם מעגל|מעגל הוא קבוצה קטנה|יחד זה קל יותר/;
 // BL-102 (S4): Home's circle place is the week strip (list, hint, pending) or, with no circle,
 // the "next" card that invites to one (none).
 

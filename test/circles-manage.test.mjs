@@ -96,7 +96,8 @@ test("invite_policy 'any_member' lets a plain member invite", async () => {
   const mock = createCirclesMock({ circles: [membership({ invite_policy: "any_member" }, { role: "member" })] });
   const window = await bootCircle(mock);
   openGear(window);
-  assert.ok(window.document.getElementById("circleInvite"));
+  await waitFor(() => !!window.document.getElementById("circleInviteLink"), 4000);
+  assert.ok(window.document.querySelector("[data-invite-code]"), "the code shows at once");
 });
 
 test("the invite link goes through the Web Share API when the browser has it", async () => {
@@ -105,13 +106,20 @@ test("the invite link goes through the Web Share API when the browser has it", a
   const shared = [];
   window.navigator.share = async (data) => { shared.push(data); };
   openGear(window);
-  await waitFor(() => !!window.document.getElementById("circleInvite"), 4000);
+  // BL-107b: the gear shows the code at once: opening it makes the invite.
+  await waitFor(() => !!window.document.getElementById("circleInviteLink"), 4000);
+  assert.deepEqual(mock.callsTo("create_circle_invite_with_code")[0], { p_club_id: CIRCLE_A });
+  // Reopening in the same session shows the same code; nothing new is spent.
+  click(window, '[data-community-action="c-sheet-close"]');
+  openGear(window);
+  await waitFor(() => !!window.document.getElementById("circleInviteLink"), 4000);
+  assert.equal(mock.callsTo("create_circle_invite_with_code").length, 1, "one invite per session, not one per open");
+  // A new code with a use limit is one form away.
   const form = window.document.getElementById("circleInvite");
   form.elements.max_uses.value = "3";
   submit(window, form);
-  await waitFor(() => mock.callsTo("create_circle_invite_with_code").length === 1, 4000);
-  assert.deepEqual(mock.callsTo("create_circle_invite_with_code")[0], { p_club_id: CIRCLE_A, p_max_uses: 3 });
-  await waitFor(() => !!window.document.getElementById("circleInviteLink"), 4000);
+  await waitFor(() => mock.callsTo("create_circle_invite_with_code").length === 2, 4000);
+  assert.deepEqual(mock.callsTo("create_circle_invite_with_code")[1], { p_club_id: CIRCLE_A, p_max_uses: 3 });
   const link = window.document.getElementById("circleInviteLink").value;
   assert.equal(new URL(link).hash, "#j=" + CODE, "the short link carries the code in the fragment (BL-12b)");
   assert.equal(new URL(link).search, "", "and not in the query");
@@ -131,8 +139,6 @@ test("without Web Share the link is copied", async () => {
   Object.defineProperty(window.navigator, "clipboard", { value: { writeText: async (t) => { copied.push(t); } }, configurable: true });
   assert.equal(typeof window.navigator.share, "undefined");
   openGear(window);
-  await waitFor(() => !!window.document.getElementById("circleInvite"), 4000);
-  submit(window, window.document.getElementById("circleInvite"));
   await waitFor(() => !!window.document.getElementById("circleInviteLink"), 4000);
   assert.ok(!window.document.querySelector('[data-community-action="c-invite-share"]'), "no share button where there is no share");
   click(window, '[data-community-action="c-invite-copy"]');
@@ -146,9 +152,8 @@ test("invite refusals are Hebrew: the daily limit and a full circle", async () =
     const mock = createCirclesMock({ circles: [membership()], rpc: { create_circle_invite_with_code: () => ({ data: null, error: { message: code } }) } });
     const window = await bootCircle(mock);
     openGear(window);
-    await waitFor(() => !!window.document.getElementById("circleInvite"), 4000);
-    submit(window, window.document.getElementById("circleInvite"));
     await waitFor(() => has(window, expected), 4000);
+    assert.ok(window.document.getElementById("circleInvite"), "and the way to try again");
     assert.ok(!has(window, code));
   }
 });

@@ -49,9 +49,10 @@ await page.goto(target.url, { waitUntil: "networkidle" });
 await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
 await dismissWelcomeModal(page);
 
-await page.evaluate(() => window.switchAppTab("home"));
+// BL-107b: no bell on Today; the notifications are a row in Me.
+await page.evaluate(() => window.switchAppTab("me"));
 await page.waitForSelector("#communityHead", { timeout: 5000 });
-await page.click('[data-community-action="feed-notifications"]');
+await page.click('#content [data-community-action="feed-notifications"]');
 await page.waitForSelector("[data-notif-center]", { timeout: 5000 });
 await page.waitForFunction(() => {
   const c = document.querySelector("[data-notif-center]");
@@ -60,7 +61,7 @@ await page.waitForFunction(() => {
 
 const text = await page.textContent("[data-notif-center]");
 // Every notification is its own row: no collapsed groups.
-check("the notification center shows the reaction, with its own body", text.includes("עידוד חדש על הפוסט שלך") && text.includes("התקדמות חדשה נרשמה"));
+check("the notification center shows the reaction, with its own body", text.includes("עידוד חדש על הפוסט שלכם") && text.includes("התקדמות חדשה נרשמה"));
 check("the notification center shows the week card", text.includes("כרטיס השבוע מוכן"));
 check("nothing collapses into a group", (await page.$$('[data-community-action="notif-toggle-group"]')).length === 0);
 

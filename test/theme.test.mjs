@@ -59,11 +59,13 @@ test("Settings shows the two controls and reflects the current choice, with no p
   window.setThemePref("light");
   assert.equal(typeof window.setPalettePref, "undefined");
   const doc = window.document;
-  const checked = (sel) => doc.querySelector(`#settingsBody ${sel}[aria-checked="true"]`);
+  // BL-107b: Settings is folded into Me; its display group is #meDisplay.
+  window.openSettings();
+  const checked = (sel) => doc.querySelector(`#meDisplay ${sel}[aria-checked="true"]`);
   assert.equal(checked("[data-action='set-theme']").dataset.pref, "light");
   assert.equal(checked("[data-action='set-transparency']").dataset.pref, "off");
   assert.equal(doc.querySelectorAll("[data-action='set-palette'], .palette-opt").length, 0, "the palette picker is retired");
-  assert.equal(doc.querySelectorAll("#settingsBody [data-action='set-theme']").length, 3, "light, dark, system");
+  assert.equal(doc.querySelectorAll("#meDisplay [data-action='set-theme']").length, 3, "light, dark, system");
 });
 
 test("the chrome color follows the page: one live theme-color tag replaces the two static ones", async () => {

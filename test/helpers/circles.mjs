@@ -60,7 +60,12 @@ export function createCirclesMock(opts = {}) {
     remove_member: () => ({ data: null, error: null }),
     confirm_trained_together: () => ({ data: null, error: null }),
     post_training_partner_remove: () => ({ data: null, error: null }),
-    post_delete: () => ({ data: null, error: null }),
+    // The real one marks the row removed; it stays on the server (a later upsert of it is refused).
+    post_delete: (args) => {
+      const row = (mock.db.workout_posts || []).find((r) => r.id === (args && args.post_id));
+      if (row) { row.deleted_at = "2026-12-10T00:00:00Z"; row.status = "removed"; }
+      return { data: null, error: null };
+    },
     pr_share: () => ({ data: "post-1", error: null }),
     ach_share: () => ({ data: "post-2", error: null }),
     post_create: () => ({ data: "post-3", error: null }),

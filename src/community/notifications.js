@@ -60,15 +60,15 @@
   // `icon` and `title` are the client copy; the server fills `body` and
   // `deep_link`.
   const NOTIF_TYPES = {
-    reaction:         { category: "community", pref: "reaction",         icon: "🔥", title: "עידוד חדש על הפוסט שלך" },
-    trained_together: { category: "community", pref: "trained_together", icon: "🤝", title: "תיוג לאימון משותף מחכה לאישור שלך" },
+    reaction:         { category: "community", pref: "reaction",         icon: "🔥", title: "עידוד חדש על הפוסט שלכם" },
+    trained_together: { category: "community", pref: "trained_together", icon: "🤝", title: "תיוג לאימון משותף מחכה לאישור שלכם" },
     circle_joined:    { category: "community", pref: "circle_joined",    icon: "👋", title: "חבר/ה חדש/ה במעגל" },
     week_card:        { category: "community", pref: "week_card",        icon: "📅", title: "כרטיס השבוע מוכן" },
     pr_circle:        { category: "community", pref: "pr_circle",        icon: "🏅", title: "שיא אישי חדש במעגל" },
     workout_reminder: { category: "community", pref: "workout_reminder", icon: "⏰", title: "זמן לאימון" },
-    weekly_digest:    { category: "community", pref: "weekly_digest",    icon: "📈", title: "הסיכום השבועי שלך מוכן" },
+    weekly_digest:    { category: "community", pref: "weekly_digest",    icon: "📈", title: "הסיכום השבועי שלכם מוכן" },
     // Account safety, not a preference: always pushed (202611100001). Opens the Circle tab, where the cancel banner is.
-    reset_requested:  { category: "community", pref: "reset_requested",  icon: "🔐", title: "התבקש איפוס לסיסמה שלך" },
+    reset_requested:  { category: "community", pref: "reset_requested",  icon: "🔐", title: "התבקש איפוס לסיסמה שלכם" },
   };
   // Opt-in, except a reaction to your own post: no stored row means on for that one type
   // (the server twin is notif_pref_allows, migration 202611080001).
@@ -786,7 +786,7 @@
     // A cold start gets here before the circles have loaded.
     if (!state.circles.loaded && typeof loadMyCircles === "function") await loadMyCircles();
     if (!circleById(target.circle)) {
-      setMessage("המעגל הזה כבר לא זמין לך");
+      setMessage("המעגל הזה כבר לא זמין לכם");
       rerender();
       return;
     }
@@ -947,15 +947,16 @@
       const on = stored === "push" || stored === "in_app";
       const saving = !!state.notif.prefSaving[t.key];
       const pushBadge = (pushOn && stored === "push" && state.notif.pushSub)
-        ? `<span style="color:var(--color-success);font-size:11px;"> · פעיל</span>` : "";
-      return `<label class="log-row" data-notif-pref-row="${t.key}" style="justify-content:space-between;gap:12px;align-items:center;cursor:pointer;min-height:44px;">
-        <span style="font-size:13px;min-width:0;">${esc(t.label)}${pushBadge}</span>
-        <input type="checkbox" role="switch" data-notif-pref-toggle data-type="${t.key}" aria-label="${esc(t.label)}"${on ? " checked" : ""}${saving ? " disabled" : ""}/>
+        ? `פעיל במכשיר הזה` : "";
+      // BL-107b: an S4 row with a switch (the checkbox keeps role="switch" and its change event).
+      return `<label class="s4-row s4-row--switch" data-notif-pref-row="${t.key}">
+        <span class="s4-row__main"><b>${esc(t.label)}</b>${pushBadge ? `<span>${pushBadge}</span>` : ""}</span>
+        <input type="checkbox" role="switch" class="s4-switch" data-notif-pref-toggle data-type="${t.key}" aria-label="${esc(t.label)}"${on ? " checked" : ""}${saving ? " disabled" : ""}/>
       </label>${on && window.haimuniaReminders ? window.haimuniaReminders.scheduleHtml(t.key) : ""}`;
     };
     const rows = state.notif.prefsLoaded
       ? NOTIF_PREF_TYPES.map(rowFor).join("")
-      : `<div class="log-row" aria-hidden="true"><span style="height:12px;width:60%;background:var(--color-border);border-radius:6px;display:inline-block;"></span></div>`.repeat(NOTIF_PREF_TYPES.length);
+      : `<div class="s4-row" aria-hidden="true"><span class="skeleton-block" style="height:12px;width:60%;display:inline-block;"></span></div>`.repeat(NOTIF_PREF_TYPES.length);
     // A PushSubscription is per browser/device, so "turn push off" is a single
     // action here rather than one per row.
     const deviceStatusHtml = (pushOn && state.notif.pushSub)
@@ -964,13 +965,13 @@
     const reasonHtml = pushReason
       ? `<div data-notif-push-reason style="color:var(--color-text-muted);font-size:12px;line-height:1.6;margin-bottom:8px;">${esc(pushReason)} ההתראות יופיעו בפעמון.</div>` : "";
     const introHtml = "כל ההתראות כבויות עד שתדליקו אותן, חוץ מעידוד על פוסט שלכם. מקבלים התראה רק על מעגל שעדיין חברים בו, ואף פעם לא ממי שחסמתם. עידוד על אותו פוסט מגיע לכל היותר פעם בשעה.";
-    return `<div class="ach-section" id="notifPrefs" style="margin-top:18px;">${sectionHead("var(--color-accent)", "התראות")}
-      <div style="color:var(--color-text-muted);font-size:12px;line-height:1.6;margin-bottom:8px;">${introHtml}</div>
+    return `<section class="s4-group" id="notifPrefs"><h2 class="s4-group__h">התראות</h2>
       ${reasonHtml}
       ${deviceStatusHtml}
-      <div class="log-list">${rows}</div>
+      <div class="s4-rows">${rows}</div>
+      <p class="s4-note">${introHtml}</p>
       ${renderPushSelfTestPanel()}
-    </div>`;
+    </section>`;
   }
 
   // WHAT TO DO ABOUT IT. The self-test's own bug report: it answered "לא

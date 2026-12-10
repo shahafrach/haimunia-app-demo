@@ -124,8 +124,9 @@
   function renderSharePromptPrefPanel() {
     if (!state.user || !state.profile) return "";
     const on = sharePromptsEnabled();
-    return `<div class="ach-section" id="sharePromptPrefPanel" style="margin-top:18px;">${sectionHead("var(--color-accent)", "הצעות שיתוף")}
-      <div style="color:var(--color-text-muted);font-size:12px;line-height:1.6;margin-bottom:8px;">אימון נשלח למעגלים לפי ההגדרות של כל מעגל. על שיא או מדליה נשאל פעם אחת איפה לשתף. שום דבר לא מתפרסם בלי לחיצה שלכם.</div>
-      <div class="log-list"><label class="log-row" style="justify-content:space-between;gap:12px;cursor:pointer;"><span style="font-size:13px;">להציע לי לשתף שיאים ומדליות</span><input type="checkbox" data-share-prompt-pref${on ? " checked" : ""} aria-label="להציע לי לשתף שיאים ומדליות"/></label></div>
-    </div>`;
+    // BL-107b: an S4 row with a switch, under "מה אני משתף".
+    return `<section class="s4-group s4-group--tight" id="sharePromptPrefPanel">
+      <div class="s4-rows"><label class="s4-row s4-row--switch"><span class="s4-row__main"><b>להציע לי לשתף שיאים ומדליות</b><span>שום דבר לא מתפרסם בלי לחיצה שלכם</span></span><input type="checkbox" role="switch" class="s4-switch" data-share-prompt-pref${on ? " checked" : ""} aria-label="להציע לי לשתף שיאים ומדליות"/></label></div>
+      <p class="s4-note">אימון נשלח למעגלים לפי ההגדרות של כל מעגל. על שיא או מדליה נשאל פעם אחת איפה לשתף.</p>
+    </section>`;
   }

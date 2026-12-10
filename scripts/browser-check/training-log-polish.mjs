@@ -283,14 +283,14 @@ check(
 console.log("\n---- 10: one row style at the foot of Me ----");
 await page.evaluate(() => { const o = document.getElementById("wodPickerOverlay"); if (o) o.classList.remove("open"); });
 await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
-await page.waitForSelector(".me-foot .navrow");
+await page.waitForSelector("#meHelp .s4-row"); // BL-107b: the foot's rows are Me's help group, S4 rows
 await page.waitForTimeout(250);
 const navRows = await page.evaluate(() =>
-  [...document.querySelectorAll(".me-foot .navrow")].map((el) => {
+  [...document.querySelectorAll("#meHelp .s4-row")].map((el) => {
     const cs = getComputedStyle(el);
-    const label = el.querySelector(".nav-label");
-    const chip = el.querySelector(".icon-chip");
-    const chevron = [...el.children].some((c) => c !== label && c !== chip && c.querySelector("svg, img"));
+    const label = el.querySelector(".s4-row__main");
+    const chip = el.querySelector(".s4-row__ico");
+    const chevron = !!el.querySelector(".s4-row__chev");
     return {
       text: (label?.textContent || "").trim(),
       direction: cs.flexDirection,
@@ -641,10 +641,10 @@ const darkToday = await page.evaluate(() => {
 });
 check("dark theme: today still takes the accent", darkToday && darkToday.bg === darkToday.energy, JSON.stringify(darkToday));
 await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
-await page.waitForSelector(".me-foot .navrow");
+await page.waitForSelector("#meHelp .s4-row"); // BL-107b: the foot's rows are Me's help group, S4 rows
 await page.waitForTimeout(250);
 const darkNav = await page.evaluate(() =>
-  [...document.querySelectorAll(".me-foot .navrow")].map((el) => getComputedStyle(el).flexDirection));
+  [...document.querySelectorAll("#meHelp .s4-row")].map((el) => getComputedStyle(el).flexDirection));
 check("dark theme: every row at the foot of Me is still a row", darkNav.length > 0 && darkNav.every((d) => d === "row"), JSON.stringify(darkNav));
 await page.evaluate(() => { delete document.documentElement.dataset.theme; });
 await page.waitForTimeout(200);

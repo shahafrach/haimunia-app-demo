@@ -122,7 +122,7 @@ check("saving an EMOM attempt never flashes a PR (no cross-attempt scoring)", no
 // an EMOM has no cross-attempt scoring, so nothing about this save is a
 // record, and the card must not imply one.
 const arrivalText = await dismissFirstLogArrival(page);
-check("the first-ever saved entry is answered as arrival", !!arrivalText && arrivalText.includes("הרישום הראשון שלך נשמר"), arrivalText || "no card");
+check("the first-ever saved entry is answered as arrival", !!arrivalText && arrivalText.includes("הרישום הראשון שלכם נשמר"), arrivalText || "no card");
 check("...and says nothing about a personal record", !!arrivalText && !arrivalText.includes("שיא"), arrivalText || "");
 
 await switchTab(page, "tabCalendarBtn");

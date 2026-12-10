@@ -153,12 +153,15 @@ await page.evaluate(async () => {
   await loadLastSeenVersion();
   render();
 });
-await page.click("[data-action='open-notifications']");
+// BL-107b: no sparkle in the header (S4); "מה חדש באפליקציה" is a row in Me.
+await page.evaluate(() => window.switchAppTab("me"));
+await page.click("#meHelp [data-action='open-release-notes']");
 await page.waitForTimeout(200);
 const notifHasEntry = await page.evaluate(() => document.getElementById("notificationsList").textContent.includes("."));
 check("control: with something genuinely unseen, the list renders real version entries", notifHasEntry);
 await page.click("#notificationsOverlay button[data-action='close-notifications']");
 await page.waitForTimeout(150);
+await page.evaluate(() => window.switchAppTab("add")); // back to the log, where the next steps run
 
 // --- No streak + recent-history: log a set today, check both ---
 await selectMovement(page, "Strict");

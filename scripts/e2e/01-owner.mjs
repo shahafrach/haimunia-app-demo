@@ -11,7 +11,7 @@
 import { startWorld } from "./lib/harness.mjs";
 import {
   uname, until, bootstrapToken, passWelcome, clearIncidentals, goHome, goCircle, goLog,
-  openMe, section, fillCredentials, signOutToLogin, recoverWithCode, logInAs, PASSWORD, fillProfile, createCircle, logSet, acceptBackup, waitSynced, weekCards,
+  openMe, section, fillCredentials, signOutToLogin, recoverWithCode, logInAs, PASSWORD, fillProfile, createCircle, logSet, acceptBackup, waitSynced, weekHero, openGear, closeSheet,
   one, q, userId, count, sleep,
 } from "./lib/flows.mjs";
 
@@ -57,8 +57,9 @@ await world.step(dana, "sign-up", "Sign up with a username and password", async 
 // 3. Name and emoji -----------------------------------------------------------------------
 await world.step(dana, "name-emoji", "Choose a name and an emoji", async (s) => {
   await fillProfile(s, dana, { displayName: "דנה כהן", emoji: "🦁" });
-  s.check(await dana.waitText("עוד אין לך מעגל", 20000), "the next screen says there is no circle yet");
-  s.check(await dana.has('[data-community-action="c-create-open"]'), "and offers to create one");
+  // BL-105: no circle yet is my own week and one card, "יחד זה קל יותר", with יצירת מעגל (the sheet may open by itself).
+  s.check(await dana.waitText(/יחד זה קל יותר|יצירת מעגל/, 20000), "the next screen says there is no circle yet");
+  s.check(await dana.has('[data-community-action="c-create-open"], #circleCreate'), "and offers to create one");
   s.check(one(`select display_name from public.profiles where id = ${q(uid)}`) === "דנה כהן", "the profile holds the name");
   s.check(one(`select emoji from public.profiles where id = ${q(uid)}`) === "🦁", "and the emoji");
 }, { primary: ['[data-community-action="c-create-open"]'], contrast: ['[data-community-action="c-create-open"]'] });
@@ -69,20 +70,29 @@ await world.step(dana, "create-circle", "Create a Friends circle", async (s) => 
   await clearIncidentals(s, dana);
   const text = await dana.text();
   s.check(text.includes(CIRCLE), "the circle's name is on the screen");
-  s.check(text.includes("מעגל חברים"), "it is labelled as a Friends circle");
-  s.check(await dana.has('[data-community-action="c-settings-open"]'), "Dana sees the owner's settings button");
-  s.check(await dana.has('[data-community-action="c-invite-open"]'), "and the invite button");
-  s.check(text.includes("עוד אין כלום בפיד"), "the empty feed explains itself instead of showing a blank screen");
+  // BL-105: a friends circle says "כל אחד מול היעד שלו" under its name; owner settings and the invite are in the gear.
+  s.check(text.includes("כל אחד מול היעד שלו"), "it is labelled as a Friends circle (each against their own target)");
+  s.check(await dana.has('[data-community-action="c-gear-open"]'), "Dana sees the gear");
+  await openGear(s, dana);
+  s.check(await dana.has('[data-community-action="c-settings-open"]'), "the gear has the owner's settings");
+  s.check(await dana.waitVisible("[data-invite-code]", 15000), "and the invite code, at once");
+  await closeSheet(dana);
+  s.check(text.includes("עוד אין כלום"), "the empty feed explains itself instead of showing a blank screen");
   s.check(one(`select type from public.clubs where name = ${q(CIRCLE)}`) === "friends", "the database holds a friends circle");
   s.check(one(`select role from public.circle_members where user_id = ${q(uid)}`) === "owner", "Dana is its owner");
-}, { primary: ['[data-community-action="c-invite-open"]'], contrast: ["#communityHead", ".empty"] });
+}, { primary: ['[data-community-action="c-gear-open"]'], contrast: ["#communityHead", ".empty"] });
 
 // 5. Weekly target ------------------------------------------------------------------------------
 await world.step(dana, "weekly-target", "Set a weekly target of 3", async (s) => {
   await openMe(s, dana);
+  // BL-107b: the target is a stepper that starts at 3 with none set; one tap down and one up saves 3.
+  const minus = dana.page.locator('#circleTargetPanel [data-community-action="c-target-step"][data-delta="-1"]').first();
+  await minus.scrollIntoViewIfNeeded();
+  const down = dana.rpc("set_weekly_target");
+  await dana.tap(minus);
+  await down;
   const saved = dana.rpc("set_weekly_target");
-  await dana.page.locator("[data-weekly-target]").first().scrollIntoViewIfNeeded();
-  await dana.choose("[data-weekly-target]", "3");
+  await dana.tap('#circleTargetPanel [data-community-action="c-target-step"][data-delta="1"]');
   s.check(!!(await saved), "set_weekly_target was called");
   s.check(await dana.waitText("היעד השבועי נשמר", 6000), "the screen confirms the target was saved");
   s.check(Number(one(`select weekly_target from public.circle_targets where user_id = ${q(uid)}`)) === 3, "the database holds target 3");
@@ -90,7 +100,7 @@ await world.step(dana, "weekly-target", "Set a weekly target of 3", async (s) =>
   // BL-73: a new week never says "0 of 3". It says what is next (or, on Saturday, when the week restarts).
   s.check(await dana.waitText(/עוד 3 השבוע|השבוע מתחיל מחדש ביום ראשון/, 6000), "Home shows the week at 0 of 3, as what is next");
   s.check(!(await dana.text()).includes("0 מתוך 3"), "and never as \"0 of 3\"");
-}, { primary: ["[data-weekly-target]"], contrast: ["#circleTargetPanel .field-label", "#circleTargetPanel .footer-note"] });
+}, { primary: ['#circleTargetPanel [data-community-action="c-target-step"]'], contrast: ["#circleTargetPanel .s4-row__main", "#circleTargetPanel .s4-note"] });
 
 // 6. The first set -----------------------------------------------------------------------------------
 let firstSave = null;
@@ -211,19 +221,18 @@ await world.step(dana, "pr-share", "Share the PR with the circle", async (s) => 
 
 // 11. The week view -------------------------------------------------------------------------------------------
 await world.step(dana, "week-view", "Open the week view", async (s) => {
+  // BL-105: "השבוע שלנו" is the top of מעגלים: who trained each day, my target, never a ranking.
   await goCircle(dana);
-  await dana.waitVisible("#circlePanel", 12000);
   await section(s, dana, "week");
-  const seen = await dana.waitVisible("[data-week-member]", 15000);
-  s.check(seen, "the week view shows Dana's card");
-  const cards = await weekCards(dana);
-  s.check(cards.length === 1 && cards[0].me, "one card, and it is hers", JSON.stringify(cards));
-  s.check(/\d+%/.test(cards[0]?.text || ""), "it shows a percent of her target", cards[0]?.text);
-  s.check(/אין דירוג/.test(await dana.text()), "and says there is no ranking");
-  s.note("Week card: " + (cards[0]?.text || ""));
+  const hero = await weekHero(dana);
+  s.check(!!hero, "the week shows at the top of מעגלים");
+  s.check(!!hero && /אני/.test(hero.today), "today's column has Dana", hero ? hero.today : "");
+  s.check(!!hero && /\d+\/\d+/.test(hero.target), "it shows her week against her own target", hero ? hero.target : "");
+  s.check(!!hero && !/%|דירוג:|מקום/.test(hero.text), "and no percent or ranking", hero ? hero.text.slice(0, 120) : "");
+  s.note("Week: " + (hero ? hero.text.slice(0, 160) : ""));
   const ready = await dana.waitVisible('[data-week-card="ready"]', 15000);
   s.check(ready, "the week card can be shared");
-}, { primary: ["[data-week-member]", '[data-week-card="ready"]'], contrast: ["[data-week-member]", ".week-list + .footer-note, .footer-note"] });
+}, { primary: ['[data-circle-week="ours"]', '[data-week-card="ready"]'], contrast: ['[data-circle-week="ours"] .c4-eyebrow', '[data-circle-week="ours"] .c4-stat span'] });
 
 // 12. Notification switches ---------------------------------------------------------------------------------------
 await world.step(dana, "notifications", "Turn on all seven notification switches", async (s) => {
@@ -246,7 +255,7 @@ await world.step(dana, "notifications", "Turn on all seven notification switches
   s.check(on.length === 7 && on.every(Boolean), "all seven switches show on", JSON.stringify(on));
   s.check(count(`select count(*) from public.notification_preferences where user_id = ${q(uid)} and channel <> 'off'`) === 6, "six preference rows are stored (a reaction to your own post is on without a row)");
   s.note("Message shown: " + ((await dana.text()).match(/כדי לקבל התראות[^.]*\./) || ["none"])[0]);
-}, { primary: ["input[data-notif-pref-toggle]"], contrast: ["#notifPrefs [data-notif-pref-row] span", "#notifPrefs > div"] });
+}, { primary: ["input[data-notif-pref-toggle]"], contrast: ["#notifPrefs [data-notif-pref-row] .s4-row__main", "#notifPrefs .s4-note"] });
 
 // 13. Forgot the password: sign out, recover with the code saved at sign-up, sign in with the new one ----------------------
 const NEW_PASSWORD = "Newpassw0rd77";

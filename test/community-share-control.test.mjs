@@ -36,13 +36,13 @@ test("the share control resolves a record to its training day by id, regardless 
   assert.match(cloudJs, /window\.communityDayItemFor\(type, id\)/);
 });
 
-test("the share control is wired into the set's edit sheet (BL-107: יומן rows open it) and into the WOD detail card", () => {
-  // BL-107: a day's rows are S4 rows that open the edit sheet; the share control moved into that
-  // sheet with save and delete, beside the done screen's own circle chips.
+test("the edit sheet is save and delete only (BL-10R), and the WOD detail card keeps its share control", () => {
+  // BL-10R: the share icon left the edit sheet (re-audit: a stray control); a set is shared from
+  // the done screen's circle chips and the day's share sheet.
   const start = appJs.indexOf("function renderEditSheet()");
   assert.notEqual(start, -1, "renderEditSheet must exist");
   const end = appJs.indexOf("\nfunction ", start + 10);
-  assert.match(appJs.slice(start, end), /window\.renderShareControl\("strength_entry", e\.id\)/);
+  assert.doesNotMatch(appJs.slice(start, end), /renderShareControl/);
   // Both callers of the day list still share one definition.
   assert.match(appJs.slice(appJs.indexOf("function renderCalDetail()")), /renderDayEntriesListHtml\(/);
   assert.match(appJs.slice(appJs.indexOf("function renderLogTab()")), /renderDayEntriesListHtml\(dayEntries, \[\]\)/);

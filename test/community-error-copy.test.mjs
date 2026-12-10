@@ -440,13 +440,11 @@ test("HONESTY AT THE MOMENT OF OPTING OUT: the card states the two things a memb
 
 test("a real click on the backup toggle reaches cloud.js, persists, and confirms itself", async () => {
   const window = await bootedPanel({ syncEnabled: true });
-  const btn = window.document.querySelector('[data-community-action="backup-optout"]');
-  assert.ok(btn, "the button is rendered into #settingsBody");
-  // The exact geometry that used to swallow the click: this button has no
-  // data-action of its own, so its nearest [data-action] ancestor is the
-  // overlay. If that ever stops being true this test stops covering the bug.
-  assert.equal(btn.closest("[data-action]").id, "settingsOverlay",
-    "and it still sits inside the overlay whose data-action used to swallow it");
+  // BL-107b: Settings is folded into Me; the backup card is in Me's "הגיבוי במכשיר הזה" group.
+  window.switchAppTab("me");
+  await waitFor(() => !!window.document.querySelector('#content [data-community-action="backup-optout"]'), 3000);
+  const btn = window.document.querySelector('#content [data-community-action="backup-optout"]');
+  assert.ok(btn.closest("#meCloud"), "the button is in Me's cloud backup group");
   btn.click();
   await waitFor(() => window.localStorage.getItem("haimunia-demo:backupOptOut") === "1", 3000);
   assert.equal(window.localStorage.getItem("haimunia-demo:backupOptOut"), "1",
@@ -458,6 +456,8 @@ test("a real click on the backup toggle reaches cloud.js, persists, and confirms
 
 test("a real click turns backup back ON too - the toggle works in both directions", async () => {
   const window = await bootedPanel({ localStorage: { "haimunia-demo:backupOptOut": "1" } });
+  window.switchAppTab("me");
+  await waitFor(() => !!window.document.querySelector('[data-community-action="backup-enable"]'), 3000);
   const btn = window.document.querySelector('[data-community-action="backup-enable"]');
   assert.ok(btn, "the opted-out card offers the way back");
   btn.click();
@@ -493,19 +493,11 @@ test("THE GENERAL PROPERTY: a [data-community-action] inside a [data-action] anc
   }
 });
 
-test("close-settings still behaves: backdrop click closes, click inside does not", async () => {
+test("הגדרות opens Me on its display group (BL-107b: Settings is folded into Me)", async () => {
   const window = await bootedPanel({ syncEnabled: true });
   const overlay = window.document.getElementById("settingsOverlay");
   window.openSettings();
-  assert.ok(overlay.classList.contains("open"), "opened");
-
-  // A click on something INSIDE the sheet must not close the dialog - the
-  // `e.target !== el` guard the fix had to leave intact.
-  const inside = window.document.getElementById("settingsBody");
-  inside.click();
-  assert.ok(overlay.classList.contains("open"), "a click inside the sheet leaves it open");
-
-  // A click on the backdrop itself (e.target === the overlay) still closes.
-  overlay.click();
-  assert.equal(overlay.classList.contains("open"), false, "a backdrop click still closes it");
+  await waitFor(() => !!window.document.querySelector("#content #meDisplay"), 3000);
+  assert.equal(overlay.classList.contains("open"), false, "no second settings sheet opens");
+  assert.equal(window.document.querySelectorAll("#meAppGroups").length, 1, "Me's app groups are drawn once");
 });
