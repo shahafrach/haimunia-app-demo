@@ -278,13 +278,14 @@ check(
 );
 
 // ---------------------------------------------------------------------------
-console.log("\n---- 10: one row style in the main menu ----");
+// BL-101 (S4): the menu is gone; its rows are the foot of Me, opened from the avatar.
+console.log("\n---- 10: one row style at the foot of Me ----");
 await page.evaluate(() => { const o = document.getElementById("wodPickerOverlay"); if (o) o.classList.remove("open"); });
-await page.click("#navMenuBtn");
-await page.waitForSelector("#navMenuOverlay.open");
+await page.click("#meAvatarBtn");
+await page.waitForSelector(".me-foot .navrow");
 await page.waitForTimeout(250);
 const navRows = await page.evaluate(() =>
-  [...document.querySelectorAll("#navMenuOverlay .navrow")].map((el) => {
+  [...document.querySelectorAll(".me-foot .navrow")].map((el) => {
     const cs = getComputedStyle(el);
     const label = el.querySelector(".nav-label");
     const chip = el.querySelector(".icon-chip");
@@ -298,7 +299,7 @@ const navRows = await page.evaluate(() =>
       chevron,
     };
   }));
-check("the nav menu has rows to measure", navRows.length >= 2, `${navRows.length} rows`);
+check("the foot of Me has rows to measure", navRows.length >= 2, `${navRows.length} rows`);
 check(
   "every row lays out as a row, not a centred column",
   navRows.every((r) => r.direction === "row"),
@@ -317,8 +318,6 @@ check(
 // The CONTROL that used to sit here put .tabbtn's column layout back to show
 // the pre-fix menu split in two. The management rows it split against went
 // with the staff shell, so there is nothing left for the control to split.
-await page.click("#navMenuOverlay button[data-action='close-nav-menu']");
-await page.waitForTimeout(250);
 
 // ---------------------------------------------------------------------------
 console.log("\n---- 14: the share control is a stroke icon, not an emoji ----");
@@ -676,13 +675,12 @@ check(
   darkVolume.every((r) => r.counts && /ב-7 ימים/.test(r.counts) && /ב-30 ימים/.test(r.counts)),
   JSON.stringify(darkVolume.map((r) => r.counts).slice(0, 2)),
 );
-await page.click("#navMenuBtn");
-await page.waitForSelector("#navMenuOverlay.open");
+await page.click("#meAvatarBtn");
+await page.waitForSelector(".me-foot .navrow");
 await page.waitForTimeout(250);
 const darkNav = await page.evaluate(() =>
-  [...document.querySelectorAll("#navMenuOverlay .navrow")].map((el) => getComputedStyle(el).flexDirection));
-check("dark theme: every menu row is still a row", darkNav.length > 0 && darkNav.every((d) => d === "row"), JSON.stringify(darkNav));
-await page.click("#navMenuOverlay button[data-action='close-nav-menu']");
+  [...document.querySelectorAll(".me-foot .navrow")].map((el) => getComputedStyle(el).flexDirection));
+check("dark theme: every row at the foot of Me is still a row", darkNav.length > 0 && darkNav.every((d) => d === "row"), JSON.stringify(darkNav));
 await page.evaluate(() => { delete document.documentElement.dataset.theme; });
 await page.waitForTimeout(200);
 

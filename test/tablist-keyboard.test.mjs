@@ -31,35 +31,34 @@ test("roving tabindex: only the selected tab is a Tab stop, on the bottom tab ba
 
 test("ArrowRight/ArrowLeft move focus and switch the bottom tab bar under RTL (visual right/left, not DOM order)", async () => {
   const window = await bootApp();
-  // renderBottomTabBar() fully regenerates #bottomTabBar's markup on every
-  // switch (a "full-tree innerHTML rerender", see COMM-366's own framing of
-  // this app's pattern) - re-query by id after every action rather than
-  // holding a node reference, the same way real code has to.
-  assert.equal(window.document.getElementById("tabAddBtn").classList.contains("active"), true, "Add is the default tab");
+  // renderBottomTabBar() regenerates #bottomTabBar's markup on a switch - re-query by id after
+  // every action rather than holding a node reference, the same way real code has to.
+  // BL-101: the log (the default route) lives under היום, so היום is the selected tab.
+  assert.equal(window.document.getElementById("tabHomeBtn").classList.contains("active"), true, "היום holds the default route");
 
   // dir="rtl": ArrowLeft moves to the next tab in DOM order (visually left).
-  arrow(window, window.document.getElementById("tabAddBtn"), "ArrowLeft");
-  const historyBtn = window.document.getElementById("tabHistoryBtn");
-  assert.equal(historyBtn.getAttribute("aria-selected"), "true", "ArrowLeft should have switched to the next tab (History)");
-  assert.equal(window.document.activeElement, historyBtn, "focus should follow the newly-selected tab");
-  assert.equal(window.document.getElementById("tabAddBtn").getAttribute("tabindex"), "-1");
-  assert.equal(historyBtn.getAttribute("tabindex"), "0");
+  arrow(window, window.document.getElementById("tabHomeBtn"), "ArrowLeft");
+  const journalBtn = window.document.getElementById("tabJournalBtn");
+  assert.equal(journalBtn.getAttribute("aria-selected"), "true", "ArrowLeft should have switched to the next tab (יומן)");
+  assert.equal(window.document.activeElement, journalBtn, "focus should follow the newly-selected tab");
+  assert.equal(window.document.getElementById("tabHomeBtn").getAttribute("tabindex"), "-1");
+  assert.equal(journalBtn.getAttribute("tabindex"), "0");
 
   // ArrowRight now goes back (visually right, previous in DOM order).
-  arrow(window, historyBtn, "ArrowRight");
-  assert.equal(window.document.getElementById("tabAddBtn").getAttribute("aria-selected"), "true", "ArrowRight should move back to Add");
+  arrow(window, journalBtn, "ArrowRight");
+  assert.equal(window.document.getElementById("tabHomeBtn").getAttribute("aria-selected"), "true", "ArrowRight should move back to היום");
 });
 
 test("Home/End jump to the first/last tab of a tablist", async () => {
   const window = await bootApp();
-  const addBtn = window.document.getElementById("tabAddBtn");
-  arrow(window, addBtn, "End");
+  const first = window.document.getElementById("tabHomeBtn");
+  arrow(window, first, "End");
   const lastTab = window.document.querySelectorAll("#bottomTabBar .tabbtn")[window.document.querySelectorAll("#bottomTabBar .tabbtn").length - 1];
   assert.equal(lastTab.getAttribute("aria-selected"), "true");
   assert.equal(window.document.activeElement, lastTab);
 
   arrow(window, lastTab, "Home");
-  // The first of the four tabs is Home; Log is the centre one.
+  // The first of the three tabs is היום.
   assert.equal(window.document.getElementById("tabHomeBtn").getAttribute("aria-selected"), "true");
 });
 

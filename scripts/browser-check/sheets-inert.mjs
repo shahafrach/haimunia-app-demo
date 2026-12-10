@@ -58,7 +58,7 @@ for (const id of ids) {
   await frame();
   const open = await state();
   const sheetInert = await page.evaluate((i) => document.getElementById(i).closest("[inert]") !== null && !document.getElementById(i).matches("#settingsOverlay[inert]:not([data-layer-inert])"), id);
-  await tapTab("history");
+  await tapTab("community");
   const afterTap = await state();
   await page.evaluate((i) => document.getElementById(i).classList.remove("open"), id);
   await frame();
@@ -67,14 +67,13 @@ for (const id of ids) {
     bad.push({ id, open, afterTap: afterTap.activeTab, closed });
 }
 check(`every body-level sheet (${ids.length}) makes the page and the bars inert, the tab bar ignores the tap, and closing removes every mark`, ids.length >= 10 && bad.length === 0, JSON.stringify(bad).slice(0, 400));
-await tapTab("history");
-check("after the sheets, the tab bar takes the tap", (await state()).activeTab === "history");
+await tapTab("community");
+check("after the sheets, the tab bar takes the tap", (await state()).activeTab === "community");
 
 // 2. Settings for real, then the app confirm on top
 await page.evaluate(() => window.switchAppTab("home"));
-await page.click('[data-action="open-nav-menu"]');
-await page.waitForSelector("#navMenuOverlay.open");
-await page.click('#navMenuOverlay [data-action="open-settings"]');
+await page.click("#meAvatarBtn");
+await page.click('.me-foot [data-action="open-settings"]');
 await page.waitForSelector("#settingsOverlay.open");
 await frame();
 const settingsOpen = await state();
@@ -100,8 +99,8 @@ await page.keyboard.press("Escape");
 await page.waitForTimeout(300);
 const afterSettings = await state();
 check("Settings closed: no inert left (besides Settings' own closed state), the tab bar takes the tap", afterSettings.marks === 0 && !afterSettings.shell && !afterSettings.wrap, JSON.stringify(afterSettings));
-await tapTab("history");
-check("... and the tab switches", (await state()).activeTab === "history");
+await tapTab("community");
+check("... and the tab switches", (await state()).activeTab === "community");
 
 // 3. a sheet inside #content, and a confirm on top
 await page.evaluate(() => window.switchAppTab("home"));
@@ -133,14 +132,16 @@ const cleared = await state();
 check("both closed: no inert left", cleared.marks === 0 && !cleared.shell && !cleared.wrap, JSON.stringify(cleared));
 
 // 4. keyboard focus back to the opener
-await page.focus('[data-action="open-nav-menu"]');
+// BL-101: Settings from the foot of Me (the menu this used was retired).
+await page.evaluate(() => window.switchAppTab("me"));
+await page.focus('.me-foot [data-action="open-settings"]');
 await page.keyboard.press("Enter");
-await page.waitForSelector("#navMenuOverlay.open");
+await page.waitForSelector("#settingsOverlay.open");
 await page.waitForTimeout(150);
 await page.keyboard.press("Escape");
 await page.waitForTimeout(300);
 const back = await page.evaluate(() => document.activeElement?.getAttribute("data-action"));
-check("keyboard: the menu closed with Escape gives focus back to its button", back === "open-nav-menu", String(back));
+check("keyboard: Settings closed with Escape gives focus back to its row", back === "open-settings", String(back));
 
 // 5. app chrome stays live over a sheet
 await page.evaluate(() => { document.getElementById("updateBanner").style.display = "block"; window.openSettings(); });

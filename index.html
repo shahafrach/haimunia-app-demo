@@ -146,25 +146,19 @@
   #app{ max-width:480px; margin:0 auto; padding:calc(max(env(safe-area-inset-top,0px), 28px) + 12px) var(--page-inline) calc(env(safe-area-inset-bottom,0px) + var(--bottom-nav-reserve)); overflow-x:hidden; position:relative; }
   body::before{ content:""; position:fixed; top:0; left:0; right:0; height:env(safe-area-inset-top,0px); background:var(--bar-bg); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); z-index:40; pointer-events:none; }
   @media (display-mode: standalone){ body::before { height:max(env(safe-area-inset-top,0px), 28px); } }
-  .header{ position:relative; z-index:1; display:grid; grid-template-columns:44px 1fr auto var(--space-sm) 44px; align-items:center; min-height:56px; margin-bottom:var(--space-md); }
-  .header > div:first-child{ display:contents; }
-  .header > div:last-child{ display:none; }
-  .header #navMenuBtn{ grid-column:1; }
-  .header .header-logo{ grid-column:2; justify-self:center; }
-  .header #medalsBtn{ grid-column:3; }
-  .header #notificationsBellBtn{ grid-column:5; }
-  .header .icon-chip{ width:44px; height:44px; border-radius:var(--radius-pill); background:var(--card-bg); border:1px solid var(--card-border); color:var(--color-text); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); }
-  /* The wordmark, then the mark at the inline-end edge, as on the brand board (BL-92). */
-  .header-logo{ display:inline-flex; flex-direction:row-reverse; align-items:center; gap:var(--space-sm); color:var(--color-text); font-size:var(--text-chrome-logo); direction:ltr; }
-  .header-logo{ gap:0.375rem; }
-  .header-logo .bl-mark{ width:22px; height:22px; }
-  /* Capped by the viewport too, so at 320px the logo keeps clear of the menu and medals buttons. */
-  .header-logo .bl-wm{ font-size:min(calc(var(--text-chrome-logo) * 1.4), 5.9vw); }
-  #navMenuBtn, #notificationsBellBtn{ position:relative; }
-  /* BL-70: the medals button says what it is, in words beside the icon. */
-  .header #medalsBtn{ width:auto; min-width:44px; gap:var(--space-xs); padding-inline:0.75rem; font-weight:700; font-size:var(--text-chrome-label); white-space:nowrap; }
-  .header-logo{ white-space:nowrap; }
-  #navMenuBtn::after, #notificationsBellBtn::after{ content:""; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:44px; height:44px; }
+  /* BL-101 (S4): the header is the avatar (and the "what's new" sparkle while there is news), at the
+     inline end of the screen's title row. It takes no row of its own: the title row leaves room. */
+  .header{ position:absolute; z-index:2; top:calc(max(env(safe-area-inset-top,0px), 28px) + 12px); inset-inline-end:var(--page-inline); display:flex; align-items:center; gap:var(--space-sm); }
+  .header .icon-chip{ width:44px; height:44px; border-radius:var(--radius-pill); background:var(--color-surface); border:0; box-shadow:var(--shadow-1); color:var(--color-text); }
+  .header-avatar{ width:48px; height:48px; flex:none; display:grid; place-items:center; border-radius:var(--radius-pill); background:var(--color-surface); box-shadow:var(--shadow-1); font-size:var(--text-avatar); line-height:1; color:var(--color-text); font-family:var(--font-display); font-weight:600; }
+  .header-avatar.is-current{ box-shadow:0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-accent); }
+  #notificationsBellBtn{ position:relative; }
+  #notificationsBellBtn::after{ content:""; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:44px; height:44px; }
+  /* The title row of every screen leaves the header's room at its inline end. */
+  .scene-page__intro, .home-intro__top{ padding-inline-end:calc(48px + var(--space-sm)); min-height:48px; }
+  .scene-page__intro{ display:flex; flex-direction:column; justify-content:center; }
+  /* While the "what's new" sparkle shows beside the avatar, the title row leaves room for both. */
+  body:has(#notificationsBellBtn:not([hidden])) :is(.scene-page__intro, .home-intro__top){ padding-inline-end:calc(48px + 44px + 2 * var(--space-sm)); }
   #loading{ color:var(--color-text-muted); }
 
 /* ---- Page frame (every tab) ---------------------------------------------------
@@ -455,20 +449,24 @@
   .install-dock{ background:var(--color-bg); padding:10px 12px 2px; }
   .install-dock-card{ max-width:448px; margin:0 auto; background:var(--color-surface-raised); border:1px solid var(--color-border); border-radius:var(--radius-sheet); padding:var(--space-md); box-shadow:var(--shadow-2); }
   body:has(#bottomNavWrap .install-dock[style*="block"]) #app{ padding-bottom:calc(env(safe-area-inset-bottom,0px) + var(--bottom-nav-reserve) + var(--install-dock-reserve)); }
-/* Four tabs: Home, Circle, a raised Log button, Progress. */
-  .tabbar{ max-width:480px; margin:0 auto; display:grid; grid-template-columns:1fr 1fr 1.2fr 1fr; align-items:end; background:var(--bar-bg); border-top:1px solid var(--color-border); padding:var(--space-sm) var(--space-sm) calc(env(safe-area-inset-bottom,0px) + var(--space-sm)); gap:2px; box-shadow:none; -webkit-backdrop-filter:var(--bar-filter); backdrop-filter:var(--bar-filter); }
-  .tabbtn{ position:relative; min-width:0; min-height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:6px 2px; border-radius:var(--radius-card); font-weight:700; font-size:var(--text-tab); color:var(--tab-inactive); border:1px solid transparent; transition:background-color var(--motion-fast), color var(--motion-fast); white-space:nowrap; }
-  .tabbtn svg{ width:24px; height:24px; }
+/* Three tabs (BL-101, S4): היום, יומן, מעגלים. Icon over label; the active tab sits on a soft cobalt pill. */
+  .tabbar{ max-width:480px; margin:0 auto; display:grid; grid-template-columns:repeat(3, 1fr); align-items:start; background:var(--bar-bg); border-top:1px solid var(--color-border); padding:var(--space-sm) 18px calc(env(safe-area-inset-bottom,0px) + var(--space-sm)); gap:var(--space-xs); box-shadow:none; -webkit-backdrop-filter:var(--bar-filter); backdrop-filter:var(--bar-filter); }
+  .tabbtn{ position:relative; isolation:isolate; min-width:0; min-height:56px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:6px 2px; border-radius:16px; font-weight:600; font-size:var(--text-tab); color:var(--tab-inactive); border:0; background:none; }
+  .tabbtn svg{ width:26px; height:26px; }
   .tabbtn.active{ color:var(--tab-active); }
-  .tabbtn.active::before{ content:""; position:absolute; top:-4px; left:50%; transform:translateX(-50%); width:24px; height:3px; border-radius:2px; background:var(--tab-active); }
-  .tabbtn--log{ margin-top:-22px; color:var(--color-on-accent); }
-  .tabbtn--log .tab-log-disc{ display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius:var(--radius-pill); background:var(--btn-primary-bg); color:var(--btn-primary-fg); box-shadow:var(--shadow-2); border:3px solid var(--color-bg); }
-  .tabbtn--log svg{ width:28px; height:28px; }
-  .tabbtn--log > span:last-child{ color:var(--tab-inactive); }
-  .tabbtn--log.active > span:last-child{ color:var(--tab-active); }
-  .tabbtn--log.active::before{ display:none; }
-  .tabbtn--log.active .tab-log-disc{ outline:2px solid var(--color-accent); outline-offset:2px; }
+  .tabbtn.active::before{ content:""; position:absolute; inset:4px 18%; border-radius:14px; background:var(--tab-active-bg); z-index:-1; }
   .tab-badge{ display:inline-flex; align-items:center; justify-content:center; min-width:16px; height:16px; padding:0 4px; margin-inline-start:6px; border-radius:var(--radius-pill); background:var(--btn-danger-bg); color:var(--btn-danger-fg); font-size:10px; font-weight:800; }
+  /* The יומן segments (BL-101): one segmented control, S4's .seg. */
+  .seg{ display:flex; gap:4px; padding:4px; border-radius:var(--radius-control); background:var(--color-surface-2); }
+  .seg > button{ flex:1; min-width:0; min-height:44px; padding:0 4px; border-radius:11px; font-weight:700; font-size:0.9375rem; color:var(--color-text-muted); }
+  .seg > button[aria-pressed="true"]{ background:var(--color-surface); color:var(--color-text); box-shadow:var(--shadow-1); }
+  .journal-seg{ margin:0 0 var(--space-md); }
+  /* The foot of Me (BL-101): what's new, Settings, support, the version and the credit. */
+  .me-foot{ margin-top:var(--space-lg); }
+  .me-foot .rows{ background:var(--card-bg); border-radius:var(--radius-card); box-shadow:var(--card-shadow); padding:var(--space-xs) var(--space-sm); }
+  .me-foot .divider-label{ display:none; }
+  .me-foot__version{ text-align:center; margin-top:var(--space-lg); }
+  .me-foot__credit{ text-align:center; }
 
 /* ---- Overlays, sheets, dialogs ---------------------------------------------- */
   .modal-overlay{ position:fixed; inset:0; background:var(--color-scrim); z-index:50; display:none; align-items:flex-end; overflow:hidden; }
@@ -851,30 +849,10 @@
 
 <div id="appShell" class="app-shell">
 <div id="app" style="display:none;">
+  <!-- BL-101 (S4): no hamburger, no logo row, no medals button. The avatar opens Me on every
+       tab; it sits at the inline end of the screen's title row. The "what's new" sparkle shows
+       only while there are unseen notes (app.js). -->
   <header class="header" aria-label="כותרת האפליקציה">
-    <div class="flex items-center gap-8">
-      <button id="navMenuBtn" data-action="open-nav-menu" aria-label="תפריט" aria-haspopup="dialog" aria-controls="navMenuOverlay" class="icon-chip icon-chip-steel" style="flex-shrink:0;">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-      </button>
-      <span class="header-logo" role="img" aria-label="BOX-LOG"><svg class="bl-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg><span class="bl-wm" aria-hidden="true">BOX-LOG</span></span>
-      <!-- Live report: "I want a medal icon... I can't see any change" - the
-           header's own achievements link (userGreeting button + the "לכל
-           המדליות וההישגים שלי" line below it) already exists, but both live
-           in the header's SECOND child, which is display:none on every
-           scene page (see body[data-scene] .header > div:last-child,
-           above) - and all 5 main tabs (PAGE_SCENES, app.js) are scene
-           pages; only the admin-only "manage" tab is not. So on every
-           screen a member actually spends time on, that entry point was
-           invisible. This one lives in the FIRST child instead, which
-           stays visible in scene mode - and, since there is effectively no
-           ordinary screen left to hide it FROM, it is simply always
-           visible (unlike the sparkle/bell button next to it, this one has
-           no per-mode CSS toggling anything besides its scene-mode grid
-           placement, below). -->
-      <button id="medalsBtn" data-action="open-achievements" aria-label="מדליות והישגים" class="icon-chip icon-chip-steel" style="flex-shrink:0;">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
-        <span aria-hidden="true">מדליות</span>
-      </button>
       <!-- Usability pass: this used to be a second bell icon, one tap away
            from the Community tab's own bell (renderNotificationBell(),
            cloud.js) which opens real member notifications - two bells with
@@ -886,34 +864,19 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
         <span id="notificationsBadge" aria-hidden="true" style="display:none; position:absolute; top:0; left:0; background:var(--color-accent-fill); color:var(--color-on-accent); font-size:9px; font-weight:800; min-width:15px; height:15px; border-radius:8px; align-items:center; justify-content:center; padding:0 3px; line-height:1;"></span>
       </button>
-    </div>
-    <div style="text-align:left;">
-      <button id="userGreeting" data-action="open-achievements" class="flex items-center gap-6" style="color:var(--color-text); font-size:16px; font-weight:800; margin-bottom:2px; max-width:170px;"></button>
-      <div class="flex items-center gap-6">
-        <span id="dateLabel" style="color:var(--color-text-muted); font-size:12px; font-weight:600;"></span>
-      </div>
-      <button data-action="open-achievements" class="link-btn" style="display:block; margin-top:3px;">לכל המדליות וההישגים שלי</button>
-    </div>
+      <button id="meAvatarBtn" class="header-avatar" data-action="switch-tab" data-tab="me" aria-label="אני: הפרופיל וההגדרות">🙂</button>
   </header>
 
   <main id="main" tabindex="-1" aria-label="תוכן ראשי"><div id="content" role="tabpanel"></div></main>
 </div>
 </div>
 
-<!-- Full-page nav menu, replacing the old top tabbar. Reuses the existing
-     .modal-overlay/.modal-sheet dialog pattern (see #pickerOverlay below)
-     with the same override convention onboarding/celebration already use
-     for a non-bottom-sheet presentation, just pushed further (edge to
-     edge, no rounded top corners) since this is the first "true full
-     page" dialog in the app rather than a centered card. The 5 row
-     buttons keep the old tabAddBtn/tabHistoryBtn/tabCalendarBtn/
-     tabWodBtn/tabCommunityBtn ids deliberately - dozens of existing tests
-     click them directly and don't check visibility, so this is a
-     zero-test-edit way to keep every one of them passing. Content is
-     rendered by renderNavMenuList() unconditionally on every render()
-     call (see app.js), the same "always regenerated, just glued
-     somewhere else" treatment renderSettingsBody() (below) relies on
-     too. -->
+<!-- The route list (BL-101). This was the hamburger's full-page menu; S4 has no hamburger and no
+     control opens it any more. renderNavMenuList() (app.js) still writes one button per route
+     into #navMenuList with the old ids (tabAddBtn, tabHistoryBtn, tabCalendarBtn, tabWodBtn,
+     tabMeBtn), so scripts, deep links and tests that name a route by id keep reaching it. What
+     the menu held for members now lives in Me's foot (what's new, Settings, support, version,
+     credit) and in the יומן segments. -->
 <div class="modal-overlay" id="navMenuOverlay" data-action="close-nav-menu" role="dialog" aria-modal="true" aria-labelledby="navMenuTitle" style="align-items:stretch; padding:0;">
   <div class="modal-sheet" id="navMenuSheet" style="max-height:none; height:100%; border-radius:0; border:none;">
     <div class="modal-head">

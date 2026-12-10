@@ -173,36 +173,10 @@ async function runAppDialogs(browser) {
   const binCountAfterBack = await page.locator("#calDetail button[data-action='delete-entry']").count();
   check("appConfirm: back closes it AND dismisses — same non-answer as Escape/backdrop, not a yes", binCountAfterBack === binCountBefore, `${binCountBefore} -> ${binCountAfterBack}`);
 
-  // ---- navMenu: full 4-affordance sample ---------------------------------
-  async function openNavMenu() {
-    await page.click("[data-action='open-nav-menu']");
-    await page.waitForFunction(() => document.getElementById("navMenuOverlay")?.classList.contains("open"), { timeout: 5000 });
-  }
-  // No backdrop-click sub-check here: navMenu is index.html's "full-page
-  // pattern" (align-items:stretch, padding:0, its .modal-sheet stretches to
-  // fill the whole overlay - see index.html's own comment at
-  // #navMenuOverlay's declaration) — there is no exposed backdrop pixel for
-  // a click to land on; e.target is always the sheet or its content, never
-  // the overlay div itself. Found empirically: a literal backdrop-click
-  // attempt here just timed out (the click landed on real header content).
-  // Not a bug — a full-screen menu deliberately does not close on a random
-  // tap inside it before the user has read it — so this checks the three
-  // affordances that actually apply and leaves the 4th sample (backdrop
-  // included) to picker below, which genuinely has one.
-  await openNavMenu();
-  await page.click("#navMenuOverlay button[data-action='close-nav-menu']");
-  await page.waitForSelector("#navMenuOverlay", { state: "hidden", timeout: 5000 });
-  check("navMenu: X closes it", true);
-  await openNavMenu();
-  await page.keyboard.press("Escape");
-  await page.waitForSelector("#navMenuOverlay", { state: "hidden", timeout: 5000 });
-  check("navMenu: Escape closes it", true);
-  await openNavMenu();
-  await checkBackCloses(page, "navMenu", "#navMenuOverlay");
-
+  // ---- navMenu: retired in BL-101 (S4 has no hamburger; no control opens it) ----
   // ---- settings -----------------------------------------------------------
-  await openNavMenu();
-  await page.click("#navMenuOverlay [data-action='open-settings']");
+  await page.click("#meAvatarBtn");
+  await page.click(".me-foot [data-action='open-settings']");
   await page.waitForFunction(() => document.getElementById("settingsOverlay")?.classList.contains("open"), { timeout: 5000 });
   await checkBackCloses(page, "settings", "#settingsOverlay");
 
@@ -252,8 +226,8 @@ async function runAppDialogs(browser) {
   // backdrop-click sub-check here either. X/Escape/back is the honest full
   // set for this dialog's actual shape.
   async function openAchievements() {
-    await openNavMenu();
-    await page.click("#navMenuOverlay [data-action='open-achievements']");
+    await page.click("#tabJournalBtn");
+    await page.click(".journal-seg [data-action='open-achievements']");
     await page.waitForFunction(() => document.getElementById("achievementsOverlay")?.classList.contains("open"), { timeout: 5000 });
   }
   await openAchievements();

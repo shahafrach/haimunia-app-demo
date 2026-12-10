@@ -1,25 +1,33 @@
 // Batch of small, self-contained findings from a fresh-eyes product/UX
 // review (a genuine first-time hands-on tour of the shipped app, not a
-// code read): a near-empty nav menu, "1 ימים" grammar, and other small
+// code read): a near-empty nav menu (gone in BL-101), "1 ימים" grammar, and other small
 // polish items grouped together the same way test/audit-ux-fixes.test.mjs
 // already batches an earlier review's small findings.
 import { test } from "node:test";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
 
-test("real-user report: the profile card that opens medals shows a visible 'מדליות' label, not only a hidden aria-label", async () => {
+// BL-101 (S4): no hamburger. Medals are a יומן segment; Settings and the version live at the
+// foot of Me, which the header avatar opens on every tab.
+function openMedals(window) {
+  window.document.getElementById("tabJournalBtn").click();
+  window.document.querySelector('.journal-seg [data-action="open-achievements"]').click();
+}
+function openMe(window) {
+  window.document.getElementById("meAvatarBtn").click();
+}
+
+test("real-user report: the control that opens medals shows a visible 'מדליות' label, not only a hidden aria-label", async () => {
   const window = await bootApp();
-  window.document.getElementById("navMenuBtn").click();
-  const who = window.document.querySelector("#navMenuList .who");
-  assert.ok(who, "the profile card renders in the nav menu");
-  assert.equal(who.getAttribute("data-action"), "open-achievements");
-  assert.match(who.textContent, /מדליות/, "the destination is named visibly, not only in aria-label");
+  window.document.getElementById("tabJournalBtn").click();
+  const seg = window.document.querySelector('.journal-seg [data-action="open-achievements"]');
+  assert.ok(seg, "medals are a יומן segment (BL-101)");
+  assert.match(seg.textContent, /מדליות/, "the destination is named visibly, not only in aria-label");
 });
 
 test("the achievements screen title reads 'מדליות', not 'עיטורים'", async () => {
   const window = await bootApp();
-  window.document.getElementById("navMenuBtn").click();
-  window.document.querySelector(".who").click();
+  openMedals(window);
   await new Promise((r) => setTimeout(r, 20));
   const overlay = window.document.getElementById("achievementsOverlay");
   assert.equal(overlay.classList.contains("open"), true);
@@ -34,21 +42,20 @@ test("real-user report, root cause: opening medals or settings from the nav menu
   // registration order, and navMenu is registered before both achievements
   // and settings.
   const window = await bootApp();
-  window.document.getElementById("navMenuBtn").click();
-  window.document.querySelector(".who").click();
+  openMedals(window);
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(window.document.getElementById("achievementsOverlay").classList.contains("open"), true);
-  assert.equal(window.document.getElementById("navMenuOverlay").classList.contains("open"), false,
-    "the nav menu must not still be open underneath achievements");
+  assert.deepEqual([...window.document.querySelectorAll(".modal-overlay.open")].map((e) => e.id).filter((id) => id !== "welcomeOverlay"), ["achievementsOverlay"],
+    "nothing is left open underneath achievements");
 
   window.document.querySelector("[data-action='close-achievements']").click();
-  window.document.getElementById("navMenuBtn").click();
+  openMe(window);
   await new Promise((r) => setTimeout(r, 20));
-  window.document.querySelector("[data-action='open-settings']").click();
+  window.document.querySelector(".me-foot [data-action='open-settings']").click();
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(window.document.getElementById("settingsOverlay").classList.contains("open"), true);
-  assert.equal(window.document.getElementById("navMenuOverlay").classList.contains("open"), false,
-    "the nav menu must not still be open underneath Settings either");
+  assert.deepEqual([...window.document.querySelectorAll(".modal-overlay.open")].map((e) => e.id).filter((id) => id !== "welcomeOverlay"), ["settingsOverlay"],
+    "nothing is left open underneath Settings either");
 });
 
 // Live bug hunt (2026-09-11): same root cause as the achievements/nav-menu
@@ -83,8 +90,7 @@ test("real-user report: the phone back button (browser history back) closes an o
   // close the app to get back out" with achievements as the caught case,
   // but the gap was every dialog registered in APP_DIALOGS.
   const window = await bootApp();
-  window.document.getElementById("navMenuBtn").click();
-  window.document.querySelector(".who").click();
+  openMedals(window);
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(window.document.getElementById("achievementsOverlay").classList.contains("open"), true);
 
@@ -96,8 +102,7 @@ test("real-user report: the phone back button (browser history back) closes an o
 
 test("closing a dialog normally (its own close button) consumes the reserved back-button history entry, so a later real back-press does not land on a dead state", async () => {
   const window = await bootApp();
-  window.document.getElementById("navMenuBtn").click();
-  window.document.querySelector(".who").click();
+  openMedals(window);
   await new Promise((r) => setTimeout(r, 20));
 
   window.document.querySelector("#achievementsOverlay [data-action='close-achievements']").click();
@@ -116,12 +121,15 @@ test("closing a dialog normally (its own close button) consumes the reserved bac
     "no dialog re-opens from a stray leftover history entry");
 });
 
-test("the nav menu shows an app version footer instead of ending in empty space", async () => {
+test("Me ends with the app version and the credit line (BL-101: it was the menu's footer)", async () => {
   const window = await bootApp();
-  window.document.getElementById("navMenuBtn").click();
-  const list = window.document.getElementById("navMenuList");
-  assert.match(list.textContent, /v\d+\.\d+\.\d+/, "the nav menu names the running app version");
-  assert.match(list.textContent, /BOX-LOG/, "the footer names the app, not a bare version number");
+  openMe(window);
+  await new Promise((r) => setTimeout(r, 20));
+  const foot = window.document.querySelector(".me-foot");
+  assert.ok(foot, "Me has its foot");
+  assert.match(foot.textContent, /v\d+\.\d+\.\d+/, "Me names the running app version");
+  assert.match(foot.textContent, /BOX-LOG/, "the footer names the app, not a bare version number");
+  assert.match(foot.textContent, /Shahaf Rachmany, all rights reserved/);
 });
 
 test("the nav card shows weeks on target, never a daily streak (decisions.md; audit M3)", async () => {
@@ -133,10 +141,11 @@ test("the nav card shows weeks on target, never a daily streak (decisions.md; au
   await window.saveSet();
   window.closeCelebration();
   assert.equal(typeof window.computeCurrentStreak, "undefined", "the daily streak is gone");
-  window.document.getElementById("navMenuBtn").click();
-  const who = window.document.querySelector("#navMenuList .who-sub").textContent;
-  assert.ok(!/ברצף|ימים|יום/.test(who), `no day count on the card: ${who}`);
-  assert.match(who, /שבוע|שבועות/);
+  // The nav card left with the menu (BL-101); weeks on target live in שיאים (Progress).
+  window.document.getElementById("tabHistoryBtn").click();
+  const page = window.document.getElementById("content").textContent;
+  assert.match(page, /שבועות ביעד/);
+  assert.ok(!/ברצף/.test(page), "no streak wording");
   assert.equal(window.document.getElementById("streakLabel"), null, "and no flame counter in the header");
 });
 
@@ -203,8 +212,8 @@ test("real-user report: rapid double-tap on save-wod creates exactly one entry, 
 // moment a member most needs a coherent, single-dialog screen.
 test("real-user report: wiping all data from inside Settings does not leave Settings and Welcome open at the same time", async () => {
   const window = await bootApp();
-  window.document.getElementById("navMenuBtn").click();
-  window.document.querySelector('[data-action="open-settings"]').click();
+  openMe(window);
+  window.document.querySelector('.me-foot [data-action="open-settings"]').click();
   assert.equal(window.document.getElementById("settingsOverlay").classList.contains("open"), true);
 
   await window.clearAllData();

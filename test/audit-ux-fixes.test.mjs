@@ -27,7 +27,7 @@ test("bodyweight gets its own section label, matching measurements", async () =>
 
 test("the main tab bar and community sub-tab bar meet the 44px touch-target baseline (--hit-min)", () => {
   assert.match(fs.readFileSync(new URL("../tokens.css", import.meta.url), "utf8"), /--hit-min:44px/);
-  assert.match(indexHtml, /\.tabbtn\s*\{[^}]*min-height:44px/);
+  assert.match(indexHtml, /\.tabbtn\s*\{[^}]*min-height:(44|5\d)px/);
   assert.match(indexHtml, /\.subtabbtn\s*\{[^}]*min-height:44px/);
 });
 

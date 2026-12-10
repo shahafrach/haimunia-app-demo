@@ -109,7 +109,7 @@ const browser = await chromium.launch();
 { // 2. signed in, no circle
   const { page, errors } = await open(browser, seed(false), { id: ME, is_anonymous: false, email: "me@members.haimuniya.invalid" });
   await common("no circle", page, errors);
-  check("no circle: greeting with the member's name and the avatar to Me", await page.evaluate(() => !!document.getElementById("communityHead") && /אני/.test(document.getElementById("communityHead").innerText) && !!document.querySelector('[data-community-action="c-open-me"]')));
+  check("no circle: greeting with the member's name and the avatar to Me", await page.evaluate(() => !!document.getElementById("communityHead") && /אני/.test(document.getElementById("communityHead").innerText) && /💪/.test(document.getElementById("meAvatarBtn").textContent)));
   check("no circle: create and join are on Home", await page.evaluate(() => !!document.querySelector('[data-home-circles="none"] [data-community-action="c-create-open"]') && !!document.querySelector('[data-home-circles="none"] [data-community-action="c-join-open"]')));
   await page.close();
 }

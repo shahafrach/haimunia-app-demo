@@ -1,5 +1,5 @@
-// The shape of the app (four tabs: Home, Circle, a centre Log button, Progress;
-// Me from the avatar on Home) and Me itself: a profile that is a display name
+// The shape of the app (BL-101, S4: three tabs היום, יומן, מעגלים; Me from the avatar in the
+// header on every tab) and Me itself: a profile that is a display name
 // and an emoji, the personal weekly target and pause, and what the member
 // shares in each circle. No bio, no privacy toggles, no dropped column read.
 import { test } from "node:test";
@@ -14,32 +14,51 @@ const submit = (w, form) => form.dispatchEvent(new w.Event("submit", { cancelabl
 async function bootHome(mock, opts) {
   const window = await bootCommunity(mock, Object.assign({ syncEnabled: false }, opts || {}));
   window.document.getElementById("tabHomeBtn").click();
-  await waitFor(() => !!window.document.querySelector('[data-community-action="c-open-me"]'), 4000);
+  await waitFor(() => !!window.document.querySelector("[data-home-circles]") && /💪/.test(window.document.getElementById("meAvatarBtn").textContent), 4000);
   return window;
 }
 async function bootMe(mock, opts) {
   const window = await bootHome(mock, opts);
-  click(window, '[data-community-action="c-open-me"]');
+  click(window, "#meAvatarBtn");
   await waitFor(() => !!window.document.querySelector("#communityProfile"), 4000);
   return window;
 }
 
-test("the bottom bar has four items in order: Home, Circle, the centre Log button, Progress", async () => {
+test("the bottom bar has three tabs in order: היום, יומן, מעגלים; no centre plus (BL-101)", async () => {
   const mock = createCirclesMock();
   const window = await bootCommunity(mock, { syncEnabled: false });
   const tabs = [...window.document.querySelectorAll("#bottomTabBar .tabbtn")];
-  assert.deepEqual(tabs.map((t) => t.id), ["tabHomeBtn", "tabCommunityBtn", "tabAddBtn", "tabHistoryBtn"]);
-  assert.deepEqual(tabs.map((t) => t.querySelector(":scope > span:last-child").textContent.trim()), ["בית", "מעגל", "רישום", "התקדמות"]);
-  assert.ok(tabs[2].classList.contains("tabbtn--log"), "the Log button is the centre one");
+  assert.deepEqual(tabs.map((t) => t.id), ["tabHomeBtn", "tabJournalBtn", "tabCommunityBtn"]);
+  assert.deepEqual(tabs.map((t) => t.querySelector(":scope > span:last-child").textContent.trim()), ["היום", "יומן", "מעגלים"]);
+  assert.ok(!window.document.querySelector("#bottomTabBar .tabbtn--log"), "no centre Log button");
   assert.ok(!window.document.querySelector("#bottomTabBar #tabMeBtn"), "Me is not a tab");
+  assert.ok(!window.document.querySelector('[data-action="open-nav-menu"], #navMenuBtn, #medalsBtn'), "no hamburger, no header medals button");
 });
 
-test("calendar and the workout library are still one step away, in the menu", async () => {
+test("יומן holds days, records, medals and WOD as segments; the log sits under היום (BL-101)", async () => {
   const mock = createCirclesMock();
   const window = await bootCommunity(mock, { syncEnabled: false });
-  assert.ok(!window.document.querySelector("#bottomTabBar #tabCalendarBtn"));
-  assert.ok(window.document.querySelector("#navMenuList #tabCalendarBtn"));
-  assert.ok(window.document.querySelector("#navMenuList #tabWodBtn"));
+  click(window, "#tabJournalBtn");
+  await waitFor(() => !!window.document.getElementById("pageTitle-calendar"), 4000);
+  const segs = [...window.document.querySelectorAll(".journal-seg button")];
+  assert.deepEqual(segs.map((b) => b.textContent.trim()), ["ימים", "שיאים", "מדליות", "WOD"]);
+  assert.ok(window.document.getElementById("tabJournalBtn").classList.contains("active"));
+  click(window, '.journal-seg [data-tab="wod"]');
+  await waitFor(() => !!window.document.getElementById("pageTitle-wod"), 4000);
+  assert.ok(window.document.getElementById("tabJournalBtn").classList.contains("active"), "WOD is under יומן");
+  click(window, "#tabHomeBtn");
+  click(window, "#tabJournalBtn");
+  await waitFor(() => !!window.document.getElementById("pageTitle-wod"), 4000);
+  assert.ok(true, "יומן returns to the segment last open");
+  click(window, '.journal-seg [data-tab="history"]');
+  await waitFor(() => !!window.document.getElementById("pageTitle-history"), 4000);
+  window.switchAppTab("add");
+  await waitFor(() => !!window.document.getElementById("pageTitle-add"), 4000);
+  assert.ok(window.document.getElementById("tabHomeBtn").classList.contains("active"), "the log is under היום");
+  // The old ids still name each route (deep links, scripts), outside the tab bar.
+  for (const id of ["tabAddBtn", "tabCalendarBtn", "tabHistoryBtn", "tabWodBtn", "tabMeBtn"]) {
+    assert.ok(window.document.getElementById(id) && !window.document.querySelector(`#bottomTabBar #${id}`), id);
+  }
 });
 
 test("Home shows my week, my circles and the avatar that opens Me", async () => {
@@ -48,7 +67,7 @@ test("Home shows my week, my circles and the avatar that opens Me", async () => 
   assert.match(text(window), /אימונים השבוע|שבוע חדש/, "the week count (BL-93)");
   await waitFor(() => !!window.document.querySelector("[data-week-next]"), 4000); // the week card, in kind numbers (BL-73)
   assert.equal(window.document.querySelectorAll('[data-community-action="c-open-circle"]').length, 2);
-  assert.match(window.document.querySelector('[data-community-action="c-open-me"]').textContent, /💪/, "the avatar is the member's emoji");
+  assert.match(window.document.getElementById("meAvatarBtn").textContent, /💪/, "the avatar is the member's emoji");
   click(window, `[data-community-action="c-open-circle"][data-id="${CIRCLE_B}"]`);
   await waitFor(() => has(window, "מעגל זוגי"), 4000);
   assert.equal(window.document.getElementById("tabCommunityBtn").classList.contains("active"), true);
