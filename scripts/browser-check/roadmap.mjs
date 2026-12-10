@@ -188,6 +188,8 @@ await page.screenshot({ path: `${outDir}/roadmap-04-recent-history.png` });
 // --- Session note on the Calendar tab ---
 await switchTab(page, "tabCalendarBtn");
 await page.waitForTimeout(250);
+// BL-107: the day's note sits under "הערה ליום" (a <details>), opened first.
+await page.evaluate(() => { const d = document.querySelector("#calDetail .day-note"); if (d) d.open = true; });
 await page.fill("#sessionNoteInput", "בדיקת הערה אוטומטית");
 await page.click("[data-action='save-session-note']");
 await page.waitForTimeout(300);

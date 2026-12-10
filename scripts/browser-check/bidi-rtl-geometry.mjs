@@ -195,7 +195,7 @@ await page.waitForTimeout(250);
 // The notes line under a logged WOD is the only node on this screen with
 // that padding-inline-start, which keeps the selector off the sibling
 // date/Rx spans that share its font-size.
-const noteSel = "#calDetail div[style*='padding-inline-start:23px']";
+const noteSel = "#calDetail .row__note"; // BL-107: the S4 day row's note line
 const noteFound = await page.locator(noteSel).count();
 check("the member-typed note reaches the calendar day view at all", noteFound > 0);
 if (noteFound > 0) {
@@ -216,7 +216,7 @@ if (noteFound > 0) {
 // a real rendered node so all of them are laid out under the same computed
 // style, width and inherited direction.
 // ---------------------------------------------------------------------------
-const HOST = noteFound > 0 ? noteSel : "#calDetail .log-row";
+const HOST = noteFound > 0 ? noteSel : "#calDetail .row";
 // The very function the ~77 render sites call. Measuring its output is what
 // makes the evidence here transfer to all of them; section 6 then proves the
 // app is actually wired to it.

@@ -163,14 +163,20 @@ async function runAppDialogs(browser) {
   // by app-dialog-keyboard.mjs -------------------------------------------
   await switchTab(page, "tabCalendarBtn");
   await page.waitForTimeout(200);
-  const binCountBefore = await page.locator("#calDetail button[data-action='delete-entry']").count();
+  // BL-107: a set opens the edit sheet; its delete asks the confirm, stacked on top.
+  const binCountBefore = await page.locator("#calDetail button[data-action='edit-entry']").count();
   check("one logged set is on the calendar to delete", binCountBefore >= 1, String(binCountBefore));
-  await page.locator("#calDetail button[data-action='delete-entry']").first().click();
+  await page.locator("#calDetail button[data-action='edit-entry']").first().click();
+  await page.waitForSelector("#editSheetOverlay", { timeout: 5000 });
+  await page.locator("#editSheetOverlay button[data-action='delete-entry']").click();
   const confirmText = await readAppConfirm(page);
   check("appConfirm names its subject before back is tested", confirmText.message.length > 0, confirmText.message);
   await page.goBack();
   await page.waitForSelector("#appConfirmOverlay", { state: "hidden", timeout: 5000 });
-  const binCountAfterBack = await page.locator("#calDetail button[data-action='delete-entry']").count();
+  check("appConfirm: back closes the confirm first, the edit sheet stays", (await page.locator("#editSheetOverlay").count()) === 1);
+  await page.goBack();
+  await page.waitForSelector("#editSheetOverlay", { state: "detached", timeout: 5000 });
+  const binCountAfterBack = await page.locator("#calDetail button[data-action='edit-entry']").count();
   check("appConfirm: back closes it AND dismisses — same non-answer as Escape/backdrop, not a yes", binCountAfterBack === binCountBefore, `${binCountBefore} -> ${binCountAfterBack}`);
 
   // ---- navMenu: retired in BL-101 (S4 has no hamburger; no control opens it) ----

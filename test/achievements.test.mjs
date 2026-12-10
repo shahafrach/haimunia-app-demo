@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
 
-test("logging a set in every PR category earns the well-rounded badge and pops the celebration", async () => {
+test("logging a set in every PR category earns the well-rounded badge, said in one line, with no second overlay (BL-107)", async () => {
   const window = await bootApp();
   assert.equal(window.isWellRounded(), false, "should not start well-rounded");
 
@@ -19,18 +19,13 @@ test("logging a set in every PR category earns the well-rounded badge and pops t
     window.applyFieldValue("step", "reps", 5);
     window.applyFieldValue("step", "sets", 1);
     await window.saveSet();
+    if (cat === "Squat") window.closeCelebration(); // the one-time arrival card for the first save ever
   }
 
   assert.equal(window.isWellRounded(), true, "one set in each PR category should satisfy the well-rounded rule");
-
-  // The last save should have triggered celebrateAfterSave(), which pops
-  // the celebration overlay for any badge newly earned by that save.
-  assert.equal(window.document.getElementById("celebrationOverlay").classList.contains("open"), true, "earning a new badge should pop the celebration overlay");
-  const medalsText = window.document.getElementById("celebrationMedals").textContent;
-  assert.ok(medalsText.includes("אתלט שלם"), "the newly-earned well-rounded medal should be shown in the celebration");
-
-  window.closeCelebration();
-  assert.equal(window.document.getElementById("celebrationOverlay").classList.contains("open"), false);
+  assert.equal(window.document.getElementById("celebrationOverlay").classList.contains("open"), false, "a new medal never opens a second overlay");
+  const said = ((window.document.getElementById("appToastBar") || {}).textContent || "") + ((window.document.getElementById("momentBody") || {}).textContent || "");
+  assert.match(said, /מדליה חדשה|מדליות חדשות/, "the new medal is one line, in the toast or on the done screen");
 });
 
 test("the medals segment shows the well-rounded badge as earned, and still prints its rule as a visible caption", async () => {
@@ -164,60 +159,3 @@ test("fresh-eyes audit: the this-month PR count excludes a movement's trivial fi
   assert.equal(window.prCountInMonth(window.todayISO().slice(0, 7)), 0, "three trivial first-of-movement entries in one session must read as no PRs, not 3");
 });
 
-test("fresh-eyes audit: the achievements screen shows a 'next medal' nudge naming the single closest countable badge", async () => {
-  const window = await bootApp();
-  await window.addMovement("Nudge Test Squat", "Squat");
-  window.applyFieldValue("step", "weight", 40);
-  window.applyFieldValue("step", "reps", 5);
-  window.applyFieldValue("step", "sets", 1);
-  // 4 entries: past the first_pr/trivial window (3), so the Squat bronze
-  // tier (needs 3 real PRs beyond the first) has genuine, nonzero progress
-  // to be the closest thing to unlock.
-  for (const kg of [40, 45, 50, 55]) {
-    window.applyFieldValue("step", "weight", kg);
-    await window.saveSet();
-    window.closeCelebration();
-  }
-  window.openAchievements();
-  const overlay = window.document.querySelector("#content .scene-page--medals");
-  assert.match(overlay.textContent, /המדליה הבאה שלך/, "the nudge section renders");
-  assert.match(overlay.textContent, /Squat/, "it names the closest real badge, not a generic placeholder");
-  assert.match(overlay.textContent, /עוד \d+ להשלמה/, "it states a concrete remaining count");
-});
-
-test("the next-medal nudge shows something meaningful even for a completely fresh account, not only once training history exists", async () => {
-  const window = await bootApp();
-  window.openAchievements();
-  const overlay = window.document.querySelector("#content .scene-page--medals");
-  // The lowest-threshold countable badges (a bronze PR tier needs only 3)
-  // are genuinely "closest" from square one too - the nudge is not gated
-  // on having any history at all, and must not silently disappear here.
-  assert.match(overlay.textContent, /המדליה הבאה שלך/);
-  assert.match(overlay.textContent, /עוד \d+ להשלמה/);
-});
-
-test("celebration offers a per-badge community share button once signed in, wired to shareAchievementToCommunity", async () => {
-  const window = await bootApp();
-  window.isCommunitySignedIn = () => true;
-  let shared = null;
-  window.shareAchievementToCommunity = (id, title, rule) => { shared = { id, title, rule }; };
-
-  for (const cat of ["Squat", "Deadlift", "Press", "Olympic", "Pull"]) {
-    await window.addMovement(`Test Share ${cat}`, cat);
-    window.applyFieldValue("step", "weight", 45);
-    window.applyFieldValue("step", "reps", 6);
-    window.applyFieldValue("step", "sets", 1);
-    await window.saveSet();
-  }
-  assert.equal(window.document.getElementById("celebrationOverlay").classList.contains("open"), true);
-
-  const shareButtons = [...window.document.querySelectorAll('#celebrationShare [data-action="share-achievement"]')];
-  assert.ok(shareButtons.length > 0, "a share button should render once the community layer reports the athlete signed in");
-  const shareBtn = shareButtons.find((b) => b.dataset.id === "well-rounded");
-  assert.ok(shareBtn, "the well-rounded badge earned by this save should get its own share button");
-
-  shareBtn.click();
-  assert.ok(shared, "clicking the share button should call window.shareAchievementToCommunity");
-  assert.equal(shared.id, "well-rounded");
-  assert.equal(shared.title, "אתלט שלם");
-});

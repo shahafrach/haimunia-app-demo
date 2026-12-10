@@ -154,6 +154,6 @@ test("the chip names what it filled, because 'filled' alone invites 'filled with
   await window.saveSet();
   window.closeCelebration();
   window.document.querySelector('[data-action="prefill-from-recent"]').click();
-  assert.match(window.document.body.textContent, /45 ק״ג × 8/,
+  assert.match(window.document.body.textContent, /45 ק״ג · 1×8/,
     "the confirmation names the values, and uses the gershayim like the rest of the app");
 });

@@ -561,7 +561,7 @@
     const metaParts = [scoreTypeHtml(scoreType), effortHtml(effort, m.level)].filter(Boolean);
     const detail = `<div class="post-title">${bidiText(name)}${prBadge}</div>
       ${when ? `<div style="color:var(--color-text-muted);font-size:12px;">${esc(shortHebDate(when))}</div>` : ""}
-      ${result ? `<div class="mono post-result">${esc(result)}</div>` : ""}
+      ${result ? `<div class="mono post-result">${bidiUnit(result)}</div>` : ""}
       ${metaParts.length ? `<div style="color:var(--color-text-muted);font-size:12px;">${metaParts.join(" · ")}</div>` : ""}`;
     // `detail` is this type's RESULT BLOCK and so goes last, after the photo
     // and after whatever the member wrote about it.
@@ -595,7 +595,7 @@
       ["תאריך", (m.achieved_on || post.occurred_on) ? shortHebDate(String(m.achieved_on || post.occurred_on).slice(0, 10)) : ""],
     ].filter((r) => r[1] != null && r[1] !== "");
     const result = `<div class="post-result-block"><div class="post-title">${bidiText(movement)} <span class="pr-badge badge-tag">PR</span></div>
-      <div class="log-list" style="margin-top:6px;">${rows.map((r) => `<div class="log-row"><span>${esc(r[0])}</span><span class="mono" style="color:var(--color-accent);"><bdi>${esc(r[1])}</bdi></span></div>`).join("")}</div></div>`;
+      <div class="log-list" style="margin-top:6px;">${rows.map((r) => `<div class="log-row"><span>${esc(r[0])}</span><span class="mono" style="color:var(--color-accent);">${bidiUnit(r[1])}</span></div>`).join("")}</div></div>`;
     return postCardShell(post, postCardBody(post, result));
   }
 
