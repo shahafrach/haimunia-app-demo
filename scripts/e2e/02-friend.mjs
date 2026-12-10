@@ -10,7 +10,7 @@ import { startWorld } from "./lib/harness.mjs";
 import {
   uname, until, bootstrapToken, passWelcome, landOnInvite, clearIncidentals, goHome, goCircle, openMe, section,
   fillCredentials, signOutToLogin, recoverWithCode, logInAs, fillProfile, createCircle, makeInvite, joinByPaste, leaveCircle, shareSetting, logSet,
-  seeInFeed, feedCards, one, q, userId, count, sleep,
+  seeInFeed, feedCards, one, q, userId, count, sleep, openGear, closeSheet,
 } from "./lib/flows.mjs";
 
 const world = await startWorld("02-friend", "Test 2: the friend (Yoav)");
@@ -32,7 +32,7 @@ await world.step(dana, "dana-circle", "Dana signs up and creates the circle", as
   await passWelcome(s, dana, "דנה");
   await fillCredentials(s, dana, { username: D });
   await fillProfile(s, dana, { displayName: "דנה", emoji: "🦁" });
-  await dana.waitText("עוד אין לך מעגל", 20000);
+  await dana.waitText(/יחד זה קל יותר|יצירת מעגל/, 20000);
   await createCircle(s, dana, { type: "friends", name: CIRCLE, emoji: "🏃" });
   await clearIncidentals(s, dana);
   danaId = userId(D);
@@ -48,7 +48,7 @@ await world.step(dana, "dana-share-setting", "Dana turns on sharing workouts", a
   s.check(changed, "the 'share workouts' switch was off by default in a Friends circle and Dana turned it on");
   s.check(one(`select share_defaults->>'share_workouts' from public.circle_members where user_id = ${q(danaId)}`) === "true", "the database holds her choice");
   s.check(!(one(`select share_defaults->>'show_weights' from public.circle_members where user_id = ${q(danaId)}`) === "true"), "weights stay hidden");
-}, { primary: ['#circleShareSettings input[data-share-setting="share_workouts"]'], contrast: ["#circleShareSettings .log-row span"] });
+}, { primary: ['#circleShareSettings input[data-share-setting="share_workouts"]'], contrast: ["#circleShareSettings .s4-row__main"] });
 
 // 3. Dana logs a workout ----------------------------------------------------------------------------
 await world.step(dana, "dana-logs", "Dana logs a set and it goes to the circle", async (s) => {
@@ -66,13 +66,14 @@ await world.step(dana, "dana-logs", "Dana logs a set and it goes to the circle",
 // 4. Dana invites Yoav ----------------------------------------------------------------------------------
 await world.step(dana, "dana-invite", "Dana creates an invite link", async (s) => {
   await goCircle(dana);
-  await dana.waitVisible("#circlePanel", 12000);
+  await dana.waitVisible('[data-community-action="c-gear-open"]', 12000);
   const made = await makeInvite(s, dana);
   s.check(!!made.token, "an invite link is made", made.error || "");
   invite1 = made.token;
-  s.check(/^[a-f0-9]{64}$/.test(invite1 || ""), "it carries a 64-hex token after the #", String(invite1).length);
+  // BL-12b: the short link carries the 8-character code after "#j=" (typeable on an iPhone).
+  s.check(/^[2-9A-HJ-NP-Z]{8}$/.test(invite1 || ""), "it carries the short code after the #", String(invite1));
   s.check(count(`select count(*) from public.circle_invites where club_id = ${q(clubId)}`) === 1, "one invite is stored, as a hash");
-}, { primary: ['[data-community-action="c-invite-open"]'] });
+}, { primary: ['[data-community-action="c-gear-open"]'] });
 
 // 5. Yoav opens it in WhatsApp -------------------------------------------------------------------------------
 await world.step(yoavWA, "yoav-whatsapp", "Yoav opens the link inside WhatsApp", async (s) => {
@@ -98,14 +99,16 @@ await world.step(yoav, "yoav-signup", "Yoav opens the link in his browser and si
   await passWelcome(s, yoav, "יואב");
   await fillCredentials(s, yoav, { username: Y });
   await fillProfile(s, yoav, { displayName: "יואב", emoji: "🌿" });
-  const inside = await yoav.waitVisible('[data-community-action="c-leave-ask"]', 25000);
+  const inside = await yoav.waitVisible('[data-community-action="c-gear-open"]', 25000);
   s.check(inside, "Yoav lands inside Dana's circle");
   await clearIncidentals(s, yoav);
   yoavId = userId(Y);
   s.check((await yoav.text()).includes(CIRCLE), "the circle's name is on his screen");
   s.check(one(`select role from public.circle_members where user_id = ${q(yoavId)} and club_id = ${q(clubId)}`) === "member", "he is a member, not an owner");
+  await openGear(s, yoav);
   s.check(!(await yoav.has('[data-community-action="c-settings-open"]')), "he does not see the owner's settings");
-}, { primary: ['[data-community-action="c-leave-ask"]'] });
+  await closeSheet(yoav);
+}, { primary: ['[data-community-action="c-gear-open"]'] });
 
 // 7. Yoav sees Dana's post ------------------------------------------------------------------------------------------
 await world.step(yoav, "yoav-feed", "Yoav sees Dana's post", async (s) => {
@@ -115,7 +118,7 @@ await world.step(yoav, "yoav-feed", "Yoav sees Dana's post", async (s) => {
   s.check(!!card && /דנה/.test(card.text), "it names its author", card ? card.text : "");
   s.check(!!card && !/60/.test(card.text), "and does not show her weight", card ? card.text : "");
   s.note("Card: " + (card ? card.text : "none"));
-}, { primary: ['article.post-card [data-community-action="react"]'], contrast: ["article.post-card .post-title", "article.post-card .post-result", "article.post-card .post-head-text"] });
+}, { primary: ['article.post-card [data-community-action="react"]'], contrast: ["article.post-card .post-what", "article.post-card .post-head-text"] });
 
 // 8. Yoav reacts three ways ------------------------------------------------------------------------------------------
 await world.step(yoav, "yoav-react", "Yoav reacts with all three reactions", async (s) => {
@@ -204,17 +207,17 @@ await world.step(dana, "dana-sees-yoav", "Dana sees Yoav's post", async (s) => {
 // 13. Yoav leaves ---------------------------------------------------------------------------------------------------------------------
 await world.step(yoav, "yoav-leaves", "Yoav leaves the circle", async (s) => {
   await goCircle(yoav);
-  await yoav.waitVisible('[data-community-action="c-leave-ask"]', 12000);
+  await yoav.waitVisible('[data-community-action="c-gear-open"]', 12000);
   await leaveCircle(s, yoav);
   const confirmText = s.rec.leaveConfirmText || "";
   s.check(/הפוסטים שלכם בו יימחקו/.test(confirmText), "the confirmation says his posts will be deleted", confirmText.slice(0, 200));
   s.check(/היומן הפרטי נשאר במכשיר/.test(confirmText), "and that his private log stays on the phone");
-  s.check(await yoav.waitText(/עוד אין לך מעגל|הדביקו את קישור ההזמנה/, 15000), "he lands on a screen for people with no circle (an invite-link form)");
+  s.check(await yoav.waitText(/יחד זה קל יותר|קוד או קישור הזמנה/, 15000), "he lands on a screen for people with no circle (his week and the join field)");
   s.check(count(`select count(*) from public.circle_members where user_id = ${q(yoavId)}`) === 0, "his membership is gone");
   s.check(count(`select count(*) from public.workout_posts where author_id = ${q(yoavId)} and club_id = ${q(clubId)} and deleted_at is null`) === 0, "his posts in the circle are gone");
   s.check(count(`select count(*) from public.reactions where user_id = ${q(yoavId)}`) === 0, "and so are his reactions");
   s.check(count(`select count(*) from public.post_training_partners where tagged_user_id = ${q(yoavId)}`) === 0, "and his tag");
-}, { primary: ['[data-community-action="c-leave-ask"]'], contrast: ['[data-cloud-dialog="confirmSheet"] h2'] });
+}, { primary: ['[data-community-action="c-gear-open"]'], contrast: ['[data-cloud-dialog="confirmSheet"] h2'] });
 
 await world.step(dana, "dana-sees-gone", "Dana no longer sees his posts", async (s) => {
   await dana.reload();
@@ -224,6 +227,7 @@ await world.step(dana, "dana-sees-gone", "Dana no longer sees his posts", async 
   await section(s, dana, "members");
   await dana.waitVisible("[data-member]", 8000);
   s.check((await dana.count("[data-member]")) === 1, "the member list shows only Dana");
+  await closeSheet(dana);
   const labels = await dana.page.$$eval(`${workoutCard("Back Squat")} [data-community-action="react"]`, (els) => els.map((e) => e.getAttribute("aria-label")));
   s.check(labels.every((l) => !/, \d/.test(l)), "and his reactions on her post are gone", labels.join(" | "));
 });
@@ -232,7 +236,7 @@ await world.step(dana, "dana-sees-gone", "Dana no longer sees his posts", async 
 let invite2 = null;
 await world.step(dana, "dana-reinvites", "Dana invites Yoav again", async (s) => {
   await section(s, dana, "feed");
-  const made = await makeInvite(s, dana);
+  const made = await makeInvite(s, dana, { fresh: true });
   s.check(!!made.token, "a new link is made", made.error || "");
   invite2 = made.token;
   s.check(invite2 && invite2 !== invite1, "and it is a different link");
@@ -240,14 +244,14 @@ await world.step(dana, "dana-reinvites", "Dana invites Yoav again", async (s) =>
 
 await world.step(yoav, "yoav-rejoins", "Yoav rejoins with the new link", async (s) => {
   await joinByPaste(s, yoav, invite2);
-  const inside = await yoav.waitVisible('[data-community-action="c-leave-ask"]', 20000);
+  const inside = await yoav.waitVisible('[data-community-action="c-gear-open"]', 20000);
   s.check(inside, "he is back inside the circle");
   s.check(count(`select count(*) from public.circle_members where user_id = ${q(yoavId)} and club_id = ${q(clubId)}`) === 1, "membership is back in the database");
   const r = await seeInFeed(s, yoav, /Back Squat/);
   s.check(r.found, "Dana's post is visible to him again");
   s.check(!r.cards.some((c) => /Deadlift/.test(c.text)), "and his old post did not come back", r.cards.map((c) => c.text.slice(0, 40)).join(" | "));
   s.check(count(`select count(*) from public.workout_posts where author_id = ${q(yoavId)} and club_id = ${q(clubId)} and deleted_at is null and title is not null`) === 0, "he has no posts there");
-}, { primary: ['[data-community-action="c-leave-ask"]'] });
+}, { primary: ['[data-community-action="c-gear-open"]'] });
 
 // 15. A friend who lost the code: the owner issues a one-hour reset code in the SQL editor ------------------------------------
 await world.step(yoav, "owner-reset-code", "Yoav lost his code; the owner issues a reset code and he recovers with it", async (s) => {

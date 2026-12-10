@@ -1548,7 +1548,7 @@ function renderMomentBody(m) {
   const medal = m.medalLine ? `<p class="done-medal" role="status">${bidiText(m.medalLine)}</p>` : "";
   return `<div class="done"><div class="done-tick" aria-hidden="true">${DONE_ICONS.check}</div>
     <h2 class="moment-headline" id="momentTitle" tabindex="-1">${bidiText(title)}</h2>
-    <p class="done-sub">${subHtml}</p>${band}${weeks}${medal}</div>${doneCirclesHtml(m)}`;
+    <p class="done-sub">${subHtml}</p>${band}${weeks}${medal}</div>${momentState && momentState.shareNote ? `<p class="done-note" role="status" data-done-share-note="1">${esc(momentState.shareNote)}</p>` : ""}${doneCirclesHtml(m)}`;
 }
 // The WhatsApp step: the card as it will look, a personal line, send.
 function renderDoneShare(m) {
@@ -1642,9 +1642,11 @@ async function sendDoneShare() {
     if (file) result = await window.boxlogShareCards.shareCard(file, st.line, { includeText: !!st.line });
   } catch (err) { result = "failed"; }
   if (momentState !== st) return;
-  if (result === "shared") showToast("נשלח לאפליקציה שבחרתם.");
-  else if (result === "downloaded") showToast("התמונה נשמרה במכשיר, אפשר לצרף אותה ידנית.");
-  else if (result === "failed") showToast("לא הצלחנו לשתף את התמונה במכשיר הזה.");
+  // What happened to the image is said on the done sheet itself (a toast would sit under the sheet,
+  // unseen, and was not painted until some later render).
+  st.shareNote = result === "shared" ? "התמונה נשלחה לאפליקציה שבחרתם."
+    : result === "downloaded" ? "התמונה נשמרה במכשיר, אפשר לצרף אותה ידנית."
+    : result === "failed" ? "לא הצלחנו לשתף את התמונה במכשיר הזה." : "";
   // Back to the done step either way: the circle chips, סיום and the undo are still the member's.
   st.share = "none";
   st.step = "done";
@@ -8449,8 +8451,11 @@ document.addEventListener("click", (e) => {
   else if (action === "done-undo") { const e = momentState && momentState.model.entry; closeMoment(); if (e) deleteEntry(e.id); }
   else if (action === "done-circle") {
     if (typeof window.communityDoneToggle === "function") {
-      el.setAttribute("aria-pressed", el.getAttribute("aria-pressed") === "true" ? "false" : "true");
-      Promise.resolve(window.communityDoneToggle(el.dataset.day, el.dataset.id, el.getAttribute("aria-pressed") === "true")).then(() => { if (momentState) paintMoment(); });
+      // communityDoneToggle takes what the chip showed BEFORE the tap. Passing the new state turned
+      // every tap around: unticking a circle kept it (and the record went there), ticking one dropped it.
+      const wasOn = el.getAttribute("aria-pressed") === "true";
+      el.setAttribute("aria-pressed", wasOn ? "false" : "true");
+      Promise.resolve(window.communityDoneToggle(el.dataset.day, el.dataset.id, wasOn)).then(() => { if (momentState) paintMoment(); });
     }
   }
   else if (action === "open-moment") { openWorkoutMoment(buildMomentModel(logDate === todayISO() ? todayISO() : logDate), { manual: true }); }
