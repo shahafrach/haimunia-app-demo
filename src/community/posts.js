@@ -12,7 +12,17 @@
   // sibling of pr_share's "is this record already a post in THIS circle" lookup
   // on the server, and the two must name the same four columns.
   const WORKOUT_POST_CONFLICT = "author_id,club_id,source_type,source_record_id";
-  function upsertWorkoutSharePost(row) {
+  // An update first, the upsert only when the day has no live post in that circle yet. Every
+  // INSERT reaching workout_posts spends a 'post_create' token (the SEC-003 trigger fires before
+  // ON CONFLICT turns it into an update), the same 20-per-10-minutes bucket pr_share draws on, so
+  // re-upserting the day after every set used up the bucket and the day's PR share came back
+  // rate_limited (03-privacy, noa-deadlift-pr). An UPDATE spends nothing.
+  async function upsertWorkoutSharePost(row) {
+    const { data, error } = await client.from("workout_posts").update(row)
+      .eq("author_id", row.author_id).eq("club_id", row.club_id)
+      .eq("source_type", row.source_type).eq("source_record_id", row.source_record_id)
+      .is("deleted_at", null).select("id");
+    if (!error && Array.isArray(data) && data.length) return { error: null };
     return client.from("workout_posts").upsert(row, { onConflict: WORKOUT_POST_CONFLICT });
   }
   // The queued action name. NOT in OUTBOX_ACTIONS, and for exactly the reason
