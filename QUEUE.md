@@ -6,6 +6,11 @@ One work session, "boxlog-fixes", does the rows. Shahaf resumes it with "continu
 
 ## Status (newest first)
 
+### 2026-12-10 12:55, coordinator: 5.2.0 live; wave D paused until next week
+- 5.2.0 merged and deployed (main 04a3b4c): main tests green, migrations 202612090001 and 202612100001 applied. Not tagged yet; set-auth-config not run yet.
+- Shahaf found problems on his iPhone; full review in coordinator workspace /home/claude/redesign/review52/findings.md (17 items, no blockers) plus rows BL-110..BL-114.
+- Wave D started and stopped at Shahaf's request ("נמשיך שבוע הבא"). Unreviewed WIP pushed, no PRs: claude/bl-115-home-journal (Home, done screen, journal: review items 1, 7-14, 16, 17, BL-112) and claude/bl-116-me-circles (Me, circles, gear: items 2-6, 15, BL-110, BL-111, BL-113, BL-114). Items 10, 11, 12, 14 were meant to be in 262 and are not on main: find out why first.
+
 ### 2026-12-10 11:15, coordinator: wave C and 5.2.0 ready to merge
 - Final merge order: 252, 260, 251, 253, 254, 255, 257, 256, 258, 259, 261, 262 (release 5.2.0). 262 head 3a79c14: node, browser, e2e user-tests and migration-check green; lab run 48503991001: 128 runs, 120 passed, 0 failed, 8 open (BL-21).
 - Found and fixed on the way: done-screen circle chips inverted (privacy, new code only), record tick lost on a refused day write, day-post upserts spending the post rate limit, stale roster after a join, axe name mismatches.
