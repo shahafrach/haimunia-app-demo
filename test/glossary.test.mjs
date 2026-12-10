@@ -87,6 +87,7 @@ test("one verb for creating a circle and one for joining", () => {
 test("the member is addressed in the plural: no singular לך, שלך or אותך", () => {
   const hits = ALL.filter(({ s }) => /(^|[^א-ת])(לך|שלך|אותך)($|[^א-ת])/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`);
   assert.deepEqual(hits, []);
+});
 
 test("no medal is a run: medal names and the circles' achievement titles never say רצופים or ברצף (BL-106)", async () => {
   const { bootApp } = await import("./helpers/boot.mjs");
