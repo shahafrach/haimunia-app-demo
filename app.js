@@ -5537,8 +5537,11 @@ function gainPctText(pct) { return `+${Math.round(pct)}%`; }
 // ringed, and the first and last dates level under it, time left to right. Nothing on every point.
 function renderLiftChart(points, unit) {
   const n = points.length;
-  if (n < 2) return "";
-  const W = 320, H = 150, P = 18, B = 24;
+  if (!n) return "";
+  const label0 = `גרף: ${n === 1 ? "נתון יחיד" : `${n} ימי אימון`}, ${points.map((p) => `${p.date}: ${p.v} ${unit}`).join(", ")}`;
+  // Under three days there is no line to read: the same compact readout as every chart here.
+  if (n < CHART_MIN_TREND_POINTS) return renderCompactChart(points.map((p) => ({ dateLabel: p.date, est1RM: p.v, isPR: false })), label0);
+  const W = 320, H = 170, P = 18, B = 24;
   const vals = points.map((p) => p.v), mn = Math.min(...vals), mx = Math.max(...vals), span = (mx - mn) || 1;
   const x = (i) => P + i * (W - 2 * P) / (n - 1);
   const y = (v) => P + (1 - (v - mn) / span) * (H - P - B - 6);
