@@ -66,9 +66,11 @@
   // is made on a tap: a code and a short link (#j=CODE, 202612080001), shown once, as large type
   // and as a QR of the link. Closing the sheet forgets them.
   function c4QrSvg(text) {
-    if (typeof qrcode !== "function" || !text) return "";
+    // vendor/qrcode.js's top-level `var qrcode` is window.qrcode; without it, no QR (the code and link stay).
+    const make = /** @type {any} */ (window).qrcode;
+    if (typeof make !== "function" || !text) return "";
     let qr;
-    try { qr = qrcode(0, "M"); qr.addData(text); qr.make(); } catch (e) { return ""; }
+    try { qr = make(0, "M"); qr.addData(text); qr.make(); } catch (e) { return ""; }
     const n = qr.getModuleCount(), q = 3;
     let d = "";
     for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (qr.isDark(r, col)) d += `M${col + q} ${r + q}h1v1h-1z`;
