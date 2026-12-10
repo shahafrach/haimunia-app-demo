@@ -18,7 +18,7 @@ select is(
   '4 שבועות ביעד', 'the names match the client copy (src/community/achievements.js)');
 select is(
   (select threshold from public.achievement_definitions where code = 'consistency_weeks_52'),
-  52, 'thresholds are unchanged, so earned medals stay earned');
+  52::numeric, 'thresholds are unchanged, so earned medals stay earned');
 
 -- BL-107b: the notification texts address the member in the plural, like the client.
 select ok(position('שלכם' in pg_get_functiondef('public.notif_on_reaction()'::regprocedure)) > 0
