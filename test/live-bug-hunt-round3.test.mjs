@@ -71,7 +71,7 @@ test("editing an unrelated older entry does not silently re-lock an already-earn
 
   window.openAchievements();
   const bronzeBefore = [...window.document.querySelectorAll(".medal-badge")]
-    .find((el) => el.querySelector(".medal-name")?.textContent === "Squat: 3 שיאים");
+    .find((el) => el.querySelector(".medal-name")?.textContent === "סקוואט: 3 שיאים");
   assert.ok(bronzeBefore, "the bronze Squat badge should be rendered");
   assert.ok(bronzeBefore.classList.contains("earned"), "bronze should be earned after 3 real PRs");
 
@@ -87,7 +87,7 @@ test("editing an unrelated older entry does not silently re-lock an already-earn
 
   window.openAchievements();
   const bronzeAfter = [...window.document.querySelectorAll(".medal-badge")]
-    .find((el) => el.querySelector(".medal-name")?.textContent === "Squat: 3 שיאים");
+    .find((el) => el.querySelector(".medal-name")?.textContent === "סקוואט: 3 שיאים");
   assert.ok(bronzeAfter && bronzeAfter.classList.contains("earned"),
     "a medal already earned and celebrated must stay earned even after an unrelated edit changes the underlying live count - seenAchievementIds is the permanent record, not a.earned() alone");
 });

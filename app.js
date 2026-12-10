@@ -931,6 +931,8 @@ function capstoneEarned() {
   return allGoldPRsEarned() && weeksMetEver() >= 26 && isWellRounded() && allTenureEarned();
 }
 
+// BL-10R: medal names in Hebrew (the stored category keys stay English).
+const MEDAL_CAT_HE = { Squat: "סקוואט", Deadlift: "דדליפט", Press: "לחיצות", Olympic: "הרמות אולימפיות", Pull: "משיכות" };
 const ACHIEVEMENTS = [
   {
     id: "capstone", group: "capstone", glyph: "home",
@@ -943,14 +945,14 @@ const ACHIEVEMENTS = [
   ...ACHIEVEMENT_PR_CATEGORIES.flatMap((cat) => PR_TIERS.map((t) => ({
     id: `pr-${cat}-${t.tier}`, group: "pr", tier: t.tier, cat, glyph: "bar",
     // BL-107: named by the count, not by a metal (ia.md: no tiers, no points).
-    name: `${CATEGORY_LABELS[cat]}: ${t.need} שיאים`,
+    name: `${MEDAL_CAT_HE[cat] || CATEGORY_LABELS[cat]}: ${t.need} שיאים`,
     // The caption is read directly under the medal's own name, so it does
     // not repeat it: the name already says which group and which tier, and
     // "Squat — ברונזה / 3 שיאים אישיים בקבוצת Squat" spent its only line of
     // 11px text saying "Squat" a second time instead of saying what the
     // three are. Same edit, same reason, on every rule below that restated
     // its own name.
-    rule: "שיא אישי בכל תרגיל של הקבוצה נספר",
+    rule: "כל שיא אישי בתרגילים האלה נספר",
     earned: () => (categoryPRCounts()[cat] || 0) >= t.need,
     points: TIER_POINTS[t.tier],
     // need/current: fresh-eyes audit, "next up" nudge. Explicit fields
@@ -1047,7 +1049,6 @@ function renderAchievementsContent() {
   // first detected (claimNewlyEarned()) and never removed - so it doubles as
   // the "stays earned" record with no new persisted state needed.
   for (const a of ACHIEVEMENTS) earnedMap[a.id] = a.earned() || seenAchievementIds.has(a.id);
-  const earnedCount = ACHIEVEMENTS.filter((a) => earnedMap[a.id]).length;
 
   // BL-107 (S4): one calm list, what was earned first, then what is still ahead. No sections by
   // category, no next-medal bar, no tiers. Each medal keeps its id, so what was earned stays earned.
@@ -1063,7 +1064,6 @@ function renderAchievementsContent() {
       ${renderJournalHeader("pageTitle-medals")}
       <div class="scene-sheet">
     <p class="records-note">בלי ניקוד. מה שהושג נשאר.</p>
-    <p class="ach-count"><span class="num">${earnedCount}</span> מתוך <span class="num">${ACHIEVEMENTS.length}</span> מדליות</p>
     <h2 class="day-h">הושגו</h2>
     ${earned.length ? `<div class="ach-grid">${earned.map((a) => renderMedal(a, true)).join("")}</div>` : `<div class="empty">עוד אין מדליה. הראשונה מגיעה עם האימונים הראשונים.</div>`}
     <h2 class="day-h">בהמשך</h2>
@@ -3116,7 +3116,6 @@ function renderEditSheet() {
   const nums = es.type === "duration"
     ? `<div class="steppers">${editSheetStepper("w", "משקל · ק״ג", Math.round(es.weight * 100) / 100)}</div><p class="edit-sheet__note">זמן ההחזקה: <span class="num">${bidiUnit(formatDuration(es.durationSeconds))}</span></p>`
     : `<div class="steppers">${editSheetStepper("w", "משקל · ק״ג", Math.round(es.weight * 100) / 100)}<div class="steppers__pair">${editSheetStepper("r", "חזרות", es.reps)}${editSheetStepper("s", "סטים", es.sets)}</div></div>`;
-  const share = typeof window.renderShareControl === "function" ? window.renderShareControl("strength_entry", e.id) : "";
   return `<div class="modal-overlay open confirm-overlay" id="editSheetOverlay" data-action="close-edit-sheet" role="dialog" aria-modal="true" aria-labelledby="editSheetTitle">
       <div class="modal-sheet confirm-sheet edit-sheet">
         <h2 id="editSheetTitle" class="confirm-sheet__title">עריכת אימון</h2>
@@ -3124,7 +3123,6 @@ function renderEditSheet() {
         ${nums}
         <div class="edit-sheet__btns">
           <button type="button" class="chip-btn primary" data-action="save-edit-sheet">שמירת שינויים</button>
-          ${share ? `<div class="edit-sheet__share">${share}</div>` : ""}
           <button type="button" class="chip-btn danger" data-action="delete-entry" data-id="${esc(e.id)}">מחיקה</button>
         </div>
       </div>
@@ -8473,7 +8471,9 @@ document.addEventListener("click", (e) => {
     const text = document.getElementById("sessionNoteInput");
     saveSessionNote(el.dataset.date, text ? text.value : "");
   }
-  else if (action === "select-history") { historyId = historyId === el.dataset.id ? null : el.dataset.id; renderHistoryListArea(); }
+  // BL-10R: a full render, so the lift's page carries only that lift (the benchmark, body-weight and
+  // measure areas belong to the records list and are left out of the page's markup).
+  else if (action === "select-history") { historyId = historyId === el.dataset.id ? null : el.dataset.id; render(); pageScrollTo(0); }
   else if (action === "export-data") { exportData(); }
   else if (action === "import-data") { triggerImport(); }
   else if (action === "ask-clear") { confirmClear = true; render(); }

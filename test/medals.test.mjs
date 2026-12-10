@@ -44,7 +44,7 @@ test("medals open as the יומן segment, not as a dialog", async () => {
 test("a locked medal is a lock in an untinted mark; tier medals carry no tier art", async () => {
   const window = await bootApp();
   window.openAchievements();
-  const bronze = badgeByName(window, "Squat: 3 שיאים");
+  const bronze = badgeByName(window, "סקוואט: 3 שיאים");
   assert.ok(bronze, "the PR tiers are still listed");
   assert.ok(bronze.classList.contains("locked") && !bronze.classList.contains("earned"), "a fresh install has it locked");
   const mark = bronze.querySelector(".medal-mark");

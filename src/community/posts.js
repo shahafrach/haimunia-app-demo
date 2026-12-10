@@ -153,7 +153,7 @@
     POST_PHOTO: "תמונה",
     // BL-107b (S4): a workout needs no label; a record has one name, "שיא".
     POST_WORKOUT: "",
-    POST_PR: "שיא",
+    POST_PR: "", // BL-10R: the card body carries the one "שיא" tag
     POST_ACHIEVEMENT: "הישג",
     POST_SYSTEM: "מהמעגל",
   };
