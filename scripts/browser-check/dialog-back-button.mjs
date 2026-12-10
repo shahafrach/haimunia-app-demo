@@ -175,7 +175,7 @@ async function runAppDialogs(browser) {
 
   // ---- navMenu: retired in BL-101 (S4 has no hamburger; no control opens it) ----
   // ---- settings -----------------------------------------------------------
-  await page.click("#meAvatarBtn");
+  await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
   await page.click(".me-foot [data-action='open-settings']");
   await page.waitForFunction(() => document.getElementById("settingsOverlay")?.classList.contains("open"), { timeout: 5000 });
   await checkBackCloses(page, "settings", "#settingsOverlay");

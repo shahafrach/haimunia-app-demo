@@ -180,40 +180,39 @@ await selectMovement(page, "Back Squat");
 await logSet(page, { date: isoDaysAgo(9), weight: 80, reps: 5 });
 await logSet(page, { date: isoDaysAgo(2), weight: 90, reps: 1 });
 
-console.log("\n---- the progress tab: the all-time-record row ----");
+console.log("\n---- the progress tab (יומן › שיאים): the record row and the lift page ----");
+// BL-104: the record row says "הכי טוב: 90 ק״ג × 1" (formatLiftedSet through bidiUnit); the lift's
+// page leads with the estimate, its number and unit through bidiUnit.
 await switchTab(page, "tabHistoryBtn");
 await page.waitForTimeout(400);
-await page.click("[data-action='select-history'] >> nth=0");
-await page.waitForTimeout(400);
 
-// The headline is formatLiftedSet(): weight, unit, multiplier, reps.
 const headline = await page.evaluate(() => {
-  const els = [...document.querySelectorAll("#historyListArea .mono")];
-  const el = els.find((e) => /ק״ג/.test(e.textContent));
-  return el ? { sel: null, text: el.textContent.trim(), id: (el.id = "__headlineProbe") } : null;
+  const el = [...document.querySelectorAll("#historyListArea .li .mono")].find((e) => /ק״ג/.test(e.textContent));
+  return el ? { text: el.textContent.trim(), id: (el.id = "__headlineProbe") } : null;
 });
 check("a weight/reps readout is on the progress tab", !!headline, headline ? headline.text : "none found");
 if (headline) {
   await checkPair(page, "record headline", "#__headlineProbe", "90 ק״ג × 1", ["90", "ק״ג", "×", "1"]);
 }
 
-// The estimate line under it: an LTR-first phrase whose base is still Hebrew.
-// This is the one first-strong detection gets wrong, which is why bidiUnit()
-// states the base instead of inferring it.
+await page.click("[data-action='select-history'] >> nth=0");
+await page.waitForTimeout(400);
 const estLine = await page.evaluate(() => {
-  const el = [...document.querySelectorAll("#historyListArea .mono")].find((e) => /1RM משוער/.test(e.textContent));
+  const el = document.querySelector("#historyListArea .lift-card__big.mono");
   if (!el) return null;
   el.id = "__estProbe";
   return el.textContent.trim();
 });
-check("the 1RM estimate line is on the progress tab", !!estLine, estLine || "none found");
+check("the 1RM estimate is on the lift's page", !!estLine, estLine || "none found");
 if (estLine) {
-  // The estimate is Epley off the best set, so the number is read off the
-  // rendered line rather than assumed - pinning "90" here would make this
-  // check a test of the arithmetic instead of a test of the paint order.
-  const estValue = (estLine.match(/[\d.]+/g) || []).filter((v) => v !== "1")[0];
-  await checkPair(page, "1RM estimate", "#__estProbe", estLine, ["1RM", "משוער", estValue, "ק״ג"]);
+  // Number then unit, one run each. (An LTR-first two-token line reads right even without
+  // bidiUnit, so there is no control here; the record row above carries it.)
+  const estValue = (estLine.match(/[\d.]+/g) || [])[0];
+  const live = await tokenReadingOrder(page, "#__estProbe", [estValue, "ק״ג"]);
+  check("1RM estimate: painted right-to-left in the order it was written", !live.error && JSON.stringify(live.order) === JSON.stringify([estValue, "ק״ג"]), live.error || JSON.stringify(live.order));
 }
+await page.click("[data-action='select-history'] >> nth=0"); // back to the list
+await page.waitForTimeout(300);
 
 console.log("\n---- the calendar tab: the category volume row ----");
 await switchTab(page, "tabCalendarBtn");
@@ -252,10 +251,8 @@ if (volume) {
 }
 await switchTab(page, "tabHistoryBtn");
 await page.waitForTimeout(400);
-await page.click("[data-action='select-history'] >> nth=0");
-await page.waitForTimeout(400);
 const darkHeadline = await page.evaluate(() => {
-  const el = [...document.querySelectorAll("#historyListArea .mono")].find((e) => /ק״ג/.test(e.textContent));
+  const el = [...document.querySelectorAll("#historyListArea .li .mono")].find((e) => /ק״ג/.test(e.textContent));
   if (!el) return null;
   el.id = "__headlineProbeDark";
   return el.textContent.trim();

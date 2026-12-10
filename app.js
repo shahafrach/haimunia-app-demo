@@ -230,6 +230,8 @@ function renderHeaderAvatar() {
   const face = emoji || (name ? name.trim().charAt(0) : "") || "🙂";
   if (btn.textContent !== face) btn.textContent = face;
   btn.classList.toggle("is-current", tab === "me");
+  // יומן has its own big avatar in its header (BL-104), so the small one steps aside there.
+  btn.hidden = TAB_GROUP[tab] === "journal";
   btn.setAttribute("aria-label", name ? `אני, ${name}: הפרופיל וההגדרות` : "אני: הפרופיל וההגדרות");
 }
 // Renders the nav menu's user-info card + the 5 primary rows (+ Community's
@@ -1050,8 +1052,6 @@ function renderAchievementsContent() {
   // the "stays earned" record with no new persisted state needed.
   for (const a of ACHIEVEMENTS) earnedMap[a.id] = a.earned() || seenAchievementIds.has(a.id);
   const earnedCount = ACHIEVEMENTS.filter((a) => earnedMap[a.id]).length;
-  const score = ACHIEVEMENTS.reduce((s, a) => s + (earnedMap[a.id] ? a.points : 0), 0);
-  const level = athleteLevel(score);
 
   const capstoneAch = ACHIEVEMENTS.find((a) => a.group === "capstone");
   const capstoneSection = `
@@ -1090,10 +1090,6 @@ function renderAchievementsContent() {
       <div class="ach-grid">${ACHIEVEMENTS.filter((a) => a.group === "rx").map((a) => renderMedal(a, earnedMap[a.id])).join("")}</div>
     </div>`;
 
-  const progressToNext = level.next
-    ? `<div class="ach-level-bar"><div class="ach-level-fill" style="width:${Math.min(100, Math.round(((score - level.min) / (level.next.min - level.min)) * 100))}%;"></div></div>
-       <div class="ach-summary-label">${level.next.min - score} נקודות עד ${esc(level.next.name)}</div>`
-    : `<div class="ach-summary-label">הדרגה הגבוהה ביותר</div>`;
 
   // Immersive club redesign: Achievements is a modal overlay, not a
   // tab-driven .scene-page (registering it in PAGE_SCENES would have no
@@ -1111,12 +1107,9 @@ function renderAchievementsContent() {
     <section class="scene-page scene-page--achievements" aria-labelledby="achievementsSceneTitle">
       <div class="scene-page__intro"><h2 id="achievementsSceneTitle" class="scene-page__title">מדליות</h2></div>
       <div class="scene-sheet">
-    <div class="ach-summary">
-      <div class="ach-summary-level">${esc(level.name)}</div>
-      <div class="ach-summary-num mono">${bidiUnit(`${score} נקודות`)}</div>
-      ${progressToNext}
-      <div class="ach-summary-label" style="margin-top:8px;">${earnedCount} / ${ACHIEVEMENTS.length} מדליות</div>
-    </div>
+    <!-- BL-104 (S4): no points and no levels on the medals screen; what was earned stays. -->
+    <p class="records-note">בלי ניקוד ובלי רצפים. מה שהושג נשאר.</p>
+    <p class="ach-count"><span class="num">${earnedCount}</span> מתוך <span class="num">${ACHIEVEMENTS.length}</span> מדליות</p>
     ${renderNextAchievementNudge()}
     ${capstoneSection}
     ${prSections}${streakSection}${milestoneSection}${rxSection}
@@ -5093,14 +5086,11 @@ function renderChart(data) {
   const naturalW = padX * 2 + Math.max(0, n - 1) * spacing;
   const wide = naturalW > 300;
   const w = wide ? naturalW : 300;
-  // RTL defect, found by a design review and missed by every persona: this
-  // used to be `padX + i * step`, i.e. oldest at the left edge and newest at
-  // the right, inside a page that is `dir="rtl"` end to end. A Hebrew reader
-  // starts at the RIGHT, so the line was read newest-to-oldest and a rising
-  // set of numbers appeared to descend — the chart said the opposite of what
-  // the data said. Mirroring the x axis (oldest right, newest left) is the
-  // whole fix; the y axis is unaffected, since up is up in every direction.
-  const xs = data.map((d, i) => w - padX - i * ((w - 2 * padX) / Math.max(1, n - 1)));
+  // Time runs left to right, oldest at the left (BL-104, brand/s4: "all charts draw time left to
+  // right, so a gain rises"; decisions.md 2026-12-10). The text around a chart stays RTL. This
+  // reverses the 2026 mirror (oldest right): S4 reads a chart as a chart, the way every
+  // instrument and the owner's other apps draw time, and says so in words under it.
+  const xs = data.map((d, i) => padX + i * ((w - 2 * padX) / Math.max(1, n - 1)));
   const ys = data.map((d) => d.est1RM);
   const minY = Math.min(...ys), maxY = Math.max(...ys);
   const range = maxY - minY || 1;
@@ -5141,13 +5131,10 @@ function renderChart(data) {
   // the app's own best habit is telling the member what a number is built
   // from. Only worth saying once there are two points to have a direction.
   // Unconditional now: nothing below this line runs for n < 3.
-  const axisNote = `<div style="color:var(--color-text-muted); font-size:11px; text-align:center; margin-top:4px;">מימין לשמאל: מהישן לחדש.</div>`;
-  // dir="ltr" on the scroll box only, never on the SVG: a wide chart in an
-  // RTL container opens scrolled to its right edge, which after the mirror
-  // above is the OLDEST data. Flipping the scroll container's own direction
-  // lands the initial scroll position on the newest end, where the member
-  // actually wants to be.
-  return (wide ? `<div dir="ltr" style="overflow-x:auto; -webkit-overflow-scrolling:touch;">${svg}</div>` : svg) + axisNote;
+  const axisNote = `<div style="color:var(--color-text-muted); font-size:11px; text-align:center; margin-top:4px;">משמאל לימין: מהישן לחדש.</div>`;
+  // A wide chart in an RTL scroll box opens at its right edge, which is now the newest data:
+  // where the member wants to be. No direction override is needed.
+  return (wide ? `<div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">${svg}</div>` : svg) + axisNote;
 }
 
 // One-line summary for an entry regardless of its type — used anywhere a
@@ -5587,34 +5574,76 @@ function renderHistoryListArea() {
   // Built once for the whole list, not three times per row - see
   // entriesByExercise()'s own comment for the arithmetic.
   const byExercise = entriesByExercise();
-  area.innerHTML = active.map((m) => {
-    const row = `
-      <button class="exercise-row ${historyId === m.id ? "active" : ""}" data-action="select-history" data-id="${esc(m.id)}" style="${historyId === m.id ? "margin-bottom:0; border-bottom-left-radius:0; border-bottom-right-radius:0;" : ""}">
-        <div class="flex items-center gap-8">
-          <span style="display:inline-flex; transition:transform .2s; transform:rotate(${historyId === m.id ? "90deg" : "180deg"});">${ICONS.chevron}</span>
-          <div class="dot" style="background:${esc(catColor(m.category))}"></div>
-          <span style="font-weight:700; font-size:14px;">${bidiText(m.name)}</span>
-        </div>
-        ${(() => {
-          // The record is the heaviest set actually lifted; the estimate is
-          // a second, smaller, explicitly labelled line under it. Before
-          // this the estimate WAS the headline, unlabelled, which is how
-          // "Back Squat — 70 kg" ended up sitting directly above an
-          // expanded panel reading 1RM — / 5RM 60 for someone whose
-          // heaviest real set was 60×5.
-          const bestSet = bestLiftedSetFor(m.id, undefined, byExercise);
-          const est = bestEst1RM(m.id, undefined, byExercise);
-          const hold = bestDurationFor(m.id, undefined, byExercise);
-          const headline = bestSet ? formatLiftedSet(bestSet) : hold ? formatDuration(hold) : "—";
-          return `<span style="text-align:left;">
-          <span class="mono" style="display:block; color:var(--color-accent); font-weight:700; font-size:14px;">${bidiUnit(headline)}</span>
-          ${bestSet && est ? `<span class="mono" style="display:block; color:var(--color-text-muted); font-weight:600; font-size:11px;">${bidiUnit(`1RM משוער ${est} ק״ג`)}</span>` : ""}
-        </span>`;
-        })()}
-      </button>`;
-    const detail = historyId === m.id ? renderDetailCard(m) + `<div style="height:8px;"></div>` : "";
-    return row + detail;
-  }).join("");
+  // BL-104: a lift opens its own page (S4 "pageLift") in place of the list.
+  const open = historyId ? active.find((m) => m.id === historyId) : null;
+  const pageHtml = open ? renderLiftPage(open, byExercise) : "";
+  const listHtml = open ? "" : `<p class="records-note">1RM משוער לפי הסט הכי טוב. העלייה נמדדת מהרישום הראשון.</p><div class="rows records">${active.map((m) => renderRecordRow(m, byExercise)).join("")}</div>`;
+  area.innerHTML = open ? pageHtml : listHtml;
+}
+
+// ---- יומן › שיאים (BL-104, brand/s4 records.png, from S2) --------------------------------------
+// One row per lift: its best set, a sparkline of the estimated 1RM (time left to right, oldest
+// left, so a gain rises), the best estimate, and the gain since the first entry in the sage ink
+// ("ראשון" when there is one entry). A tap opens the lift's page.
+const JOURNAL_CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+function liftEstimates(list) {
+  return list.filter((e) => e.type !== "duration").slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.ts || 0) - (b.ts || 0)))
+    .map((e) => ({ e, v: Number(e.est1RM) || estimate1RM(e.weight, e.reps) || 0 }));
+}
+function sparkSvg(vals) {
+  const W = 72, H = 28, mn = Math.min(...vals), mx = Math.max(...vals);
+  if (vals.length === 1) return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><circle cx="${W / 2}" cy="${H / 2}" r="3.5"/></svg>`;
+  const pts = vals.map((v, i) => `${(2 + i * (W - 4) / (vals.length - 1)).toFixed(1)},${(H - 3 - (v - mn) / ((mx - mn) || 1) * (H - 6)).toFixed(1)}`);
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="M${pts.join("L")}"/></svg>`;
+}
+function liftGain(list) {
+  const ests = liftEstimates(list);
+  if (!ests.length) return null;
+  const first = ests[0].v, best = Math.max(...ests.map((x) => x.v));
+  return { ests, first, best, pct: first > 0 ? (best / first - 1) * 100 : 0, firstDate: ests[0].e.date };
+}
+function renderRecordRow(m, byExercise) {
+  const list = byExercise && byExercise.get ? (byExercise.get(m.id) || entriesFor(m.id)) : entriesFor(m.id);
+  const g = liftGain(list);
+  if (!g) {
+    const hold = bestDurationFor(m.id, undefined, byExercise);
+    return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"><span class="grow"><span class="t"><bdi>${esc(m.name)}</bdi></span><span class="s">הכי טוב: ${hold ? `<span class="num">${esc(formatDuration(hold))}</span>` : "—"}</span></span>${JOURNAL_CHEV}</button>`;
+  }
+  const top = bestLiftedSetFor(m.id, undefined, byExercise);
+  const one = g.ests.length === 1;
+  const gainHtml = one ? "ראשון" : g.pct > 0.05 ? `<span class="num">+${esc(String(Math.round(g.pct)))}%</span>` : "ללא שינוי";
+  // Read aloud after the visible words (label in name): the estimate and the gain in full.
+  const est = bestEst1RM(m.id, undefined, byExercise);
+  const said = `. 1RM משוער ${est > 0 ? est : halfKg(g.best)} ק״ג${one ? ", רישום ראשון" : g.pct > 0.05 ? `, עלייה של ${Math.round(g.pct)}% מהרישום הראשון` : ""}`;
+  return `<button class="li" data-action="select-history" data-id="${esc(m.id)}">
+    <span class="grow"><span class="t"><bdi>${esc(m.name)}</bdi></span><span class="s">הכי טוב: ${top ? `<span class="mono">${bidiUnit(formatLiftedSet(top))}</span>` : "—"}</span></span>
+    ${sparkSvg(g.ests.map((x) => x.v))}<span class="end" aria-hidden="true"><span class="num">${esc(halfKg(g.best))}</span><small>${gainHtml}</small></span><span class="sr-only">${esc(said)}</span>${JOURNAL_CHEV}</button>`;
+}
+// The lift's page (S4 "pageLift"): the best estimate with the gain since the first entry, the
+// lift's chart and records (renderDetailCard), every set newest first, and "רישום היום".
+function renderLiftPage(m, byExercise) {
+  const list = entriesFor(m.id);
+  const g = liftGain(list);
+  const back = `<div class="phead"><button type="button" class="icon-round" data-action="select-history" data-id="${esc(m.id)}" aria-label="חזרה לשיאים">${HOME_ICONS.back}</button><h2 class="phead__title"><bdi>${esc(m.name)}</bdi></h2></div>`;
+  const summary = g ? `<div class="card lift-card"><p class="eyebrow">1RM משוער</p><p class="lift-card__big mono">${bidiUnit(`${halfKg(g.best)} ק״ג`)}</p>
+    <p class="lift-card__since">${g.ests.length > 1 && g.pct > 0.05 ? `<span class="tag"><span class="num">+${esc(g.pct.toFixed(1))}%</span></span> ` : ""}מאז ${esc(fmtDate(g.firstDate))}</p></div>` : "";
+  const sets = list.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.ts || 0) - (a.ts || 0)));
+  const rows = sets.map((e) => `<button class="row" data-action="edit-entry" data-id="${esc(e.id)}"><span class="row__main"><b><span class="num">${esc(entrySummary(e))}</span>${e.isPR ? ' <span class="tag">שיא</span>' : ""}</b><span>${esc(fmtDate(e.date))}${e.type !== "duration" ? ` · 1RM <span class="num">${esc(halfKg(Number(e.est1RM) || estimate1RM(e.weight, e.reps)))}</span>` : ""}</span></span>${JOURNAL_CHEV}</button>`).join("");
+  return `<div class="lift-page" data-lift-page="${esc(m.id)}">${back}${summary}${renderDetailCard(m)}
+    <p class="day-h">כל הסטים</p><div class="rows">${rows}</div>
+    <button type="button" class="secondary-btn lift-page__log" data-action="home-ex" data-id="${esc(m.id)}">רישום <bdi>${esc(m.name)}</bdi> היום</button></div>`;
+}
+// The יומן header (BL-104, from S2): the big avatar on its tint (a tap opens Me), the name, how
+// many circles and how many training days. The h1 keeps each screen's id.
+function renderJournalHeader(h1Id) {
+  const name = shownMemberName() || "היומן שלי";
+  const emoji = typeof window.communityProfileEmoji === "function" ? window.communityProfileEmoji() : "";
+  const face = emoji || (shownMemberName() ? shownMemberName().trim().charAt(0) : "") || "🙂";
+  const circles = typeof window.communityCircleIds === "function" ? window.communityCircleIds().length : 0;
+  const days = new Set(entries.map((e) => e.date).concat(wodEntries.map((w) => w.date))).size;
+  const where = circles === 0 ? "עוד בלי מעגל" : circles === 1 ? "במעגל אחד" : `ב-<span class="num">${circles}</span> מעגלים`;
+  return `<header class="journal-head"><button type="button" class="journal-head__av" data-action="switch-tab" data-tab="me" aria-label="אני: הפרופיל וההגדרות"><span class="av av--lg">${esc(face)}</span></button>
+    <div class="journal-head__text"><h1 id="${h1Id}" class="journal-head__name">${bidiText(name)}</h1><p class="journal-head__sub">${where} · <span class="num">${days}</span> ${days === 1 ? "אימון" : "אימונים"}</p></div></header>`;
 }
 
 // ---------- Calendar tab ----------
@@ -5715,6 +5744,7 @@ function renderCalendarGrid() {
     const cls = ["cal-cell"];
     if (iso === today) cls.push("today");
     if (iso === calSelectedDate) cls.push("selected");
+    if (hasData) cls.push("is-on"); // BL-104: a training day is a filled cobalt square (S4)
     const dayAria = `${d}${hasData ? (hasPR ? " — שיא אישי" : " — יש נתונים") : ""}`;
     cells += `<button class="${cls.join(" ")}" data-action="cal-select-day" data-date="${esc(iso)}" aria-label="${esc(dayAria)}" aria-pressed="${iso === calSelectedDate}" ${iso === today ? 'aria-current="date"' : ""}>
       <span class="cal-daynum" aria-hidden="true">${d}</span>
@@ -6022,9 +6052,7 @@ function renderCalendarTab() {
   const listHtml = calView === "list" ? `<div class="history-month-list">${dates.length ? dates.map(date => `<section aria-label="${esc(fmtDate(date))}"><h2 class="section-label">${esc(fmtDate(date))}</h2>${renderDayEntriesListHtml(entries.filter(e => e.date === date), wodEntries.filter(e => e.date === date))}</section>`).join("") : `<div class="empty">לא נרשמו אימונים בחודש הזה.</div>`}</div>` : "";
   return `
     <section class="scene-page ${PAGE_SCENES.calendar.className}" aria-labelledby="pageTitle-calendar">
-      <div class="scene-page__intro">
-        <h1 id="pageTitle-calendar" class="scene-page__title">יומן</h1>
-      </div>
+      ${renderJournalHeader("pageTitle-calendar")}
       <div class="scene-sheet">
 
     <div class="cal-panel" data-calendar-view="${calView}">
@@ -6420,7 +6448,7 @@ function renderWeeksSection() {
           <div style="margin-top:10px;font-weight:800;"><bdi class="num">${esc(metLabel)}</bdi></div>
           <div class="moment-week-sub">${year.bestRun > 0 ? `הרצף הארוך ביותר: <bdi class="num">${year.bestRun}</bdi>` : "כל שבוע ביעד נספר, ושום דבר לא מתאפס"}</div></div>
       </div>
-      <div class="weeks-grid" role="img" aria-label="${esc(`${year.metCount > 0 ? metLabel + " מתוך 52 השבועות האחרונים" : "52 השבועות האחרונים"}. מימין לשמאל: מהישן לחדש.`)}" style="margin-top:14px;">${squares}</div>
+      <div class="weeks-grid" role="img" aria-label="${esc(`${year.metCount > 0 ? metLabel + " מתוך 52 השבועות האחרונים" : "52 השבועות האחרונים"}. משמאל לימין: מהישן לחדש.`)}" style="margin-top:14px; direction:ltr;">${squares}</div>
       <div class="chart-legend"><span><i class="lg-line"></i>שבוע ביעד</span><span><i class="lg-neutral" style="opacity:.55"></i>חלקי</span><span><i style="border:1.5px solid var(--color-border-strong);border-radius:2px;"></i>שבוע ריק</span></div>
     </div></section>`;
 }
@@ -6454,7 +6482,8 @@ function e1rmChartSvg(series, prDates, name) {
   const vals = series.map((p) => p.e1rm);
   let lo = Math.min(...vals), hi = Math.max(...vals);
   const pad = Math.max(2, (hi - lo) * 0.15); lo -= pad; hi += pad;
-  const x = (d) => (t1 === t0 ? padL + plotW / 2 : w - padR - ((t(d) - t0) / (t1 - t0)) * plotW);
+  // Time left to right, oldest at the left (BL-104).
+  const x = (d) => (t1 === t0 ? padL + plotW / 2 : padL + ((t(d) - t0) / (t1 - t0)) * plotW);
   const y = (v) => padT + plotH - ((v - lo) / (hi - lo)) * plotH;
   const grid = [lo + (hi - lo) * 0.1, (lo + hi) / 2, hi - (hi - lo) * 0.1].map((v) => `<line class="grid" x1="${padL}" x2="${w - padR}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text x="${w - padR + 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="start" direction="ltr">${Math.round(v)}</text>`).join("");
   const path = series.map((p) => `${x(p.date).toFixed(1)},${y(p.e1rm).toFixed(1)}`).join(" ");
@@ -6465,10 +6494,10 @@ function e1rmChartSvg(series, prDates, name) {
     return `<circle class="pt${p.real ? " real" : ""}" cx="${cx}" cy="${cy}" r="${p.real ? 4 : 3.5}"/>`;
   }).join("");
   const first = series[0], last = series[series.length - 1];
-  const label = `הערכת 1RM ב-\u2068${name}\u2069: ${series.length} נקודות בין ${fmtDate(first.date)} (${first.e1rm} ק״ג) ל-${fmtDate(last.date)} (${last.e1rm} ק״ג)${prDates.size ? `, כולל ${prDates.size === 1 ? "שיא אחד" : prDates.size + " שיאים"}` : ""}. מימין לשמאל: מהישן לחדש.`;
+  const label = `הערכת 1RM ב-\u2068${name}\u2069: ${series.length} נקודות בין ${fmtDate(first.date)} (${first.e1rm} ק״ג) ל-${fmtDate(last.date)} (${last.e1rm} ק״ג)${prDates.size ? `, כולל ${prDates.size === 1 ? "שיא אחד" : prDates.size + " שיאים"}` : ""}. משמאל לימין: מהישן לחדש.`;
   return `<svg class="chart-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}">${grid}
     <polyline class="line" points="${path}"/>${pts}
-    <text x="${w - padR}" y="${h - 8}" text-anchor="end">${esc(fmtDate(first.date))}</text><text x="${padL}" y="${h - 8}" text-anchor="start">${esc(fmtDate(last.date))}</text></svg>`;
+    <text x="${padL}" y="${h - 8}" text-anchor="start" direction="ltr">${esc(fmtDate(first.date))}</text><text x="${w - padR}" y="${h - 8}" text-anchor="end" direction="ltr">${esc(fmtDate(last.date))}</text></svg>`;
 }
 function renderE1rmSection() {
   const lifts = recentLiftIds(200).map((id) => ({ id, series: BoxLogProgress.e1rmSeries(entriesFor(id)) })).filter((l) => l.series.length >= 2);
@@ -6488,7 +6517,7 @@ function renderE1rmSection() {
         <div style="text-align:end;"><div class="stat-label">מאז ${esc(fmtDate(first.date))}</div><div class="${pct > 0 ? "delta up" : "delta flat"}">${pct > 0 ? `<span aria-hidden="true">▲</span> <bdi class="num">+${esc(String(pct))}%</bdi>` : "ללא שינוי"}</div></div></div>
       ${e1rmChartSvg(cur.series, prDates, name)}
       <div class="chart-legend"><span><i class="lg-line" style="background:none;border:2px solid var(--chart-line);"></i>הערכה</span><span><i class="lg-line"></i>מבחן 1RM</span><span><i class="lg-pr"></i>★ שיא</span></div>
-      <div class="progress-note" style="margin-top:8px;">הערכה בלבד. מימין לשמאל: מהישן לחדש.</div>
+      <div class="progress-note" style="margin-top:8px;">הערכה בלבד. משמאל לימין: מהישן לחדש.</div>
     </div></section>`;
 }
 function renderProgressOverview() {
@@ -6761,12 +6790,21 @@ function renderHistoryTab() {
 
   return `
     <section class="scene-page ${PAGE_SCENES.history.className}" aria-labelledby="pageTitle-history">
-      <div class="scene-page__intro">
-        <h1 id="pageTitle-history" class="scene-page__title">יומן</h1>
-      </div>
+      ${renderJournalHeader("pageTitle-history")}
       <div class="scene-sheet">
 
     ${!storageOK ? `<div class="footer-note" style="color:var(--color-danger); background:color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); border:1px solid var(--color-danger); border-radius:12px; padding:10px 14px; margin-bottom:12px;" role="alert">${esc(storageErrMsg)}</div>` : ""}
+
+    ${activeExercises().length > 0 ? `<h2 class="section-label sr-only">שיאים כלל-זמנים</h2>` : ""}
+    ${activeExercises().length > 6 ? `
+    <div class="search-box" style="margin:0 0 12px;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="historySearch" dir="auto" placeholder="חיפוש בתרגילים שלך" aria-label="חיפוש בתרגילים שלך" value="${esc(historySearch)}" />
+    </div>` : ""}
+
+    <div id="historyListArea" role="region" aria-label="שיאים כלל-זמנים"></div>
+
+    <!-- BL-104: the records list leads (S4 שיאים); the month's numbers and the trends follow. -->
     <div class="stat-row">
       <div class="stat-card stat-hero" style="text-align:center;"><div class="stat-value mono" style="color:var(--color-accent); font-size:20px;">${kindStat(prCountThisMonth)}</div><div class="stat-label">שיאים החודש</div></div>
       <div class="stat-card" style="text-align:center;"><div class="stat-value mono" style="font-size:20px;">${kindStat(sessionsThisWeek)}</div><div class="stat-label">אימונים השבוע</div></div>
@@ -6775,14 +6813,6 @@ function renderHistoryTab() {
 
     ${renderProgressOverview()}
 
-    ${activeExercises().length > 0 ? `
-    <h2 class="section-label">שיאים כלל-זמנים</h2>
-    <div class="search-box" style="margin:0 0 12px;">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <input id="historySearch" dir="auto" placeholder="חיפוש בתרגילים שלך" aria-label="חיפוש בתרגילים שלך" value="${esc(historySearch)}" />
-    </div>` : ""}
-
-    <div id="historyListArea" role="region" aria-label="שיאים כלל-זמנים"></div>
 
     <!-- Below the exercises, not above them: the same order haimunia-app
          shows. A member opens התקדמות for their own lifts first; the named
@@ -7532,7 +7562,7 @@ function renderWodLogSection() {
         <span style="font-weight:800; font-size:16px;">בחירת אימון</span>
         <span class="flex items-center gap-6" style="color:var(--color-text-muted); font-size:12px; font-weight:600;">${ICONS.chevronsLeft}</span>
       </button>
-      <button class="link-btn" data-action="open-wod-builder" data-name="" style="min-height:44px;">יצירת אימון משלי</button>
+      <button class="secondary-btn wod-new-btn" data-action="open-wod-builder" data-name="">יצירת אימון משלי</button>
     </div>`;
   const best = formatWodBest(selectedWodId);
   const isToday = wodLogDate === todayISO();
@@ -7884,9 +7914,7 @@ function renderWodBenchmarksSection() {
 function renderWodTab() {
   return `
     <section class="scene-page ${PAGE_SCENES.wod.className}" aria-labelledby="pageTitle-wod">
-      <div class="scene-page__intro">
-        <h1 id="pageTitle-wod" class="scene-page__title">יומן</h1>
-      </div>
+      ${renderJournalHeader("pageTitle-wod")}
       <div class="scene-sheet">
 
     ${!storageOK ? `<div class="footer-note" style="color:var(--color-danger); background:color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); border:1px solid var(--color-danger); border-radius:12px; padding:10px 14px; margin-bottom:12px;" role="alert">${esc(storageErrMsg)}</div>` : ""}
@@ -8725,7 +8753,7 @@ document.addEventListener("click", (e) => {
   else if (action === "log-same-lift") { startLogSameLift(el.dataset.id); }
   // BL-102: Home's logging card.
   else if (action === "home-mode") { homeComposer = { step: "pick", mode: el.dataset.v === "wod" ? "wod" : "strength", ex: null, dateOff: 0 }; render(); }
-  else if (action === "home-ex") { homeStartLift(el.dataset.id); render(); }
+  else if (action === "home-ex") { homeStartLift(el.dataset.id); if (tab !== "home") { tab = "home"; pageScrollTo(0); } render(); }
   else if (action === "home-back") { homeComposer = { step: "pick", mode: "strength", ex: null, dateOff: 0 }; render(); }
   else if (action === "home-other") { openPicker("primary"); }
   else if (action === "home-wod") { choosePickedWod(el.dataset.id); wodSubTab = "log"; tab = "wod"; render(); pageScrollTo(0); }

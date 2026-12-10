@@ -256,7 +256,7 @@ export async function N(E) {
     // Face ID, so it waits for the screen to settle (the Face ID button shown) before typing; the wipe is reported.
     if (!(await signIn(old.page, me, t, { settle: '[data-community-action="passkey-signin"]' }))) return;
     await tab(old.page, "home");
-    await old.page.locator("#meAvatarBtn").first().click();
+    await old.page.locator('#meAvatarBtn:visible, .journal-head__av').first().click();
     await old.page.waitForSelector("#communityProfile", { timeout: 10000 });
     const ready = await old.page.waitForSelector('#passkeyPanel [data-passkey-enroll="ready"]', { timeout: 20000 }).then(() => true, () => false);
     t.check(ready, "Me offers Face ID right after the password sign-in", ready ? "" : await old.page.locator("#passkeyPanel").first().innerText().catch(() => "no #passkeyPanel"));
@@ -328,7 +328,7 @@ export async function O(E) {
   await run.screen(page, "progress");
   await run.step("5 Me", async (t) => {
     await tab(page, "home");
-    await page.locator("#meAvatarBtn").first().click();
+    await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click();
     t.check(await page.waitForSelector("#communityProfile", { timeout: 10000 }).then(() => true, () => false), "Me opens");
   });
   await run.screen(page, "me");

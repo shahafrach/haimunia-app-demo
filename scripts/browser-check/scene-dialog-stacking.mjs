@@ -128,7 +128,8 @@ await page.evaluate(() => {
   // BL-70: the header is in normal flow now (the photo hero is gone), so the control also
   // puts back the old classic header, positioned over the page at z-index 20, which is
   // what main's z-index:1 used to trap the backdrop under.
-  style.textContent = "body[data-scene] main{ position:relative; z-index:1; } .header{ position:absolute; z-index:20; inset-block-start:0; inset-inline:0; }";
+  // BL-104: on יומן the header's small avatar steps aside, so the old 64px band is put back too.
+  style.textContent = "body[data-scene] main{ position:relative; z-index:1; } .header{ position:absolute; z-index:20; inset-block-start:0; inset-inline:0; min-height:64px; }";
   document.head.appendChild(style);
 });
 await page.waitForTimeout(50);
