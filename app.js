@@ -5616,7 +5616,7 @@ function renderRecordRow(m, byExercise) {
   const est = bestEst1RM(m.id, undefined, byExercise);
   const said = `. 1RM משוער ${est > 0 ? est : halfKg(g.best)} ק״ג${one ? ", רישום ראשון" : g.pct > 0.05 ? `, עלייה של ${Math.round(g.pct)}% מהרישום הראשון` : ""}`;
   return `<button class="li" data-action="select-history" data-id="${esc(m.id)}">
-    <span class="grow"><span class="t"><bdi>${esc(m.name)}</bdi></span><span class="s">הכי טוב: ${top ? `<span class="num">${esc(kgText(top.weight))}</span> ק״ג × <span class="num">${esc(String(top.reps))}</span>` : "—"}</span></span>
+    <span class="grow"><span class="t"><bdi>${esc(m.name)}</bdi></span><span class="s">הכי טוב: ${top ? `<span class="mono">${bidiUnit(formatLiftedSet(top))}</span>` : "—"}</span></span>
     ${sparkSvg(g.ests.map((x) => x.v))}<span class="end" aria-hidden="true"><span class="num">${esc(halfKg(g.best))}</span><small>${gainHtml}</small></span><span class="sr-only">${esc(said)}</span>${JOURNAL_CHEV}</button>`;
 }
 // The lift's page (S4 "pageLift"): the best estimate with the gain since the first entry, the
@@ -5625,7 +5625,7 @@ function renderLiftPage(m, byExercise) {
   const list = entriesFor(m.id);
   const g = liftGain(list);
   const back = `<div class="phead"><button type="button" class="icon-round" data-action="select-history" data-id="${esc(m.id)}" aria-label="חזרה לשיאים">${HOME_ICONS.back}</button><h2 class="phead__title"><bdi>${esc(m.name)}</bdi></h2></div>`;
-  const summary = g ? `<div class="card lift-card"><p class="eyebrow">1RM משוער</p><p class="lift-card__big"><span class="num">${esc(halfKg(g.best))}</span> <span class="lift-card__unit">ק״ג</span></p>
+  const summary = g ? `<div class="card lift-card"><p class="eyebrow">1RM משוער</p><p class="lift-card__big mono">${bidiUnit(`${halfKg(g.best)} ק״ג`)}</p>
     <p class="lift-card__since">${g.ests.length > 1 && g.pct > 0.05 ? `<span class="tag"><span class="num">+${esc(g.pct.toFixed(1))}%</span></span> ` : ""}מאז ${esc(fmtDate(g.firstDate))}</p></div>` : "";
   const sets = list.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.ts || 0) - (a.ts || 0)));
   const rows = sets.map((e) => `<button class="row" data-action="edit-entry" data-id="${esc(e.id)}"><span class="row__main"><b><span class="num">${esc(entrySummary(e))}</span>${e.isPR ? ' <span class="tag">שיא</span>' : ""}</b><span>${esc(fmtDate(e.date))}${e.type !== "duration" ? ` · 1RM <span class="num">${esc(halfKg(Number(e.est1RM) || estimate1RM(e.weight, e.reps)))}</span>` : ""}</span></span>${JOURNAL_CHEV}</button>`).join("");

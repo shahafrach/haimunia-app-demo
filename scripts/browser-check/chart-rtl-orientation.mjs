@@ -96,7 +96,7 @@ for (const { date, weight } of session) {
 // them and appears once it is picked.
 await switchTab(page, "tabHistoryBtn");
 await page.waitForTimeout(300);
-await page.click(`.exercise-row[data-action='select-history']:has-text("Strict Press")`);
+await page.click(`.li[data-action='select-history']:has-text("Strict Press")`);
 await page.waitForTimeout(300);
 await page.waitForSelector("#historyListArea .chart-card svg circle", { timeout: 5000 });
 

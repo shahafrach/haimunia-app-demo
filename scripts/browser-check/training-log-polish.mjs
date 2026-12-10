@@ -119,7 +119,8 @@ function contrastInPage(page, fgSel, bgSel) {
 // earlier draft of this file measured "no plot" and reported it as a
 // regression. Idempotent: expand if, and only if, nothing is expanded yet.
 async function openFirstHistoryDetail(page) {
-  const alreadyOpen = await page.evaluate(() => !!document.querySelector("#historyListArea .exercise-row.active"));
+  // BL-104: a lift opens its own page (S4) in place of the list.
+  const alreadyOpen = await page.evaluate(() => !!document.querySelector("#historyListArea [data-lift-page]"));
   if (!alreadyOpen) await page.click("[data-action='select-history'] >> nth=0");
   await page.waitForTimeout(400);
 }
@@ -281,7 +282,7 @@ check(
 // BL-101 (S4): the menu is gone; its rows are the foot of Me, opened from the avatar.
 console.log("\n---- 10: one row style at the foot of Me ----");
 await page.evaluate(() => { const o = document.getElementById("wodPickerOverlay"); if (o) o.classList.remove("open"); });
-await page.click("#meAvatarBtn");
+await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
 await page.waitForSelector(".me-foot .navrow");
 await page.waitForTimeout(250);
 const navRows = await page.evaluate(() =>
@@ -498,8 +499,10 @@ const todayPaint = await page.evaluate(() => {
     || document.querySelector("#calGrid .cal-cell.today .cal-daynum");
   if (!el) return null;
   const cs = getComputedStyle(el);
+  // BL-104 (S4): a picked day without training is the soft cobalt wash; a training day is filled.
+  const want = el.closest(".cal-cell").classList.contains("is-on") ? "var(--color-accent-fill)" : "var(--color-accent-soft)";
   const probe = document.createElement("div");
-  probe.style.color = "var(--color-accent-fill)";
+  probe.style.color = want;
   document.body.appendChild(probe);
   const energy = getComputedStyle(probe).color;
   probe.remove();
@@ -662,7 +665,7 @@ const darkToday = await page.evaluate(() => {
   const el = document.querySelector("#calGrid .cal-cell.selected .cal-daynum");
   if (!el) return null;
   const probe = document.createElement("div");
-  probe.style.color = "var(--color-accent-fill)";
+  probe.style.color = el.closest(".cal-cell").classList.contains("is-on") ? "var(--color-accent-fill)" : "var(--color-accent-soft)";
   document.body.appendChild(probe);
   const energy = getComputedStyle(probe).color;
   probe.remove();
@@ -675,7 +678,7 @@ check(
   darkVolume.every((r) => r.counts && /ב-7 ימים/.test(r.counts) && /ב-30 ימים/.test(r.counts)),
   JSON.stringify(darkVolume.map((r) => r.counts).slice(0, 2)),
 );
-await page.click("#meAvatarBtn");
+await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
 await page.waitForSelector(".me-foot .navrow");
 await page.waitForTimeout(250);
 const darkNav = await page.evaluate(() =>

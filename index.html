@@ -688,6 +688,8 @@
   .eyebrow{ margin:0; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
   .lift-card__big{ margin:2px 0 0; font-family:var(--font-display); font-weight:600; font-size:2.75rem; line-height:1; }
   .lift-card__unit{ font-size:1.1875rem; }
+  /* The readout is bidiUnit()'d (.mono runs LTR inside); its box still sits at the start of the RTL card. */
+  .lift-card__big.mono{ display:flex; justify-content:flex-end; }
   .lift-card__since{ margin:6px 0 0; font-size:0.9375rem; color:var(--color-text-muted); }
   .lift-card .tag, .rows .tag{ font-size:0.8125rem; letter-spacing:0; padding:2px 10px; border:0; background:var(--color-accent-soft); color:var(--color-accent-soft-ink); }
   .day-h{ margin:20px 4px 8px; font-weight:700; font-size:0.9375rem; color:var(--color-text-muted); }
