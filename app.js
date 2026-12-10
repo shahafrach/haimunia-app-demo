@@ -1642,7 +1642,7 @@ async function sendDoneShare() {
     if (file) result = await window.boxlogShareCards.shareCard(file, st.line, { includeText: !!st.line });
   } catch (err) { result = "failed"; }
   if (momentState !== st) return;
-  if (result === "shared") showToast("נשלח לאפליקציה שבחרתם.");
+  if (result === "shared") showToast("התמונה נשלחה לאפליקציה שבחרתם.");
   else if (result === "downloaded") showToast("התמונה נשמרה במכשיר, אפשר לצרף אותה ידנית.");
   else if (result === "failed") showToast("לא הצלחנו לשתף את התמונה במכשיר הזה.");
   // Back to the done step either way: the circle chips, סיום and the undo are still the member's.

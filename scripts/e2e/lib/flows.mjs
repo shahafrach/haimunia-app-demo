@@ -20,7 +20,9 @@ export async function until(fn, { timeout = 15000, every = 400 } = {}) {
   }
 }
 
-export const tokenOf = (link) => (/#invite=([a-f0-9]{64})/.exec(link || "") || [])[1] || "";
+// BL-12b/BL-105: an invite link is the short one, #j=<code>; older links carry #invite=<64 hex>.
+// Either goes back into "#invite=" (join_circle takes a code or a token).
+export const tokenOf = (link) => (/#(?:invite|j)=([A-Za-z0-9]+)/.exec(link || "") || [])[1] || "";
 
 // ---- first run and incidental sheets ------------------------------------------------
 
@@ -101,13 +103,49 @@ export const goProgress = nav("#tabJournalBtn", '.journal-seg [data-tab="history
 export async function openMe(s, p) {
   await clearIncidentals(s, p);
   await p.tap('#meAvatarBtn:visible, .journal-head__av'); // BL-104: on יומן the big avatar in its header
-  const ok = await p.waitVisible("#communityProfile", 8000);
+  // BL-106/107b: Me opens on the profile card (its form opens on "עריכה") and S4 groups.
+  const ok = await p.waitVisible("#communityHead.me-card, #content [data-gate-pitch], #content #meDisplay", 8000);
   s.check(ok, "Me opens from the header avatar");
   return ok;
 }
 
+// BL-105: מעגלים is one screen (the week hero, the challenge, the feed). Members, invite, target and
+// leave are in the gear sheet; "section" opens what a step asks for.
 export async function section(s, p, name) {
-  await p.tap(`[data-community-action="c-section"][data-section="${name}"]`);
+  if (name === "members") return openGear(s, p);
+  if (name === "benchmark") return p.tap('[data-community-action="c-section"][data-section="benchmark"]');
+  await closeSheet(p);
+  await p.waitVisible('[data-circle-week="ours"]', 12000);
+}
+export async function openGear(s, p) {
+  if (await p.has('[data-cloud-dialog="circleSheet"] #circleGearTitle')) return true;
+  await p.tap('[data-community-action="c-gear-open"]');
+  return p.waitVisible('[data-cloud-dialog="circleSheet"] #circleGearTitle', 8000);
+}
+export async function closeSheet(p) {
+  if (await p.has('[data-cloud-dialog="circleSheet"]')) await p.tap('[data-community-action="c-sheet-close"]').catch(() => {});
+}
+/** The create and join buttons: on the no-circle card, or in the switcher (the circle's name). */
+async function openFromSwitcher(p, action) {
+  if (await p.waitVisible(`#content [data-community-action="${action}"]`, 1500)) return p.tap(`#content [data-community-action="${action}"]`);
+  await p.tap('[data-community-action="c-switch-open"]');
+  await p.waitVisible(`[data-cloud-dialog="circleSheet"] [data-community-action="${action}"]`, 8000);
+  return p.tap(`[data-cloud-dialog="circleSheet"] [data-community-action="${action}"]`);
+}
+/** Show one circle (by name) through the switcher. */
+export async function pickCircle(p, name) {
+  await p.tap('[data-community-action="c-switch-open"]');
+  await p.waitVisible('[data-community-action="c-pick"]', 8000);
+  await p.tap(`[data-community-action="c-pick"]:has-text("${name}")`);
+  await p.waitHidden('[data-cloud-dialog="circleSheet"]', 8000);
+}
+/** The circles in the switcher, by name. */
+export async function circleNames(p) {
+  await p.tap('[data-community-action="c-switch-open"]');
+  await p.waitVisible('[data-community-action="c-pick"]', 8000);
+  const names = await p.page.$$eval('[data-community-action="c-pick"] .c4-row__main b', (els) => els.map((e) => e.textContent.trim()));
+  await closeSheet(p);
+  return names;
 }
 
 // ---- sign up ----------------------------------------------------------------------------
@@ -156,7 +194,7 @@ export async function fillProfile(s, p, { displayName, emoji }) {
 export async function createCircle(s, p, { type = "friends", name, emoji = "🔥" }) {
   // After a founder or bootstrap link the app opens this sheet by itself, once.
   if (await p.waitVisible("#circleCreate", 1500)) s.note("The create-circle sheet had already opened by itself.");
-  else await p.tap('[data-community-action="c-create-open"]');
+  else await openFromSwitcher(p, "c-create-open");
   const open = await p.waitVisible("#circleCreate", 8000);
   s.check(open, "the create-circle sheet opens");
   if (type === "couple") await p.tap('#circleCreate label:has(input[value="couple"])');
@@ -165,15 +203,27 @@ export async function createCircle(s, p, { type = "friends", name, emoji = "🔥
   await p.tap('#circleCreate button[type="submit"]');
   const closed = await p.waitHidden("#circleCreate", 15000);
   s.check(closed, "the sheet closes once the circle exists");
-  await p.waitVisible('[data-community-action="c-leave-ask"]', 15000);
+  await p.waitVisible('[data-community-action="c-gear-open"]', 15000);
 }
 
 /** Opens the invite sheet, creates a link, reads it, closes the sheet. Returns { token } or { error }. */
-export async function makeInvite(s, p, { maxUses } = {}) {
-  await p.tap('[data-community-action="c-invite-open"]');
-  await p.waitVisible("#circleInvite", 8000);
-  if (maxUses) await p.type('#circleInvite input[name="max_uses"]', maxUses);
-  await p.tap('#circleInvite button[type="submit"]');
+export async function makeInvite(s, p, { maxUses, fresh = false } = {}) {
+  // BL-105/107b: the gear sheet shows the invite code and link at once; a use limit is a new code.
+  await openGear(s, p);
+  await p.waitVisible("#circleInvite, #circleInviteLink", 15000);
+  // The gear keeps this session's code; "יצירת קוד חדש" (with or without a use limit) makes another.
+  if (maxUses || fresh) {
+    await p.page.locator("#circleInvite details").first().evaluate((d) => { d.open = true; }).catch(() => {});
+    if (maxUses) await p.type('#circleInvite input[name="max_uses"]', maxUses);
+    const before = await p.page.inputValue("#circleInviteLink").catch(() => "");
+    await p.tap('#circleInvite button[type="submit"]');
+    await until(async () => (await p.page.inputValue("#circleInviteLink").catch(() => "")) !== before || await p.has('[data-cloud-dialog="circleSheet"] .field-error'), { timeout: 15000 });
+    if (await p.has('[data-cloud-dialog="circleSheet"] .field-error')) {
+      const error = await p.page.locator('[data-cloud-dialog="circleSheet"] .field-error').first().innerText().catch(() => "");
+      await closeSheet(p);
+      return { error: error.trim() };
+    }
+  }
   const link = await until(async () => {
     if (await p.has("#circleInviteLink")) return p.page.inputValue("#circleInviteLink");
     return null;
@@ -190,13 +240,14 @@ export async function makeInvite(s, p, { maxUses } = {}) {
 /** A signed-in member with no circle (or any member) pastes an invite into the join sheet. */
 export async function joinByPaste(s, p, token) {
   // With no circle the form is already on the screen; otherwise it is a sheet behind a button.
-  if (!(await p.waitVisible("#circleJoin", 1500))) await p.tap('[data-community-action="c-join-open"]');
+  if (!(await p.waitVisible("#circleJoin", 1500))) await openFromSwitcher(p, "c-join-open");
   await p.waitVisible("#circleJoin", 8000);
   await p.type('#circleJoin input[name="link"]', p.world.baseUrl + "#invite=" + token);
   await p.tap('#circleJoin button[type="submit"]');
 }
 
 export async function leaveCircle(s, p) {
+  await openGear(s, p);
   await p.tap('[data-community-action="c-leave-ask"]');
   const ask = await p.waitVisible('[data-cloud-dialog="confirmSheet"]', 6000);
   s.check(ask, "leaving asks for a confirmation first");
@@ -207,7 +258,8 @@ export async function leaveCircle(s, p) {
 // ---- Me ---------------------------------------------------------------------------------------
 /** Tick or untick one share setting for one circle (by its name), in Me. */
 export async function shareSetting(s, p, circleName, key, on) {
-  const input = p.page.locator(`#circleShareSettings .chart-card:has-text("${circleName}") input[data-share-setting="${key}"]`).first();
+  // BL-107b: S4 switches; each names its circle in its label ("<what> ב<circle>").
+  const input = p.page.locator(`#circleShareSettings input[data-share-setting="${key}"][aria-label$="ב${circleName}"]`).first();
   await input.waitFor({ state: "visible" });
   const now = await input.isChecked();
   if (now === on) return false;
@@ -337,8 +389,7 @@ export async function seeInFeed(s, p, pattern, { timeout = 8000, absent = false 
   const has = () => cards.some((c) => re.test(c.text));
   const look = async (wait) => {
     await goCircle(p);
-    await p.waitVisible("#circlePanel", 12000);
-    await p.tap('[data-community-action="c-section"][data-section="feed"]').catch(() => {});
+    await p.waitVisible("#c4FeedTitle", 12000);
     if (absent) { await sleep(2500); cards = await feedCards(p); return cards; }
     await until(async () => { cards = await feedCards(p); return has(); }, { timeout: wait, every: 500 });
     return cards;
@@ -357,8 +408,18 @@ export async function seeInFeed(s, p, pattern, { timeout = 8000, absent = false 
   return { found: reloaded, how: reloaded ? "reload" : "none", cards };
 }
 
-export async function weekCards(p) {
-  return p.page.$$eval("[data-week-member]", (els) => els.map((e) => ({ id: e.dataset.weekMember, me: e.hasAttribute("data-week-me"), text: (e.innerText || "").replace(/\s+/g, " ").trim() })));
+/** "השבוע שלנו" (BL-105): each day's column as its spoken label, and my three numbers. */
+export async function weekHero(p) {
+  return p.page.evaluate(() => {
+    const hero = document.querySelector('[data-circle-week="ours"]');
+    if (!hero) return null;
+    return {
+      days: [...hero.querySelectorAll(".c4-day")].map((d) => d.getAttribute("aria-label") || ""),
+      today: hero.querySelector(".c4-day.is-today")?.getAttribute("aria-label") || "",
+      target: (hero.querySelector('[data-stat="target"]')?.innerText || "").replace(/\s+/g, " ").trim(),
+      text: (hero.innerText || "").replace(/\s+/g, " ").trim(),
+    };
+  });
 }
 
 export { count, one, q, userId, bootstrapToken };
