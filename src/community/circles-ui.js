@@ -759,12 +759,15 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
 
   // The roster in the gear sheet: avatar on its tint, name, the owner's mark; an owner can remove
   // anyone but an owner.
+  // The roster in the gear sheet: owners first, then the join order; avatar on its tint, name, the
+  // owner's line. An owner removes with a quiet row action ("הסרה"), and a confirm names the cost.
   function membersSectionHtml(c) {
     const list = state.circles.members[c.id];
     if (!list) return `<div class="empty" aria-busy="true">טוען…</div>`;
     const owner = circleIsOwner(c);
-    return `<div class="c4-rows">${list.map((m) => `<div class="c4-row" data-member="${esc(m.user_id)}">${c4Av(m.emoji, circleTintFor(m.user_id), "av--lg")}<span class="c4-row__main"><b>${bidiText(m.display_name || "חבר/ה")}${m.user_id === state.user.id ? " (אני)" : ""}</b>${m.role === "owner" ? `<span>${esc(c.type === "couple" ? "בעלות משותפת" : "פתח/ה את המעגל")}</span>` : ""}</span>
-        ${owner && m.role !== "owner" && m.user_id !== state.user.id ? `<button class="chip-btn danger" data-community-action="c-remove-ask" data-id="${esc(c.id)}" data-user="${esc(m.user_id)}" data-name="${esc(m.display_name || "")}">הסרה</button>` : ""}</div>`).join("")}</div>`;
+    const sorted = list.slice().sort((a, b) => (a.role === "owner" ? 0 : 1) - (b.role === "owner" ? 0 : 1));
+    return `<div class="c4-rows">${sorted.map((m) => `<div class="c4-row" data-member="${esc(m.user_id)}">${c4Av(m.emoji, circleTintFor(m.user_id), "av--lg")}<span class="c4-row__main"><b>${bidiText(m.display_name || "חבר/ה")}${m.user_id === state.user.id ? " (אני)" : ""}</b>${m.role === "owner" ? `<span>${esc(c.type === "couple" ? "בעלות משותפת" : "פתחו את המעגל")}</span>` : ""}</span>
+        ${owner && m.role !== "owner" && m.user_id !== state.user.id ? `<button class="c4-quiet" data-community-action="c-remove-ask" data-id="${esc(c.id)}" data-user="${esc(m.user_id)}" data-name="${esc(m.display_name || "")}" aria-label="${esc("הסרה של " + (m.display_name || "חבר") + " מהמעגל")}">הסרה</button>` : ""}</div>`).join("")}</div>`;
   }
 
   function renderCircleScreen() {

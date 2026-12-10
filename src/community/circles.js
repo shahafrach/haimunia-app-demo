@@ -321,7 +321,19 @@
     sheet.code = code;
     sheet.link = code ? inviteShortLinkFor(code) : inviteLinkFor(token);
     sheet.uses = args.p_max_uses || null;
+    // BL-107b: the gear shows the code at once. It is kept in memory for this session (never stored),
+    // so reopening the gear shows the same code instead of spending another invite of the day's 20.
+    INVITE_CACHE[c.id] = { code: sheet.code, link: sheet.link, uses: sheet.uses };
     rerender();
+  }
+  const INVITE_CACHE = {};
+  /** The gear's invite: this session's code for the circle, or a new one made now. */
+  function prepareGearInvite(sheet) {
+    const c = circleById(sheet && sheet.clubId);
+    if (!c || !canInvite(c)) return;
+    const hit = INVITE_CACHE[c.id];
+    if (hit) { sheet.code = hit.code; sheet.link = hit.link; sheet.uses = hit.uses; return; }
+    createInvite(null);
   }
   // Web Share needs a tap of its own: it cannot be called after the network
   // round trip above and still count as part of that tap. Copy is the fallback

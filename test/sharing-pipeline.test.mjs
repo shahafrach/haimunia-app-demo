@@ -399,8 +399,6 @@ test("sharing an invite sends a message naming the circle and the inviter, seven
   const shared = [];
   window.navigator.share = async (data) => { shared.push(data); };
   window.document.querySelector('[data-community-action="c-gear-open"]').click();
-  await waitFor(() => !!window.document.getElementById("circleInvite"), 4000);
-  window.document.getElementById("circleInvite").dispatchEvent(new window.Event("submit", { cancelable: true, bubbles: true }));
   await waitFor(() => !!window.document.getElementById("circleInviteLink"), 4000);
   click(window, '[data-community-action="c-invite-share"]');
   await waitFor(() => shared.length === 1, 4000);

@@ -79,6 +79,9 @@
   function inviteSectionHtml(c, sheet) {
     if (!canInvite(c)) return "";
     const err = sheet.error ? `<div class="field-error" role="alert" style="margin:0 0 10px;">${esc(sheet.error)}</div>` : "";
+    if (!sheet.link && state.circles.busy.invite) {
+      return `<div class="card c4-invite-card" data-invite-ready="0" aria-busy="true"><p class="c4-eyebrow">קוד הזמנה</p><p class="c4-code c4-code--wait" aria-hidden="true">····-····</p><p class="c4-note">מכינים קוד…</p></div>`;
+    }
     if (!sheet.link) {
       return `<div class="card c4-invite-card" data-invite-ready="0">${err}<p class="c4-eyebrow">הזמנה למעגל</p>
         <p class="c4-invite__text">${bidiText("קוד וקישור לשבוע, למי שתרצו להזמין. הם מוצגים רק עכשיו.")}</p>
@@ -91,7 +94,9 @@
       ${canShare ? `<button class="primary-btn" data-community-action="c-invite-share">${C4_ICONS.share}שליחת הזמנה</button>` : ""}
       <button class="${canShare ? "c4-secondary" : "primary-btn"}" data-community-action="c-invite-copy">${sheet.copied ? "הועתק" : "העתקת הקישור"}</button>
       <label class="field c4-linkfield"><span class="field-label">הקישור</span><input class="text-input" id="circleInviteLink" dir="ltr" readonly value="${esc(sheet.link || "")}" data-select-on-focus/></label>
-      <p class="c4-note">${bidiText("תקף שבוע. בטלפון אחר מקלידים את הקוד במסך ההצטרפות. שלחו רק למי שרוצים להזמין.")}</p></div>`;
+      <p class="c4-note">${bidiText("תקף שבוע. בטלפון אחר מקלידים את הקוד במסך ההצטרפות. שלחו רק למי שרוצים להזמין.")}</p>
+      <form id="circleInvite" class="c4-newcode"><details class="c4-more"><summary>קוד חדש, או הגבלת מספר המצטרפים</summary>${field("circleInvite", "max_uses", "כמה אנשים יכולים להצטרף (1 עד 20, אופציונלי)", `<input class="text-input" name="max_uses" inputmode="numeric" dir="ltr" maxlength="2" placeholder="${c.type === "couple" ? "1" : "5"}" value="${esc(uiDraft("circleInvite.max_uses", ""))}" data-draft="circleInvite.max_uses"/>`)}
+        <button class="c4-secondary" type="submit"${state.circles.busy.invite ? " disabled" : ""}>${state.circles.busy.invite ? "יוצרים…" : "יצירת קוד חדש"}</button></details></form></div>`;
   }
   function gearSheetHtml(c, sheet) {
     const target = c4MyTarget(c);
@@ -230,6 +235,7 @@
     if (prefix) for (const k of Object.keys(state.circles.drafts)) if (k.indexOf(prefix) === 0) delete state.circles.drafts[k];
     setFieldErrors(kind === "create" ? "circleCreate" : kind === "settings" ? "circleSettings" : "circleInvite", {});
     state.circles.sheet = { kind: kind, clubId: clubId || "", link: "", copied: false, error: "" };
+    if (kind === "gear" || kind === "invite") prepareGearInvite(state.circles.sheet);
     rerender();
   }
   function goToTab(name) {
