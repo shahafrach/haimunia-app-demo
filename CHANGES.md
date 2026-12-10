@@ -1,3 +1,29 @@
+## 5.2.0: the S4 redesign — 2026-12-10
+
+Wave C of the BOX-LOG plan (`QUEUE.md` on branch `coord-boxlog`): the S4 look ("log first, together") on every screen, plus the BL-62/BL-63 sync fixes. App version **5.1.0 → 5.2.0**. Branches: #251, #253, #254, #255, #257, #256, #258, #259, #261, #260, #252, #248, #250, and this release.
+
+- **New look (BL-100, #251):** warm paper and white cards, a cobalt accent, Rubik and Assistant type, and a new app icon. The Iron Ledger photos, drawings and fonts are gone. Light, dark and system themes stay.
+- **Three tabs (BL-101, #253):** היום, יומן, מעגלים. Me opens from your avatar on every tab. The menu button and the medals button are gone: medals are in יומן.
+- **היום (BL-102, #254):** your week at a glance, with who in your circle trained each day, and the logging card open and filled in from last time. One tap repeats your last set; a recent exercise takes two taps; the estimate tells you before you save when you are above your record.
+- **Done screen (BL-103, #255):** a record counts up from your old best with the gain. You pick which circles see it, share it to WhatsApp with your own line, or undo it in one tap.
+- **יומן (BL-104, #257):** your profile, a records list with a trend line and the gain for each lift, and a page per lift. Charts read left to right, oldest first.
+- **מעגלים (BL-105, #256):** the circle's name switches circles. "השבוע שלנו" shows who trained each day, joined when you trained together. Also: weeks met and sessions together, the month's challenge as a calm card, the feed with three reactions, and a gear sheet with the invite code and QR (`#j=` short link).
+- **The rest in S4 (BL-106, #258):** medals are a יומן page. Weeks met is one lifetime count everywhere and never resets. Sheets, confirms, toasts, first run and empty states are in S4. A glossary test enforces one name per concept. מעגלים renders about twice as fast.
+- **S4 fixes, part A (BL-107a, #259):**
+  - יומן days in S4, with an edit sheet that stays on יומן.
+  - One set form everywhere ("62.5 ק״ג · 3×5").
+  - Medals are one calm list with no tiers; a new medal is one line, never a second overlay.
+  - The lift page has one chart and a rep-max row that wraps.
+  - WOD views are pills.
+  - The calendar fits 320 px at 200% text.
+- **S4 fixes, part B (BL-107b, #261):** Me is grouped lists with switches, with Settings folded in. Feed cards say "שיא" once and read in order. The week image shows who trained, not percents. The circle gear shows its code at once. Create circle has a target stepper. Sign-in has a round back. First run asks for an emoji. Wording is plural everywhere.
+- **Privacy fix (#261):** a tap on a circle chip on the done screen could send the record to the circle you had just unticked. Each chip now sends exactly what it shows, and a test pins one tick to one share.
+- **Server medal titles (BL-108, #260):** the consistency medals are named as lifetime weeks met on the server too ("4 שבועות ביעד"...). This is a forward migration with a pgTAP test.
+- **Sync (BL-62, #248; BL-63, #250, #252):**
+  - A second open tab no longer asks for your account before its sign-in is ready.
+  - Delete wins: a set or record deleted on one tab or device no longer comes back from a stale copy, a late pull or an old queued save. The device keeps a tombstone for 90 days, and undo still restores.
+- **Release polish (BL-10R):** medal names are in Hebrew, with no "N מתוך 59" counter. A lift's page shows only that lift. The edit sheet no longer has a stray share icon. A PR card says "שיא" once.
+
 ## Wave 1: steadier app, living Home — 2026-12-08
 
 Wave 1 of the BOX-LOG plan (`QUEUE.md` on branch `coord-boxlog`, copied to `docs/boxlog/QUEUE.md`). Eleven branches merged since the BL-00 base (#209): #215, #217 to #225, #228, plus this release. App version **5.0.3 → 5.1.0**. No migration in this wave.
