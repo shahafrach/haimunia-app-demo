@@ -87,18 +87,12 @@ test("BL-06: the weekly card offer comes on the first open of Sunday in Jerusale
   assert.deepEqual(S.lastWeekOffer({ today: C.jerusalemDay(new Date("2026-10-24T21:00:00Z")), lastOffered: "2026-10-18" }), { thisWeek: "2026-10-25", offerWeek: "2026-10-18" });
 });
 
-test("BL-06: the app's today, last-14-days cutoff and week streak, on the page's own clock", async () => {
+test("BL-06: the app's today and last-14-days cutoff, on the page's own clock", async () => {
   // Sunday 1 Nov 00:30 on the phone, 31 Oct in UTC.
   let window = await bootApp({ now: "2026-10-31T22:30:00Z" });
   assert.equal(window.todayISO(), "2026-11-01", "the ring's today is the phone's day");
-  // Fixed here: the streak's weeks ran Friday to Thursday (epoch weeks at local midnight). Now Sunday to Saturday.
-  const wb = (d) => window.weekBucket(d);
-  assert.equal(wb("2026-10-25"), wb("2026-10-31"), "Sunday and Saturday of one week");
-  assert.equal(wb("2026-10-29"), wb("2026-10-30"), "Thursday and Friday of one week (the old boundary)");
-  assert.equal(wb("2026-11-01"), wb("2026-10-31") + 1, "Saturday to Sunday is the next week");
-  assert.equal(wb("2026-03-29"), wb("2026-03-28") + 1, "and across the spring change");
-  assert.equal(wb("2026-03-22"), wb("2026-03-28"), "the short week is one week");
-  assert.equal(wb("2027-01-03"), wb("2026-12-27") + 1, "and across New Year");
+  // The week streak and its weekBucket() left in BL-106 (medals count lifetime weeks met); the Sunday-first weeks
+  // behind weeks met are pinned in the BoxLogProgress test above.
 
   // Saturday 28 Mar 00:30, the first hour after the 23-hour Friday. Fixed here: N x 24 h ago landed a day early.
   window = await bootApp({ now: "2026-03-27T21:30:00Z" });

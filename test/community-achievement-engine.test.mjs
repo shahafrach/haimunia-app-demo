@@ -64,7 +64,7 @@ test("ach_claim writes once per non-repeatable definition, honours repeatable, a
   assert.equal(mock.db.member_achievements.filter((r) => r.code === "rpt_streak").length, 2);
 });
 
-test("consistency tolerates a three-times-per-week schedule: four weeks at 3x per week reaches and claims the week-streak milestone", async () => {
+test("consistency counts lifetime weeks met, not a run: four met weeks with a missed week between still claim consistency_weeks_4 (BL-106)", async () => {
   const mock = seededMock([
     def("first_workout"),
     def("sessions_10"),
@@ -74,12 +74,13 @@ test("consistency tolerates a three-times-per-week schedule: four weeks at 3x pe
 
   await window.addMovement("Consistency Accessory", "Other"); // "Other" stays out of PR-category counting
 
-  const isoAgo = (days) => { const d = new Date(); d.setDate(d.getDate() - days); return d.toISOString().slice(0, 10); };
-  // 3 sessions in each of 4 back-to-back weeks, never on consecutive days.
-  const offsets = [3, 5, 7, 10, 12, 14, 17, 19, 21, 24, 26, 28];
-  for (const off of offsets) {
+  // Three sessions (the default target) in weeks 1, 2, 4 and 5 before this one; week 3 is missed.
+  const thisWeek = window.BoxLogProgress.weekStartOf(window.todayISO());
+  const plus = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const days = [1, 2, 4, 5].flatMap((k) => [0, 2, 4].map((d) => plus(thisWeek, -7 * k + d)));
+  for (const day of days) {
     const input = window.document.getElementById("logDateInput");
-    input.value = isoAgo(off);
+    input.value = day;
     input.dispatchEvent(new window.Event("change", { bubbles: true }));
     window.applyFieldValue("step", "weight", 40);
     window.applyFieldValue("step", "reps", 8);
@@ -87,14 +88,14 @@ test("consistency tolerates a three-times-per-week schedule: four weeks at 3x pe
     await window.saveSet();
   }
 
-  const streak = window.longestWeekStreak();
-  assert.ok(streak >= 4, `a member training 3x per week must still build a week streak, got ${streak}`);
+  assert.equal(typeof window.longestWeekStreak, "undefined", "no run of weeks is counted anywhere");
+  assert.ok(window.weeksMetEver() >= 4, `four met weeks, the missed one takes nothing away; got ${window.weeksMetEver()}`);
   assert.ok(window.communityMilestoneCodes().includes("consistency_weeks_4"),
-    "the client evaluates the streak milestone as reached");
+    "the client evaluates the milestone on lifetime weeks met");
 
   const claimCalls = mock.callsTo("ach_claim");
   assert.ok(claimCalls.some((a) => (a.p_codes || []).includes("consistency_weeks_4")),
-    "the crossed week-streak milestone was sent to ach_claim");
+    "the crossed weeks-met milestone was sent to ach_claim");
   assert.ok(mock.db.member_achievements.some((r) => r.code === "consistency_weeks_4"),
     "and recorded in member_achievements");
 });

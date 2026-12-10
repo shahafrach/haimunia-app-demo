@@ -72,3 +72,17 @@ test("no daily streak wording (decisions.md: no daily streaks; a missed week res
   const hits = ALL.filter(({ f, s }) => /ימים ברצף|הרצף שלך|רצף אימונים/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`);
   assert.deepEqual(hits, []);
 });
+
+test("no medal is a run: medal names and the circles' achievement titles never say רצופים or ברצף (BL-106)", async () => {
+  const { bootApp } = await import("./helpers/boot.mjs");
+  const window = await bootApp();
+  window.openAchievements();
+  const names = [...window.document.querySelectorAll(".medal-badge .medal-name")].map((el) => el.textContent);
+  assert.ok(names.length > 20, `${names.length} medal names`);
+  assert.ok(names.some((n) => n.startsWith("שבועות ביעד")), "the weeks medals are weeks met");
+  assert.deepEqual(names.filter((n) => /רצופ|ברצף|רצף/.test(n)), []);
+  const meta = fs.readFileSync(path.join(root, "src/community/achievements.js"), "utf8");
+  const titles = [...meta.matchAll(/title: "([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(titles.length > 10, `${titles.length} achievement titles`);
+  assert.deepEqual(titles.filter((t) => /רצופ|ברצף/.test(t)), []);
+});
