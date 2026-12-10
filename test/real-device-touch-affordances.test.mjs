@@ -63,7 +63,6 @@ test("an earned medal prints its rule as visible text, not only as a title attri
   assert.ok(locked.length, "this fixture should still have locked medals");
   assert.ok(locked.every((b) => b.querySelector(".medal-rule")?.textContent.trim()),
     "a locked medal must keep its caption too");
-  window.closeAchievements();
 });
 
 // =====================================================================

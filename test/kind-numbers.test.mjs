@@ -41,13 +41,13 @@ test("Home: no '0 X' and no percent of the target, with an empty week", async ()
   assert.doesNotMatch(strip.textContent, /\b0\s*\/\s*\d/, "no '0/N'");
 });
 
-test("Progress: no '0 X' headline, zero counts are a dash read as 'עוד אין'", async () => {
+test("Progress (שיאים): no '0 X' headline and no count tiles", async () => {
   const window = await boot();
   window.document.getElementById("tabHistoryBtn").click();
-  await waitFor(() => !!window.document.querySelector(".stat-row"), 4000);
+  await waitFor(() => !!window.document.getElementById("historyListArea"), 4000);
   const t = shown(window);
   assert.doesNotMatch(t, ZERO_X, "a zero headline on Progress: " + (t.match(ZERO_X) || [""])[0]);
   assert.doesNotMatch(t, PCT_OF_TARGET, "a percent of the target on Progress");
-  const stats = Array.from(window.document.querySelectorAll(".stat-row .stat-value")).map((e) => e.textContent);
-  assert.ok(stats.some((v) => v.includes("—") && v.includes("עוד אין")), "an empty count is a dash with a spoken 'עוד אין': " + JSON.stringify(stats));
+  // BL-106: שיאים shows the records list only; its old count tiles (and their dashes) left with it.
+  assert.equal(window.document.querySelector("#content .stat-row"), null, "no count tiles on שיאים");
 });

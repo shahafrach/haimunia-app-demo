@@ -28,7 +28,6 @@ try {for(const [width,height] of [[390,844],[430,932],[1440,1000]]) for(const th
  results.push(await page.evaluate(({tab,theme,width,height})=>{const rect=s=>document.querySelector(s)?.getBoundingClientRect();const sheet=rect('.scene-sheet'),media=rect('.scene-page__media');return {tab,theme,width,height,sheet:sheet?.top,sheetPercent:sheet?.top/height*100,mediaHeight:media?.height,pageHeight:rect('.scene-page')?.height,title:parseFloat(getComputedStyle(document.querySelector('.scene-page__title')).fontSize),edges:media?.left===rect('.scene-page')?.left&&media?.width===rect('.scene-page')?.width,fullBackground:media?.height===rect('.scene-page')?.height,padding:parseFloat(getComputedStyle(document.querySelector('.scene-sheet')).paddingLeft),navHeight:rect('#bottomTabBar')?.height,overflow:document.documentElement.scrollWidth>innerWidth}}, {tab,theme,width,height}));
  }
  if(width<900) for(const [name,open,close,selector] of [
- ['achievements','openAchievements','closeAchievements','#achievementsOverlay'],
  ['notifications','openNotifications','closeNotifications','#notificationsOverlay'],
  ['settings','openSettings','closeSettings','#settingsOverlay'],
  ['onboarding','openWelcomeModal','closeWelcomeModal','#welcomeOverlay']]) {

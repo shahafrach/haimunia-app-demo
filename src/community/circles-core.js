@@ -188,8 +188,13 @@
 
   // ---- The week --------------------------------------------------------------
   /** Sunday-first, Asia/Jerusalem (decisions.md). 'YYYY-MM-DD' of the week's Sunday. */
+  // One formatter, built once: constructing an Intl.DateTimeFormat costs more than formatting with
+  // it, and this runs several times on every מעגלים render (BL-106, community-render-cost).
+  /** @type {Intl.DateTimeFormat | null} */
+  let jerusalemFmt = null;
   function circlesJerusalemParts(/** @type {Date} */ now) {
-    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+    if (!jerusalemFmt) jerusalemFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" });
+    const parts = jerusalemFmt.formatToParts(now);
     const get = (/** @type {string} */ t) => Number((parts.find((p) => p.type === t) || { value: "0" }).value);
     return { y: get("year"), m: get("month"), d: get("day") };
   }

@@ -199,3 +199,12 @@ test("barbellLoad: one plate per workout up to the target, never '0 of N'", () =
   assert.match(P.barbellLoad(1, 3, true).line, /בהפסקה/);
   assert.equal(P.barbellLoad(1, 0).slots, 1, "a target of 0 still draws one slot");
 });
+
+test("weeksMetEver: one count of weeks met, lifetime, never reset by a missed week (BL-106)", () => {
+  // Two weeks at target 2 a year and a half ago, a gap, then one this month.
+  const days = ["2025-05-05", "2025-05-06", "2025-05-12", "2025-05-13", "2026-11-02", "2026-11-03"];
+  assert.equal(P.weeksMetEver(days, 2, "2026-11-20"), 3, "weeks older than a year still count");
+  assert.equal(P.weeksMetEver([], 3, "2026-11-20"), 0);
+  assert.equal(P.weeksMetEver(days, 0, "2026-11-20"), 0, "no target, nothing met");
+  assert.ok(P.weeksMetEver(days, 2, "2026-11-20") >= P.weeksYear(days, 2, "2026-11-20").metCount, "never fewer than the last 52 weeks");
+});

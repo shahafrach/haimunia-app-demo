@@ -177,12 +177,6 @@
   --tab-active-bg:var(--color-accent-soft);
   --tab-inactive:var(--color-text-muted);
   --avatar-bg:var(--color-surface);
-  /* Medal metals do not follow the theme: the three tiers mean the same thing in both. Warm and
-     calm, from the sun tint's family, so a medal sits in the brand instead of a jewellery palette. */
-  --bronze-lo:#6B3F1F; --bronze-mid:#B57847; --bronze-hi:#E9C29E;
-  --silver-lo:#4E4A45; --silver-mid:#B9B2A8; --silver-hi:#F3EEE6;
-  --gold-lo:#6E4D0E; --gold-mid:#D9A63A; --gold-hi:#F8EACB;
-  --medal-capstone-ink:#1D1915;
   --shine:#FFFFFF;
   --plate-25:#D8453C; --plate-20:#3E6FD9; --plate-15:#E0B23C; --plate-10:#4B9B5F; --plate-5:#7A828C; --plate-2:#1A1A1A;
 }

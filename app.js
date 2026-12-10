@@ -92,14 +92,14 @@ var bidiUnit = SAFE.bidiUnit;
 var bidiUnitHtml = SAFE.bidiUnitHtml;
 // ---------- State ----------
 let entries = [];
-const VALID_TABS = ["home", "add", "history", "calendar", "wod", "community", "me"];
+const VALID_TABS = ["home", "add", "history", "calendar", "wod", "medals", "community", "me"];
 // BL-101 (S4): three tabs, היום / יומן / מעגלים, and Me from the avatar. The tab values above
 // stay the routes; these are the names the S4 structure gives them, so a link or a shortcut
 // written either way lands on the same screen (?tab=journal opens יומן on ימים, and so on).
-const TAB_ALIASES = Object.freeze({ today: "home", log: "add", journal: "calendar", days: "calendar", records: "history", progress: "history", wods: "wod", circles: "community", circle: "community" });
+const TAB_ALIASES = Object.freeze({ today: "home", log: "add", journal: "calendar", days: "calendar", records: "history", progress: "history", achievements: "medals", wods: "wod", circles: "community", circle: "community" });
 // Which bottom tab a route lives under. "add" (the log) is part of היום; the calendar,
 // records (history) and WOD screens are the יומן segments; Me belongs to no tab.
-const TAB_GROUP = Object.freeze({ home: "today", add: "today", calendar: "journal", history: "journal", wod: "journal", community: "circles", me: "" });
+const TAB_GROUP = Object.freeze({ home: "today", add: "today", calendar: "journal", history: "journal", wod: "journal", medals: "journal", community: "circles", me: "" });
 const urlTabRaw = new URLSearchParams(location.search).get("tab");
 const urlTab = urlTabRaw && TAB_ALIASES[urlTabRaw] ? TAB_ALIASES[urlTabRaw] : urlTabRaw;
 let tab = VALID_TABS.includes(urlTab) ? urlTab : "add";
@@ -164,6 +164,7 @@ const PAGE_SCENES = Object.freeze({
   calendar: { className: "scene-page--history" },
   history: { className: "scene-page--progress" },
   wod: { className: "scene-page--library" },
+  medals: { className: "scene-page--medals" },
   community: { className: "scene-page--community" },
   home: { className: "scene-page--home" },
   me: { className: "scene-page--home" },
@@ -216,9 +217,7 @@ function renderBottomTabBar() {
 // screens come in BL-104.
 function renderJournalSegments() {
   const segs = [["calendar", "ימים"], ["history", "שיאים"], ["medals", "מדליות"], ["wod", "WOD"]];
-  return `<nav class="journal-seg seg" aria-label="יומן">${segs.map(([t, label]) => t === "medals"
-    ? `<button type="button" data-action="open-achievements" aria-pressed="false">${esc(label)}</button>`
-    : `<button type="button" data-action="switch-tab" data-tab="${t}" aria-pressed="${tab === t}"${tab === t ? ' aria-current="page"' : ""}>${esc(label)}</button>`).join("")}</nav>`;
+  return `<nav class="journal-seg seg" aria-label="יומן">${segs.map(([t, label]) => `<button type="button" data-action="switch-tab" data-tab="${t}" aria-pressed="${tab === t}"${tab === t ? ' aria-current="page"' : ""}>${esc(label)}</button>`).join("")}</nav>`;
 }
 // The avatar in the header, on every tab (BL-101): the member's emoji once signed in, else the
 // first letter of the private log's name, else a neutral face. One tap opens Me.
@@ -1006,18 +1005,15 @@ function renderNextAchievementNudge() {
     </div>
   </div>`;
 }
+// BL-106 (S4 "journalMedals"): a calm round tile on the group's member tint with a line icon,
+// the name and the rule; a locked medal is an outlined well with a lock. Token colours only, no
+// metal. Earned and locked come from the same rules as before.
+const MEDAL_TINT = { pr: "sun", streak: "sage", milestone: "sky", rx: "lilac", capstone: "sun" };
+const MEDAL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="6"/><path d="M8.5 9.2L6 3h4l2 4 2-4h4l-2.5 6.2"/></svg>';
+const MEDAL_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>';
 function renderMedal(ach, earned) {
-  const shape = ach.group === "pr" || ach.group === "streak" ? "shield" : "circle";
-  const tierClass = ach.group === "capstone" ? "medal-capstone" : ach.tier ? `tier-${ach.tier}` : (ach.group === "rx" ? "medal-rx" : "medal-milestone");
-  const glyphId = ach.glyph === "home" ? "Home" : ach.glyph === "chevrons" ? "Chevrons" : ach.glyph === "bar" ? "Bar" : "Flame";
-  const glyphUse = shape === "shield"
-    ? `<use href="#glyph${glyphId}" transform="translate(19,16) scale(0.62)"/>`
-    : `<use href="#glyph${glyphId}" transform="translate(15,15) scale(0.7)"/>`;
-  // Tier medals are drawn, not pictures: metal ramps are tokens, the glow is
-  // a class, and the medal reads in both themes.
-  const symbol = shape === "shield"
-      ? `<svg class="medal-shape ${tierClass}" viewBox="0 0 100 112"><use href="#medalShield"/>${glyphUse}</svg>`
-      : `<svg class="medal-shape shape-circle ${tierClass}" viewBox="0 0 100 100"><use href="#medalCircle"/>${glyphUse}</svg>`;
+  const tint = MEDAL_TINT[ach.group] || "sky";
+  const symbol = `<span class="medal-mark${earned ? ` t-${tint}` : ""}" aria-hidden="true">${earned ? MEDAL_ICON : MEDAL_LOCK}</span>`;
   // title is a nice-to-have for desktop; it never shows on a touch screen,
   // so EVERY badge prints the rule as a visible caption.
   //
@@ -1091,21 +1087,10 @@ function renderAchievementsContent() {
     </div>`;
 
 
-  // Immersive club redesign: Achievements is a modal overlay, not a
-  // tab-driven .scene-page (registering it in PAGE_SCENES would have no
-  // effect - render() only stamps body[data-scene] per `tab`, and this
-  // overlay sits above the whole app regardless of which tab is behind
-  // it). Its own #achievementsOverlay already has a real close button in
-  // .modal-head, so that bar stays untouched rather than fighting the
-  // modal chrome every other dialog in the app shares - this is a
-  // self-contained mini-scene (full-bleed photo + scrim + white title)
-  // inside the modal's own scrollable content area, not a second header
-  // grid. -16px/-24px bleed matches .modal-list's own 16px/24px padding
-  // (index.html) exactly, so the photo touches the modal's real left/right
-  // edges rather than floating as a bordered card.
+  // BL-106 (S4): מדליות is a יומן segment, a page of its own (the "medals" route), not a sheet.
   return `
-    <section class="scene-page scene-page--achievements" aria-labelledby="achievementsSceneTitle">
-      <div class="scene-page__intro"><h2 id="achievementsSceneTitle" class="scene-page__title">מדליות</h2></div>
+    <section class="scene-page scene-page--medals" aria-labelledby="pageTitle-medals">
+      ${renderJournalHeader("pageTitle-medals")}
       <div class="scene-sheet">
     <!-- BL-104 (S4): no points and no levels on the medals screen; what was earned stays. -->
     <p class="records-note">בלי ניקוד ובלי רצפים. מה שהושג נשאר.</p>
@@ -1117,34 +1102,9 @@ function renderAchievementsContent() {
     </section>
   `;
 }
-let achievementsOpenerEl = null;
-// Real-user report, root cause: the "who" card that opens this lives
-// inside the nav menu, and nothing ever closed the menu when it did - so
-// navMenuOverlay stayed "open" (its own isOpen() check still true)
-// directly underneath achievements, and currentAppDialog() (used by both
-// Escape and the back-button history handler below) returns the FIRST
-// registered dialog whose isOpen() is true, in APP_DIALOGS' own
-// registration order - navMenu before achievements. Escape or the phone
-// back button then closed the hidden nav menu instead of the visible
-// achievements sheet, which from the tapping-it-repeatedly-and-nothing-
-// visibly-changing user's side of the screen reads exactly as "no way to
-// close this." closeNavMenu() is already a safe no-op when the menu isn't
-// open (checks navMenuOpen itself), so this costs nothing when
-// achievements is opened from userGreeting/the header link instead.
-function openAchievements() {
-  closeNavMenu();
-  achievementsOpenerEl = document.activeElement;
-  document.body.style.overflow = "hidden";
-  document.getElementById("achievementsOverlay").classList.add("open");
-  document.getElementById("achievementsList").innerHTML = renderAchievementsContent();
-  setTimeout(() => focusFirstAppDialogEl("achievementsOverlay"), 50);
-}
-function closeAchievements() {
-  document.body.style.overflow = "";
-  document.getElementById("achievementsOverlay").classList.remove("open");
-  restoreFocus(achievementsOpenerEl);
-  achievementsOpenerEl = null;
-}
+// BL-106: the medals open as the יומן segment (the "medals" route), never a sheet. Kept as the one
+// way in for any caller that names it.
+function openAchievements() { tab = "medals"; render(); pageScrollTo(0); }
 
 // Which badges the athlete has already been shown a celebration for, so a
 // save only pops the modal for what's genuinely new this time.
@@ -1592,7 +1552,7 @@ function renderMomentBody(m) {
     band = `<section class="moment-pr prband" role="status"><span class="pr-badge">${DONE_ICONS.star}<span>שיא חדש</span></span>
       <p class="prband__label">${bidiText(m.wodPr ? m.wodPr.name : p.name)}</p><p class="prband__big"><span class="num">${esc(m.wodPr ? m.wodPr.result : kgText(p.weight))}</span></p>${m.wodPr ? "" : `<p class="prband__unit">${esc("ק״ג × " + p.reps)}</p>`}</section>`;
   }
-  const weeks = m.week.weekJustMet ? `<p class="done-week">היעד השבועי הושג. ${esc(BoxLogProgress.weeksMetLine(weeksOnTargetThisYear()))} השנה.</p>` : "";
+  const weeks = m.week.weekJustMet ? `<p class="done-week">היעד השבועי הושג. ${esc(BoxLogProgress.weeksMetLine(weeksMetEver()))}, סך הכול.</p>` : "";
   return `<div class="done"><div class="done-tick" aria-hidden="true">${DONE_ICONS.check}</div>
     <h2 class="moment-headline" id="momentTitle" tabindex="-1">${bidiText(title)}</h2>
     <p class="done-sub">${subHtml}</p>${band}${weeks}</div>${doneCirclesHtml(m)}`;
@@ -4930,8 +4890,7 @@ function showUpdateBanner() {
 // ---------- Icons ----------
 const ICONS = {
   // The inner arc used to carve a circular hole under nonzero winding, so
-  // this rendered as a crescent, not a flame. Same drop shape as index.html's
-  // #glyphFlame (used by the medal sprite), just as a standalone icon.
+  // this rendered as a crescent, not a flame.
   flame: '<svg width="15" height="15" viewBox="0 0 100 100" fill="var(--color-accent)" stroke="none"><path d="M50 14 C40 32 30 40 30 56 C30 72 40 84 50 84 C60 84 70 72 70 56 C70 46 64 40 60 44 C60 30 56 20 50 14 Z"/></svg>',
   trash: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
   edit: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
@@ -5692,9 +5651,10 @@ function buildDayIndex() {
 // No daily streak (docs/circles/decisions.md, "Targets and metrics": count weeks
 // the target was met, no daily streaks; audit M3, 2026-11). The nav card shows
 // weeks on target this year instead, from the same count Home uses.
-function weeksOnTargetThisYear() {
+function weeksMetEver() {
+  // BL-106: the one count of weeks met, lifetime, never reset (src/progress.js weeksMetEver).
   const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
-  return BoxLogProgress.weeksYear(days, weeklyTargetForRing(), todayISO()).metCount;
+  return BoxLogProgress.weeksMetEver(days, weeklyTargetForRing(), todayISO());
 }
 // COMM-341. Training days / total sets / PR days for the month currently
 // shown - a real feature (a monthly summary), not just decoration, so it
@@ -6416,42 +6376,6 @@ function benchmarkSectionHtml() {
 // The numbers come from src/progress.js; this draws them. Every chart here runs
 // right to left (oldest at the right edge), a PR is a ringed dot with a star and
 // the word "שיא", and a quiet stretch is an empty outline, never a warning.
-let progressLiftId = null;
-function weekRingSvg(copy) {
-  const C = 326.73;
-  return `<div class="week-ring" role="img" aria-label="${esc(copy.title + ", " + copy.sub)}">
-      <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="52" stroke-width="12"/><circle class="ring-fill" cx="60" cy="60" r="52" stroke-width="12" stroke-dasharray="${C}" stroke-dashoffset="${(C * (1 - copy.fraction)).toFixed(2)}"/></svg>
-      <div class="week-ring-label"><span class="big num">${esc(copy.big)}</span><span class="small">${esc(copy.small)}</span></div>
-    </div>`;
-}
-function currentWeekCopy() {
-  const target = weeklyTargetForRing();
-  const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
-  return BoxLogProgress.ringCopy(BoxLogProgress.daysInWeek(days, BoxLogProgress.weekStartOf(todayISO())), target);
-}
-function renderWeeksSection() {
-  const target = weeklyTargetForRing();
-  const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
-  const year = BoxLogProgress.weeksYear(days, target, todayISO());
-  const copy = currentWeekCopy();
-  const squares = year.weeks.map((w) => {
-    const cls = w.before ? "before" : w.met ? "met" : w.count > 0 ? "partial" : "";
-    return `<i class="week-sq ${cls}"${cls === "partial" ? ` style="--fill:${Math.round(w.fraction * 100)}%"` : ""}></i>`;
-  }).join("");
-  // Kind numbers (BL-73): no "0 שבועות ביעד" headline before the first week met.
-  const metLabel = BoxLogProgress.weeksMetLine(year.metCount);
-  return `<section class="progress-section" aria-labelledby="progWeeks">
-    <div class="progress-head"><h2 class="progress-title" id="progWeeks">שבועות ביעד</h2><span class="progress-note">52 השבועות האחרונים</span></div>
-    <div class="chart-card">
-      <div class="week-card">${weekRingSvg(copy)}
-        <div style="min-width:0;"><div class="moment-week-title">${esc(copy.title)}</div><div class="moment-week-sub">${esc(copy.sub)}</div>
-          <div style="margin-top:10px;font-weight:800;"><bdi class="num">${esc(metLabel)}</bdi></div>
-          <div class="moment-week-sub">${year.bestRun > 0 ? `הרצף הארוך ביותר: <bdi class="num">${year.bestRun}</bdi>` : "כל שבוע ביעד נספר, ושום דבר לא מתאפס"}</div></div>
-      </div>
-      <div class="weeks-grid" role="img" aria-label="${esc(`${year.metCount > 0 ? metLabel + " מתוך 52 השבועות האחרונים" : "52 השבועות האחרונים"}. משמאל לימין: מהישן לחדש.`)}" style="margin-top:14px; direction:ltr;">${squares}</div>
-      <div class="chart-legend"><span><i class="lg-line"></i>שבוע ביעד</span><span><i class="lg-neutral" style="opacity:.55"></i>חלקי</span><span><i style="border:1.5px solid var(--color-border-strong);border-radius:2px;"></i>שבוע ריק</span></div>
-    </div></section>`;
-}
 function prItems() {
   const items = [];
   for (const id of recentLiftIds(200)) {
@@ -6462,83 +6386,9 @@ function prItems() {
   }
   return items.sort((a, b) => b.pr.date.localeCompare(a.pr.date) || b.pr.ts - a.pr.ts);
 }
-function renderPrSection() {
-  const items = prItems().slice(0, 6);
-  const rows = items.map((it) => `<button class="pr-item" data-action="progress-lift" data-id="${esc(it.id)}" style="width:100%;text-align:start;">
-      <span class="pr-item-main"><span class="pr-item-name">${bidiText(it.name)}</span>
-        <span class="pr-item-meta">${momentSet(it.pr.weight, it.pr.reps)} · ${esc(fmtDate(it.pr.date))}</span></span>
-      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;"><span class="pr-badge">${MOMENT_STAR}<span>שיא</span></span><span class="pr-pct"><bdi class="num">+${esc(String(it.pr.pct))}%</bdi></span></span>
-    </button>`).join("");
-  return `<section class="progress-section" aria-labelledby="progPrs">
-    <div class="progress-head"><h2 class="progress-title" id="progPrs">שיאים</h2><span class="progress-note">אחוז שיפור לעומת השיא הקודם באותו מספר חזרות</span></div>
-    ${rows ? `<div class="pr-list">${rows}</div>` : `<div class="day-empty">עוד אין שיאים. הם מופיעים אחרי כמה אימונים באותו תרגיל.</div>`}
-  </section>`;
-}
-function e1rmChartSvg(series, prDates, name) {
-  const w = 320, h = 190, padT = 22, padB = 28, padL = 14, padR = 46;
-  const plotW = w - padL - padR, plotH = h - padT - padB;
-  const t = (d) => Date.parse(d + "T00:00:00Z");
-  const t0 = t(series[0].date), t1 = t(series[series.length - 1].date);
-  const vals = series.map((p) => p.e1rm);
-  let lo = Math.min(...vals), hi = Math.max(...vals);
-  const pad = Math.max(2, (hi - lo) * 0.15); lo -= pad; hi += pad;
-  // Time left to right, oldest at the left (BL-104).
-  const x = (d) => (t1 === t0 ? padL + plotW / 2 : padL + ((t(d) - t0) / (t1 - t0)) * plotW);
-  const y = (v) => padT + plotH - ((v - lo) / (hi - lo)) * plotH;
-  const grid = [lo + (hi - lo) * 0.1, (lo + hi) / 2, hi - (hi - lo) * 0.1].map((v) => `<line class="grid" x1="${padL}" x2="${w - padR}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text x="${w - padR + 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="start" direction="ltr">${Math.round(v)}</text>`).join("");
-  const path = series.map((p) => `${x(p.date).toFixed(1)},${y(p.e1rm).toFixed(1)}`).join(" ");
-  const pts = series.map((p) => {
-    const isPr = prDates.has(p.date);
-    const cx = x(p.date).toFixed(1), cy = y(p.e1rm).toFixed(1);
-    if (isPr) return `<circle class="pt-pr" cx="${cx}" cy="${cy}" r="6.5"/><text class="pr-label" x="${cx}" y="${(y(p.e1rm) - 12).toFixed(1)}" text-anchor="middle">★ שיא</text>`;
-    return `<circle class="pt${p.real ? " real" : ""}" cx="${cx}" cy="${cy}" r="${p.real ? 4 : 3.5}"/>`;
-  }).join("");
-  const first = series[0], last = series[series.length - 1];
-  const label = `הערכת 1RM ב-\u2068${name}\u2069: ${series.length} נקודות בין ${fmtDate(first.date)} (${first.e1rm} ק״ג) ל-${fmtDate(last.date)} (${last.e1rm} ק״ג)${prDates.size ? `, כולל ${prDates.size === 1 ? "שיא אחד" : prDates.size + " שיאים"}` : ""}. משמאל לימין: מהישן לחדש.`;
-  return `<svg class="chart-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}">${grid}
-    <polyline class="line" points="${path}"/>${pts}
-    <text x="${padL}" y="${h - 8}" text-anchor="start" direction="ltr">${esc(fmtDate(first.date))}</text><text x="${w - padR}" y="${h - 8}" text-anchor="end" direction="ltr">${esc(fmtDate(last.date))}</text></svg>`;
-}
-function renderE1rmSection() {
-  const lifts = recentLiftIds(200).map((id) => ({ id, series: BoxLogProgress.e1rmSeries(entriesFor(id)) })).filter((l) => l.series.length >= 2);
-  const head = `<div class="progress-head"><h2 class="progress-title" id="progE1rm">1RM משוער</h2><span class="progress-note">רק מסטים של עד ${BoxLogProgress.E1RM_MAX_REPS} חזרות</span></div>`;
-  if (!lifts.length) return `<section class="progress-section" aria-labelledby="progE1rm">${head}<div class="day-empty">המגמה מופיעה אחרי שתי נקודות באותו תרגיל, בסטים של עד ${BoxLogProgress.E1RM_MAX_REPS} חזרות.</div></section>`;
-  const cur = lifts.find((l) => l.id === progressLiftId) || lifts[0];
-  const m = movementById(cur.id);
-  const name = m ? m.name : cur.id;
-  const prDates = new Set(BoxLogProgress.repMaxPrs(entriesFor(cur.id), { minPrior: MIN_ENTRIES_BEFORE_PR }).map((p) => p.date));
-  const first = cur.series[0], last = cur.series[cur.series.length - 1];
-  const pct = BoxLogProgress.percentImprovement(first.e1rm, last.e1rm);
-  const chips = lifts.map((l) => { const mm = movementById(l.id); return `<button type="button" class="chip-btn${l.id === cur.id ? " selected" : ""}" data-action="progress-lift" data-id="${esc(l.id)}" aria-pressed="${l.id === cur.id}">${bidiText(mm ? mm.name : l.id)}</button>`; }).join("");
-  return `<section class="progress-section" aria-labelledby="progE1rm">${head}
-    <div class="chip-row" role="group" aria-label="בחירת תרגיל" style="margin:0 0 10px;flex-wrap:nowrap;overflow-x:auto;">${chips}</div>
-    <div class="chart-card e1rm-card">
-      <div class="e1rm-top"><div><div class="stat-label">${bidiText(name)}</div><div class="e1rm-value num"><bdi>${esc(String(last.e1rm))} ק״ג</bdi></div></div>
-        <div style="text-align:end;"><div class="stat-label">מאז ${esc(fmtDate(first.date))}</div><div class="${pct > 0 ? "delta up" : "delta flat"}">${pct > 0 ? `<span aria-hidden="true">▲</span> <bdi class="num">+${esc(String(pct))}%</bdi>` : "ללא שינוי"}</div></div></div>
-      ${e1rmChartSvg(cur.series, prDates, name)}
-      <div class="chart-legend"><span><i class="lg-line" style="background:none;border:2px solid var(--chart-line);"></i>הערכה</span><span><i class="lg-line"></i>מבחן 1RM</span><span><i class="lg-pr"></i>★ שיא</span></div>
-      <div class="progress-note" style="margin-top:8px;">הערכה בלבד. משמאל לימין: מהישן לחדש.</div>
-    </div></section>`;
-}
-function renderProgressOverview() {
-  if (!entries.length && !wodEntries.length) return "";
-  return renderWeeklySummary() + renderWeeksSection() + renderPrSection() + renderE1rmSection();
-}
 
 // "השבוע שלך": the screen the weekly push opens. All of it is computed here from the log on this device
 // (body weight and the training log never leave it); the push itself carries no numbers.
-function weeklySummaryData() {
-  const lifts = recentLiftIds(200).map((id) => { const m = movementById(id); return { id, name: m ? m.name : id, entries: entriesFor(id) }; });
-  const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
-  return BoxLogProgress.weekDigest(lifts, days, weeklyTargetForRing(), todayISO(), { minPrior: MIN_ENTRIES_BEFORE_PR });
-}
-function renderWeeklySummary() {
-  const lines = BoxLogProgress.digestLines(weeklySummaryData());
-  return `<section class="progress-section" id="weeklySummary" aria-labelledby="progWeekly">
-    <div class="progress-head"><h2 class="progress-title" id="progWeekly">השבוע שלך</h2><span class="progress-note">מיום ראשון עד היום</span></div>
-    <div class="chart-card"><ul style="margin:0;padding-inline-start:20px;line-height:1.9;font-weight:600;">${lines.map((l) => `<li>${bidiText(l)}</li>`).join("")}</ul></div>
-  </section>`;
-}
 
 // What Home shows about the member's own training, all of it from this device:
 // the last session, the latest PRs, the weeks the target was met. Home needs no
@@ -6550,14 +6400,14 @@ window.homeSummary = function () {
   const pr = items[0] || null;
   const target = weeklyTargetForRing();
   const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
-  const year = BoxLogProgress.weeksYear(days, target, todayISO());
+
   const prText = (it) => (it.pr.weight > 0 ? `${it.pr.weight} ק״ג × ${it.pr.reps}` : `${it.pr.reps} חזרות`);
   return {
     hasData: entries.length > 0 || wodEntries.length > 0,
     last: last && m ? { id: last.exerciseId, name: m.name, text: formatLiftedSet(last), date: last.date } : null,
     pr: pr ? { name: pr.name, text: prText(pr), pct: pr.pr.pct } : null,
     prs: items.slice(0, 3).map((it) => ({ id: it.id, name: it.name, text: prText(it), pct: it.pr.pct, date: it.pr.date })),
-    weeksMet: year.metCount,
+    weeksMet: BoxLogProgress.weeksMetEver(days, target, todayISO()),
     target,
     prsThisMonth: prCountInMonth(todayISO().slice(0, 7)),
     ...homeWeekAndBoard(),
@@ -6767,8 +6617,7 @@ window.homeNextLift = function () {
 };
 window.renderHomeComposer = renderHomeComposer;
 window.renderHomeToday = renderHomeToday;
-// Real rep-max PRs dated in one month ("YYYY-MM"). One implementation for Progress's stat card
-// and Home's PR number (BL-82), so the two can never disagree.
+// Real rep-max PRs dated in one month ("YYYY-MM"). One implementation for Home's PR number (BL-82).
 function prCountInMonth(monthPrefix) {
   return prItems().reduce((n, it) => n + BoxLogProgress.repMaxPrs(entriesFor(it.id), { minPrior: MIN_ENTRIES_BEFORE_PR }).filter((p) => p.date.startsWith(monthPrefix)).length, 0);
 }
@@ -6780,13 +6629,6 @@ function kindStat(n) {
   return k > 0 ? `<bdi>${k}</bdi>` : `<span aria-hidden="true">—</span><span class="sr-only"><bdi dir="rtl">עוד אין</bdi></span>`;
 }
 function renderHistoryTab() {
-  const now = new Date();
-  const monthPrefix = localISODate(now).slice(0, 7);
-  const prCountThisMonth = prCountInMonth(monthPrefix);
-  const start = new Date(now); start.setDate(now.getDate() - now.getDay());
-  const startISO = localISODate(start);
-  const sessionsThisWeek = new Set(entries.filter((e) => e.date >= startISO).map((e) => e.date)).size;
-  const totalSetsLogged = entries.reduce((sum, e) => sum + e.sets, 0);
 
   return `
     <section class="scene-page ${PAGE_SCENES.history.className}" aria-labelledby="pageTitle-history">
@@ -6804,14 +6646,8 @@ function renderHistoryTab() {
 
     <div id="historyListArea" role="region" aria-label="שיאים כלל-זמנים"></div>
 
-    <!-- BL-104: the records list leads (S4 שיאים); the month's numbers and the trends follow. -->
-    <div class="stat-row">
-      <div class="stat-card stat-hero" style="text-align:center;"><div class="stat-value mono" style="color:var(--color-accent); font-size:20px;">${kindStat(prCountThisMonth)}</div><div class="stat-label">שיאים החודש</div></div>
-      <div class="stat-card" style="text-align:center;"><div class="stat-value mono" style="font-size:20px;">${kindStat(sessionsThisWeek)}</div><div class="stat-label">אימונים השבוע</div></div>
-      <div class="stat-card" style="text-align:center;"><div class="stat-value mono" style="font-size:20px;">${kindStat(totalSetsLogged)}</div><div class="stat-label">סטים שנרשמו</div></div>
-    </div>
-
-    ${renderProgressOverview()}
+    <!-- BL-106: שיאים is the records list (S4). The week and weeks met live on היום and מעגלים,
+         the trend of a lift on its own page; benchmarks, body weight and measures follow here. -->
 
 
     <!-- Below the exercises, not above them: the same order haimunia-app
@@ -7213,6 +7049,8 @@ function findFieldByIdentity(key) {
   } catch (e) { return null; }
 }
 let lastTabBarHtml = null;
+let lastNavMenuHtml = null;
+let lastSettingsHtml = null;
 function render() {
   let content;
   // WHICH TOP-LEVEL TAB IS ON SCREEN, published for cloud.js (2026-09-15).
@@ -7260,6 +7098,8 @@ function render() {
       content = renderHistoryTab();
     } else if (tab === "calendar") {
       content = renderCalendarTab();
+    } else if (tab === "medals") {
+      content = renderAchievementsContent();
     } else if (tab === "wod") {
       content = renderWodTab();
       syncWodSaveCta(wodSubTab === "log" ? wodById(selectedWodId) : null);
@@ -7309,12 +7149,14 @@ function render() {
     // in particular the content write and the post-render Community
     // hook below it, which is exactly the failure this guarded against
     // during development.
-    try { navMenuListEl.innerHTML = renderNavMenuList(); }
+    // Written only when it changed (BL-106, community-render-cost): rewriting this closed list
+    // and the closed Settings body below on every render was a fifth of a מעגלים render.
+    try { const html = renderNavMenuList(); if (lastNavMenuHtml !== html || !navMenuListEl.firstChild) { navMenuListEl.innerHTML = html; lastNavMenuHtml = html; } }
     catch (err) { console.error("nav menu render error:", err); }
   }
   const settingsBodyEl = document.getElementById("settingsBody");
   if (settingsBodyEl) {
-    try { settingsBodyEl.innerHTML = renderSettingsBody(); }
+    try { const html = renderSettingsBody(); if (lastSettingsHtml !== html || !settingsBodyEl.firstChild) { settingsBodyEl.innerHTML = html; lastSettingsHtml = html; } }
     catch (err) { console.error("settings render error:", err); }
   }
   const bottomTabBarEl = document.getElementById("bottomTabBar");
@@ -8058,10 +7900,8 @@ function releaseScrollLockIfLastDialog() {
 function appDialogFocusables(overlayId) {
   const el = document.getElementById(overlayId);
   if (!el) return [];
-  // a[href], not the bare [href] this used to be - a non-interactive
-  // <use href="#glyphN"> (the achievements panel's medal SVGs) matches a
-  // bare [href] selector too, which would have put a decorative SVG
-  // fragment reference into the Tab trap.
+  // a[href], not a bare [href]: a decorative <use href="#..."> matches a
+  // bare [href] selector too and would land in the Tab trap.
   return Array.from(el.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
     .filter((n) => !n.disabled && n.getClientRects().length > 0);
 }
@@ -8258,7 +8098,6 @@ registerAppDialog("settings", { overlayId: "settingsOverlay", isOpen: () => sett
 registerAppDialog("picker", { overlayId: "pickerOverlay", isOpen: () => pickerOpen, close: closePicker });
 registerAppDialog("wodPicker", { overlayId: "wodPickerOverlay", isOpen: () => wodPickerOpen, close: closeWodPicker });
 registerAppDialog("wodBuilder", { overlayId: "wodBuilderOverlay", isOpen: () => wodBuilderOpen, close: closeWodBuilder });
-registerAppDialog("achievements", { overlayId: "achievementsOverlay", isOpen: () => document.getElementById("achievementsOverlay").classList.contains("open"), close: closeAchievements });
 registerAppDialog("celebration", { overlayId: "celebrationOverlay", isOpen: () => document.getElementById("celebrationOverlay").classList.contains("open"), close: closeCelebration });
 registerAppDialog("notifications", { overlayId: "notificationsOverlay", isOpen: () => document.getElementById("notificationsOverlay").classList.contains("open"), close: closeNotifications });
 registerAppDialog("onboarding", { overlayId: "onboardingOverlay", isOpen: () => document.getElementById("onboardingOverlay").classList.contains("open"), close: closeOnboarding, escapable: false });
@@ -8808,7 +8647,6 @@ document.addEventListener("click", (e) => {
     closeMoment();
     if (held && typeof window.communitySharePrFromDone === "function") window.communitySharePrFromDone(held, day);
   }
-  else if (action === "progress-lift") { progressLiftId = el.dataset.id; render(); }
   else if (action === "done-share") { if (momentState) { momentState.step = "share"; paintMoment(); setTimeout(() => { const i = document.getElementById("doneShareLine"); if (i) i.focus(); }, 50); } }
   else if (action === "done-share-back") { if (momentState) { const i = document.getElementById("doneShareLine"); if (i) momentState.line = String(i.value || "").trim().slice(0, 80); momentState.step = "done"; momentState.share = "none"; paintMoment(); } }
   else if (action === "done-share-send") { sendDoneShare(); }
@@ -8961,7 +8799,7 @@ document.addEventListener("click", (e) => {
   else if (action === "skip-user-name") { saveWelcomeForm(""); }
   else if (action === "cancel-welcome-name") { closeWelcomeModal(); }
   else if (action === "edit-user-name") { openWelcomeModal(true); }
-  else if (action === "open-profile-from-achievements") { closeAchievements(); openWelcomeModal(true); }
+  else if (action === "open-profile-from-achievements") { openWelcomeModal(true); }
   // §1.4: the box-start date's new homes. Both land on the same profile
   // sheet in edit mode, where the date field IS shown - the difference is
   // only which control focuses, so a member who came specifically to answer
@@ -9019,10 +8857,7 @@ document.addEventListener("click", (e) => {
     if (typeof window.shareAchievementToCommunity === "function") window.shareAchievementToCommunity(el.dataset.id, el.dataset.title, el.dataset.rule);
   }
   else if (action === "open-achievements") { openAchievements(); }
-  else if (action === "close-achievements") {
-    if (el.id === "achievementsOverlay" && e.target !== el) return;
-    closeAchievements();
-  }
+
   else if (action === "open-notifications") { openHeaderNotifications(); }
   // Settings' own "מה חדש" row (fresh-eyes audit) always means release
   // notes specifically, never the smart header routing above - a member

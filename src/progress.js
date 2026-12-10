@@ -145,6 +145,18 @@
     }
     return { weeks: out, metCount, bestRun };
   }
+  /**
+   * Weeks met, ever (BL-106: the ONE definition; Home, the done screen, מעגלים and the digest read it).
+   * Every week from the first logged day to this one, against today's target. Never resets: a
+   * missed week takes nothing away (decisions.md, "Targets and metrics"; S4 "never resets").
+   * @param {string[]} days ISO training days @param {number} target @param {string} today ISO
+   */
+  function weeksMetEver(days, target, today) {
+    const distinct = [...new Set(days || [])].sort();
+    if (!distinct.length || !(target > 0)) return 0;
+    const span = Math.ceil((Date.parse(weekStartOf(today)) - Date.parse(weekStartOf(distinct[0]))) / (7 * 86400000)) + 1;
+    return weeksYear(distinct, target, today, Math.max(1, span)).metCount;
+  }
 
   /**
    * The ring's wording. Show whichever share is smaller (Koo and Fishbach): early
@@ -303,7 +315,7 @@
       if (w.met) run++; else if (!w.current) break;
     }
     const workouts = daysInWeek(days, ws);
-    return { weekStart: ws, workouts, target: target > 0 ? target : 0, prs, e1rm, weeksMet: year.metCount, run, hasAnything: workouts > 0 || prs.length > 0 };
+    return { weekStart: ws, workouts, target: target > 0 ? target : 0, prs, e1rm, weeksMet: weeksMetEver(days, target, today), run, hasAnything: workouts > 0 || prs.length > 0 };
   }
 
   /** The short, positive lines for a digest. @param {ReturnType<typeof weekDigest>} d @returns {string[]} */
@@ -318,7 +330,7 @@
     // (bidiText) isolates the Latin name and the numbers inside it (BL-73).
     for (const e of d.e1rm.slice(0, 2)) out.push(`הערכת 1RM ב-\u2068${e.name}\u2069: ${e.to} ק״ג, עלייה של ${e.pct}%`);
     // Weeks met this year, not a run that a missed week resets (decisions.md; audit M3).
-    if (d.weeksMet >= 2) out.push(`${d.weeksMet} שבועות ביעד השנה`);
+    if (d.weeksMet >= 2) out.push(`${d.weeksMet} שבועות ביעד, סך הכול`);
     return out;
   }
 
@@ -382,7 +394,7 @@
   const api = {
     weekDigest, digestLines,
     E1RM_MAX_REPS, epley, e1rmEligible, e1rmSeries, percentImprovement, repMaxPrs,
-    weekStartOf, addDays, daysInWeek, weeksYear, ringCopy, topSet, compareToLast, workoutMoment, splitBenchmarkAttempts,
+    weekStartOf, addDays, daysInWeek, weeksYear, weeksMetEver, ringCopy, topSet, compareToLast, workoutMoment, splitBenchmarkAttempts,
     weekNextLine, weeksMetLine,
     pickNextUp,
     greetingFor, barbellLoad,

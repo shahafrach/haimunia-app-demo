@@ -41,9 +41,9 @@ const PROVEN_SAFE = new Map([
   ["ICONS.chevronsLeft", "hardcoded SVG literal in const ICONS"],
   ["ICONS.dumbbell", "hardcoded SVG literal in const ICONS"],
   ["ICONS.flame", "hardcoded SVG literal in const ICONS"],
-  // weeksOnTargetThisYear(): BoxLogProgress.weeksYear(...).metCount, a count
+  // weeksMetEver(): BoxLogProgress.weeksYear(...).metCount, a count
   // of weeks. Provably an integer, never a string.
-  ["met", "integer week count from weeksOnTargetThisYear()"],
+  ["met", "integer week count from weeksMetEver()"],
   // renderNotificationsList(): a ternary of two hardcoded Hebrew string
   // literals, gated on RELEASE_NOTES.length (a const array's own length,
   // not a value that can carry user input).
@@ -119,7 +119,7 @@ test("the sink count is pinned, so a new sink is a deliberate decision", () => {
   //     this file is built around.
   //   * The one value that column composes itself is pendingModerationCount(),
   //     a .filter().length - provably an integer, the same class of value as
-  //     weeksOnTargetThisYear() in the PROVEN_SAFE list above. Every other
+  //     weeksMetEver() in the PROVEN_SAFE list above. Every other
   //     interpolation in it goes through esc() or bidiText().
   //
   // 40 -> 41 on 2026-09-22: renderBenchmarkArea() writes the benchmark section

@@ -221,8 +221,9 @@ for (const [width, name] of [[320, "320px"]]) {
     for (let i = 0; i < 5; i++) entries.push({ id: "e" + i, exerciseId: "back-squat", date: d(i * 2), ts: Date.now() - i * 2 * 86400000, type: "reps", weight: 100 + (5 - i) * 2.5, reps: 5, sets: 3 });
   });
   await switchTab(page, "tabHistoryBtn");
-  await page.waitForSelector("#weeklySummary", { timeout: 8000 }).catch(() => {});
-  check("progress screen shows the weekly summary", (await page.locator("#weeklySummary").count()) === 1);
+  // BL-106: שיאים is the records list only (the weekly summary left it).
+  await page.waitForSelector("#content .scene-page--progress .li", { timeout: 8000 }).catch(() => {});
+  check("records screen shows the records list", (await page.locator("#content .scene-page--progress .li").count()) >= 1);
   await auditScreen(page, `Progress ${name}`);
   check("no console errors (signed in)", errors.length === 0, errors.slice(0, 2).join(" | "));
   await page.close();

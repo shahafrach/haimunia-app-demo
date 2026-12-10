@@ -1871,7 +1871,7 @@
   // min-height, a real border, a filled background, sized for "RSVP" or
   // "לעוקבים" - and a bare "✕" glyph inside it reads as a button that does
   // something, not as the dismiss affordance. Every app.js dialog
-  // (#notificationsOverlay, #achievementsOverlay, #supportOverlay, the
+  // (#notificationsOverlay, #settingsOverlay, #supportOverlay, the
   // exercise picker) closes with .icon-btn and the 20x20 stroked X below,
   // and that is what a member arriving at the glossary from the workouts
   // library has just been looking at.

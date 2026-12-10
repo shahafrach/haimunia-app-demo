@@ -378,7 +378,9 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       if (marks[i].length) said.push(`${WEEKDAYS[i]}: ${marks[i].map((m) => m.name).join(", ")}`);
       return `<span class="daycol"><span class="${cls}" aria-hidden="true">${WEEK_LETTERS[i]}</span><span class="marks" aria-hidden="true">${marks[i].map((m) => `<span class="av av--xs">${esc(m.emoji)}</span>`).join("")}</span></span>`;
     }).join("");
-    const sub = c ? `<span class="wsub">${esc(c.emoji || "")} <bdi>${esc(c.name)}</bdi></span>` : `<span class="wsub">השבוע שלי</span>`;
+    // BL-106: weeks met, lifetime (the one count: src/progress.js weeksMetEver), once there is one.
+    const met = sum.weeksMet > 0 ? ` · ${esc(window.BoxLogProgress.weeksMetLine(sum.weeksMet))}` : "";
+    const sub = c ? `<span class="wsub">${esc(c.emoji || "")} <bdi>${esc(c.name)}</bdi>${met}</span>` : `<span class="wsub">השבוע שלי${met}</span>`;
     const where = c ? `מעבר למעגל ${c.name}` : "מעבר למעגלים";
     // The button's name is its own words (WCAG 2.5.3, label in name), then, for a screen reader only,
     // who trained on which day and where the tap goes.
@@ -510,10 +512,16 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     return out;
   }
   // "6–12 בדצמבר", or "28 בנובמבר – 4 בדצמבר" across a month.
+  // Month names from one cached formatter (BL-106: a new one on every render showed in the profile).
+  let heMonthFmt = null;
+  function heMonth(x) {
+    if (!heMonthFmt) heMonthFmt = new Intl.DateTimeFormat("he-IL", { month: "long" });
+    return heMonthFmt.format(x);
+  }
   function c4WeekRange(week) {
     const d = (iso) => new Date(iso + "T12:00:00");
     const a = d(week[0].date), b = d(week[6].date);
-    const month = (x) => x.toLocaleDateString("he-IL", { month: "long" });
+    const month = heMonth;
     return a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ב${month(b)}` : `${a.getDate()} ב${month(a)} – ${b.getDate()} ב${month(b)}`;
   }
   // Who trained on each day of the week in circle c, as groups: one group per workout post with its
@@ -601,12 +609,11 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   // The weeks I met my target, ever: every week from my first logged day to this one, against
   // today's target. A missed week resets nothing (decisions.md, "Targets and metrics").
   function c4WeeksMetEver(target) {
+    // BL-106: the one definition (src/progress.js weeksMetEver), the same count Home and the done screen show.
     const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
-    if (!days.length || !window.BoxLogProgress) return 0;
-    const first = days.slice().sort()[0];
+    if (!window.BoxLogProgress) return 0;
     const today = typeof todayISO === "function" ? todayISO() : CirclesCore.jerusalemDay(new Date());
-    const weeks = Math.max(1, Math.ceil((Date.parse(today) - Date.parse(first)) / (7 * 86400000)) + 1);
-    return window.BoxLogProgress.weeksYear(days, target, today, weeks).metCount;
+    return window.BoxLogProgress.weeksMetEver(days, target, today);
   }
   function c4MyTarget(c) {
     const t = c && state.circles.mine.targets[c.id];
@@ -668,7 +675,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const current = benchmarkIsCurrent(c);
     if (!current && !circleIsOwner(c)) return "";
     const open = state.circles.section === "benchmark";
-    const month = new Date().toLocaleDateString("he-IL", { month: "long" });
+    const month = heMonth(new Date());
     const b = state.circles.benchmark[c.id];
     const mine = current && b && state.user ? b.rows.find((r) => r.user_id === state.user.id) : null;
     const best = current ? benchmarkPrefill(c.benchmark) : "";
