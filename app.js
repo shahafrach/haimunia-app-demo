@@ -930,7 +930,7 @@ const ACHIEVEMENTS = [
   ...STREAK_TIERS.map((t) => ({
     id: `streak-${t.tier}`, group: "streak", tier: t.tier, glyph: "chevrons",
     name: `שבועות רצופים — ${TIER_LABELS[t.tier]}`,
-    rule: `${t.need} שבועות רצופים עם רישום`,
+    rule: `${t.need} ברציפות, אימון בכל אחד`,
     earned: () => longestWeekStreak() >= t.need,
     points: TIER_POINTS[t.tier],
     need: t.need, current: () => longestWeekStreak(),
@@ -2858,14 +2858,14 @@ function renderAppConfirmSheet() {
   if (!c) return "";
   // Markup mirrors cloud.js's renderConfirmSheet() field for field, so the
   // two halves of the app can never drift into looking like two products.
-  // BL-106 (S4): a bottom sheet with a grab bar; the action first and full width, ביטול under it.
+  // BL-106 (S4): a bottom sheet with a grab bar; ביטול and the action side by side, ביטול first (focus lands on it).
   return `<div class="modal-overlay open confirm-overlay" id="appConfirmOverlay" data-action="close-app-confirm" role="dialog" aria-modal="true" aria-labelledby="appConfirmTitle">
       <div class="modal-sheet confirm-sheet">
         <h2 id="appConfirmTitle" class="confirm-sheet__title">${bidiText(c.title)}</h2>
         <div class="confirm-sheet__body">${bidiText(c.message)}</div>
         <div class="confirm-sheet__btns">
+          <button class="chip-btn" data-action="app-confirm-no">${esc(c.cancelLabel || "ביטול")}</button>
           <button class="chip-btn primary${c.destructive ? " danger" : ""}" data-action="app-confirm-yes">${esc(c.confirmLabel || "אישור")}</button>
-          <button class="chip-btn ghost" data-action="app-confirm-no">${esc(c.cancelLabel || "ביטול")}</button>
         </div>
       </div>
     </div>`;

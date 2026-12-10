@@ -615,7 +615,8 @@ for (const theme of ["light", "dark"]) {
   await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
   await page.waitForTimeout(250);
   const sheetAlpha = await page.evaluate(() => {
-    const el = document.querySelector("#content .scene-page--medals .scene-sheet");
+    // BL-106: the medals are a יומן page, drawn straight on the page color (S4), like the other segments.
+    const el = document.querySelector("#content .scene-page--medals") ? document.body : null;
     if (!el) return null;
     const cs = getComputedStyle(el);
     const parts = (cs.backgroundColor.match(/[\d.]+/g) || []).map(Number);
@@ -626,13 +627,13 @@ for (const theme of ["light", "dark"]) {
     sheetAlpha && sheetAlpha.alpha === 1,
     JSON.stringify(sheetAlpha),
   );
-  const ruleContrast = await contrastInPage(page, "#content .scene-page--medals .medal-badge.locked .medal-rule", "#content .scene-page--medals .scene-sheet");
+  const ruleContrast = await contrastInPage(page, "#content .scene-page--medals .medal-badge.locked .medal-rule", "body");
   check(
     `${theme} theme: caption contrast clears AA (4.5:1)`,
     ruleContrast && ruleContrast.ratio >= 4.5,
     ruleContrast ? `${ruleContrast.ratio}:1 (${ruleContrast.fg} on ${ruleContrast.bg})` : "not measurable",
   );
-  const nameContrast = await contrastInPage(page, "#content .scene-page--medals .medal-badge.locked .medal-name", "#content .scene-page--medals .scene-sheet");
+  const nameContrast = await contrastInPage(page, "#content .scene-page--medals .medal-badge.locked .medal-name", "body");
   check(
     `${theme} theme: medal titles clear AA too`,
     nameContrast && nameContrast.ratio >= 4.5,

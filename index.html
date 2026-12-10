@@ -988,7 +988,7 @@
 /* ---- Me, sheets, confirms, toasts, first run, empty states (BL-106, S4) -----------------------
    S4 "pageMe": one profile card whose "עריכה" opens the name and emoji in place, quiet group
    headings, the account actions last. Sheets round to 28px with a Rubik title; a confirm is a
-   bottom sheet with its action first. A toast is ink on paper. Every color is a token. */
+   bottom sheet, ביטול and the action side by side. A toast is ink on paper. Every color is a token. */
   .me-card{ padding:0; margin-bottom:var(--space-md); border:0; border-radius:var(--radius-card); background:var(--card-bg); box-shadow:var(--card-shadow); }
   .me-card__sum{ list-style:none; display:flex; align-items:center; gap:14px; padding:16px; cursor:pointer; border-radius:inherit; }
   .me-card__sum::-webkit-details-marker{ display:none; }
@@ -1016,7 +1016,7 @@
   .confirm-sheet::before{ content:""; display:block; width:40px; height:5px; margin:0 auto 14px; border-radius:3px; background:var(--color-hair); }
   .confirm-sheet__title{ margin:0 0 6px; font-family:var(--font-display); font-weight:600; font-size:1.25rem; color:var(--color-text); }
   .confirm-sheet__body{ margin-bottom:18px; color:var(--color-text-muted); font-size:1rem; line-height:1.55; }
-  .confirm-sheet__btns{ display:flex; flex-direction:column; gap:8px; }
+  .confirm-sheet__btns{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap:10px; }
   .confirm-sheet__btns .chip-btn{ width:100%; min-height:52px; border-radius:16px; font-weight:700; font-size:1rem; }
   .confirm-sheet__btns .chip-btn.primary{ min-height:56px; border-radius:18px; font-family:var(--font-display); font-weight:600; font-size:1.125rem; }
   .toast-rail{ display:flex; justify-content:center; padding:0 16px; pointer-events:none; }

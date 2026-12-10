@@ -1807,8 +1807,8 @@
         <h2 id="communityConfirmTitle" class="confirm-sheet__title">${esc(c.title || "אישור פעולה")}</h2>
         <div class="confirm-sheet__body"${c.subject !== undefined ? ' data-confirm-subject="1"' : ""}>${subjectSentenceHtml(c.message, c.subject)}</div>
         <div class="confirm-sheet__btns">
+          <button class="chip-btn" data-community-action="confirm-no">ביטול</button>
           <button class="chip-btn primary${c.destructive ? " danger" : ""}" data-community-action="confirm-yes">${esc(c.confirmLabel || "אישור")}</button>
-          <button class="chip-btn ghost" data-community-action="confirm-no">ביטול</button>
         </div>
       </div>
     </div>`;
