@@ -94,7 +94,7 @@ for (const scheme of ["light", "dark"]) {
     check(`${tag}: no palette attribute, the system theme`, f.palette === undefined && f.theme === "system", `${f.palette} ${f.theme}`);
     check(`${tag}: three tabs in order (היום, יומן, מעגלים), no centre plus, all 44px (BL-101)`, f.tabs.join() === "tabHomeBtn,tabJournalBtn,tabCommunityBtn" && f.small === 0, JSON.stringify(f.tabs) + ` small=${f.small}`);
   }
-  await page.click("#meAvatarBtn");
+  await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
   await page.waitForSelector("#communityProfile", { timeout: 8000 });
   const me = await facts(page);
   check(`${palette}/${scheme} Me: no sideways scroll`, me.overflow <= 1, String(me.overflow));

@@ -72,7 +72,7 @@ check("after the sheets, the tab bar takes the tap", (await state()).activeTab =
 
 // 2. Settings for real, then the app confirm on top
 await page.evaluate(() => window.switchAppTab("home"));
-await page.click("#meAvatarBtn");
+await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
 await page.click('.me-foot [data-action="open-settings"]');
 await page.waitForSelector("#settingsOverlay.open");
 await frame();

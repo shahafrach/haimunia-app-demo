@@ -110,7 +110,7 @@ for (const [daysBack, seconds] of [[2, 30], [4, 20]]) {
 // History tab: duration-mode chart renders (an SVG, not the reps rep-table).
 await switchTab(page, "tabHistoryBtn");
 await page.waitForTimeout(200);
-await page.click(`.exercise-row[data-action='select-history']:has-text("Weighted Plank")`);
+await page.click(`.li[data-action='select-history']:has-text("Weighted Plank")`);
 await page.waitForTimeout(200);
 const historyHasSvg = await page.evaluate(() => !!document.querySelector("#historyListArea .chart-card svg"));
 const historyHasBestHold = (await page.evaluate(() => document.querySelector("#historyListArea .chart-card")?.textContent || "")).includes("שיא החזקה");

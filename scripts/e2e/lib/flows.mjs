@@ -100,7 +100,7 @@ export const goProgress = nav("#tabJournalBtn", '.journal-seg [data-tab="history
 
 export async function openMe(s, p) {
   await clearIncidentals(s, p);
-  await p.tap("#meAvatarBtn");
+  await p.tap('#meAvatarBtn:visible, .journal-head__av'); // BL-104: on יומן the big avatar in its header
   const ok = await p.waitVisible("#communityProfile", 8000);
   s.check(ok, "Me opens from the header avatar");
   return ok;
