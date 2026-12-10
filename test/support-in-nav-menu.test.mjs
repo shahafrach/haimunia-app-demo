@@ -27,7 +27,8 @@ async function openMeFoot(window) {
   assert.ok(opener, "the header has the avatar");
   assert.equal(window.document.querySelector('[data-action="open-nav-menu"], #navMenuBtn'), null, "and no hamburger");
   opener.click();
-  return window.document.querySelector(".me-foot");
+  // BL-107b: Settings is folded into Me; its help group holds what the menu's foot held.
+  return window.document.querySelector("#meHelp");
 }
 
 test("Me's foot offers support and bug reporting", async () => {
@@ -57,27 +58,17 @@ test("tapping it opens the support sheet", async () => {
   assert.ok(support && support.classList.contains("open"), "and the support sheet opened");
 });
 
-test("it is still in Settings too - this was an addition, not a move", async () => {
+test("Me's help row keeps its explanatory line", async () => {
   const window = await bootApp();
-  window.openSettings();
-  const settings = window.document.getElementById("settingsOverlay");
-  assert.ok(settings.classList.contains("open"), "settings opened");
-  const rows = settings.querySelectorAll('[data-action="open-support"]');
-  assert.ok(rows.length >= 1, "the original עזרה row is still there");
-  assert.match(settings.textContent, /תקלה, שאלה, גישה למידע או מחיקתו/,
-    "including its explanatory line, which the nav row does not repeat");
+  const help = await openMeFoot(window);
+  assert.equal(window.document.querySelectorAll('#content [data-action="open-support"]').length, 1, "one support row, not two");
+  assert.match(help.textContent, /תקלה, שאלה, גישה למידע או מחיקתו/);
 });
 
-test("the two rows do not wear the same icon", async () => {
-  // The first version fell back to ICONS.settingsIcon, which would have put
-  // two identical gears on adjacent rows.
+test("the help rows do not wear the same icon", async () => {
   const window = await bootApp();
-  const overlay = await openMeFoot(window);
-  const settingsRow = overlay.querySelector('[data-action="open-settings"] svg');
-  const supportRow = overlay.querySelector('[data-action="open-support"] svg');
-  assert.ok(settingsRow && supportRow, "both rows have an icon");
-  assert.notEqual(settingsRow.innerHTML, supportRow.innerHTML,
-    "adjacent rows must be distinguishable at a glance");
-  assert.equal(supportRow.getAttribute("width"), settingsRow.getAttribute("width"),
-    "and the same size, since both sit in the same 30px icon chip");
+  const help = await openMeFoot(window);
+  const icons = [...help.querySelectorAll(".s4-row__ico svg")].map((s) => s.innerHTML);
+  assert.ok(icons.length >= 3, "every row has an icon");
+  assert.equal(new Set(icons).size, icons.length, "adjacent rows must be distinguishable at a glance");
 });

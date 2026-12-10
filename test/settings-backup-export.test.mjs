@@ -43,6 +43,7 @@ test("the card is in Settings, titled as a file to download, with export and imp
   assert.ok(block, "the export button lives in a settings block");
   assert.equal(block.querySelector(".settings-block-title").textContent.trim(), "קובץ גיבוי להורדה");
   assert.ok(block.querySelector("[data-action='import-data']"), "import sits on the same card");
+  assert.ok(exportBtn.classList.contains("s4-row") && !exportBtn.classList.contains("link-btn"), "an S4 row, not an underlined link (BL-107b)");
 });
 
 test("ייצוא גיבוי downloads one dated JSON file holding every record group", async () => {

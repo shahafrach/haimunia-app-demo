@@ -26,25 +26,25 @@ test("signed out: the header avatar opens Me, and the support sheet's sign-in bu
   assert.equal(window.haimuniaActiveTab, "me");
 });
 
-test("Settings leads to Me, signed in or not", async () => {
+test("Settings is folded into Me (BL-107b): הגדרות opens Me on its display group, signed in or not", async () => {
   const window = await bootApp();
   window.openSettings();
-  const row = window.document.querySelector('#settingsBody [data-action="open-me"]');
-  assert.ok(row);
-  assert.match(row.textContent, /כניסה או הרשמה/);
+  assert.equal(window.haimuniaActiveTab, "me");
+  assert.ok(window.document.querySelector("#content #meDisplay [data-appearance-root]"), "the display controls are in Me");
+  assert.equal(window.document.getElementById("settingsOverlay").classList.contains("open"), false, "no second page opens");
 });
 
-test("signed in: Me has no appearance controls of its own, only a link to Settings; one name everywhere", async () => {
+test("signed in: Me has the appearance controls once and no link to a second settings page; one name everywhere", async () => {
   const mock = createCirclesMock();
   const window = await bootCommunity(mock, { syncEnabled: false });
   window.document.getElementById("tabHomeBtn").click();
-  await waitFor(() => /💪|א/.test(window.document.getElementById("meAvatarBtn").textContent) && window.communityProfileName() !== "", 4000);
+  await waitFor(() => /💪/.test(window.document.getElementById("meAvatarBtn").textContent) && window.communityProfileName() !== "", 4000);
   click(window, "#meAvatarBtn");
   await waitFor(() => !!window.document.getElementById("communityProfile"), 4000);
   const content = window.document.getElementById("content");
-  assert.equal(content.querySelector("[data-appearance-root]"), null, "no second set of appearance controls in Me");
-  assert.ok(content.querySelector('[data-action="open-settings"]'), "a link to where they are");
+  assert.equal(content.querySelectorAll("[data-appearance-root]").length, 1, "one set of appearance controls, in Me");
+  assert.equal(content.querySelector('[data-action="open-settings"]'), null, "nothing repeats it elsewhere");
   assert.match(window.document.getElementById("meAvatarBtn").getAttribute("aria-label"), /אני/, "the avatar names the profile");
-  assert.equal(window.document.querySelector("#settingsBody .who-name").textContent.trim(), "אני", "and so does Settings");
-  assert.match(window.document.querySelector('#settingsBody [data-action="open-me"]').textContent, /החשבון והמעגלים שלי/);
+  assert.equal(window.document.getElementById("meAvatarBtn").textContent, "💪", "the avatar is the member's emoji, never a letter");
+  assert.match(content.querySelector(".me-card__name").textContent, /אני/, "and so does Me");
 });

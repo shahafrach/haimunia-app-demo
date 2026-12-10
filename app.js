@@ -196,6 +196,8 @@ function getNavItems() {
 // needs to open a tab by name goes through here: same effect as tapping it.
 window.switchAppTab = function (name) {
   if (!VALID_TABS.includes(name)) return;
+  // Leaving Me disarms its delete-everything confirm (COMM-339, Settings folded into Me in BL-107b).
+  if (name !== "me") confirmClear = false;
   tab = name;
   closeNavMenu();
   render();
@@ -221,17 +223,27 @@ function renderJournalSegments() {
 }
 // The avatar in the header, on every tab (BL-101): the member's emoji once signed in, else the
 // first letter of the private log's name, else a neutral face. One tap opens Me.
+// The emoji picked at first run (BL-107b), for a member with no circles profile; 🙂 until then.
+const LOCAL_EMOJI_KEY = "haimunia-demo:emoji";
+function localEmoji() {
+  try { const v = localStorage.getItem(LOCAL_EMOJI_KEY); return v && v.length <= 16 ? v : "🙂"; } catch (e) { return "🙂"; }
+}
 function renderHeaderAvatar() {
   const btn = document.getElementById("meAvatarBtn");
   if (!btn) return;
   const emoji = typeof window.communityProfileEmoji === "function" ? window.communityProfileEmoji() : "";
   const name = shownMemberName();
-  const face = emoji || (name ? name.trim().charAt(0) : "") || "🙂";
+  // BL-107b: the avatar is an emoji, never a letter: the circles' emoji, else the one picked at first run.
+  const face = emoji || localEmoji();
   if (btn.textContent !== face) btn.textContent = face;
   btn.classList.toggle("is-current", tab === "me");
   // יומן has its own big avatar in its header (BL-104), so the small one steps aside there.
   btn.hidden = TAB_GROUP[tab] === "journal";
-  btn.setAttribute("aria-label", name ? `אני, ${name}: הפרופיל וההגדרות` : "אני: הפרופיל וההגדרות");
+  // There is no bell (S4): news waits in Me, and the avatar carries a dot while there is some.
+  const social = typeof window.communityUnreadCount === "function" ? window.communityUnreadCount() : 0;
+  const news = social + unseenReleaseNotes().length;
+  btn.classList.toggle("has-news", news > 0);
+  btn.setAttribute("aria-label", (name ? `אני, ${name}: הפרופיל וההגדרות` : "אני: הפרופיל וההגדרות") + (news ? (social ? `, ${social === 1 ? "התראה חדשה" : social + " התראות חדשות"}` : ", יש עדכון") : ""));
 }
 // Renders the nav menu's user-info card + the 5 primary rows (+ Community's
 // own sub-tab preview, when signed in). Called unconditionally from
@@ -326,10 +338,40 @@ function renderNavSettingsRow() {
 }
 // The foot of Me (BL-101): what used to live in the menu, now one place every member reaches
 // from the avatar, signed in or not: what's new, Settings, support, the version and the credit.
+// BL-107b: Settings is folded into Me (renderSettingsBody draws Me's app groups), so the foot is the
+// wordmark, the credit once and the version on its own line. Nothing above it repeats.
 function renderMeFooter() {
-  return `<div class="me-foot"><div class="rows">${renderNavSettingsRow()}</div>
-    <div class="footer-note me-foot__version">${esc(brandName())} · v${APP_VERSION}</div>
-    <div class="footer-note me-foot__credit" dir="ltr">&copy; Shahaf Rachmany, all rights reserved</div></div>`;
+  return `<div class="me-foot"><p class="me-foot__credit"><span class="bl-wm"><svg class="bl-mark" viewBox="0 0 64 64" width="18" height="18" aria-hidden="true"><use href="#boxlogMark"/></svg>${esc(brandName())}</span></p>
+    <p class="me-foot__credit" dir="ltr">&copy; Shahaf Rachmany, all rights reserved</p>
+    <p class="me-foot__version"><bdi>${esc("גרסה " + APP_VERSION)}</bdi></p></div>`;
+}
+// S4 rows (brand/s4/proto.html "pageMe"): a group heading over one card of rows. A row is an icon
+// tile, a title and a quiet line, and a chevron, a switch or a control at its end.
+const S4_ROW_ICONS = {
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M12 11v6M9 14l3 3 3-3"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M12 17v-6M9 14l3-3 3 3"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
+  help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.2a3 3 0 0 1 5.6 1c0 2-2.8 2.5-2.8 4"/><path d="M12 17.5h.01"/></svg>',
+  map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+};
+const S4_CHEV = '<svg class="s4-row__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+/** One S4 row. attrs carry the action; end is "chev", "" or markup. */
+function s4Row({ icon = "", title, sub = "", attrs = "", end = "chev", tag = "button", cls = "" }) {
+  const ico = icon ? `<span class="s4-row__ico" aria-hidden="true">${S4_ROW_ICONS[icon] || icon}</span>` : "";
+  const tail = end === "chev" ? S4_CHEV : end;
+  const type = tag === "button" ? ' type="button"' : "";
+  return `<${tag} class="s4-row${cls ? " " + cls : ""}"${type} ${attrs}>${ico}<span class="s4-row__main"><b>${title}</b>${sub ? `<span>${sub}</span>` : ""}</span>${tail}</${tag}>`;
+}
+// The circles layer (circles-ui.js) draws Me's own groups with the same rows.
+window.S4_CHEV = S4_CHEV;
+function s4Group(title, body, attrs) {
+  return `<section class="s4-group"${attrs || ""}>${title ? `<h2 class="s4-group__h">${esc(title)}</h2>` : ""}${body}</section>`;
 }
 function renderNavMenuList() {
   // Fresh-eyes audit: for a regular member every main destination already
@@ -1816,7 +1858,9 @@ function updateNotificationsBadge() {
   // Audit L6 (2026-11): an icon with nothing behind it read as a mystery. It
   // shows only with a count on it; "מה חדש" is a text row in the menu and in
   // Settings at all times.
-  if (btn) btn.hidden = count === 0;
+  // BL-107b: no bell in S4; the count shows as a dot on the avatar (renderHeaderAvatar) and in Me.
+  if (btn) btn.hidden = true;
+  try { renderHeaderAvatar(); } catch (e) { /* the avatar is drawn on the next render */ }
 }
 // Prefers the real community notification center when there's something
 // unread there; falls back to the offline release-notes overlay otherwise
@@ -6673,167 +6717,51 @@ function renderHistoryTab() {
 // "always regenerated into a normally-hidden container" treatment as
 // renderNavMenuList().
 function renderSettingsBody() {
+  // BL-107b: Settings is folded into Me. These are Me's app groups (display, the data on this
+  // device, help, about), drawn once, in S4 rows, signed in or not. openSettings() opens Me here.
   const hasData = entries.length || wodEntries.length || bodyweightEntries.length || measureTypes.length;
   const days = daysSinceLastExport();
-  // iOS evicts unvisited IndexedDB after ~7 days; a local export is the
-  // only safety net for someone not already covered by automatic cloud
-  // backup, so their threshold has to sit under that window. Someone
-  // already synced to the cloud has a real copy elsewhere, so the local
-  // export nudge stays the old, far less urgent 30-day cadence.
+  // iOS evicts unvisited IndexedDB after ~7 days; a local export is the only safety net for someone
+  // not already covered by automatic cloud backup, so their threshold sits under that window.
   const cloudCovered = typeof window.cloudSyncActive === "function" && window.cloudSyncActive();
   const staleThreshold = cloudCovered ? 30 : 5;
-  // COMM-355: same threshold, now in the .settings-warn icon+box treatment
-  // (COMM-323) instead of a plain colored line.
   const staleBackupNote = hasData && (days === null || days >= staleThreshold)
     ? `<div class="settings-warn" role="status">⚠️<span>${esc(days === null ? "עדיין לא ביצעתם גיבוי — לא הורדתם קובץ גיבוי" : `קובץ הגיבוי האחרון שהורדתם הוא מלפני ${days} ימים`)} — ייצוא גיבוי למטה</span></div>`
     : "";
   const backupSettingsPanel = typeof window.renderBackupSettingsPanel === "function" ? window.renderBackupSettingsPanel() : "";
-  const profileName = typeof window.communityProfileName === "function" ? window.communityProfileName() : "";
-  const shownName = shownMemberName();
-  const initial = shownName ? shownName.trim().charAt(0) : "";
-  // COMM-323: card-based redesign - .settings-pane of .settings-block
-  // cards instead of the old flat .divider-label + bare .card list. The
-  // profile card reuses .who (the exact same avatar+name component the nav
-  // menu already renders) rather than a near-duplicate; every
-  // Community-only row (cloud/backup panel, legal links) is preserved as
-  // its own section, not dropped.
-  return `
-    <div class="settings-pane">
-      <div class="settings-club-edge" aria-hidden="true"></div>
-      <div class="who" style="margin:0;">
-        <div class="who-avatar">${esc(initial)}</div>
-        <div style="flex:1; min-width:0;">
-          <div class="who-name">${shownName ? bidiText(shownName) : "אורח/ת"}</div>
-          <div class="who-sub">${profileName ? "השם שרואים במעגלים" : "פרופיל אישי"}</div>
-        </div>
-        <button class="icon-chip icon-chip-steel" data-action="edit-user-name" aria-label="עריכת פרופיל">${ICONS.edit}</button>
-      </div>
-      <!-- Audit M6, M7: the account part of the settings is Me; one row leads there from here, signed in or not. -->
-      <button class="exercise-row" data-action="open-me" style="margin:10px 0 0;">
-        <div style="text-align:right;">
-          <div style="font-weight:700; font-size:13.5px;">${profileName ? "החשבון והמעגלים שלי" : "כניסה או הרשמה"}</div>
-          <div style="color:var(--color-text-muted); font-size:12px; margin-top:2px;">${profileName ? "פרופיל, יעד שבועי, שיתוף, התראות ואבטחה" : "למעגלים עם חברים, גיבוי בענן והתראות. היומן עובד גם בלי"}</div>
-        </div>
-        <span style="color:var(--color-text-muted); flex-shrink:0;">${ICONS.chevronsLeft}</span>
-      </button>
-
-      <div class="settings-block">
-        <div class="settings-block-title">מראה</div>
-        ${renderAppearanceSection()}
-        ${renderTextScaleRow()}
-      </div>
-
-      <!-- Design spec §1.5. Every surface the first-run sequence defers has
-           to have somewhere to live, or deferring it is just deleting it.
-           This card is that somewhere: the explainer that is no longer a
-           gate, the install prompt that no longer fires on load, and the
-           box-start date that no longer appears on the welcome sheet. Each
-           row is the permanent home of exactly one thing §1.2 moved out of
-           the member's first minute. -->
-      <div class="settings-block">
-        <div class="settings-block-title">עזרה והתאמה</div>
-        <button class="exercise-row" data-action="open-onboarding" style="margin-bottom:8px;">
-          <span style="font-weight:700; font-size:13.5px;">סיור באפליקציה</span>
-          <span style="color:var(--color-text-muted); flex-shrink:0;">${ICONS.chevronsLeft}</span>
-        </button>
-        <!-- Fresh-eyes audit: this used to be the header's always-visible
-             icon, which meant the least exciting thing in the app (a
-             changelog) had the most prominent real estate on every screen.
-             Settings is its permanent home now - still one tap away, just
-             not competing with the community notification badge for the
-             one slot every screen shares. -->
-        <button class="exercise-row" data-action="open-release-notes" style="margin-bottom:8px;">
-          <span style="font-weight:700; font-size:13.5px;">מה חדש באפליקציה</span>
-          <span class="flex items-center gap-6" style="flex-shrink:0;">${unseenReleaseNotes().length ? `<span class="tab-badge" aria-hidden="true">${unseenReleaseNotes().length}</span>` : ""}<span style="color:var(--color-text-muted);">${ICONS.chevronsLeft}</span></span>
-        </button>
-        ${isStandalone() ? "" : `
-        <button class="exercise-row" data-action="show-install-hint" style="margin-bottom:8px;">
-          <span style="font-weight:700; font-size:13.5px;">התקנה במסך הבית</span>
-          <span style="color:var(--color-text-muted); flex-shrink:0;">${ICONS.chevronsLeft}</span>
-        </button>`}
-        <button class="exercise-row" data-action="edit-box-start-date" style="margin-bottom:8px;">
-          <div style="text-align:right;">
-            <div style="font-weight:700; font-size:13.5px;">מתי התחלתי להתאמן</div>
-            <div style="color:var(--color-text-muted); font-size:12px; margin-top:2px;">${boxStartDate ? esc(fmtDate(boxStartDate)) : "לא הוגדר — פותח את מדליות הוותק"}</div>
-          </div>
-          <span style="color:var(--color-text-muted); flex-shrink:0;">${ICONS.chevronsLeft}</span>
-        </button>
-        <!-- Real device report, 2026-09-15. Until this row existed the app
-             had no route at all for "this is broken" or "I need help" - the
-             four defects found in the first real-phone session reached a
-             developer only because the tester happened to be one. Filed
-             under עזרה rather than as its own block: a member looking for
-             help looks here first, and a fifth top-level settings card for
-             one row would bury it further down the same screen. -->
-        <button class="exercise-row" data-action="open-support" style="margin-bottom:0;">
-          <div style="text-align:right;">
-            <div style="font-weight:700; font-size:13.5px;">פנייה</div>
-            <div style="color:var(--color-text-muted); font-size:12px; margin-top:2px;">תקלה, שאלה, גישה למידע או מחיקתו</div>
-          </div>
-          <span style="color:var(--color-text-muted); flex-shrink:0;">${ICONS.chevronsLeft}</span>
-        </button>
-      </div>
-
-      ${backupSettingsPanel ? `<div class="settings-block">
-        <div class="settings-block-title">הגנה על הנתונים שלי</div>
-        ${backupSettingsPanel}
-      </div>` : ""}
-
-      <div class="settings-block">
-        <!-- Retitled from the bare "נתונים וגיבוי": the card above this one
-             is CLOUD backup, and both used the word גיבוי for two unrelated
-             things, which is why members read the two cards as contradicting
-             each other. This half is a file you download and keep yourself,
-             and the title now says so. The cloud half is cloud.js's to word. -->
-        <div class="settings-block-title">קובץ גיבוי להורדה</div>
-        <div class="footer-note"${storageOK ? "" : ' style="color:var(--color-danger);" role="alert"'}>${storageOK ? esc(typeof cloudStorageStatusText === "function" ? cloudStorageStatusText() : "נשמר במכשיר הזה בלבד, ללא שרת") : esc(storageErrMsg || "שמירה נכשלה — בדקו את מקום האחסון")}</div>
-        ${staleBackupNote}
-        <div class="flex items-center justify-center gap-10" style="margin-bottom:8px; flex-wrap:wrap;">
-          <button class="link-btn" data-action="export-data">ייצוא גיבוי</button>
-          <span style="color:var(--color-border); font-size:11px;">·</span>
-          <button class="link-btn" data-action="import-data">ייבוא גיבוי</button>
-        </div>
-        ${importMessage ? `<div class="footer-note" role="status" aria-live="polite" style="color:var(--color-accent); margin-bottom:8px;">${esc(importMessage)}</div>` : ""}
-        <div class="footer-note" style="margin-bottom:0;">קובץ הגיבוי הוא טקסט פשוט (JSON) וכולל את יומן האימונים המלא, התרגילים והאימונים שהוספתם, משקל גוף ומדידות — בלי השם שלכם ובלי הגדרות. הוא יורד לתיקיית ההורדות של המכשיר ונשאר שם: במכשיר משותף כל מי שמשתמש בו יכול לפתוח אותו. שמרו אותו במקום בטוח, ומחקו אותו מההורדות אם אינכם צריכים אותו שם</div>
-      </div>
-
-      <div class="settings-block">
-        <div class="settings-block-title">משפטי</div>
-        <div class="flex items-center justify-center gap-8"><a class="link-btn" href="./privacy.html" target="_blank" rel="noopener">פרטיות</a><span aria-hidden="true">·</span><a class="link-btn" href="./terms.html" target="_blank" rel="noopener">תנאי שימוש</a></div>
-        <div class="footer-note" dir="ltr" style="text-align:center; margin-top:10px;">&copy; Shahaf Rachmany, all rights reserved</div>
-      </div>
-
-      <div class="settings-block">
-        <!-- Design spec §4.4. The title here was "אזור מסוכן", a calque of
-             the developer idiom "danger zone", printed in var(--color-danger).
-             The beginner persona read it as the app reporting a fault with
-             her PHONE, not as a heading over a control to approach slowly:
-             a red warning that fires before she has touched anything is
-             indistinguishable from an error message. The heading now names
-             what the section DOES, and the red moves off it and stays where
-             it belongs - on the .chip-btn.danger control itself, which
-             test/audit-ux-fixes.test.mjs pins - so the colour warns about an
-             action rather than about the app.
-             The rest of the block moved to the same register. It now says
-             what actually gets deleted and that clearAllData() downloads a
-             backup file first (it has done that since the audit and never
-             told anyone, which is the single most reassuring fact on this
-             screen), and the confirm names its subject instead of asking a
-             bare "למחוק הכל?" - the rule the askAppConfirm comment above
-             already sets for every other destructive action in this file. -->
-        <div class="settings-block-title">מחיקת נתונים</div>
-        <div class="footer-note">מוחק מהמכשיר הזה את יומן האימונים, התרגילים והאימונים שהוספתם, משקל הגוף והמדידות. לפני המחיקה יורד אוטומטית קובץ גיבוי, כדי שתמיד תהיה דרך חזרה</div>
-        ${!confirmClear
-          ? `<div style="text-align:center;"><button class="chip-btn danger" data-action="ask-clear">מחיקת כל הנתונים</button></div>`
-          : `
-          <div class="flex items-center justify-center gap-10">
-            <span style="color:var(--color-text-muted); font-size:11px;">למחוק את הכל מהמכשיר הזה?</span>
-            <button class="chip-btn primary danger" data-action="do-clear">כן, מחיקה</button>
-            <button class="chip-btn" data-action="cancel-clear">ביטול</button>
-          </div>`}
-      </div>
-      <div class="footer-note" style="text-align:center; margin-top:2px;">© ${new Date().getFullYear()} Shahaf Rachmany · v${APP_VERSION}</div>
-    </div>`;
+  const storageLine = storageOK ? esc(typeof cloudStorageStatusText === "function" ? cloudStorageStatusText() : "נשמר במכשיר הזה בלבד, ללא שרת") : esc(storageErrMsg || "שמירה נכשלה — בדקו את מקום האחסון");
+  const unseen = unseenReleaseNotes().length;
+  const display = s4Group("תצוגה", `<div class="s4-card s4-card--pad">${renderAppearanceSection()}${renderTextScaleRow()}</div>`, ' id="meDisplay"');
+  const cloud = backupSettingsPanel ? s4Group("גיבוי לענן", `<div class="s4-card s4-card--pad s4-backup">${backupSettingsPanel}</div>`, ' id="meCloud"') : "";
+  const data = `<section class="s4-group settings-block" id="meData"><h2 class="s4-group__h settings-block-title">קובץ גיבוי להורדה</h2>
+    <div class="s4-rows">
+      ${s4Row({ icon: "file", title: "ייצוא גיבוי", sub: "כל האימונים בקובץ אחד", attrs: 'data-action="export-data"' })}
+      ${s4Row({ icon: "upload", title: "ייבוא גיבוי", sub: "טעינת קובץ גיבוי קיים", attrs: 'data-action="import-data"' })}
+    </div>
+    <p class="s4-note"${storageOK ? "" : ' style="color:var(--color-danger);" role="alert"'}>${storageLine}</p>
+    ${staleBackupNote}
+    ${importMessage ? `<p class="s4-note" role="status" aria-live="polite" style="color:var(--color-accent);">${esc(importMessage)}</p>` : ""}
+    <p class="s4-note">קובץ הגיבוי הוא טקסט פשוט (JSON) וכולל את יומן האימונים המלא, התרגילים והאימונים שהוספתם, משקל גוף ומדידות — בלי השם שלכם ובלי הגדרות. הוא יורד לתיקיית ההורדות של המכשיר ונשאר שם: במכשיר משותף כל מי שמשתמש בו יכול לפתוח אותו.</p></section>`;
+  const help = s4Group("עזרה והתאמה", `<div class="s4-rows">
+      ${s4Row({ icon: "spark", title: "מה חדש באפליקציה", attrs: 'data-action="open-release-notes"', end: (unseen ? `<span class="tab-badge" aria-label="${unseen} חדשים">${unseen}</span>` : "") + S4_CHEV })}
+      ${s4Row({ icon: "map", title: "סיור באפליקציה", attrs: 'data-action="open-onboarding"' })}
+      ${isStandalone() ? "" : s4Row({ icon: "home", title: "התקנה במסך הבית", attrs: 'data-action="show-install-hint"' })}
+      ${s4Row({ icon: "cal", title: "מתי התחלתי להתאמן", sub: boxStartDate ? esc(fmtDate(boxStartDate)) : "לא הוגדר", attrs: 'data-action="edit-box-start-date"' })}
+      ${s4Row({ icon: "help", title: "פנייה", sub: "תקלה, שאלה, גישה למידע או מחיקתו", attrs: 'data-action="open-support"' })}
+    </div>`, ' id="meHelp"');
+  const about = s4Group("אודות", `<div class="s4-rows">
+      ${s4Row({ icon: "lock", title: "פרטיות", sub: "מה נשמר ואיפה. משקל גוף לא יוצא מהמכשיר.", tag: "a", attrs: 'href="./privacy.html" target="_blank" rel="noopener"' })}
+      ${s4Row({ icon: "info", title: "תנאי שימוש", tag: "a", attrs: 'href="./terms.html" target="_blank" rel="noopener"' })}
+    </div>`, ' id="meAbout"');
+  // Deleting the log on this device: headed by what it does, the red on the control only, the confirm
+  // in place naming its subject, ביטול first (BL-106).
+  const clear = `<section class="s4-group settings-block" id="meClear"><h2 class="s4-group__h settings-block-title">מחיקת נתונים</h2>
+    ${!confirmClear
+      ? `<button class="s4-danger danger" data-action="ask-clear">${S4_ROW_ICONS.trash}מחיקת כל הנתונים מהמכשיר</button>`
+      : `<div class="s4-card s4-card--pad" role="group" aria-label="מחיקת כל הנתונים"><p class="s4-note" style="margin:0 0 10px;">למחוק את הכל מהמכשיר הזה? לפני המחיקה יורד קובץ גיבוי.</p>
+          <span class="s4-btns"><button class="s4-btn" data-action="cancel-clear">ביטול</button><button class="s4-btn s4-btn--danger danger" data-action="do-clear">כן, מחיקה</button></span></div>`}
+    <p class="s4-note">מוחק מהמכשיר הזה את יומן האימונים, התרגילים והאימונים שהוספתם, משקל הגוף והמדידות. לפני המחיקה יורד אוטומטית קובץ גיבוי, כדי שתמיד תהיה דרך חזרה.</p></section>`;
+  return `<div class="settings-pane me-app" id="meAppGroups">${display}${cloud}${data}${help}${about}${clear}</div>`;
 }
 
 function updateLogQuickUI(field) {
@@ -7140,6 +7068,9 @@ function render() {
     const seg = renderJournalSegments();
     content = content.includes('<div class="scene-sheet">') ? content.replace('<div class="scene-sheet">', () => '<div class="scene-sheet">' + seg) : seg + content;
   } else if (tab === "me") {
+    // Me's app groups (Settings, folded in) are drawn by Me itself, before the account actions; when
+    // the circles layer is missing they are added here, so the display and the backup never vanish.
+    try { if (!content.includes('id="meAppGroups"')) content += renderSettingsBody(); } catch (err) { console.error("me groups render error:", err); }
     try { content += renderMeFooter(); } catch (err) { console.error("me footer render error:", err); }
   }
   try { renderHeaderAvatar(); } catch (err) { console.error("header avatar render error:", err); }
@@ -7156,11 +7087,9 @@ function render() {
     try { const html = renderNavMenuList(); if (lastNavMenuHtml !== html || !navMenuListEl.firstChild) { navMenuListEl.innerHTML = html; lastNavMenuHtml = html; } }
     catch (err) { console.error("nav menu render error:", err); }
   }
+  // BL-107b: Settings lives in Me now (renderSettingsBody draws Me's app groups); the old sheet stays empty.
   const settingsBodyEl = document.getElementById("settingsBody");
-  if (settingsBodyEl) {
-    try { const html = renderSettingsBody(); if (lastSettingsHtml !== html || !settingsBodyEl.firstChild) { settingsBodyEl.innerHTML = html; lastSettingsHtml = html; } }
-    catch (err) { console.error("settings render error:", err); }
-  }
+  if (settingsBodyEl && settingsBodyEl.firstChild) settingsBodyEl.innerHTML = "";
   const bottomTabBarEl = document.getElementById("bottomTabBar");
   if (bottomTabBarEl) {
     // Written only when it changed. The Circle and Home tabs load their data
@@ -8042,7 +7971,13 @@ function setSettingsInert(inert) {
 // also reached from a row inside the nav menu, and nothing closed the menu
 // underneath it either.
 function openSettings() {
+  // BL-107b: Settings is folded into Me; "הגדרות" opens Me on its display group.
   closeNavMenu();
+  if (typeof window.switchAppTab === "function") {
+    window.switchAppTab("me");
+    setTimeout(() => { const g = document.getElementById("meDisplay"); if (g && g.scrollIntoView) g.scrollIntoView({ block: "start" }); }, 0);
+    return;
+  }
   settingsOpen = true;
   settingsOpenerEl = document.activeElement;
   document.body.style.overflow = "hidden";
@@ -8067,7 +8002,8 @@ function restoreFocus(el) {
   if (twin && typeof twin.focus === "function") twin.focus();
 }
 function closeSettings() {
-  if (!settingsOpen) return;
+  // BL-107b: Settings is Me now; closing it still disarms the delete-everything confirm.
+  if (!settingsOpen) { if (confirmClear) { confirmClear = false; render(); } return; }
   settingsOpen = false;
   // COMM-339: reset the armed "delete everything" confirm on close, not just
   // on an explicit cancel/confirm inside clearAllData() - otherwise a user

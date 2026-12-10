@@ -130,7 +130,7 @@ test("Settings' own 'מה חדש' row always opens release notes, even with unre
   await waitFor(() => window.communityUnreadCount && window.communityUnreadCount() === 1, 3000);
 
   window.openSettings();
-  const row = window.document.querySelector("#settingsBody [data-action='open-release-notes']");
+  const row = window.document.querySelector("#meAppGroups [data-action='open-release-notes']");
   assert.ok(row, "Settings renders a dedicated release-notes row");
   row.click();
   assert.equal(window.document.getElementById("notificationsOverlay").classList.contains("open"), true,

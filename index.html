@@ -457,11 +457,11 @@
   .seg > button[aria-pressed="true"]{ background:var(--color-surface); color:var(--color-text); box-shadow:var(--shadow-1); }
   .journal-seg{ margin:0 0 var(--space-md); }
   /* The foot of Me (BL-101): what's new, Settings, support, the version and the credit. */
-  .me-foot{ margin-top:var(--space-lg); }
-  .me-foot .rows{ background:var(--card-bg); border-radius:var(--radius-card); box-shadow:var(--card-shadow); padding:var(--space-xs) var(--space-sm); }
-  .me-foot .divider-label{ display:none; }
-  .me-foot__version{ text-align:center; margin-top:var(--space-lg); }
-  .me-foot__credit{ text-align:center; }
+  .me-foot{ margin-top:28px; text-align:center; }
+  .me-foot p{ margin:0; }
+  .me-foot__credit{ font-size:0.875rem; font-weight:600; color:var(--color-text-muted); }
+  .me-foot__credit .bl-wm{ gap:8px; font-size:0.9375rem; }
+  .me-foot__version{ margin-top:4px !important; font-size:0.8125rem; font-weight:600; color:var(--color-text-muted); }
 
 /* ---- Overlays, sheets, dialogs ---------------------------------------------- */
   .modal-overlay{ position:fixed; inset:0; background:var(--color-scrim); z-index:50; display:none; align-items:flex-end; overflow:hidden; }
@@ -891,7 +891,16 @@
   .c4-feed .post-actions{ gap:8px; }
   .c4-feed .reaction-pill{ min-height:44px; min-width:60px; padding:0 12px; border:0; border-radius:22px; background:var(--color-surface-2); color:var(--color-text); font-weight:700; }
   .c4-feed .reaction-pill.is-mine{ background:var(--color-accent-soft); color:var(--color-accent-soft-ink); box-shadow:inset 0 0 0 1.5px var(--color-accent); }
-  .c4-feed .reaction-summary{ font-size:0.875rem; }
+  .c4-feed .reaction-summary, .reaction-summary{ display:inline-flex; align-items:center; min-height:44px; padding:0 10px; border-radius:22px; text-decoration:none !important; font-size:0.875rem; font-weight:700; color:var(--color-text-muted); }
+  .reaction-summary:hover{ text-decoration:none; background:var(--color-surface-2); }
+  /* The feed card's result (BL-107b): one line in ink Rubik, then the tags line. */
+  .post-what{ margin:10px 0 6px; font-family:var(--font-display); font-weight:600; font-size:1.25rem; line-height:1.3; color:var(--color-text); overflow-wrap:anywhere; }
+  .post-what .num{ font-family:var(--font-display); }
+  .post-res{ white-space:nowrap; }
+  .post-tags{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+  .post-tags .tag{ margin:0; padding:2px 10px; border:0; border-radius:var(--radius-pill); background:var(--color-accent-soft); color:var(--color-accent-soft-ink); font-size:0.8125rem; font-weight:700; letter-spacing:0; }
+  .post-gain{ font-weight:700; font-size:0.9375rem; color:var(--color-gain); }
+  .post-meta{ font-weight:600; font-size:0.875rem; color:var(--color-text-muted); }
   .c4-feed .post-menu-wrap > .chip-btn{ width:44px; min-width:44px; height:44px; padding:0; border:0; border-radius:var(--radius-pill); background:transparent; color:var(--color-text-muted); font-size:1.25rem; }
   .c4-feed .post-type-tag{ padding:2px 10px; font-size:0.8125rem; font-weight:700; letter-spacing:0; }
   .c4-feed .post-card .log-list{ gap:0; }
@@ -1009,6 +1018,81 @@
   .me-data [data-community-action="self-export"]{ display:flex; text-decoration:none; background:var(--color-surface-2); color:var(--color-text); }
   .me-account{ display:flex; flex-direction:column; gap:10px; margin-top:26px; }
   .me-account .chip-btn{ width:100%; min-height:52px; border-radius:16px; font-weight:700; font-size:1rem; }
+/* ---- Me in S4 lists (BL-107b, proto "pageMe") -------------------------------------------------
+   Groups: a quiet Rubik heading over one card of rows. A row: icon tile, title and a quiet line, a
+   chevron, a switch or a stepper at its end. Switches are checkboxes with role="switch", drawn as S4
+   switches. One button style (.s4-btn), one destructive style (.s4-danger). The panels the circles
+   layer draws (recovery, Face ID, two-step login, cloud backup, blocked, medals) get the same card. */
+  .s4-group{ margin-top:24px; }
+  .s4-group--tight{ margin-top:10px; }
+  .s4-group__h, .me-s4 .ach-section-title{ margin:0 6px 8px; font-family:var(--font-display); font-weight:600; font-size:0.9375rem; color:var(--color-text-muted); letter-spacing:0; }
+  .s4-subh{ margin:14px 6px 8px; font-weight:700; font-size:0.875rem; color:var(--color-text-muted); }
+  .s4-note{ margin:8px 6px 0; font-size:0.875rem; line-height:1.5; color:var(--color-text-muted); }
+  .s4-note--top{ margin:0 6px 10px; }
+  .s4-rows, .s4-card{ border-radius:var(--radius-card); background:var(--card-bg); box-shadow:var(--card-shadow); overflow:hidden; }
+  .s4-rows--gap{ margin-top:10px; }
+  .s4-card--pad{ padding:16px; }
+  .s4-row{ display:flex; align-items:center; gap:12px; width:100%; min-height:60px; padding:10px 16px; text-align:start; color:var(--color-text); text-decoration:none; background:none; border:0; border-bottom:1px solid var(--color-hair); border-radius:0; font:inherit; cursor:pointer; }
+  .s4-rows > .s4-row:last-child, .s4-rows > :last-child > .s4-row{ border-bottom:0; }
+  .s4-row--static{ cursor:default; }
+  .s4-row__ico{ width:40px; height:40px; flex:none; display:grid; place-items:center; border-radius:12px; background:var(--color-surface-2); color:var(--color-text); }
+  .s4-row__ico svg{ width:22px; height:22px; }
+  .s4-row__main{ flex:1; min-width:0; line-height:1.35; }
+  .s4-row__main b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1rem; overflow-wrap:anywhere; }
+  .s4-row__main > span{ display:block; font-size:0.875rem; font-weight:600; color:var(--color-text-muted); overflow-wrap:anywhere; }
+  .s4-row__chev{ width:20px; height:20px; flex:none; color:var(--color-text-muted); }
+  .s4-row .tab-badge{ margin:0; }
+  input.s4-switch, .me-s4 input[type="checkbox"]{ -webkit-appearance:none; appearance:none; position:relative; flex:none; width:52px; height:32px; margin:0; border-radius:16px; background:var(--color-line); cursor:pointer; transition:background var(--motion-fast, .15s); }
+  input.s4-switch::after, .me-s4 input[type="checkbox"]::after{ content:""; position:absolute; top:3px; inset-inline-end:3px; width:26px; height:26px; border-radius:50%; background:var(--color-surface); box-shadow:var(--shadow-1); transition:inset-inline-end var(--motion-fast, .15s); }
+  input.s4-switch:checked, .me-s4 input[type="checkbox"]:checked{ background:var(--color-accent-fill); }
+  input.s4-switch:checked::after, .me-s4 input[type="checkbox"]:checked::after{ inset-inline-end:23px; }
+  input.s4-switch:disabled, .me-s4 input[type="checkbox"]:disabled{ opacity:.5; }
+  input.s4-switch:focus-visible, .me-s4 input[type="checkbox"]:focus-visible{ outline:3px solid var(--color-focus); outline-offset:2px; }
+  .s4-step{ display:inline-flex; align-items:center; gap:4px; flex:none; padding:4px; border-radius:14px; background:var(--color-surface-2); }
+  .s4-step > button{ width:44px; height:44px; display:grid; place-items:center; border-radius:11px; background:var(--color-surface); box-shadow:var(--shadow-1); color:var(--color-text); }
+  .s4-step > button:disabled{ opacity:.45; }
+  .s4-step > button svg{ width:20px; height:20px; }
+  .s4-step .num{ min-width:2ch; text-align:center; font-family:var(--font-display); font-weight:600; font-size:1.25rem; }
+  .s4-btn, .me-s4 .chip-btn, .me-s4 .link-btn, .me-s4 .save-btn{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; max-width:none; min-height:48px; margin:10px 0 0; padding:0 14px; border:0; border-radius:16px; background:var(--color-surface-2); color:var(--color-text); font-family:var(--font-body); font-weight:700; font-size:1rem; text-decoration:none; white-space:normal; text-align:center; box-shadow:none; }
+  .me-s4 .chip-btn.primary, .me-s4 .save-btn{ background:var(--btn-primary-bg); color:var(--btn-primary-fg); }
+  .me-s4 .chip-btn.danger{ background:transparent; box-shadow:inset 0 0 0 1.5px var(--color-danger); color:var(--color-danger); }
+  .s4-btns{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap:10px; }
+  .s4-btns .s4-btn{ margin:0; }
+  .s4-btn--danger{ background:var(--btn-danger-bg); color:var(--btn-danger-fg); }
+  .s4-danger{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:52px; margin-top:10px; border-radius:16px; border:1.5px solid var(--color-danger); background:transparent; color:var(--color-danger); font-weight:700; font-size:1rem; }
+  .s4-danger svg{ width:20px; height:20px; }
+  .me-account{ margin-top:28px; }
+  .me-account .s4-btn{ margin:0; }
+  /* The panels the circles layer draws keep their markup and take the S4 card. */
+  .me-s4 .ach-section{ margin-top:24px; }
+  .me-s4 .ach-section-head{ margin:0; }
+  .me-s4 .ach-section-dot{ display:none; }
+  .me-s4 .chart-card, .me-s4 .log-list{ margin:0; padding:16px; border:0; border-radius:var(--radius-card); background:var(--card-bg); box-shadow:var(--card-shadow); }
+  .me-s4 .log-list{ padding:0; overflow:hidden; display:block; }
+  .me-s4 .log-list > .log-row{ margin:0; min-height:60px; padding:10px 16px; border:0; border-bottom:1px solid var(--color-hair); border-radius:0; background:transparent; box-shadow:none; font-size:1rem; }
+  .me-s4 .log-list > .log-row:last-child{ border-bottom:0; }
+  .me-s4 .chart-card > div:first-child{ font-size:0.9375rem !important; line-height:1.55 !important; }
+  .me-s4 .s4-group .ach-section{ margin-top:10px; }
+  .me-s4 .s4-group .ach-section:first-of-type{ margin-top:0; }
+  .me-s4 .chip-row{ flex-direction:column; gap:0; }
+  .me-s4 .footer-note{ font-size:0.875rem; line-height:1.5; color:var(--color-text-muted); }
+  .s4-backup{ margin-bottom:10px; }
+  .s4-backup .settings-block-title, .s4-backup > div:first-child[class*="title"]{ font-family:var(--font-display); font-weight:600; font-size:1rem; margin-bottom:6px; }
+  /* Display: the theme and text size are S4 segmented controls. */
+  .me-app .segmented{ display:flex; gap:4px; margin:0; padding:4px; border:0; border-radius:var(--radius-control); background:var(--color-surface-2); }
+  .me-app .segmented-opt{ flex:1; min-width:0; min-height:44px; padding:0 4px; border:0 !important; border-radius:11px; background:transparent; color:var(--color-text-muted); font-weight:700; font-size:0.9375rem; box-shadow:none; }
+  .me-app .segmented-opt[aria-checked="true"]{ background:var(--color-surface); color:var(--color-text); box-shadow:var(--shadow-1); }
+  .me-app .appearance-label, .me-app #textScaleRowLabel{ margin:14px 0 8px !important; font-weight:700; font-size:0.9375rem !important; color:var(--color-text) !important; }
+  .me-app #appearanceField > .appearance-label:first-child{ margin-top:0 !important; }
+  .me-app .appearance-note, .me-app #textScaleField > div:last-child{ margin-top:6px; font-size:0.8125rem !important; color:var(--color-text-muted); }
+  .me-app .settings-warn{ margin:10px 6px 0; }
+  .me-notif .s4-group{ margin-top:24px; }
+  .me-card .chip-row{ flex-direction:row; flex-wrap:wrap; gap:8px; }
+  .me-card .chip-row .chip-btn{ width:auto; min-width:44px; min-height:44px; margin:0; padding:0 10px; }
+  .me-notif .chart-card{ margin-top:10px; }
+  /* The avatar carries a dot while news waits in Me (there is no bell in S4). */
+  .header-avatar.has-news{ position:relative; }
+  .header-avatar.has-news::after{ content:""; position:absolute; top:2px; inset-inline-start:2px; width:12px; height:12px; border-radius:50%; background:var(--color-accent-fill); box-shadow:0 0 0 2px var(--color-bg); }
   .modal-sheet{ border-top-left-radius:28px; border-top-right-radius:28px; }
   .modal-title{ font-family:var(--font-display); font-weight:600; font-size:1.25rem; }
   .confirm-overlay{ align-items:flex-end; }

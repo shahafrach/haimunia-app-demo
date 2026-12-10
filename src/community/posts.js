@@ -151,8 +151,9 @@
   const POST_TYPE_LABELS = {
     POST_TEXT: "",
     POST_PHOTO: "תמונה",
-    POST_WORKOUT: "אימון",
-    POST_PR: "שיא אישי",
+    // BL-107b (S4): a workout needs no label; a record has one name, "שיא".
+    POST_WORKOUT: "",
+    POST_PR: "שיא",
     POST_ACHIEVEMENT: "הישג",
     POST_SYSTEM: "מהמעגל",
   };
@@ -541,30 +542,44 @@
   function renderTextPostCard(post) { return postCardShell(post, postCardBody(post)); }
   function renderPhotoPostCard(post) { return postCardShell(post, postCardBody(post)); }
 
+  // A result line with its numbers in reading order (BL-107b): split on " · ", and in each part the
+  // number run is isolated left to right and the Hebrew unit after it ("100 ק״ג", "27:10 דק׳"). Part
+  // A's shared set formatter, when it lands, is the one place that writes a set; this reads any
+  // stored result_text, old or new.
+  const POST_UNIT_RE = /^(.*?)\s*(ק״ג|ק"ג|ק״מ|ק"מ|קמ|דק׳|דק'|דקות|סבבים|חזרות|שנ׳|ס״מ)$/;
+  function postResultHtml(text) {
+    return String(text).split(/\s*·\s*/).filter(Boolean).map((part) => {
+      const m = POST_UNIT_RE.exec(part.trim());
+      if (m && m[1]) return `<span class="post-res"><bdi dir="ltr" class="num">${esc(m[1])}</bdi> ${esc(m[2])}</span>`;
+      return /[\u0590-\u05FF]/.test(part) && !/\d/.test(part) ? `<span class="post-res">${esc(part)}</span>` : `<span class="post-res"><bdi dir="ltr" class="num">${esc(part)}</bdi></span>`;
+    }).join(" · ");
+  }
+  // "היום", "אתמול", "לפני 3 ימים", or the short date past a week, for a YYYY-MM-DD day.
+  function relativeDay(day) {
+    const today = CirclesCore.jerusalemDay(new Date());
+    const diff = Math.round((Date.parse(today + "T12:00:00Z") - Date.parse(day + "T12:00:00Z")) / 86400000);
+    if (!isFinite(diff)) return "";
+    if (diff <= 0) return "היום";
+    if (diff === 1) return "אתמול";
+    if (diff < 7) return `לפני ${diff} ימים`;
+    if (diff < 14) return "לפני שבוע";
+    if (diff < 60) return `לפני ${Math.floor(diff / 7)} שבועות`;
+    if (diff < 365) return `לפני ${Math.floor(diff / 30)} חודשים`;
+    return diff < 730 ? "לפני שנה" : `לפני ${Math.floor(diff / 365)} שנים`;
+  }
+
   function renderWorkoutPostCard(post) {
     const m = post.metadata || {};
     const name = m.workout_name || post.title || "אימון";
-    const when = m.workout_date || post.occurred_on || "";
     const result = m.result_text || post.result_text || "";
     const scoreType = m.score_type || post.score_type || "";
     const effort = m.effort || (post.rx === true ? "rx" : post.rx === false ? "scaled" : m.level ? "level" : "");
     const isPr = !!(m.is_pr || post.is_pr);
-    // The PR badge is the first term a beginner meets in the feed and the one
-    // they are most likely to misread as a comparison against other members.
-    // Marked here, once, and the sheet says so in as many words.
-    const prBadge = isPr ? ` <span class="pr-badge badge-tag">PR</span>${termMark("pr")}` : "";
-    // Design spec section 3. Both halves of this line used to be printed with
-    // a bare esc(): the score type as app.js's raw storage value (`amrap`),
-    // the effort as a bare `Rx`. Both are now display forms with a first-
-    // occurrence `?`, and both are pre-escaped HTML - hence .join() on the
-    // already-built strings rather than .map(esc).
     const metaParts = [scoreTypeHtml(scoreType), effortHtml(effort, m.level)].filter(Boolean);
-    const detail = `<div class="post-title">${bidiText(name)}${prBadge}</div>
-      ${when ? `<div style="color:var(--color-text-muted);font-size:12px;">${esc(shortHebDate(when))}</div>` : ""}
-      ${result ? `<div class="mono post-result">${esc(result)}</div>` : ""}
-      ${metaParts.length ? `<div style="color:var(--color-text-muted);font-size:12px;">${metaParts.join(" · ")}</div>` : ""}`;
-    // `detail` is this type's RESULT BLOCK and so goes last, after the photo
-    // and after whatever the member wrote about it.
+    // BL-107b (S4 feed): what was done in one line, in ink Rubik: the name, then the result with each
+    // number run isolated so "3×5 · 100 ק״ג" reads in that order; the day is the head's relative time.
+    const detail = `<p class="post-what"><bdi>${esc(name)}</bdi>${result ? ` · ${postResultHtml(result)}` : ""}</p>
+      ${isPr || metaParts.length ? `<div class="post-tags">${isPr ? `<span class="tag">שיא</span>` : ""}${metaParts.length ? `<span class="post-meta">${metaParts.join(" · ")}</span>` : ""}</div>` : ""}`;
     return postCardShell(post, postCardBody(post, `<div class="post-result-block">${detail}</div>`));
   }
 
@@ -587,15 +602,14 @@
     // improvement; the kilograms row appears only when the member chose to show them.
     const pct = m.improvement_pct != null && isFinite(Number(m.improvement_pct)) ? "+" + Number(m.improvement_pct) + "%"
       : (/^\+\d+(\.\d+)?%$/.test(String(post.result_text || "")) ? String(post.result_text) : "");
-    const rows = [
-      ["תוצאה חדשה", m.new_result || m.new_value],
-      ["תוצאה קודמת", m.previous_result || m.previous_value],
-      ["שיפור", m.improvement || pct],
-      // The shared post date formatter, not the raw ISO day (audit L3).
-      ["תאריך", (m.achieved_on || post.occurred_on) ? shortHebDate(String(m.achieved_on || post.occurred_on).slice(0, 10)) : ""],
-    ].filter((r) => r[1] != null && r[1] !== "");
-    const result = `<div class="post-result-block"><div class="post-title">${bidiText(movement)} <span class="pr-badge badge-tag">PR</span></div>
-      <div class="log-list" style="margin-top:6px;">${rows.map((r) => `<div class="log-row"><span>${esc(r[0])}</span><span class="mono" style="color:var(--color-accent);"><bdi>${esc(r[1])}</bdi></span></div>`).join("")}</div></div>`;
+    // BL-107b (S4 feed): the lift and the new result in one line, then one line of "שיא", the gain and
+    // when it happened. No table, no English badge, no full dates.
+    const newResult = m.new_result || m.new_value || "";
+    const gain = m.improvement || pct;
+    const day = String(m.achieved_on || post.occurred_on || "").slice(0, 10);
+    const ago = day ? relativeDay(day) : "";
+    const result = `<div class="post-result-block"><p class="post-what"><bdi>${esc(movement)}</bdi>${newResult ? ` · ${postResultHtml(String(newResult))}` : ""}</p>
+      <div class="post-tags"><span class="tag">שיא</span>${gain ? `<span class="post-gain"><bdi dir="ltr">${esc(String(gain))}</bdi> מהשיא הקודם</span>` : ""}${ago ? `<span class="post-meta">${esc(ago)}</span>` : ""}</div></div>`;
     return postCardShell(post, postCardBody(post, result));
   }
 

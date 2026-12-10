@@ -440,7 +440,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const toMe = signedIn ? 'data-community-action="c-open-me"' : 'data-action="switch-tab" data-tab="me"';
     return `<header class="home-intro"${signedIn ? ' id="communityHead"' : ' data-home-head="1"'}>
       <div class="home-intro__top"><p class="home-intro__date">${bidiText(date)}</p>
-        <div class="home-intro__actions">${signedIn ? renderNotificationBell() : ""}</div></div>
+        <div class="home-intro__actions"></div></div>
       <h1 id="pageTitle-home" class="home-intro__greeting"><button class="home-greet" ${toMe}>${esc(hello)}${name ? `, <bdi>${esc(name)}</bdi>` : ""}</button></h1>
     </header>`;
   }
@@ -778,87 +778,89 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
 
   // ---- Me ---------------------------------------------------------------------------------
+  // ---- Me (BL-107b, S4 "pageMe") ------------------------------------------------------------
+  // Grouped list cards: a quiet heading, one card of rows, a switch or a stepper at the row's end.
+  // The switches are real checkboxes with role="switch" (one control, the same change events), drawn
+  // as S4 switches. Settings is folded in (renderSettingsBody, app.js): nothing here repeats it.
+  function meSwitchRow(label, sub, attrs, on, ariaLabel) {
+    return `<label class="s4-row s4-row--switch"><span class="s4-row__main"><b>${esc(label)}</b>${sub ? `<span>${sub}</span>` : ""}</span><input type="checkbox" role="switch" class="s4-switch" ${attrs}${on ? " checked" : ""} aria-label="${esc(ariaLabel || label)}"/></label>`;
+  }
+  function meGroup(title, body, attrs) {
+    return `<section class="s4-group"${attrs || ""}><h2 class="s4-group__h">${esc(title)}</h2>${body}</section>`;
+  }
+  const ME_SHARE_LABELS = [
+    ["share_workouts", "אימונים", "מה עשיתי"],
+    ["share_prs", "שיאים", ""],
+    ["share_percent", "ההתקדמות ביעד", "באחוזים מהיעד שלי"],
+    ["share_weekly_count", "מספר האימונים בשבוע", ""],
+    ["show_weights", "משקלים מוחלטים", "בלי זה מופיע רק האחוז"],
+  ];
   function shareSettingsHtml() {
-    const labels = [
-      ["share_workouts", "לשתף אימונים (מה עשיתי)"],
-      ["share_prs", "לשתף שיאים"],
-      ["share_percent", "לשתף אחוז מהיעד"],
-      ["share_weekly_count", "לשתף את מספר האימונים השבועי"],
-      ["show_weights", "להראות משקלים מוחלטים"],
-    ];
     if (!state.circles.list.length) return "";
-    return `<div class="ach-section" id="circleShareSettings" style="margin-top:18px;">${sectionHead("var(--color-accent)", "מה אני משתף")}
-      <div style="color:var(--color-text-muted);font-size:12px;line-height:1.6;margin-bottom:8px;">ההגדרה שלכם תמיד קובעת. מה שמוסתר לא נשלח לשרת בכלל. משקל הגוף נשאר במכשיר.</div>
+    const many = state.circles.list.length > 1;
+    return meGroup("מה אני משתף", `<p class="s4-note s4-note--top">ההגדרה שלכם תמיד קובעת. מה שמוסתר לא נשלח לשרת בכלל. משקל הגוף נשאר במכשיר.</p>
       ${state.circles.list.map((c) => {
         const d = CirclesCore.effectiveDefaults(c);
-        return `<div class="chart-card" style="margin-bottom:10px;"><div style="font-weight:800;margin-bottom:6px;"><span aria-hidden="true">${esc(c.emoji)}</span> ${bidiText(c.name)}</div>
-          <div class="log-list">${labels.map((l) => `<label class="log-row" style="justify-content:space-between;gap:12px;cursor:pointer;min-height:44px;align-items:center;"><span style="font-size:13px;">${esc(l[1])}</span><input type="checkbox" data-share-setting="${l[0]}" data-circle="${esc(c.id)}"${d[l[0]] ? " checked" : ""} aria-label="${esc(l[1] + " ב" + c.name)}"/></label>`).join("")}</div></div>`;
-      }).join("")}
-    </div>`;
+        return `${many ? `<p class="s4-subh"><bdi>${esc(c.name)}</bdi></p>` : ""}<div class="s4-rows">${ME_SHARE_LABELS.map((l) => meSwitchRow(l[1], l[2] ? esc(l[2]) : "", `data-share-setting="${l[0]}" data-circle="${esc(c.id)}"`, d[l[0]], l[1] + " ב" + c.name)).join("")}</div>`;
+      }).join("")}`, ' id="circleShareSettings"');
   }
   function targetAndPauseHtml() {
     if (!state.circles.list.length) return "";
     const mine = state.circles.mine;
-    const targetField = (c) => {
+    const many = state.circles.list.length > 1;
+    const row = (c) => {
       const cur = mine.targets[c.id] || 0;
-      const opts = [];
-      for (let n = 1; n <= 21; n++) opts.push(`<option value="${n}"${cur === n ? " selected" : ""}>${n}</option>`);
-      return `<label class="field"><span class="field-label"><span aria-hidden="true">${esc(c.emoji)}</span> ${bidiText(c.name)}: כמה אימונים בשבוע</span><select class="text-input" data-weekly-target="1" data-circle="${esc(c.id)}" aria-label="${esc("יעד שבועי ב" + c.name)}"><option value=""${cur ? "" : " selected"}>עוד לא נקבע</option>${opts.join("")}</select></label>`;
+      const n = cur || c4MyTarget(c);
+      return `<div class="s4-row s4-row--static" data-target-row="${esc(c.id)}"><span class="s4-row__main"><b>${many ? `<bdi>${esc(c.name)}</bdi>` : "אימונים בשבוע"}</b><span>${cur ? (many ? "אימונים בשבוע" : "כל אימון נספר") : "עוד לא נקבע"}</span></span>
+        <span class="s4-step" role="group" aria-label="${esc("יעד שבועי ב" + c.name)}"><button type="button" data-community-action="c-target-step" data-id="${esc(c.id)}" data-delta="-1" aria-label="פחות אימונים בשבוע"${n <= 1 ? " disabled" : ""}>${C4_ICONS.minus}</button><span class="num" data-target-value="${esc(c.id)}" aria-live="polite">${n}</span><button type="button" data-community-action="c-target-step" data-id="${esc(c.id)}" data-delta="1" aria-label="יותר אימונים בשבוע"${n >= 21 ? " disabled" : ""}>${C4_ICONS.plus}</button></span></div>`;
     };
     const paused = isPausedNow();
-    return `<div class="ach-section" id="circleTargetPanel" style="margin-top:18px;">${sectionHead("var(--color-accent)", "יעד שבועי והפסקה")}
-      ${state.circles.list.map(targetField).join("")}
-      <div class="footer-note" style="margin:6px 0 10px;">כל אימון נספר. כל מעגל רואה כמה אחוז מהיעד שלו עשיתם. שבוע שלא עמדתם בו לא מאפס כלום. ההפסקה אחת לכל המעגלים.</div>
-      ${paused
-        ? `<div style="font-size:13px;margin-bottom:8px;">${esc("את/ה בהפסקה עד " + shortHebDate(mine.pausedUntil) + ". המעגל רואה \"בהפסקה\".")}</div><button class="chip-btn primary" data-community-action="c-pause" data-days="0">חזרה מהפסקה</button>`
-        : `<div class="field-label" style="margin-bottom:4px;">הפסקה (נפגעתי, חופשה)</div><div class="chip-row"><button class="chip-btn" data-community-action="c-pause" data-days="7">שבוע</button><button class="chip-btn" data-community-action="c-pause" data-days="14">שבועיים</button><button class="chip-btn" data-community-action="c-pause" data-days="30">חודש</button></div>`}
-    </div>`;
+    const pause = paused
+      ? `<div class="s4-card s4-card--pad"><p class="s4-note" style="margin:0 0 10px;">${esc("אתם בהפסקה עד " + shortHebDate(mine.pausedUntil) + ". המעגל רואה \"בהפסקה\".")}</p><button class="s4-btn" data-community-action="c-pause" data-days="0">חזרה מהפסקה</button></div>`
+      : `<p class="s4-subh">הפסקה (פציעה, חופשה)</p><div class="seg" role="group" aria-label="הפסקה"><button type="button" data-community-action="c-pause" data-days="7" aria-pressed="false">שבוע</button><button type="button" data-community-action="c-pause" data-days="14" aria-pressed="false">שבועיים</button><button type="button" data-community-action="c-pause" data-days="30" aria-pressed="false">חודש</button></div>`;
+    return meGroup("יעד שבועי", `<div class="s4-rows">${state.circles.list.map(row).join("")}</div>
+      <p class="s4-note">כל אימון נספר. שבוע שלא עמדתם בו לא מאפס כלום. ההפסקה אחת לכל המעגלים.</p>${pause}`, ' id="circleTargetPanel"');
   }
   // Any member can send a friend a link to start a circle of their own.
-  const FOUNDER_EXPLAIN_TEXT = "החבר/ה מקבלים קישור, נרשמים ופותחים מעגל משלהם. הם לא מצטרפים למעגלים שלך, ואתם לא רואים שום דבר ממה שהם עושים. הקישור תקף 7 ימים, לשימוש אחד.";
+  const FOUNDER_EXPLAIN_TEXT = "החברים מקבלים קישור, נרשמים ופותחים מעגל משלהם. הם לא מצטרפים למעגלים שלכם, ואתם לא רואים שום דבר ממה שהם עושים. הקישור תקף 7 ימים, לשימוש אחד.";
   function founderLinkPanelHtml() {
-    return `<div class="ach-section" id="founderLinkPanel" style="margin-top:18px;">${sectionHead("var(--color-accent)", "חבר שרוצה מעגל משלו")}
-      <div class="footer-note" style="margin:0 0 10px;">${bidiText(FOUNDER_EXPLAIN_TEXT)}</div>
-      <button class="chip-btn" data-community-action="c-founder-open">קישור לחבר שרוצה מעגל משלו</button>
-    </div>`;
+    return meGroup("חבר שרוצה מעגל משלו", `<div class="s4-rows">${s4Row({ icon: C4_ICONS.link, title: "קישור לחבר שרוצה מעגל משלו", sub: "תקף 7 ימים, לשימוש אחד", attrs: 'data-community-action="c-founder-open"' })}</div>
+      <p class="s4-note">${bidiText(FOUNDER_EXPLAIN_TEXT)}</p>`, ' id="founderLinkPanel"');
   }
   function renderMeScreen() {
+    const appGroups = typeof renderSettingsBody === "function" ? renderSettingsBody() : "";
     const gate = renderCircleGate({ allowNoCircle: true });
-    if (gate) return circleScene("me", "אני", gate);
+    if (gate) return circleScene("me", "אני", `<div class="me-s4">${gate}${appGroups}</div>`);
     const p = state.profile || {};
     const marksOn = termMarksSwitchOn();
     const marksRetired = marksOn && !termMarksVisible();
-    const termMarkPanel = `<div class="ach-section" style="margin-top:18px;">${sectionHead("var(--color-text-muted)", "מונחים והסברים")}
-      <label class="log-row" style="justify-content:space-between;gap:12px;cursor:pointer;">
-        <span style="font-size:13px;">סימוני הסבר על מונחים<span style="color:var(--color-text-muted);display:block;font-size:11px;line-height:1.5;">${bidiText(marksRetired ? "העיגול הקטן עם ? ליד מונחים כמו AMRAP. הוא מפסיק להופיע אחרי שפותחים שלושה הסברים, וזה כבר קרה — אפשר להחזיר אותו בכל רגע." : "העיגול הקטן עם ? ליד מונחים כמו AMRAP. הוא נעלם מעצמו אחרי שפותחים שלושה הסברים.")}</span></span>
-        <input type="checkbox" data-term-marks="1"${marksOn ? " checked" : ""} aria-label="סימוני הסבר על מונחים"/>
-      </label>
-      <button class="chip-btn" data-community-action="term-glossary-open" style="margin-top:10px;">כל המונחים</button>
-    </div>`;
-    // BL-106 (S4 "pageMe"): who I am in one card, "עריכה" opens the name and emoji in place; then
-    // the groups; the account actions last. The foot (Settings, what's new, support, version) follows.
+    const terms = meGroup("מונחים והסברים", `<div class="s4-rows">${meSwitchRow("סימוני הסבר על מונחים", bidiText(marksRetired ? "העיגול עם ? ליד מונחים כמו AMRAP. הוא מפסיק להופיע אחרי שלושה הסברים, וזה כבר קרה. אפשר להחזיר אותו." : "העיגול עם ? ליד מונחים כמו AMRAP. נעלם אחרי שפותחים שלושה הסברים."), 'data-term-marks="1"', marksOn)}
+      ${s4Row({ icon: "help", title: "כל המונחים", attrs: 'data-community-action="term-glossary-open"' })}</div>`);
+    // Who I am in one card; "עריכה" opens the name and emoji in place (BL-106).
     const n = state.circles.list.length;
     const where = n ? (n === 1 ? "במעגל אחד" : `ב-${n} מעגלים`) : "עוד בלי מעגל";
     const head = `<details class="card me-card" id="communityHead" data-me-edit="1"${state.ui.meEditOpen ? " open" : ""}>
       <summary class="me-card__sum"><span class="me-card__av" aria-hidden="true">${esc(p.emoji || "🙂")}</span><span class="me-card__who"><span class="me-card__name">${bidiText(p.display_name || "")}</span><span class="me-card__sub">${esc(where)}</span></span><span class="me-card__edit">עריכה</span></summary>
       ${profileFormHtml("communityProfile", p, true)}
     </details>`;
+    // The bell's list, as a row: notifications are reached from Me (no bell on Today or Me).
+    const unread = state.notif && state.notif.unreadLoaded ? (Number(state.notif.unread) || 0) : 0;
+    const inbox = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>', title: "ההתראות שקיבלתי", sub: unread ? (unread === 1 ? "התראה אחת חדשה" : `${unread} חדשות`) : "", attrs: `data-community-action="feed-notifications" aria-haspopup="dialog" aria-label="${esc("ההתראות שקיבלתי" + (unread ? (unread === 1 ? ", התראה אחת חדשה" : `, ${unread} חדשות`) : ""))}"`, end: (unread ? `<span class="tab-badge" aria-hidden="true">${unread}</span>` : "") + S4_CHEV })}</div>`;
+    const security = meGroup("כניסה ושמירה", `${recoveryPanelHtml()}${passkeyPanelHtml()}${mfaPanelHtml()}
+      <div class="s4-rows s4-rows--gap">${s4Row({ icon: "upload", title: "סנכרון היסטוריה פרטית", sub: "מעלה לענן אימונים מהיומן במכשיר הזה", attrs: 'data-community-action="migrate"' })}</div>`, ' id="meSecurity"');
     const inner = head
-      + `<div class="me-bell">${renderNotificationBell()}</div>`
-      + targetAndPauseHtml() + shareSettingsHtml() + renderMyAchievements() + renderSharePromptPrefPanel() + renderBlockedMembersPanel() + renderNotifPrefsPanel() + termMarkPanel
-      + recoveryPanelHtml()
-      + passkeyPanelHtml()
-      + mfaPanelHtml()
+      + targetAndPauseHtml() + shareSettingsHtml() + renderSharePromptPrefPanel()
+      + renderMyAchievements()
+      + security
+      + `<div class="me-notif">${renderNotifPrefsPanel()}${inbox}</div>`
+      + renderBlockedMembersPanel() + terms
       + founderLinkPanelHtml()
-      + `<div class="ach-section me-data">${sectionHead("var(--color-text-muted)", "היומן שלי")}
-          <button class="chip-btn secondary" type="button" data-community-action="migrate">סנכרון היסטוריה פרטית</button>
-          ${selfExportButtonHtml("margin:0;")}
-        </div>`
+      + appGroups
       + `<div class="me-account">
-          <button class="chip-btn" data-community-action="sign-out">התנתקות</button>
-          <button class="chip-btn danger" data-community-action="delete-account">בקשת מחיקת חשבון</button>
+          <button class="s4-btn" data-community-action="sign-out">התנתקות</button>
+          <button class="s4-danger" data-community-action="delete-account">מחיקת החשבון</button>
         </div>`;
-    return circleScene("me", "אני", inner);
+    return circleScene("me", "אני", `<div class="me-s4">${inner}</div>`);
   }
 
   window.renderCommunityApp = function () { resetTermMarkBudget(); return renderCircleScreen(); };
