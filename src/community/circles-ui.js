@@ -105,30 +105,30 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       // invited to and give both doors (join, or "I already have an account").
       if (j.token && !state.signupStarted && state.ui.gateView !== "login") {
         return gateCard(`<div style="font-weight:800;font-size:20px;margin-bottom:8px;">הוזמנת להצטרף למעגל</div>
-          <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:18px;">${bidiText("מעגל הוא קבוצה קטנה וסגורה של חברים שרואים זה את האימונים והשיאים של זה. היומן הפרטי שלך נשאר במכשיר.")}</div>
+          <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:18px;">${bidiText("מעגל הוא קבוצה קטנה וסגורה של חברים שרואים זה את האימונים והשיאים של זה. היומן הפרטי שלכם נשאר במכשיר.")}</div>
           ${signupExplainerHtml()}
           <button class="save-btn" data-community-action="start-signup">הצטרפות למעגל</button>
           <div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px;">
-            <span style="color:var(--color-text-muted);font-size:14px;">${bidiText("כבר יש לך חשבון?")}</span>
+            <span style="color:var(--color-text-muted);font-size:14px;">${bidiText("כבר יש לכם חשבון?")}</span>
             <button class="gate-alt" data-community-action="show-login">התחברות</button>
           </div>${uiMessageHtml()}`);
       }
       if (!state.signupStarted && state.ui.recovery.view === "form") return recoveryFormHtml();
       if (!state.signupStarted && state.ui.gateView !== "login") {
-        return gateCard(`<div data-gate-pitch="1" style="font-weight:800;font-size:20px;margin-bottom:8px;">המעגלים שלך</div>
+        return gateCard(`<div data-gate-pitch="1" style="font-weight:800;font-size:20px;margin-bottom:8px;">המעגלים שלכם</div>
           <div style="color:var(--color-text);font-size:15px;line-height:1.5;margin-bottom:12px;">${bidiText("מעגל הוא קבוצה קטנה של חברים או זוג, שרואים זה את האימונים, השיאים והשבוע של זה.")}</div>
           <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:18px;">${bidiText("הכניסה בקישור הזמנה שמקבלים מחבר/ה במעגל. הקישור לא נוגע ליומן האימונים הפרטי שלכם.")}</div>
           ${signupExplainerHtml()}
           <button class="save-btn" data-community-action="start-signup">יש לי קישור הזמנה</button>
           <div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px;">
-            <span style="color:var(--color-text-muted);font-size:14px;">${bidiText("כבר יש לך חשבון?")}</span>
+            <span style="color:var(--color-text-muted);font-size:14px;">${bidiText("כבר יש לכם חשבון?")}</span>
             <button class="gate-alt" data-community-action="show-login">התחברות</button>
           </div>${uiMessageHtml()}`);
       }
       if (!state.signupStarted) {
         return gateCard(`<button class="gate-back" data-community-action="gate-back">‹ חזרה</button>
           <div style="font-weight:800;font-size:20px;margin:6px 0 8px;">התחברות</div>
-          <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:14px;">${bidiText("התחברות מחזירה את הפרופיל והמעגלים שלך, גם במכשיר חדש.")}</div>
+          <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:14px;">${bidiText("התחברות מחזירה את הפרופיל והמעגלים שלכם, גם במכשיר חדש.")}</div>
           ${passkeySignInHtml("login")}<form id="communityLogin">${field("communityLogin", "username", LOGIN_IDENTIFIER_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username webauthn" placeholder="${esc(LOGIN_IDENTIFIER_LABEL)}" required/>`)}${field("communityLogin", "password", "סיסמה", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" required/>`)}<button class="save-btn" type="submit" style="margin-top:12px;">התחברות</button></form>
           ${uiMessageHtml()}${LOGIN_RECOVERY_NOTE}`);
       }
@@ -153,7 +153,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       return gateCard(`${renderJoinProgress(1)}<div style="font-weight:800;font-size:18px;margin-bottom:6px;">יצירת חשבון</div><div style="color:var(--color-text-muted);font-size:13px;line-height:1.7;margin-bottom:14px;">${CREDENTIALS_INTRO_TEXT}</div><form id="communityCredentials">${field("communityCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" data-live-validate="username" data-live-validate-form="communityCredentials" required/>`)}${field("communityCredentials", "password", "סיסמה", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="new-password" placeholder="${esc(PASSWORD_RULE_TEXT)}" data-live-validate="password" data-live-validate-form="communityCredentials" required/>`)}${field("communityCredentials", "passwordConfirm", "אימות סיסמה", `<input class="text-input" name="passwordConfirm" type="password" dir="ltr" autocomplete="new-password" placeholder="הקלידו שוב" data-live-validate="passwordConfirm" data-live-validate-form="communityCredentials" required/>`)}<button class="save-btn" type="submit" style="margin-top:12px;">יצירת חשבון</button></form>${uiMessageHtml()}`);
     }
     if (!state.profile || !String(state.profile.display_name || "").trim()) {
-      return gateCard(`${renderJoinProgress(2)}<div style="font-weight:800;font-size:18px;margin-bottom:6px;">איך יקראו לך במעגל?</div><div style="color:var(--color-text-muted);font-size:13px;line-height:1.7;margin-bottom:14px;">${CLUB_NAME_HINT_TEXT}</div>${profileFormHtml("communityProfile", {}, false)}${uiMessageHtml()}`);
+      return gateCard(`${renderJoinProgress(2)}<div style="font-weight:800;font-size:18px;margin-bottom:6px;">איך יקראו לכם במעגל?</div><div style="color:var(--color-text-muted);font-size:13px;line-height:1.7;margin-bottom:14px;">${CLUB_NAME_HINT_TEXT}</div>${profileFormHtml("communityProfile", {}, false)}${uiMessageHtml()}`);
     }
     if (!state.profile.recovery_verified_at) {
       verifyRecovery();
@@ -190,7 +190,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const j = state.circles.join;
     const form = `${j.error ? `<div class="field-error" role="alert" data-join-error="1" style="margin:12px 0 0;">${esc(j.error)}</div>` : ""}
       <form id="circleJoin" class="c4-joinform">${field("circleJoin", "link", "קוד או קישור הזמנה", `<input class="text-input" name="link" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" value="${esc(j.draft || "")}" data-circle-join-draft required/>`)}<button class="primary-btn" type="submit"${j.busy ? " disabled" : ""}>${j.busy ? "מצטרפים…" : "הצטרפות"}</button></form>
-      <details class="c4-more"><summary>יש לי קוד לפתיחת מעגל</summary><form id="communityInviteCode">${field("communityInviteCode", "code", "קוד פתיחה", `<input class="text-input" name="code" dir="ltr" inputmode="text" autocomplete="off" autocapitalize="off" maxlength="128" placeholder="קוד פתיחה" value="${esc(state.ui.inviteCodeDraft)}" data-invite-code required/>`)}<button class="c4-secondary" type="submit"${state.ui.redeemingCode ? " disabled" : ""}>${state.ui.redeemingCode ? "בודקים…" : "אישור קוד"}</button></form></details>${uiMessageHtml()}`;
+      <details class="c4-more"><summary>יש לי קוד ליצירת מעגל</summary><form id="communityInviteCode">${field("communityInviteCode", "code", "קוד פתיחה", `<input class="text-input" name="code" dir="ltr" inputmode="text" autocomplete="off" autocapitalize="off" maxlength="128" placeholder="קוד פתיחה" value="${esc(state.ui.inviteCodeDraft)}" data-invite-code required/>`)}<button class="c4-secondary" type="submit"${state.ui.redeemingCode ? " disabled" : ""}>${state.ui.redeemingCode ? "בודקים…" : "אישור קוד"}</button></form></details>${uiMessageHtml()}`;
     return c4NoCircleHtml(form);
   }
 
@@ -212,7 +212,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       if (!state.circles.sheet && typeof openCircleSheetFor === "function") openCircleSheetFor("create");
     }
     const err = state.circles.join.error ? `<div class="field-error" role="alert" style="margin-top:10px;">${esc(state.circles.join.error)}</div>` : "";
-    return c4NoCircleHtml(`<div class="c4-btns"><button class="primary-btn" data-community-action="c-create-open">פתיחת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button></div>${err}${uiMessageHtml()}`);
+    return c4NoCircleHtml(`<div class="c4-btns"><button class="primary-btn" data-community-action="c-create-open">יצירת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button></div>${err}${uiMessageHtml()}`);
   }
 
   // The profile: display name and emoji, nothing else (decisions.md).
@@ -222,7 +222,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // On Me (showExtras) the form sits inside the profile card's "עריכה" (BL-106): no card or title of its own.
     return `<form id="${formId}"${showExtras ? ' class="me-edit-form"' : ""}>
       ${field(formId, "displayName", CLUB_NAME_LABEL, `<input class="text-input" name="displayName" dir="auto" value="${esc(name)}" data-draft="${formId}.displayName" placeholder="למשל דנה כהן" maxlength="40" required/>`)}
-      ${field(formId, "emoji", "האימוג'י שלך", `<input class="text-input" name="emoji" dir="auto" value="${esc(emoji)}" data-draft="${formId}.emoji" maxlength="16" required/>`)}
+      ${field(formId, "emoji", "האימוג'י שלכם", `<input class="text-input" name="emoji" dir="auto" value="${esc(emoji)}" data-draft="${formId}.emoji" maxlength="16" required/>`)}
       <div class="chip-row" role="group" aria-label="בחירת אימוג'י">${EMOJI_CHOICES.map((e) => `<button type="button" class="chip-btn" data-community-action="c-emoji-pick" data-emoji="${esc(e)}" data-form="${formId}" aria-label="${esc(e)}">${e}</button>`).join("")}</div>
       <button class="${showExtras ? "chip-btn primary" : "save-btn"}" type="submit" style="margin-top:12px;">${showExtras ? "שמירה" : "המשך"}</button>
     </form>`;
@@ -236,10 +236,10 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       <div style="font-weight:800;font-size:15px;margin-bottom:6px;">התאמנו יחד?</div>
       ${tags.map((t) => {
         const day = t.day ? shortHebDate(t.day) : "";
-        return `<div class="log-row" style="flex-wrap:wrap;gap:8px;"><span style="min-width:0;"><span aria-hidden="true">${esc(t.emoji)}</span> ${bidiText(t.by)} <span style="color:var(--color-text-muted);">${esc("תייג/ה אותך באימון" + (day ? " מ-" : ""))}${day ? `<bdi>${esc(day)}</bdi>` : ""}</span></span>
+        return `<div class="log-row" style="flex-wrap:wrap;gap:8px;"><span style="min-width:0;"><span aria-hidden="true">${esc(t.emoji)}</span> ${bidiText(t.by)} <span style="color:var(--color-text-muted);">${esc("תייג/ה אתכם באימון" + (day ? " מ-" : ""))}${day ? `<bdi>${esc(day)}</bdi>` : ""}</span></span>
           <span class="chip-row" style="margin:0;"><button class="chip-btn primary" data-community-action="c-tag-confirm" data-id="${esc(t.post_id)}"${state.circles.busy["tag:" + t.post_id] ? " disabled" : ""}>התאמנו יחד</button><button class="chip-btn" data-community-action="c-tag-decline" data-id="${esc(t.post_id)}">לא</button></span></div>`;
       }).join("")}
-      <div class="footer-note" style="margin-top:8px;">${esc("רק אחרי האישור האימון נספר גם לשבוע שלך.")}</div>
+      <div class="footer-note" style="margin-top:8px;">${esc("רק אחרי האישור האימון נספר גם לשבוע שלכם.")}</div>
     </div>`;
   }
 
@@ -327,7 +327,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function homeFirstRunHtml() {
     return `<section class="home-first" data-home-first-run="1" aria-labelledby="homeFirstTitle">
       <h2 id="homeFirstTitle" class="home-first__title">מתחילים כאן</h2>
-      <p class="home-first__text">${bidiText("בוחרים תרגיל, רושמים סט אחד, ושומרים. השבוע, השיאים והשבועות ביעד יופיעו כאן. הכול נשאר במכשיר שלך, בלי חשבון.")}</p></section>`;
+      <p class="home-first__text">${bidiText("בוחרים תרגיל, רושמים סט אחד, ושומרים. השבוע, השיאים והשבועות ביעד יופיעו כאן. הכול נשאר במכשיר שלכם, בלי חשבון.")}</p></section>`;
   }
 
   // BL-07 (club Q-79): what Home knows about the member's circles. "list" and "none" come from this session's own
@@ -412,7 +412,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       const here = known === "none";
       const create = here ? `data-community-action="c-create-open"` : `data-action="switch-tab" data-tab="community"`;
       const join = here ? `data-community-action="c-join-open"` : `data-action="switch-tab" data-tab="community"`;
-      return card("הבא בתור", bidiText(HOME_NO_CIRCLE_LINE), `<button class="chip-btn" ${create}>יצירת מעגל</button><button class="chip-btn" ${join}>הצטרפות עם קישור</button>`, ' data-home-circles="none"');
+      return card("הבא בתור", bidiText(HOME_NO_CIRCLE_LINE), `<button class="chip-btn" ${create}>יצירת מעגל</button><button class="chip-btn" ${join}>הצטרפות בקוד</button>`, ' data-home-circles="none"');
     }
     const pr = homeSignedIn() ? circlePrsForNextUp().find((p) => !nextUpSeen().includes("pr:" + p.id)) : null;
     if (pr) {
@@ -700,7 +700,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function c4NoCircleHtml(extra) {
     return c4OursHtml(null) + `<section class="card c4-invite" data-circles-empty="1" aria-labelledby="c4InviteTitle"><div class="c4-art" aria-hidden="true"><span></span><span></span></div>
       <h2 id="c4InviteTitle">יחד זה קל יותר</h2><p class="c4-invite__text">${bidiText("מעגל הוא זוג או כמה חברים. רואים מי התאמן השבוע, מגיבים, וממשיכים יחד. בלי טבלאות ובלי ניקוד.")}</p>
-      ${extra || `<div class="c4-btns"><button class="primary-btn" data-community-action="c-create-open">פתיחת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button></div>`}</section>
+      ${extra || `<div class="c4-btns"><button class="primary-btn" data-community-action="c-create-open">יצירת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button></div>`}</section>
       <p class="c4-foot">${bidiText("הרישום עובד גם לבד. הכול נשמר אצלכם.")}</p>`;
   }
 

@@ -391,7 +391,7 @@
   }
   function founderShareText() {
     const name = state.profile && state.profile.display_name ? String(state.profile.display_name).trim() : "";
-    return (name ? name + " שולח/ת לך" : "קישור") + " להתחלת מעגל משלך ב-" + brandName() + ". הקישור תקף 7 ימים ופותח רק מעגל שלך.";
+    return (name ? name + " שולח/ת לכם" : "קישור") + " להתחלת מעגל משלך ב-" + brandName() + ". הקישור תקף 7 ימים ופותח רק מעגל שלכם.";
   }
   // Web Share needs a tap of its own, so it is a button on the sheet that shows
   // the link; copy is the fallback for browsers without it and for a refusal.
@@ -907,7 +907,7 @@
     if (error) return setMessage(CIRCLES.circleErrorText(error, "האישור נכשל"));
     state.circles.pendingTags = state.circles.pendingTags.filter((t) => t.post_id !== postId);
     clearWeekCache();
-    setMessage("האימון המשותף נספר לשבוע שלך");
+    setMessage("האימון המשותף נספר לשבוע שלכם");
   }
   async function declineTag(postId) {
     if (!postId) return;

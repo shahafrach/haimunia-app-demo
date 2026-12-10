@@ -70,15 +70,16 @@ const ROWS = [
   { user_id: "y", display_name: "נועה", emoji: "🧘", workouts: null, target: null, percent: null, paused: true, weeks_met: 3 },
 ];
 
-test("the week card carries names, emoji, percent of own target and paused; no id, no target, no hidden member", () => {
+test("the week card carries names, emoji, who trained and paused; no percent, no id, no target, no hidden member", () => {
   const data = S.weekCardData({ name: "החבר'ה", emoji: "🔥", type: "friends" }, [{ weekStart: "2026-10-25", rows: ROWS }]);
   assert.equal(data.circleName, "החבר'ה");
   assert.equal(data.weeks.length, 1);
   assert.equal(data.weeks[0].label, "25.10 - 31.10");
   assert.deepEqual(data.weeks[0].members.map((m) => m.name), ["אני", "דנה", "נועה"], "server order kept, the member who shares nothing is left off");
-  assert.deepEqual(data.weeks[0].members[0], { name: "אני", emoji: "💪", percent: 100, paused: false, weeksMet: 4 });
+  assert.deepEqual(data.weeks[0].members[0], { name: "אני", emoji: "💪", paused: false, trained: true });
   const flat = JSON.stringify(data);
   assert.ok(!flat.includes("user_id") && !flat.includes(ME) && !flat.includes("target"), "no identifiers and no target");
+  assert.ok(!/percent|weeksMet/.test(flat), "no percent or weeks met side by side (BL-107b)");
 });
 
 test("a couple card draws up to two weeks, a friends card one", () => {

@@ -102,33 +102,18 @@ const WEEK = {
   ] }],
 };
 
-test("week card: percent of own target, paused marked, weeks met, input order kept", () => {
+test("week card: who trained, paused marked, input order kept; no percent, bar or weeks met (BL-107b)", () => {
   const l = sc.buildWeekLayout(WEEK);
   assert.equal(l.columns.length, 1);
   const rows = l.columns[0].rows;
   assert.deepEqual(rows.map((r) => r.name), ["דנה", "יוסי", "נועה"]);
-  assert.equal(rows[0].percentText, "100%");
-  assert.equal(rows[0].done, true);
-  assert.equal(rows[0].metText, "6 שבועות ביעד");
-  assert.equal(rows[1].percentText, "50%");
-  assert.equal(rows[1].fraction, 0.5);
-  assert.equal(rows[1].metText, "שבוע אחד ביעד");
+  assert.equal(rows[0].trained, true);
   assert.equal(rows[2].paused, true);
-  assert.equal(rows[2].percentText, null);
-  assert.equal(rows[2].fraction, 0);
-});
-
-test("week card: no rankings and no weights anywhere in the layout", () => {
-  // The first row carries adversarial weight and rank fields.
-  const json = JSON.stringify(sc.buildWeekLayout(WEEK));
-  assert.ok(!/weight|rank|position|"80"/i.test(json));
-  // Sorting is never applied: a lower percent first stays first.
-  const l = sc.buildWeekLayout({ ...WEEK, weeks: [{ members: [{ name: "a", percent: 10 }, { name: "b", percent: 99 }] }] });
-  assert.deepEqual(l.columns[0].rows.map((r) => r.name), ["a", "b"]);
-  // Over-target is shown honestly but the bar is capped.
-  const over = sc.buildWeekLayout({ ...WEEK, weeks: [{ members: [{ name: "a", percent: 140 }] }] });
-  assert.equal(over.columns[0].rows[0].percentText, "140%");
-  assert.equal(over.columns[0].rows[0].fraction, 1);
+  assert.equal(rows[2].trained, false);
+  const json = JSON.stringify(l);
+  assert.ok(!/percent|fraction|metText|%|weight|rank|position|"80"/i.test(json), "nothing that compares members");
+  const zero = sc.buildWeekLayout({ ...WEEK, weeks: [{ members: [{ name: "a", trained: false }, { name: "b", trained: true }] }] });
+  assert.deepEqual(zero.columns[0].rows.map((r) => [r.name, r.trained]), [["a", false], ["b", true]], "order kept, never sorted");
 });
 
 test("week card: couple shows two weeks side by side; friends only one", () => {

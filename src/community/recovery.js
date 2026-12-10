@@ -186,7 +186,7 @@
   // The code, once. Shown after sign-up, after a recovery, and after a new code is asked for in Me.
   function recoveryShowHtml() {
     const r = recoveryUi();
-    const title = r.source === "recover" ? "הסיסמה אופסה. זה קוד השחזור החדש שלך" : r.source === "mfa" ? "האימות הדו-שלבי כובה. זה קוד השחזור החדש שלך" : "קוד השחזור שלך";
+    const title = r.source === "recover" ? "הסיסמה אופסה. זה קוד השחזור החדש שלכם" : r.source === "mfa" ? "האימות הדו-שלבי כובה. זה קוד השחזור החדש שלכם" : "קוד השחזור שלכם";
     if (r.busy) return gateCard(`<div style="font-weight:800;font-size:18px;margin-bottom:6px;">יוצרים קוד שחזור…</div><div style="color:var(--color-text-muted);font-size:13px;">שנייה אחת.</div>`);
     if (!r.code) {
       return gateCard(`<div style="font-weight:800;font-size:18px;margin-bottom:6px;">${esc(title)}</div>
@@ -216,7 +216,7 @@
       : `<button class="chip-btn${r.has ? "" : " primary"}" data-community-action="recovery-rotate-open" style="margin-top:8px;">${r.has ? "קוד שחזור חדש" : "יצירת קוד שחזור"}</button>`;
     return `<div class="ach-section" id="recoveryPanel" data-recovery-has="${r.has ? "1" : "0"}" style="margin-top:18px;">${sectionHead("var(--color-accent)", "קוד שחזור")}
       <div class="chart-card" ${r.has ? "" : `style="border-color:var(--color-accent);"`}>
-        <div style="font-size:13.5px;line-height:1.7;">${bidiText(r.has ? "יש לך קוד שחזור. הוא מאפס את הסיסמה אם תשכחו אותה. קוד חדש מבטל את הקודם, ומוצג פעם אחת." : "עוד אין לך קוד שחזור. בלעדיו אי אפשר לאפס סיסמה שנשכחה, כי אין אימייל. יוצרים קוד, שומרים אותו, וזהו.")}</div>
+        <div style="font-size:13.5px;line-height:1.7;">${bidiText(r.has ? "יש לכם קוד שחזור. הוא מאפס את הסיסמה אם תשכחו אותה. קוד חדש מבטל את הקודם, ומוצג פעם אחת." : "עוד אין לכם קוד שחזור. בלעדיו אי אפשר לאפס סיסמה שנשכחה, כי אין אימייל. יוצרים קוד, שומרים אותו, וזהו.")}</div>
         ${rotate}
       </div></div>`;
   }

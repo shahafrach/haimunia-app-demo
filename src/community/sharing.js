@@ -155,7 +155,12 @@
       const weeks = [{ weekStart: weekStart, rows: w.rows }];
       const prev = sharingWeeksFromSnapshots(circle, window.SharingCore.addDays(weekStart, -7))[0];
       if (prev && circle.type === "couple") weeks.push(prev);
-      slot.file = await sharingBuildWeekFile(circle, weeks);
+      // A canvas or font load that never answers must not leave the card "preparing" forever
+      // (BL-107b, the stuck "מכינים תמונה…"): after 8 seconds the slot fails and the button stays away.
+      slot.file = await Promise.race([
+        sharingBuildWeekFile(circle, weeks),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("week_card_timeout")), 8000)),
+      ]);
       slot.status = slot.file ? "ready" : "empty";
     } catch (e) {
       slot.status = "failed";
@@ -166,8 +171,9 @@
   function sharingWeekButtonHtml(circle) {
     const slot = sharingState.week[circle.id];
     if (!slot || slot.status === "failed" || slot.status === "empty") return "";
-    const note = `<div class="footer-note" style="margin-top:6px;">בתמונה מופיעים שמות החברים והאחוז של כל אחד מהיעד שלו. בלי דירוג ובלי משקלים.</div>`;
-    if (slot.status !== "ready") return `<div style="margin-top:12px;"><button class="chip-btn" type="button" disabled aria-busy="true" data-week-card="preparing">מכינים תמונה…</button></div>`;
+    const note = `<div class="footer-note" style="margin-top:6px;">בתמונה: מי התאמן השבוע. בלי אחוזים, בלי דירוג ובלי משקלים.</div>`;
+    // Until the picture is ready there is no button at all, so nothing can sit on "preparing".
+    if (slot.status !== "ready") return "";
     return `<div style="margin-top:12px;"><button class="chip-btn" type="button" data-community-action="sh-week-card" data-id="${esc(circle.id)}" data-week-card="ready">${SHARE_ICONS.outward} שיתוף כרטיס השבוע</button>${note}</div>`;
   }
   function sharingShareWeekCard(/** @type {string} */ clubId) {

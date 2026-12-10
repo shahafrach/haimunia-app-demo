@@ -72,3 +72,19 @@ test("no daily streak wording (decisions.md: no daily streaks; a missed week res
   const hits = ALL.filter(({ f, s }) => /ימים ברצף|הרצף שלך|רצף אימונים/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`);
   assert.deepEqual(hits, []);
 });
+
+// BL-107b: one verb per action, and one form of address.
+//   creating a circle -> "יצירת מעגל"   (never "פתיחת מעגל" or "מעגל חדש" as the action)
+//   joining           -> "הצטרפות בקוד" (never "הצטרפות עם קישור"; the field takes a code or a link)
+//   the member is addressed in the plural throughout (לכם, שלכם, אתכם), never "לך" beside "לכם".
+test("one verb for creating a circle and one for joining", () => {
+  const hits = ALL.filter(({ s }) => /פתיחת מעגל|לפתיחת מעגל|>מעגל חדש<|\}מעגל חדש<|הצטרפות עם קישור/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`);
+  assert.deepEqual(hits, []);
+  assert.ok(ALL.some(({ s }) => s.includes("יצירת מעגל")), "the create action is named");
+  assert.ok(ALL.some(({ s }) => s.includes("הצטרפות בקוד")), "the join action is named");
+});
+
+test("the member is addressed in the plural: no singular לך, שלך or אותך", () => {
+  const hits = ALL.filter(({ s }) => /(^|[^א-ת])(לך|שלך|אותך)($|[^א-ת])/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`);
+  assert.deepEqual(hits, []);
+});

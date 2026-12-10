@@ -1039,7 +1039,7 @@ function renderNextAchievementNudge() {
   const { ach, remaining } = next;
   const pct = Math.min(100, Math.round((ach.current() / ach.need) * 100));
   return `<div class="ach-section" style="margin-top:0;">
-    <div class="ach-section-head"><span class="ach-section-dot" style="background:var(--color-accent);"></span><h2 class="ach-section-title">המדליה הבאה שלך</h2></div>
+    <div class="ach-section-head"><span class="ach-section-dot" style="background:var(--color-accent);"></span><h2 class="ach-section-title">המדליה הבאה שלכם</h2></div>
     <div class="chart-card" style="text-align:center;">
       <div style="font-weight:800; font-size:14px; color:var(--color-text); margin-bottom:6px;">${esc(ach.name)}</div>
       <div class="ach-level-bar"><div class="ach-level-fill" style="width:${pct}%;"></div></div>
@@ -1354,7 +1354,7 @@ function celebrateFirstLog(label) {
   const badges = claimNewlyEarned();
   showCelebration(label, badges, {
     arrival: true,
-    title: "הרישום הראשון שלך נשמר",
+    title: "הרישום הראשון שלכם נשמר",
     sub: "מכאן זה מצטבר. כל אימון שתרשמו יופיע ביומן ובגרפים.",
   });
 }
@@ -2478,8 +2478,8 @@ async function saveSet(sanityConfirmed) {
         // previous best of 0 ק״ג would be a lie in the one place the app is
         // asking the member to trust it.
         message: reference > 0
-          ? `הסט הכי כבד שלך ב${movSuffix} עד היום הוא ${reference} ק״ג.`
-          : `זה הסט הראשון שלך ב${movSuffix}, אז אין עדיין סט קודם להשוות אליו — והמשקל הזה גבוה מהטווח הרגיל.`,
+          ? `הסט הכי כבד שלכם ב${movSuffix} עד היום הוא ${reference} ק״ג.`
+          : `זה הסט הראשון שלכם ב${movSuffix}, אז אין עדיין סט קודם להשוות אליו — והמשקל הזה גבוה מהטווח הרגיל.`,
         confirmLabel: "כן, זה נכון", cancelLabel: "תיקון",
         action: "save-set",
       });
@@ -3385,7 +3385,7 @@ function openWelcomeModal(editing) {
   const skipBtn = document.getElementById("welcomeSkipBtn");
   // The name is an isolate with a non-breaking hyphen: "ל-BOX-LOG" as plain text broke into "BOX--" / "LOG".
   if (title) title.textContent = welcomeEditing ? "עריכת פרופיל" : "ברוכים הבאים ל\u05BE\u2066BOX\u2011LOG\u2069";
-  if (subtitle) subtitle.textContent = "איך נקרא לך?";
+  if (subtitle) subtitle.textContent = "איך נקרא לכם?";
   // Design spec §1.2 S1. The rule this enforces: no two consecutive primary
   // buttons in a flow may carry the same label. The explainer's primary
   // (set in openOnboarding()) used to read the identical בואו נתחיל, and
@@ -4675,8 +4675,8 @@ async function saveWod(sanityConfirmed) {
     askAppConfirm({
       title: `${wodWeight} ק״ג — לוודא?`,
       message: prevBest > 0
-        ? `התוצאה הטובה שלך ב-${w.name} עד היום היא ${prevBest} ק״ג.`
-        : `זו התוצאה הראשונה שלך ב-${w.name}, אז אין עדיין תוצאה להשוות אליה — והמשקל הזה גבוה מהטווח הרגיל.`,
+        ? `התוצאה הטובה שלכם ב-${w.name} עד היום היא ${prevBest} ק״ג.`
+        : `זו התוצאה הראשונה שלכם ב-${w.name}, אז אין עדיין תוצאה להשוות אליה — והמשקל הזה גבוה מהטווח הרגיל.`,
       confirmLabel: "כן, זה נכון", cancelLabel: "תיקון",
       action: "save-wod",
     });
@@ -6433,7 +6433,7 @@ function prItems() {
   return items.sort((a, b) => b.pr.date.localeCompare(a.pr.date) || b.pr.ts - a.pr.ts);
 }
 
-// "השבוע שלך": the screen the weekly push opens. All of it is computed here from the log on this device
+// "השבוע שלכם": the screen the weekly push opens. All of it is computed here from the log on this device
 // (body weight and the training log never leave it); the push itself carries no numbers.
 
 // What Home shows about the member's own training, all of it from this device:
@@ -6687,7 +6687,7 @@ function renderHistoryTab() {
     ${activeExercises().length > 6 ? `
     <div class="search-box" style="margin:0 0 12px;">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <input id="historySearch" dir="auto" placeholder="חיפוש בתרגילים שלך" aria-label="חיפוש בתרגילים שלך" value="${esc(historySearch)}" />
+      <input id="historySearch" dir="auto" placeholder="חיפוש בתרגילים שלכם" aria-label="חיפוש בתרגילים שלכם" value="${esc(historySearch)}" />
     </div>` : ""}
 
     <div id="historyListArea" role="region" aria-label="שיאים כלל-זמנים"></div>
@@ -7608,7 +7608,7 @@ function renderWodHistorySection() {
     <h2 class="section-label">שיאים כלל-זמנים</h2>
     <div class="search-box" style="margin:0 0 12px;">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <input id="wodHistorySearch" dir="auto" placeholder="חיפוש באימונים שלך" aria-label="חיפוש באימונים שלך" value="${esc(wodHistorySearch)}" />
+      <input id="wodHistorySearch" dir="auto" placeholder="חיפוש באימונים שלכם" aria-label="חיפוש באימונים שלכם" value="${esc(wodHistorySearch)}" />
     </div>` : `<h2 class="sr-only">שיאים כלל-זמנים</h2>`}
     <div id="wodHistoryListArea" role="region" aria-label="שיאים כלל-זמנים"></div>
   `;

@@ -120,7 +120,7 @@
     }).join("");
     return sheetFrame("circleSwitchTitle", "המעגלים שלי", `<div class="c4-rows">${rows}</div>
       <p class="c4-note">${bidiText("מוצג מעגל אחד בכל פעם, והאפליקציה זוכרת את האחרון. כל אימון יכול להופיע בכמה מעגלים.")}</p>
-      <div class="c4-btns"><button class="c4-secondary" data-community-action="c-create-open">${C4_ICONS.plus}מעגל חדש</button><button class="c4-secondary" data-community-action="c-join-open">${C4_ICONS.qr}הצטרפות בקוד</button></div>`);
+      <div class="c4-btns"><button class="c4-secondary" data-community-action="c-create-open">${C4_ICONS.plus}יצירת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">${C4_ICONS.qr}הצטרפות בקוד</button></div>`);
   }
 
   function founderSheetHtml(sheet) {
