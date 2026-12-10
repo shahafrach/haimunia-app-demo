@@ -56,7 +56,7 @@ function watchCard() {
     const s = c.getAttribute("data-home-circles");
     if (window.__seen[window.__seen.length - 1] !== s) window.__seen.push(s);
     const live = [...c.querySelectorAll('[data-community-action="c-create-open"], [data-community-action="c-join-open"], [data-tab="community"]')].filter((b) => !b.disabled);
-    if (s === "none" || /עוד אין לך מעגל|מעגל הוא קבוצה קטנה/.test(c.textContent) || (s !== "list" && s !== "hint" && live.length)) window.__doors.push(`${s} at ${Math.round(performance.now())}ms`);
+    if (s === "none" || /עוד אין לכם מעגל|מעגל הוא קבוצה קטנה/.test(c.textContent) || (s !== "list" && s !== "hint" && live.length)) window.__doors.push(`${s} at ${Math.round(performance.now())}ms`);
   };
   new MutationObserver(look).observe(document, { subtree: true, childList: true, attributes: true });
 }

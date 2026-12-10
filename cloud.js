@@ -1910,7 +1910,7 @@
       <div style="font-weight:800;font-size:15px;color:var(--color-text);"><bdi>${esc(t.term)}</bdi></div>
       <div style="font-size:13px;color:var(--color-text-muted);margin-top:2px;line-height:1.4;">${bidiText(t.gloss)}</div>
     </div>`).join("");
-    return `<button class="gate-back" data-community-action="term-glossary-back">‹ חזרה</button>
+    return `<button class="gate-back" data-community-action="term-glossary-back" aria-label="חזרה"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       <h2 id="termSheetTitle" style="margin-top:0;margin-bottom:4px;color:var(--color-text);font-weight:800;font-size:18px;">כל המונחים</h2>
       <div style="max-height:52vh;overflow-y:auto;margin-top:8px;">${items}</div>`;
   }

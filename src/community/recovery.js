@@ -173,7 +173,7 @@
   // ---- Screens ----------------------------------------------------------------------------
   function recoveryFormHtml() {
     const r = recoveryUi();
-    return gateCard(`<button class="gate-back" data-community-action="recovery-close">‹ חזרה</button>
+    return gateCard(`<button class="gate-back" data-community-action="recovery-close" aria-label="חזרה"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       <div style="font-weight:800;font-size:20px;margin:6px 0 8px;">איפוס סיסמה</div>
       <div data-recovery-ways="1" style="font-size:14px;line-height:1.6;margin-bottom:10px;">${bidiText(passkeyRecoveryWays())}</div>
       ${passkeySignInHtml("recover")}

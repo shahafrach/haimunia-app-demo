@@ -147,7 +147,7 @@ test("the first-ever logged entry is answered as arrival, with no medal and no �
   const overlay = window.document.getElementById("celebrationOverlay");
   assert.ok(overlay.classList.contains("open"),
     "before this, the single most important moment in the app produced no response at all");
-  assert.equal(window.document.getElementById("celebrationTitle").textContent, "הרישום הראשון שלך נשמר");
+  assert.equal(window.document.getElementById("celebrationTitle").textContent, "הרישום הראשון שלכם נשמר");
   // The load-bearing half. With no history every set is trivially a record,
   // and a card that says שיא אישי on day one is exactly how a member learns
   // the phrase means nothing — which is what the beginner persona concluded.
@@ -189,7 +189,7 @@ test("the arrival card happens once in a member's life, not once per empty log",
 
   await logASet(window, 42.5);
   const overlay = window.document.getElementById("celebrationOverlay");
-  assert.ok(!overlay.classList.contains("open") || overlay.textContent.indexOf("הרישום הראשון שלך נשמר") === -1,
+  assert.ok(!overlay.classList.contains("open") || overlay.textContent.indexOf("הרישום הראשון שלכם נשמר") === -1,
     "the second entry is not an arrival");
 });
 

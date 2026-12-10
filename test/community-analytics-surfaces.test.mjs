@@ -122,7 +122,7 @@ test("notification_opened fires once per opened row and carries the type, not th
   const mock = seeded([], {
     notifications: [{
       id: "n1", user_id: "u1", type: "reaction", category: "community",
-      title: "תגובה חדשה", body: "נועם הגיב/ה לך", deep_link: null,
+      title: "תגובה חדשה", body: "נועם הגיב/ה לכם", deep_link: null,
       source_type: null, source_id: null, read_at: null, created_at: new Date(BASE).toISOString(),
     }],
   });

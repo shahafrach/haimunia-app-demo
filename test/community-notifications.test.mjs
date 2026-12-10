@@ -73,7 +73,7 @@ const centerText = (window) => window.document.querySelector("[data-notif-center
 // ===== COMM-140 notification centre ===================================
 
 test("the bell opens a dialog; each row carries an icon, title, body and relative time", async () => {
-  const mock = seeded([notif(1, { type: "trained_together", title: "תגובה חדשה", body: "נועם הגיב/ה לך" })]);
+  const mock = seeded([notif(1, { type: "trained_together", title: "תגובה חדשה", body: "נועם הגיב/ה לכם" })]);
   const window = await bootCommunity(mock, { syncEnabled: false });
   await openCenter(window);
 

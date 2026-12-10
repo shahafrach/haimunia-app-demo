@@ -97,7 +97,7 @@ test("the staff sentence is deleted from the gate and rewritten in member terms 
 
   await openCommunityLogin(window);
   const login = window.document.getElementById("content").textContent;
-  assert.match(login, /התחברות מחזירה את הפרופיל והמעגלים שלך/,
+  assert.match(login, /התחברות מחזירה את הפרופיל והמעגלים שלכם/,
     "the login screen answers the question a member on THAT screen is actually asking");
   assert.ok(!/הרשאות הצוות/.test(login));
 });

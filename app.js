@@ -3406,6 +3406,8 @@ function openWelcomeModal(editing) {
     input.value = welcomeEditing ? (userName || "") : "";
     setTimeout(() => input.focus(), 50);
   }
+  welcomeEmoji = localEmoji() === "🙂" ? "💪" : localEmoji();
+  renderWelcomeEmojis();
   // The box-start date leaves first run entirely (§1.4). It exists only to
   // unlock the three tenure badges, and asking a brand-new member for it
   // before they have trained even once is what produced the audit's
@@ -3423,6 +3425,31 @@ function openWelcomeModal(editing) {
     boxInput.max = todayISO();
     boxInput.value = welcomeEditing ? (boxStartDate || "") : "";
   }
+}
+// The first run's emoji choice (BL-107b, proto "onboard 0"): kept on this device only.
+const WELCOME_EMOJIS = ["💪", "🐢", "🦊", "🌿", "🪨", "🐻", "⚡", "🌊", "🔥", "🏃"];
+let welcomeEmoji = "💪";
+function renderWelcomeEmojis() {
+  const el = document.getElementById("welcomeEmojis");
+  if (!el) return;
+  // Built as nodes, not an HTML string: nothing here reaches an innerHTML sink.
+  el.replaceChildren(...WELCOME_EMOJIS.map((e) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.action = "welcome-emoji";
+    b.dataset.emoji = e;
+    b.setAttribute("aria-pressed", String(welcomeEmoji === e));
+    b.setAttribute("aria-label", e);
+    b.textContent = e;
+    return b;
+  }));
+}
+function pickWelcomeEmoji(e) {
+  if (!WELCOME_EMOJIS.includes(e)) return;
+  welcomeEmoji = e;
+  renderWelcomeEmojis();
+  const btn = document.querySelector(`#welcomeEmojis [data-emoji="${cssSel(e)}"]`);
+  if (btn) btn.focus();
 }
 function closeWelcomeModal() {
   document.body.style.overflow = "";
@@ -3465,6 +3492,7 @@ function saveWelcomeForm(name) {
   // Reading it unconditionally is deliberate: it keeps ONE save path, so
   // editing the profile can never silently discard a date the member typed.
   saveBoxStartDate(boxInput ? boxInput.value : "");
+  try { localStorage.setItem(LOCAL_EMOJI_KEY, welcomeEmoji); } catch (e) { /* private mode: 🙂 stays */ }
   saveUserName(name);
   // Design spec §1.2. This function used to open the five-screen explainer
   // straight after the welcome sheet - a second full-screen gate whose
@@ -8733,6 +8761,7 @@ document.addEventListener("click", (e) => {
   else if (action === "delete-measure-type") { askDeleteMeasureType(el.dataset.id); }
   else if (action === "save-measurement") { saveMeasurement(el.dataset.id); }
   else if (action === "delete-measurement-entry") { askDeleteMeasurementEntry(el.dataset.id); }
+  else if (action === "welcome-emoji") { pickWelcomeEmoji(el.dataset.emoji); }
   else if (action === "save-user-name") { saveWelcomeForm(document.getElementById("welcomeNameInput").value); }
   else if (action === "skip-user-name") { saveWelcomeForm(""); }
   else if (action === "cancel-welcome-name") { closeWelcomeModal(); }

@@ -60,7 +60,7 @@ await page.waitForFunction(() => {
 
 const text = await page.textContent("[data-notif-center]");
 // Every notification is its own row: no collapsed groups.
-check("the notification center shows the reaction, with its own body", text.includes("עידוד חדש על הפוסט שלך") && text.includes("התקדמות חדשה נרשמה"));
+check("the notification center shows the reaction, with its own body", text.includes("עידוד חדש על הפוסט שלכם") && text.includes("התקדמות חדשה נרשמה"));
 check("the notification center shows the week card", text.includes("כרטיס השבוע מוכן"));
 check("nothing collapses into a group", (await page.$$('[data-community-action="notif-toggle-group"]')).length === 0);
 

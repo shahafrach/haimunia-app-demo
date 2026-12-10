@@ -158,7 +158,7 @@ const s4 = await page.evaluate(() => {
     consentVisible: !!document.querySelector("[data-action='backup-consent-yes']"),
   };
 });
-check("S4: the first entry is answered at all", s4.text.includes("הרישום הראשון שלך נשמר"), s4.text.slice(0, 70));
+check("S4: the first entry is answered at all", s4.text.includes("הרישום הראשון שלכם נשמר"), s4.text.slice(0, 70));
 // The load-bearing half of §5.2's tier A entry 1. With no history every set
 // is trivially a personal best; saying so on day one is how a member learns
 // the app's praise is noise, which is what the beginner persona concluded.

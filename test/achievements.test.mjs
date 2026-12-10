@@ -180,7 +180,7 @@ test("fresh-eyes audit: the achievements screen shows a 'next medal' nudge namin
   }
   window.openAchievements();
   const overlay = window.document.querySelector("#content .scene-page--medals");
-  assert.match(overlay.textContent, /המדליה הבאה שלך/, "the nudge section renders");
+  assert.match(overlay.textContent, /המדליה הבאה שלכם/, "the nudge section renders");
   assert.match(overlay.textContent, /Squat/, "it names the closest real badge, not a generic placeholder");
   assert.match(overlay.textContent, /עוד \d+ להשלמה/, "it states a concrete remaining count");
 });
@@ -192,7 +192,7 @@ test("the next-medal nudge shows something meaningful even for a completely fres
   // The lowest-threshold countable badges (a bronze PR tier needs only 3)
   // are genuinely "closest" from square one too - the nudge is not gated
   // on having any history at all, and must not silently disappear here.
-  assert.match(overlay.textContent, /המדליה הבאה שלך/);
+  assert.match(overlay.textContent, /המדליה הבאה שלכם/);
   assert.match(overlay.textContent, /עוד \d+ להשלמה/);
 });
 
