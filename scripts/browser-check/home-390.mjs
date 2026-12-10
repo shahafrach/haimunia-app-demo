@@ -87,8 +87,8 @@ async function common(label, page, errors) {
   check(`${label}: latest PRs with a percent`, await page.evaluate(() => /\+\d+(\.\d+)?%/.test((document.querySelector("[data-home-prs]") || {}).textContent || "")));
   check(`${label}: no Circle-tab furniture on Home`, await page.evaluate(() => !document.querySelector('[data-community-action="c-section"], [data-community-action="c-invite-open"], #circleJoin, #communityLogin')));
   // BL-70: the living header boots with the page, and the console guard below covers it.
-  const head = await page.evaluate(() => ({ h1: ((document.querySelector(".home-intro h1") || {}).textContent || "").trim(), bar: !!document.querySelector(".home-barbell__btn[aria-label] .home-barbell__art") }));
-  check(`${label}: the greeting heading and the barbell are there`, /^(בוקר טוב|צהריים טובים|ערב טוב|לילה טוב)/.test(head.h1) && head.bar, JSON.stringify(head));
+  const head = await page.evaluate(() => ({ h1: ((document.querySelector(".home-intro h1") || {}).textContent || "").trim() }));
+  check(`${label}: the greeting heading is there (the barbell left in BL-100)`, /^(בוקר טוב|צהריים טובים|ערב טוב|לילה טוב)/.test(head.h1), JSON.stringify(head));
   check(`${label}: no console errors`, errors.length === 0, errors.join(" | ").slice(0, 200));
 }
 

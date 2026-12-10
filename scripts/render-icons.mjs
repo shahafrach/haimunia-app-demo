@@ -1,5 +1,4 @@
-// Renders the BOX-LOG PNG icons from assets/app-icon.svg (the Iron Ledger icon,
-// brand/iron-ledger/icon-1024.svg, BL-92).
+// Renders the BOX-LOG PNG icons from assets/app-icon.svg (the S4 mark on cobalt, BL-100).
 //
 // Not part of the app and not a dependency: it borrows the Playwright +
 // Chromium that is already installed on a dev machine or CI image
@@ -7,8 +6,8 @@
 //   node scripts/render-icons.mjs
 //
 // The artwork fills the full square, so the same render serves "any" and
-// "maskable": the plates and the bar sit inside the 80% safe circle (radius 40%),
-// so any OS mask crops only the iron background. apple-touch-icon is 180 px, opaque.
+// "maskable": the tile sits inside the 80% safe circle (radius 40%),
+// so any OS mask crops only the cobalt background. apple-touch-icon is 180 px, opaque.
 import { createRequire } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
@@ -22,7 +21,8 @@ const OUT = [
   ["apple-touch-icon.png", 180],
 ];
 
-const browser = await chromium.launch();
+// CHROME_PATH points at a system Chrome where the Playwright browser download is blocked.
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 try {
   for (const [file, size] of OUT) {
     const page = await browser.newPage({ viewport: { width: size, height: size } });

@@ -26,11 +26,10 @@
   // ---- Constants: the one place to change look and feel -------------------
   const CARD = Object.freeze({ WIDTH: 1080, HEIGHT: 1350, PAD: 84, MIME: "image/png" });
 
-  // IBM Plex Sans Hebrew for everything (tokens.css --font-body, BL-90; Heebo
-  // retired). Its figures are tabular, so numbers need no second family. The
-  // brand's number-first card (Karantina, treated photo) is BL-96.
-  const FONT_SANS = '"IBM Plex Sans Hebrew", system-ui, sans-serif';
-  const FONT_MONO = FONT_SANS;
+  // S4 type (tokens.css, BL-100): Assistant for text, Rubik for numbers. The
+  // S4 share card itself is redrawn in BL-103.
+  const FONT_SANS = '"Assistant", system-ui, sans-serif';
+  const FONT_MONO = '"Rubik", "Assistant", system-ui, sans-serif';
 
   // Design tokens read at render time, so a card is drawn in the member's own
   // theme. Keys are the names the painters use; values are the
@@ -548,7 +547,7 @@
   /** Warm the webfonts the cards use; a canvas paints only what is already loaded. */
   async function ensureFonts() {
     if (typeof document === "undefined" || !document.fonts || typeof document.fonts.load !== "function") return;
-    const faces = ['700 60px "IBM Plex Sans Hebrew"', '600 38px "IBM Plex Sans Hebrew"', '400 32px "IBM Plex Sans Hebrew"', '500 28px "IBM Plex Sans Hebrew"'];
+    const faces = ['700 60px "Assistant"', '600 38px "Assistant"', '400 32px "Assistant"', '600 60px "Rubik"'];
     try { await Promise.all(faces.map((f) => document.fonts.load(f, "אב0123"))); } catch (e) { /* fallback face */ }
   }
 

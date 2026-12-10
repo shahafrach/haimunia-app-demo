@@ -53,8 +53,8 @@ const BLOCKED_PREFIXES = [
   // does not get served. Same rule as /scripts/ and /test/.
   "/workers/",
   // Launch-readiness S11, second half: a stale root copy of the club photos.
-  // The app loads its photos from /assets/photos/ and /assets/club-photos/
-  // (sw.js precache, index.html); nothing references /photos/.
+  // The app loads no photos since BL-100 (the Iron Ledger photos left);
+  // nothing references /photos/.
   "/photos/",
 ];
 

@@ -56,11 +56,10 @@ for (const width of [390, 320]) for (const theme of ["light", "dark"]) {
     const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), l: r.left, r: r.right }; };
     const count = document.querySelector(".home-count");
     const big = count.querySelector(".home-count__n");
-    const ctrls = [".home-count", ".home-barbell__btn", ".home-act--go", ".home-act--rest", ".home-board__row", ".home-week__d", ".home-greet"]
+    const ctrls = [".home-count", ".home-act--go", ".home-act--rest", ".home-board__row", ".home-week__d", ".home-greet"]
       .flatMap((s) => Array.from(document.querySelectorAll(s)).map((el) => ({ s, ...box(el) })));
     return {
       big: big.textContent.trim(), bigSize: parseFloat(getComputedStyle(big).fontSize), bigFont: getComputedStyle(big).fontFamily,
-      plates: document.querySelectorAll(".home-barbell .il-plate").length / 2,
       board: document.querySelector("[data-board]") && document.querySelector("[data-board]").dataset.board,
       crosses: document.querySelectorAll(".home-board__box.is-x").length,
       boardFont: getComputedStyle(document.querySelector(".home-board__title")).fontFamily,
@@ -71,9 +70,8 @@ for (const width of [390, 320]) for (const theme of ["light", "dark"]) {
       sw: document.documentElement.scrollWidth,
     };
   });
-  check(`${label}: the week count is huge Karantina (${m.big}, ${m.bigSize}px)`, m.bigSize >= 100 && /Karantina/.test(m.bigFont) && m.big !== "0", JSON.stringify([m.big, m.bigSize, m.bigFont]));
-  check(`${label}: the bar carries one plate a side per workout this week`, m.plates >= 1, String(m.plates));
-  check(`${label}: the whiteboard shows today with an X per logged set, by hand`, m.board === "today" && m.crosses >= 1 && /Gveret Levin/.test(m.boardFont), JSON.stringify([m.board, m.crosses, m.boardFont]));
+  check(`${label}: the week count is a big Rubik number (${m.big}, ${m.bigSize}px)`, m.bigSize >= 40 && /Rubik/.test(m.bigFont) && m.big !== "0", JSON.stringify([m.big, m.bigSize, m.bigFont]));
+  check(`${label}: today's card shows today with a mark per logged set, in Rubik`, m.board === "today" && m.crosses >= 1 && /Rubik/.test(m.boardFont), JSON.stringify([m.board, m.crosses, m.boardFont]));
   check(`${label}: the week strip has seven days`, m.days === 7, String(m.days));
   check(`${label}: no card stack left (BL-82 tiles and warm cards are gone)`, m.cards === 0, String(m.cards));
   check(`${label}: every Home control is 44px or more`, m.small.length === 0, m.small.slice(0, 4).join(", "));
@@ -87,7 +85,6 @@ for (const width of [390, 320]) for (const theme of ["light", "dark"]) {
     check(`${label}: ${name}`, await page.evaluate(test), "");
   };
   await follow(".home-count", () => !!document.getElementById("pageTitle-history"), "the count opens Progress");
-  await follow(".home-barbell__btn", () => !!document.querySelector('[data-action="cal-select-day"][aria-pressed="true"][aria-current="date"]'), "the bar opens the Calendar on today");
   await follow('.home-week__d[data-date]:not([aria-current])', () => !!document.querySelector('[data-action="cal-select-day"][aria-pressed="true"]:not([aria-current="date"])'), "a past day of the strip opens that day in the Calendar");
   await follow(".home-board__row", () => (document.querySelector(".exercise-select") || {}).textContent.includes("Back Squat"), "a line of the board opens the log on that lift");
   await follow(".home-greet", () => !!document.querySelector("#mfaPanel, #recoveryPanel, [data-me-panel], #circleTargetPanel"), "the greeting opens Me");

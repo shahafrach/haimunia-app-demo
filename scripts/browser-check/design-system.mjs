@@ -82,7 +82,7 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
 
 // ---- 1. Every tab, in the light and the dark theme (the system's, the default) ---------
 for (const scheme of ["light", "dark"]) {
-  const palette = "iron-ledger";
+  const palette = "s4";
   const { ctx, page, errors } = await open({ scheme });
   for (const [label, id] of [["Home", "#tabHomeBtn"], ["Circle", "#tabCommunityBtn"], ["Log", "#tabAddBtn"], ["Progress", "#tabHistoryBtn"]]) {
     await page.click(id);
@@ -91,7 +91,7 @@ for (const scheme of ["light", "dark"]) {
     const tag = `${palette}/${scheme} ${label}`;
     check(`${tag}: right-to-left, no sideways scroll`, f.dir === "rtl" && f.overflow <= 1, `dir=${f.dir} overflow=${f.overflow}`);
     check(`${tag}: page text reads at 4.5:1 or better on the page color`, ratio(rgb(f.fg), rgb(f.bg)) >= 4.5, `${f.fg} on ${f.bg}`);
-    check(`${tag}: body in IBM Plex Sans Hebrew, the title in Karantina`, f.font.replace(/"/g, "") === "IBM Plex Sans Hebrew" && f.display.replace(/"/g, "") === "Karantina", `${f.font} / ${f.display}`);
+    check(`${tag}: body in Assistant, the title in Rubik`, f.font.replace(/"/g, "") === "Assistant" && f.display.replace(/"/g, "") === "Rubik", `${f.font} / ${f.display}`);
     check(`${tag}: no palette attribute, the system theme`, f.palette === undefined && f.theme === "system", `${f.palette} ${f.theme}`);
     check(`${tag}: four tabs in order, Log raised, all 44px`, f.tabs.join() === "tabHomeBtn,tabCommunityBtn,tabAddBtn,tabHistoryBtn" && f.logRaised && f.small === 0, JSON.stringify(f.tabs) + ` raised=${f.logRaised} small=${f.small}`);
   }
@@ -130,7 +130,9 @@ for (const scheme of ["light", "dark"]) {
 // ---- 3. Transparency --------------------------------------------------------------------
 {
   const { ctx, page } = await open({ scheme: "light" });
-  const blur = () => page.evaluate(() => getComputedStyle(document.getElementById("bottomTabBar")).backdropFilter || getComputedStyle(document.getElementById("bottomTabBar")).webkitBackdropFilter);
+  // S4 (BL-100) blurs the tab bar always (--bar-filter); the member's switch drives the cards' and
+  // sheets' glass, read here from the token it sets.
+  const blur = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--glass-filter").trim());
   check("transparency: off by default, nothing is blurred", (await blur()) === "none", await blur());
   await openSettings(page);
   await page.click('#settingsBody [data-action="set-transparency"][data-pref="on"]');
