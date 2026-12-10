@@ -176,7 +176,7 @@ const prefs = await page.evaluate(() => {
     selects: document.querySelectorAll("[data-notif-pref-select]").length,
     rowsWithButtons: document.querySelectorAll('[data-community-action="notif-pref"]').length,
     allOffExceptReaction: boxes.every((b) => b.checked === (b.dataset.type === "reaction")),
-    rowHeights: boxes.map((b) => Math.round(b.closest(".log-row").getBoundingClientRect().height)),
+    rowHeights: boxes.map((b) => Math.round(b.closest(".s4-row").getBoundingClientRect().height)),
   };
 });
 check("every notification type has exactly one switch (seven)", prefs.count === 7, String(prefs.count));
@@ -248,7 +248,9 @@ const boxes = await page.evaluate(() => {
 });
 check("the Account tab renders real checkboxes", boxes.count >= 3, String(boxes.count));
 check("and every one of them is the same box", boxes.styles.length === 1, boxes.styles.join(" // "));
-check("drawn by the app, not by the platform", boxes.styles[0] && boxes.styles[0].startsWith("none|20px|20px|6px|"),
+// BL-107b (S4 "pageMe"): every on/off setting in Me is a switch (a checkbox with role="switch"),
+// drawn by the app, 52 by 32.
+check("drawn by the app, not by the platform: an S4 switch", boxes.styles[0] && boxes.styles[0].startsWith("none|52px|32px|16px|"),
   boxes.styles[0]);
 check("a ticked box fills and an unticked one does not",
   !!boxes.checkedBg && !!boxes.uncheckedBg && boxes.checkedBg !== boxes.uncheckedBg,
@@ -271,8 +273,8 @@ const moveBoxStyle = await page.evaluate(async () => {
 if (moveBoxStyle === null) {
   console.log("SKIP  the WOD builder's movement checkbox — the builder did not open from this entry point");
 } else {
-  check("the WOD builder's movement box is the same box", moveBoxStyle === boxes.styles[0],
-    `${moveBoxStyle} vs ${boxes.styles[0]}`);
+  // A multi-pick list keeps a check box (not a switch); it is still drawn by the app.
+  check("the WOD builder's movement box is drawn by the app", /^none\|20px\|20px\|6px\|/.test(moveBoxStyle), String(moveBoxStyle));
 }
 
 check("no console errors", errors.length === 0, errors.join(" | "));

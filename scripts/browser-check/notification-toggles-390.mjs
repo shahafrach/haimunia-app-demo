@@ -48,8 +48,8 @@ await page.waitForSelector('[data-notif-pref-toggle][data-type="reaction"]', { t
 const measure = () => page.evaluate(() => {
   const rootRect = document.documentElement.getBoundingClientRect();
   const rows = [...document.querySelectorAll("[data-notif-pref-toggle]")].map((box) => {
-    const row = box.closest(".log-row");
-    const label = row.querySelector("span");
+    const row = box.closest(".s4-row");
+    const label = row.querySelector(".s4-row__main");
     const r = row.getBoundingClientRect(), b = box.getBoundingClientRect(), l = label.getBoundingClientRect();
     return {
       type: box.dataset.type, checked: box.checked, role: box.getAttribute("role"), name: box.getAttribute("aria-label"),
@@ -87,7 +87,7 @@ for (const theme of ["light", "dark"]) {
       const [r, g, b] = rgb.match(/[\d.]+/g).slice(0, 3).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    const label = document.querySelector("[data-notif-pref-toggle]").closest(".log-row").querySelector("span");
+    const label = document.querySelector("[data-notif-pref-toggle]").closest(".s4-row").querySelector(".s4-row__main");
     let bgEl = label, bg = "rgba(0, 0, 0, 0)";
     while (bgEl && /rgba\(0, 0, 0, 0\)|transparent/.test(bg)) { bg = getComputedStyle(bgEl).backgroundColor; bgEl = bgEl.parentElement; }
     const a = lum(getComputedStyle(label).color), b = lum(bg);

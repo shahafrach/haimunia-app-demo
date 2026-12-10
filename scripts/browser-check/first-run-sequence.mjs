@@ -208,7 +208,7 @@ check("S5: the answer actually reaches cloud.js, not just app.js's own memory", 
 // ---- §1.5: nothing deferred was silently deleted ------------------------
 await openSettings(page);
 const settings = await page.evaluate(() => {
-  const body = document.getElementById("settingsBody");
+  const body = document.getElementById("meAppGroups"); // BL-107b: Settings is folded into Me
   const actions = [...body.querySelectorAll("[data-action]")].map((e) => e.dataset.action);
   return {
     card: body.innerText.includes("עזרה והתאמה"),
@@ -226,7 +226,7 @@ check("§1.5: so does the box-start date", settings.boxStart);
 check("§1.5: the backup answer is mirrored where it can be changed", settings.mirrorsChoice);
 
 // It genuinely reopens — the one claim that makes demoting it honest.
-await page.click("#settingsBody [data-action='open-onboarding']");
+await page.click("#meAppGroups [data-action='open-onboarding']");
 await page.waitForFunction(() => document.getElementById("onboardingOverlay").classList.contains("open"), { timeout: 5000 });
 check("§1.5: the explainer really does reopen from Settings, after it has been seen", true);
 await page.click("[data-action='close-onboarding']");

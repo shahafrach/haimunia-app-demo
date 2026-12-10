@@ -155,16 +155,16 @@ async function clickAndDownload(selector) {
 // Surface 1: the backup card in Settings
 // ---------------------------------------------------------------------------
 await openSettings(page);
-const settingsBtn = '#settingsOverlay [data-community-action="self-export"]';
+// BL-107b: Settings is folded into Me; the backup card is Me's "גיבוי לענן" group, and it is the one
+// self-export button on Me (the account part no longer repeats it).
+const settingsBtn = '#content #meCloud [data-community-action="self-export"]';
 await page.waitForSelector(settingsBtn, { state: "visible", timeout: 5000 });
 check("Settings: the button is on the backup card",
   await page.evaluate((sel) => {
-    const block = document.querySelector(sel)?.closest(".settings-block");
-    return !!block && /הגנה על הנתונים שלי/.test(block.querySelector(".settings-block-title")?.textContent || "");
+    const group = document.querySelector(sel)?.closest(".s4-group");
+    return !!group && /גיבוי לענן/.test(group.querySelector(".s4-group__h")?.textContent || "");
   }, settingsBtn));
 await verifyDownload(await clickAndDownload(settingsBtn), "Settings");
-await page.keyboard.press("Escape");
-await page.waitForFunction(() => !document.getElementById("settingsOverlay")?.classList.contains("open"), { timeout: 5000 });
 
 // ---------------------------------------------------------------------------
 // Surface 2: Community's account tab
@@ -172,7 +172,7 @@ await page.waitForFunction(() => !document.getElementById("settingsOverlay")?.cl
 await page.evaluate(() => window.switchAppTab("me"));
 const accountBtn = '#content [data-community-action="self-export"]';
 await page.waitForSelector(accountBtn, { state: "visible", timeout: 5000 });
-await verifyDownload(await clickAndDownload(accountBtn), "Account tab");
+check("Me: one self-export button, not two", (await page.locator(accountBtn).count()) === 1);
 
 check("no console errors", errors.length === 0, errors.join(" | "));
 

@@ -68,12 +68,13 @@ check("no dialog was accidentally opened or closed by the bare swipe", dialogsOp
 // close the dialog (the pre-existing feature), not just re-anchor and
 // leave the dialog sitting open. Proves the new listener defers to the
 // dialog one instead of unconditionally eating every pop. ----
-// BL-106: medals are a page now; Settings, opened from Me, is the dialog here.
+// BL-106: medals are a page now; BL-107b: Settings is part of Me. The support sheet, opened from Me's
+// help group, is the dialog here.
 await page.locator("#meAvatarBtn:visible, .journal-head__av").first().click();
-await page.click(".me-foot [data-action='open-settings']");
-await page.waitForSelector("#settingsOverlay.open", { state: "visible", timeout: 5000 });
+await page.click("#meHelp [data-action='open-support']");
+await page.waitForSelector("#supportOverlay.open", { state: "visible", timeout: 5000 });
 await page.evaluate(() => history.back());
-await page.waitForFunction(() => !document.getElementById("settingsOverlay")?.classList.contains("open"), { timeout: 5000 });
+await page.waitForFunction(() => !document.getElementById("supportOverlay")?.classList.contains("open"), { timeout: 5000 });
 check("control: with a dialog open, the same back-navigation still closes it (existing feature untouched)", true);
 
 check("no console errors", errors.length === 0, errors.join(" | "));
