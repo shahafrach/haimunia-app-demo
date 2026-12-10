@@ -597,58 +597,65 @@
   .week-ring-label .small{ font-size:var(--text-caption); font-weight:700; color:var(--color-text-muted); margin-top:2px; }
   .week-card{ display:flex; align-items:center; gap:var(--space-md); }
 
-/* ---- Post-workout moment -------------------------------------------------------- */
-  .moment-overlay{ align-items:stretch; }
-  .moment-sheet{ max-height:100%; height:100%; max-width:512px; border-radius:0; border:0; }
-  .moment-body{ flex:1; min-height:0; overflow-y:auto; padding:calc(max(env(safe-area-inset-top,0px), 16px) + var(--space-md)) var(--page-inline) var(--space-md); display:flex; flex-direction:column; gap:var(--space-md); }
-  .moment-check{ align-self:center; display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; border-radius:var(--radius-pill); background:var(--color-success); color:var(--color-bg); }
-  .moment-celebrate .moment-check{ background:var(--color-pr-fill); color:var(--color-on-pr); box-shadow:0 0 0 6px color-mix(in srgb, var(--color-pr-fill) 30%, transparent); }
-  #momentOverlay .moment-sheet{ background:radial-gradient(90% 45% at 50% 0%, color-mix(in srgb, var(--color-pr-fill) 30%, transparent), transparent 70%), radial-gradient(70% 40% at 100% 30%, color-mix(in srgb, var(--color-accent-fill) 16%, transparent), transparent 70%), var(--sheet-bg); }
-  .moment-headline{ text-wrap:balance; }
-  .moment-check svg{ width:34px; height:34px; stroke-dasharray:30; stroke-dashoffset:0; }
-  .moment-headline{ text-align:center; font-weight:800; font-size:var(--text-headline); line-height:1.25; }
-  .moment-sub{ text-align:center; color:var(--color-text-muted); font-size:var(--text-label); margin-top:-8px; }
-  .moment-pr{ background:linear-gradient(160deg, var(--color-celebrate), color-mix(in srgb, var(--color-accent-fill) 26%, var(--color-surface))); border:2px solid var(--color-pr-fill); border-radius:var(--radius-sheet); padding:var(--space-lg) var(--space-md); display:flex; flex-direction:column; gap:6px; align-items:center; text-align:center; position:relative; color:var(--color-text); box-shadow:0 0 0 5px color-mix(in srgb, var(--color-pr-fill) 28%, transparent), 0 22px 44px -16px color-mix(in srgb, var(--color-pr-fill) 60%, transparent); }
-  .pr-badge{ display:inline-flex; align-items:center; gap:6px; padding:4px 14px; border-radius:var(--radius-pill); background:var(--color-pr-fill); color:var(--color-on-pr); border:2px solid var(--color-pr); font-weight:800; font-size:var(--text-label); }
-  .pr-badge svg{ width:14px; height:14px; flex-shrink:0; }
-  .moment-pr-lift{ font-weight:800; font-size:var(--text-title); }
-  .moment-pr-value{ font-weight:800; font-size:var(--text-hero-number); line-height:1; color:var(--color-text); text-shadow:0 2px 0 color-mix(in srgb, var(--color-pr-fill) 40%, transparent); }
-  .moment-pr-delta{ font-weight:800; font-size:var(--text-body); color:var(--color-text); }
-  .moment-pr-prev{ color:var(--color-text); opacity:.85; font-size:var(--text-label); }
-  .moment-compare{ display:flex; flex-direction:column; gap:var(--space-xs); }
-  .moment-compare-row{ display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-control); padding:10px 12px; }
-  .moment-compare-name{ font-weight:700; min-width:0; }
-  .moment-compare-vals{ display:flex; align-items:center; gap:var(--space-sm); font-size:var(--text-label); color:var(--color-text-muted); flex-shrink:0; }
-  .moment-compare-vals b{ color:var(--color-text); font-weight:800; }
-  .delta{ font-weight:800; }
-  .delta.up{ color:var(--color-success); }
-  .delta.flat{ color:var(--color-neutral-delta); }
-  .moment-week{ display:flex; align-items:center; gap:var(--space-md); background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-sheet); padding:var(--space-md); }
-  .moment-week-text{ display:flex; flex-direction:column; gap:4px; min-width:0; }
-  .moment-week-title{ font-weight:800; font-size:var(--text-body); }
-  .moment-week-sub{ color:var(--color-text-muted); font-size:var(--text-label); }
-  .moment-totals{ display:flex; justify-content:center; gap:var(--space-md); flex-wrap:wrap; color:var(--color-text-muted); font-size:var(--text-label); }
-  .moment-actions{ display:flex; flex-direction:column; gap:var(--space-sm); padding:var(--space-sm) var(--page-inline) calc(env(safe-area-inset-bottom,0px) + var(--space-md)); border-top:1px solid var(--color-border); background:var(--sheet-bg); }
-  .moment-actions .save-btn{ max-width:none; }
-  .moment-burst{ position:absolute; inset:0; pointer-events:none; overflow:hidden; border-radius:inherit; }
-  .moment-burst i{ position:absolute; inset-inline-start:50%; top:50%; width:8px; height:8px; border-radius:2px; background:var(--color-pr-fill); border:1px solid var(--color-pr); opacity:0; }
-  .moment-celebrate .moment-pr, .moment-celebrate .moment-week{ animation:cardIn var(--motion-slow) var(--ease-enter) both; }
-  .moment-celebrate .moment-check{ animation:checkPop var(--motion-base) var(--ease-spring) both; }
-  .moment-celebrate .moment-check svg{ animation:checkDraw var(--motion-slow) var(--ease-standard) both; }
-  .moment-celebrate.burst .moment-burst i{ animation:burst var(--motion-celebrate) var(--ease-exit) forwards; }
-  @media (prefers-reduced-motion: no-preference){ .moment-celebrate .pr-badge{ animation:badgePulse 1.8s ease-in-out .5s 2; } }
-  @keyframes badgePulse{ 0%,100%{ box-shadow:0 0 0 0 color-mix(in srgb, var(--color-pr-fill) 0%, transparent); } 50%{ box-shadow:0 0 0 8px color-mix(in srgb, var(--color-pr-fill) 35%, transparent); } }
-  @keyframes cardIn { 0%{ transform:translateY(14px) scale(.97); opacity:0; } 100%{ transform:none; opacity:1; } }
-  @keyframes checkPop { 0%{ transform:scale(.6); opacity:0; } 100%{ transform:scale(1); opacity:1; } }
-  @keyframes checkDraw { 0%{ stroke-dashoffset:30; } 100%{ stroke-dashoffset:0; } }
-  @keyframes burst { 0%{ opacity:1; transform:translate(0,0) rotate(0) scale(1); } 100%{ opacity:0; transform:translate(var(--bx), var(--by)) rotate(var(--br)) scale(.6); } }
-  .moment-burst i:nth-child(1){ --bx:-120px; --by:-90px; --br:120deg; } .moment-burst i:nth-child(2){ --bx:-70px; --by:-130px; --br:-80deg; }
-  .moment-burst i:nth-child(3){ --bx:-20px; --by:-150px; --br:200deg; } .moment-burst i:nth-child(4){ --bx:40px; --by:-140px; --br:-160deg; }
-  .moment-burst i:nth-child(5){ --bx:95px; --by:-110px; --br:90deg; } .moment-burst i:nth-child(6){ --bx:130px; --by:-60px; --br:-120deg; }
-  .moment-burst i:nth-child(7){ --bx:-135px; --by:-30px; --br:60deg; } .moment-burst i:nth-child(8){ --bx:135px; --by:10px; --br:-60deg; }
-  .moment-burst i:nth-child(9){ --bx:-110px; --by:50px; --br:150deg; } .moment-burst i:nth-child(10){ --bx:110px; --by:60px; --br:-200deg; }
-  .moment-burst i:nth-child(11){ --bx:-50px; --by:-70px; --br:30deg; } .moment-burst i:nth-child(12){ --bx:55px; --by:-80px; --br:-30deg; }
-
+/* ---- The done screen (BL-103, S4 flow.png frames 4 and 5) ----------------------------------
+   A bottom sheet: the check draws, what was saved, the record counting up on a sun band with soft
+   rings, the week line, which circles see it, WhatsApp and סיום, and the undo. Reduced motion:
+   nothing moves, the final value shows. */
+  .moment-overlay{ align-items:flex-end; }
+  #momentOverlay .moment-sheet{ max-height:92%; max-width:512px; margin-inline:auto; border:0; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; background:var(--color-surface); box-shadow:var(--shadow-3); }
+  .moment-body{ flex:1; min-height:0; overflow-y:auto; padding:10px 20px 0; }
+  .moment-body::before{ content:""; display:block; width:40px; height:5px; margin:0 auto 12px; border-radius:3px; background:var(--color-hair); }
+  .moment-actions{ padding:14px 20px calc(env(safe-area-inset-bottom,0px) + 20px); }
+  .done{ text-align:center; padding:6px 2px 2px; }
+  .done-tick{ width:72px; height:72px; margin:4px auto 10px; border-radius:var(--radius-pill); display:grid; place-items:center; background:var(--color-tint-sage); color:var(--color-tint-sage-ink); }
+  .done-tick svg{ width:38px; height:38px; stroke-dasharray:40; stroke-dashoffset:0; }
+  .moment-headline{ margin:0; text-align:center; font-family:var(--font-display); font-weight:600; font-size:1.5rem; line-height:1.25; text-wrap:balance; }
+  .done-sub{ margin:2px 0 0; color:var(--color-text-muted); font-size:1.0625rem; font-weight:500; }
+  .prband{ position:relative; overflow:hidden; margin:16px 0 4px; padding:20px 16px 18px; border-radius:24px; background:var(--color-tint-sun); color:var(--color-tint-sun-ink); text-align:center; }
+  .prband p{ position:relative; margin:0; font-weight:700; }
+  .prband__big{ font-family:var(--font-display); font-weight:600; font-size:3rem; line-height:1.05; margin:4px 0 2px !important; }
+  .prband__up{ position:relative; display:inline-block; margin-top:10px; padding:4px 14px; border-radius:var(--radius-pill); background:var(--color-surface); color:var(--color-tint-sun-ink); font-weight:800; }
+  .prband .pr-badge:not(.sr-only){ position:relative; display:inline-flex; align-items:center; gap:4px; font-weight:800; }
+  .prband .pr-badge svg{ width:16px; height:16px; }
+  .prband__rg{ position:absolute; left:50%; top:50%; width:120px; height:120px; margin:-60px; border-radius:50%; border:2px solid currentColor; opacity:0; }
+  .done-week{ margin:12px 0 0; font-size:0.9375rem; font-weight:700; }
+  .done-note{ margin:12px 0 0; text-align:center; color:var(--color-text-muted); font-size:0.9375rem; }
+  .done-gl{ margin:18px 2px 8px; font-weight:700; font-size:0.9375rem; color:var(--color-text-muted); }
+  .cchips{ display:flex; flex-wrap:wrap; gap:8px; }
+  .cchip{ display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px 0 10px; border-radius:22px; border:1.5px solid var(--color-line); font-weight:700; font-size:0.9375rem; color:var(--color-text); }
+  .cchip[aria-pressed="true"]{ background:var(--color-accent-soft); color:var(--color-accent-soft-ink); border-color:var(--color-accent); }
+  .cchip__ck{ width:20px; height:20px; border-radius:50%; display:grid; place-items:center; border:1.5px solid currentColor; }
+  .cchip[aria-pressed="true"] .cchip__ck{ background:var(--color-accent-fill); border-color:var(--color-accent-fill); color:var(--color-on-accent); }
+  .cchip__ck svg{ width:13px; height:13px; }
+  .row-btns{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); gap:10px; }
+  .row-btns .primary-btn{ margin-top:0; }
+  .secondary-btn{ display:flex; align-items:center; justify-content:center; gap:8px; min-height:56px; border-radius:18px; background:var(--color-surface-2); color:var(--color-text); font-weight:700; font-size:1rem; }
+  .secondary-btn svg{ width:20px; height:20px; }
+  .done-share__head{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
+  .done-share__head .moment-headline{ font-size:1.25rem; text-align:start; }
+  .share-card{ margin:6px 0 4px; padding:20px; border-radius:22px; background:linear-gradient(160deg, var(--color-bg-top), var(--color-surface-2)); box-shadow:inset 0 0 0 1px var(--color-hair); }
+  .share-card__top{ display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .share-card__wm{ gap:6px; font-size:1rem; }
+  .share-card__wm .bl-mark{ width:18px; height:18px; }
+  .share-card__date{ color:var(--color-text-muted); font-size:0.875rem; }
+  .share-card__name{ margin:14px 0 2px; font-family:var(--font-display); font-weight:600; font-size:1.375rem; }
+  .share-card__what{ margin:0; font-weight:600; color:var(--color-text-muted); }
+  .share-card__what .tag{ font-size:0.8125rem; padding:2px 10px; background:var(--color-accent-soft); color:var(--color-accent-soft-ink); border:0; letter-spacing:0; }
+  .share-card__line{ margin:12px 0 0; font-weight:600; }
+  .done-field{ display:block; margin-top:14px; }
+  .done-field span{ display:block; margin-bottom:6px; font-weight:700; font-size:0.9375rem; }
+  .done-field input{ width:100%; min-height:50px; padding:10px 14px; border-radius:14px; border:1.5px solid var(--color-line); background:var(--color-surface); color:var(--color-text); font-size:1.0625rem; }
+  @media (prefers-reduced-motion: no-preference){
+    #momentOverlay.open .moment-sheet{ animation:doneUp .32s var(--ease-standard); }
+    #momentOverlay.open .done-tick svg{ animation:checkDraw .6s .1s var(--ease-standard) both; }
+    #momentOverlay.open .prband__rg{ animation:prRing 1.8s .2s var(--ease-standard) both; }
+    #momentOverlay.open .prband__rg:nth-child(2){ animation-delay:.5s; } #momentOverlay.open .prband__rg:nth-child(3){ animation-delay:.8s; }
+  }
+  /* The circles' "shared" bar waits while the done screen says the same thing. */
+  body:has(#momentOverlay.open) [data-dock]{ display:none !important; }
+  @keyframes doneUp{ from{ transform:translateY(40%); opacity:.4; } to{ transform:none; opacity:1; } }
+  @keyframes checkDraw{ 0%{ stroke-dashoffset:40; } 100%{ stroke-dashoffset:0; } }
+  @keyframes prRing{ 0%{ transform:scale(.4); opacity:.5; } 100%{ transform:scale(3); opacity:0; } }
 /* ---- Progress ------------------------------------------------------------------- */
   .progress-section{ margin-bottom:var(--space-lg); }
   .progress-head{ display:flex; align-items:baseline; justify-content:space-between; gap:var(--space-sm); margin-bottom:10px; }
@@ -1217,7 +1224,7 @@
 <!-- The post-workout moment (app.js, "The post-workout moment"): the PR first, then
      today against last time, then the week's ring, then one share action. Drawn
      into #momentBody and #momentActions; src/progress.js computes what it shows. -->
-<div class="modal-overlay moment-overlay" id="momentOverlay" role="dialog" aria-modal="true" aria-labelledby="momentTitle" style="align-items:stretch; padding:0;">
+<div class="modal-overlay moment-overlay" id="momentOverlay" role="dialog" aria-modal="true" aria-labelledby="momentTitle">
   <div class="modal-sheet moment-sheet" id="momentSheet">
     <div class="moment-body" id="momentBody"></div>
     <div class="moment-actions" id="momentActions"></div>

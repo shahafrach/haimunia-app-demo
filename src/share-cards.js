@@ -37,6 +37,11 @@
   // not resolve, the fallback is a CSS system color keyword: never a literal.
   const TOKENS = Object.freeze({
     bg: ["--color-bg", "Canvas"],
+    bgTop: ["--color-bg-top", "Canvas"],
+    surface2: ["--color-surface-2", "Canvas"],
+    hair: ["--color-hair", "GrayText"],
+    accentSoft: ["--color-accent-soft", "Canvas"],
+    accentSoftInk: ["--color-accent-soft-ink", "CanvasText"],
     surface: ["--color-surface", "Canvas"],
     border: ["--color-border-strong", "GrayText"],
     text: ["--color-text", "CanvasText"],
@@ -126,13 +131,15 @@
    * @property {boolean} [showWeight]
    * @property {string} [date]               YYYY-MM-DD
    * @property {{name: string, result: string, rx?: boolean}} [benchmark]
+   * @property {{sets: number, reps: number}} [workout]  a plain set, no record (BL-103)
+   * @property {string} [line]               the member's own line, quoted on the card (BL-103)
    */
   /** @param {PrData} data */
   function buildPrLayout(data) {
     const d = data || /** @type {PrData} */ ({});
     const member = { name: truncate(d.memberName, NAME_MAX), emoji: truncate(d.memberEmoji, 2) };
     const dateText = formatDate(d.date);
-    const base = { member, dateText };
+    const base = { member, dateText, line: truncate(d.line, 80) };
 
     if (d.benchmark && typeof d.benchmark === "object") {
       const b = d.benchmark;
@@ -145,6 +152,13 @@
         badge: b.rx === false ? "מותאם" : "Rx",
         weightText: null,
       });
+    }
+
+    if (d.workout && typeof d.workout === "object") {
+      const sets = Math.max(1, Math.floor(Number(d.workout.sets) || 1)), reps = Math.max(0, Math.floor(Number(d.workout.reps) || 0));
+      let weightText = null;
+      if (d.showWeight === true) { const w = formatNumber(d.weight, 1); if (w) weightText = w + " " + (clean(d.unit, 6) || "kg"); }
+      return Object.assign(base, { kind: "set", chip: "אימון", title: truncate(d.lift, 28), hero: `${sets}×${reps}`, heroLabel: "סטים × חזרות", badge: "", weightText });
     }
 
     let percent = typeof d.percent === "number" ? d.percent : null;
@@ -291,48 +305,58 @@
     ctx.arcTo(x, y, x + w, y, rr);
     ctx.closePath();
   }
-  /** Small BOX-LOG mark: a rounded box outline and the wordmark, right-aligned at x. @param {CanvasRenderingContext2D} ctx @param {Record<string,string>} c */
+  /** The S4 mark (a cobalt tile with a soft band) and the wordmark in Rubik, right-aligned at x. @param {CanvasRenderingContext2D} ctx @param {Record<string,string>} c */
   function drawMark(ctx, c, x, baseline, size) {
     ctx.textAlign = "right";
-    ctx.fillStyle = c.accent;
-    ctx.font = `800 ${size}px ${FONT_SANS}`;
-    ctx.fillText(MARK_TEXT, x, baseline);
-    const w = ctx.measureText(MARK_TEXT).width;
-    const s = size * 0.82;
-    ctx.strokeStyle = c.accent;
-    ctx.lineWidth = Math.max(3, size / 10);
-    roundRect(ctx, x - w - 16 - s, baseline - s + 2, s, s, s * 0.22);
-    ctx.stroke();
-  }
-  /** Ground, accent rule, mark, kind chip. @param {CanvasRenderingContext2D} ctx @param {Record<string,string>} c @param {string} chip */
-  function drawFrame(ctx, c, chip) {
-    const { WIDTH: W, HEIGHT: H, PAD } = CARD;
-    ctx.fillStyle = c.bg;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = c.text;
+    ctx.font = `700 ${size}px ${FONT_MONO}`;
+    const t = ltr(MARK_TEXT);
+    ctx.fillText(t, x, baseline);
+    const w = ctx.measureText(t).width;
+    const s = size * 0.9, tx = x - w - 14 - s, ty = baseline - s + 2;
     ctx.fillStyle = c.accentFill;
-    ctx.fillRect(0, 0, W, 14);
-    drawMark(ctx, c, W - PAD, 112, 38);
-    ctx.font = `800 30px ${FONT_SANS}`;
-    const chipText = isolate(chip);
-    const chipW = ctx.measureText(chipText).width + 52;
-    ctx.fillStyle = c.accentFill;
-    roundRect(ctx, PAD, 74, chipW, 52, 26);
+    roundRect(ctx, tx, ty, s, s, s * 0.28);
     ctx.fill();
-    ctx.fillStyle = c.onAccent;
-    ctx.textAlign = "center";
-    ctx.fillText(chipText, PAD + chipW / 2, 111);
+    ctx.fillStyle = c.accentSoft;
+    ctx.fillRect(tx + s * 0.66, ty + s * 0.18, s * 0.2, s * 0.64);
   }
-  /** @param {CanvasRenderingContext2D} ctx @param {Record<string,string>} c */
-  function drawFooter(ctx, c, left) {
+  /** S4 ground (the top tone fading into the well), the mark, the date, and the kind as a soft pill. @param {CanvasRenderingContext2D} ctx @param {Record<string,string>} c @param {string} chip @param {string} [date] */
+  function drawFrame(ctx, c, chip, date) {
     const { WIDTH: W, HEIGHT: H, PAD } = CARD;
-    ctx.fillStyle = c.accentFill;
-    ctx.fillRect(PAD, H - 140, W - PAD * 2, 3);
-    if (left) {
+    const g = ctx.createLinearGradient(0, 0, W * 0.35, H);
+    g.addColorStop(0, c.bgTop);
+    g.addColorStop(1, c.surface2);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = c.hair;
+    ctx.lineWidth = 3;
+    roundRect(ctx, 18, 18, W - 36, H - 36, 56);
+    ctx.stroke();
+    drawMark(ctx, c, W - PAD, 128, 40);
+    if (date) {
       ctx.textAlign = "left";
       ctx.fillStyle = c.muted;
-      ctx.font = `500 28px ${FONT_MONO}`;
-      ctx.fillText(ltr(left), PAD, H - 80);
+      ctx.font = `500 32px ${FONT_MONO}`;
+      ctx.fillText(ltr(date), PAD, 126);
     }
+    ctx.font = `700 32px ${FONT_SANS}`;
+    const chipText = isolate(chip);
+    const chipW = ctx.measureText(chipText).width + 56;
+    ctx.fillStyle = c.accentSoft;
+    roundRect(ctx, W / 2 - chipW / 2, 152, chipW, 58, 29);
+    ctx.fill();
+    ctx.fillStyle = c.accentSoftInk;
+    ctx.textAlign = "center";
+    ctx.fillText(chipText, W / 2, 192);
+  }
+  /** The member's own line, quoted, near the foot. @param {CanvasRenderingContext2D} ctx @param {Record<string,string>} c @param {string} [line] */
+  function drawFooter(ctx, c, line) {
+    const { WIDTH: W, HEIGHT: H, PAD } = CARD;
+    if (!line) return;
+    ctx.textAlign = "center";
+    ctx.fillStyle = c.text;
+    ctx.font = `600 40px ${FONT_SANS}`;
+    ctx.fillText(fitText(ctx, prose("\"" + line + "\""), W - PAD * 2), W / 2, H - 120);
   }
 
   // ---- renderPrCard -------------------------------------------------------
@@ -343,7 +367,7 @@
     const { canvas, ctx } = newCanvas();
     const { WIDTH: W, PAD } = CARD;
     const cx = W / 2, maxW = W - PAD * 2;
-    drawFrame(ctx, c, L.kind === "lift" || L.kind === "benchmark" ? "★ " + L.chip : L.chip);
+    drawFrame(ctx, c, L.kind === "lift" || L.kind === "benchmark" ? "★ " + L.chip : L.chip, L.dateText);
 
     ctx.textAlign = "center";
     ctx.font = `400 150px ${FONT_SANS}`;
@@ -356,15 +380,15 @@
 
     ctx.fillStyle = c.muted;
     ctx.font = `600 38px ${FONT_SANS}`;
-    ctx.fillText(L.kind === "benchmark" ? "סיימ/ה בנצ'מרק" : "שבר/ה שיא אישי", cx, 566);
+    ctx.fillText(L.kind === "benchmark" ? "סיימ/ה בנצ'מרק" : L.kind === "set" ? "רשמ/ה אימון" : "שבר/ה שיא אישי", cx, 566);
 
     ctx.fillStyle = c.text;
     ctx.font = `800 78px ${FONT_SANS}`;
     ctx.fillText(fitText(ctx, prose(L.title), maxW), cx, 690);
 
     // Hero: the improvement (lift) or the result (benchmark), mono, energy.
-    const heroText = L.kind === "lift" && L.hero.startsWith("+") ? ltr(L.hero) : isolate(L.hero);
-    const heroFont = (/** @type {number} */ px) => `800 ${px}px ${FONT_MONO}`;
+    const heroText = (L.kind === "lift" && L.hero.startsWith("+")) || L.kind === "set" ? ltr(L.hero) : isolate(L.hero);
+    const heroFont = (/** @type {number} */ px) => `600 ${px}px ${FONT_MONO}`;
     const px = fitSize(ctx, heroText, 230, maxW, heroFont);
     ctx.font = heroFont(px);
     ctx.fillStyle = c.pr;
@@ -401,7 +425,7 @@
       ctx.fillStyle = c.accent;
       ctx.fillText(t, cx, 1098);
     }
-    drawFooter(ctx, c, L.dateText);
+    drawFooter(ctx, c, L.line);
     return canvas;
   }
 

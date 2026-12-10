@@ -165,7 +165,9 @@ test("the sink count is pinned, so a new sink is a deliberate decision", () => {
   // string built from the fixed palette list and esc()'d names), and the post-workout moment's
   // two writes (#momentBody, #momentActions), whose every interpolation is esc() or bidiText().
   // 42 -> 41 on 2026-11-10: updateStreakLabel() went with the daily streak (audit M3).
-  assert.equal(count, 41,
+  // 41 -> 40 on 2026-12-10 (BL-103): the done screen writes #momentBody and #momentActions from one
+  // place, paintMoment(), and prepareMomentShare()'s third write went with the prepared image.
+  assert.equal(count, 40,
     `app.js has ${count} innerHTML/outerHTML sinks, expected 42. If you added one, verify its interpolations are escaped and update this number; if you removed one, just update it.`);
 });
 

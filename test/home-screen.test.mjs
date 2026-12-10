@@ -10,7 +10,8 @@ import { createMockSupabase } from "./helpers/mockSupabase.mjs";
 
 const text = (w) => w.document.getElementById("content").textContent;
 const $ = (w, s) => w.document.querySelector(s);
-const iso = (d) => d.toISOString().slice(0, 10);
+// Local dates: the app's "today" is local (a UTC date is yesterday after midnight in Israel).
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
 
 /** Put sets in the device's own log (IndexedDB) and reload the app's view of it. */

@@ -169,7 +169,7 @@ test("the member's first-ever save gets its arrival card and no share prompt on 
 // One prompt per moment
 // ---------------------------------------------------------------------------
 
-test("a save that is a real PR gets the PR prompt, and not the workout prompt as well", async () => {
+test("a save that is a real PR gets one question: the done screen's circle chips (BL-103), no PR sheet and no workout prompt", async () => {
   const mock = seeded();
   const window = await bootReady(mock);
   await window.addMovement("Both Deadlift", "Deadlift");
@@ -178,7 +178,9 @@ test("a save that is a real PR gets the PR prompt, and not the workout prompt as
   for (const kg of [100, 105, 110]) { await logReps(window, kg); await clearTheDecks(window, 200); }
   await logReps(window, 140);
 
-  await waitFor(() => !!window.document.getElementById("prPrompt"), 3000);
+  await waitFor(() => window.document.getElementById("momentOverlay").classList.contains("open"), 3000);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(window.document.getElementById("prPrompt"), null, "the old PR sheet stays shut: the chips are the question");
   assert.equal(promptEl(window), null, "one moment, one question");
 });
 
