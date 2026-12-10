@@ -297,8 +297,9 @@
     const base = window.location.origin + window.location.pathname;
     return CIRCLES.inviteShortUrl(base, code);
   }
-  async function createInvite(form) {
-    const sheet = state.circles.sheet;
+  // holder: the open gear sheet (the default), or a circle screen's own invite (screenInviteFor).
+  async function createInvite(form, holder) {
+    const sheet = holder || state.circles.sheet;
     const c = circleById(sheet && sheet.clubId);
     if (!c || !canInvite(c) || state.circles.busy.invite) return;
     const args = { p_club_id: c.id };
@@ -330,6 +331,25 @@
     rerender();
   }
   const INVITE_CACHE = {};
+  // BL-116: a circle with only me in it shows its invite on its own screen. The holder is this
+  // session's, per circle; the code itself is INVITE_CACHE's, the same one the gear shows.
+  const SCREEN_INVITE = {};
+  function screenInviteFor(c) {
+    if (!c || !canInvite(c)) return null;
+    const h = SCREEN_INVITE[c.id] || (SCREEN_INVITE[c.id] = { kind: "screen", clubId: c.id, link: "", code: "", copied: false, error: "" });
+    const hit = INVITE_CACHE[c.id];
+    if (hit && hit.link !== h.link) { h.code = hit.code; h.link = hit.link; h.uses = hit.uses; h.copied = false; }
+    return h;
+  }
+  window.screenInviteFor = screenInviteFor;
+  /** The first time the roster says I am alone in a circle, its invite is made (once a session). */
+  function prepareScreenInvite(clubId) {
+    const c = circleById(clubId);
+    const h = screenInviteFor(c);
+    if (!h || h.link || h.tried || state.circles.busy.invite) return;
+    h.tried = true;
+    createInvite(null, h);
+  }
   /** The gear's invite: this session's code for the circle, or a new one made now. */
   function prepareGearInvite(sheet) {
     const c = circleById(sheet && sheet.clubId);
@@ -348,8 +368,8 @@
     const code = CIRCLES.formatJoinCode(sheet.code);
     return code ? text + "\nהקוד להצטרפות באפליקציה: " + code : text;
   }
-  async function shareInvite() {
-    const sheet = state.circles.sheet;
+  async function shareInvite(holder) {
+    const sheet = holder || state.circles.sheet;
     if (!sheet || !sheet.link) return;
     const c = circleById(sheet.clubId);
     const text = inviteMessage(sheet);
@@ -362,10 +382,10 @@
         /* any other failure: fall through to copy */
       }
     }
-    await copyInvite();
+    await copyInvite(sheet);
   }
-  async function copyInvite() {
-    const sheet = state.circles.sheet;
+  async function copyInvite(holder) {
+    const sheet = holder || state.circles.sheet;
     if (!sheet || !sheet.link) return;
     let ok = false;
     try {
@@ -373,7 +393,7 @@
       if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(inviteMessage(sheet) + "\n" + sheet.link); ok = true; }
     } catch (e) { ok = false; }
     sheet.copied = ok;
-    sheet.error = ok ? "" : "ההעתקה לא הצליחה. אפשר ללחוץ על הקישור, לסמן אותו ולהעתיק ידנית.";
+    sheet.error = ok ? "" : "ההעתקה לא הצליחה. אפשר להקליד את הקוד בטלפון השני, במסך ההצטרפות.";
     rerender();
   }
 
@@ -431,7 +451,7 @@
       if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(founderShareText() + "\n" + sheet.link); ok = true; }
     } catch (e) { ok = false; }
     sheet.copied = ok;
-    sheet.error = ok ? "" : "ההעתקה לא הצליחה. אפשר ללחוץ על הקישור, לסמן אותו ולהעתיק ידנית.";
+    sheet.error = ok ? "" : "ההעתקה לא הצליחה. אפשר להקליד את הקוד בטלפון השני, במסך ההצטרפות.";
     rerender();
   }
 
@@ -477,6 +497,7 @@
       user_id: r.user_id, role: r.role, joined_at: r.joined_at,
       display_name: (r.profiles && r.profiles.display_name) || "", emoji: (r.profiles && r.profiles.emoji) || "🙂",
     }));
+    if (state.circles.members[clubId].length === 1) prepareScreenInvite(clubId);
     rerender();
   }
 
@@ -587,6 +608,8 @@
   }
   async function savePause(days) {
     if (!client || !state.user) return;
+    // "בלי הפסקה" while not paused is already the state: nothing to send.
+    if (!days && !isPausedNow()) return;
     const until = days ? pauseUntilDate(days) : null;
     const { error } = await client.rpc("set_pause", { p_until: until });
     if (error) return setMessage(CIRCLES.circleErrorText(error, "שמירת ההפסקה נכשלה"));

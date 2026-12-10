@@ -15,7 +15,7 @@
 // Backend is the in-page mock (lib/mockCloud.mjs); nothing can reach a real project.
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
-import { consoleErrorCollector, dismissWelcomeModal, dismissFirstLogArrival, selectMovement, openSettings, switchTab } from "./lib/actions.mjs";
+import { consoleErrorCollector, dismissWelcomeModal, dismissFirstLogArrival, selectMovement, openSettings, switchTab, waitMeVisible, revealMe } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 
 let failed = false;
@@ -95,7 +95,7 @@ for (const scheme of ["light", "dark"]) {
     check(`${tag}: three tabs in order (היום, יומן, מעגלים), no centre plus, all 44px (BL-101)`, f.tabs.join() === "tabHomeBtn,tabJournalBtn,tabCommunityBtn" && f.small === 0, JSON.stringify(f.tabs) + ` small=${f.small}`);
   }
   await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
-  await page.waitForSelector("#communityHead", { timeout: 8000 }); // BL-106: the profile card; its form opens on "עריכה"
+  await waitMeVisible(page, "#content #meDisplay", 8000); // BL-116: the display page (BL-106 waited for the profile card)
   const me = await facts(page);
   check(`${palette}/${scheme} Me: no sideways scroll`, me.overflow <= 1, String(me.overflow));
   // BL-107b: Settings is folded into Me, so appearance is set in one place, Me's display group.

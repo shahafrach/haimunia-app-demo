@@ -235,7 +235,10 @@ function renderHeaderAvatar() {
   const name = shownMemberName();
   // BL-107b: the avatar is an emoji, never a letter: the circles' emoji, else the one picked at first run.
   const face = emoji || localEmoji();
-  if (btn.textContent !== face) btn.textContent = face;
+  // BL-116 (BL-111): the emoji in its own span, in the emoji fonts (index.html .header-avatar__face).
+  let faceEl = btn.querySelector(".header-avatar__face");
+  if (!faceEl) { btn.textContent = ""; faceEl = document.createElement("span"); faceEl.className = "header-avatar__face"; faceEl.setAttribute("aria-hidden", "true"); btn.appendChild(faceEl); }
+  if (faceEl.textContent !== face) faceEl.textContent = face;
   btn.classList.toggle("is-current", tab === "me");
   // יומן has its own big avatar in its header (BL-104), so the small one steps aside there.
   btn.hidden = TAB_GROUP[tab] === "journal";
@@ -6563,6 +6566,10 @@ function renderHistoryTab() {
 // "always regenerated into a normally-hidden container" treatment as
 // renderNavMenuList().
 function renderSettingsBody() {
+  const p = meAppParts();
+  return `<div class="settings-pane me-app" id="meAppGroups">${p.display}${p.cloud}${p.data}${p.help}${p.about}${p.clear}</div>`;
+}
+function meAppParts() {
   // BL-107b: Settings is folded into Me. These are Me's app groups (display, the data on this
   // device, help, about), drawn once, in S4 rows, signed in or not. openSettings() opens Me here.
   const hasData = entries.length || wodEntries.length || bodyweightEntries.length || measureTypes.length;
@@ -6604,10 +6611,66 @@ function renderSettingsBody() {
     ${!confirmClear
       ? `<button class="s4-danger danger" data-action="ask-clear">${S4_ROW_ICONS.trash}מחיקת כל הנתונים מהמכשיר</button>`
       : `<div class="s4-card s4-card--pad" role="group" aria-label="מחיקת כל הנתונים"><p class="s4-note" style="margin:0 0 10px;">למחוק את הכל מהמכשיר הזה? לפני המחיקה יורד קובץ גיבוי.</p>
-          <span class="s4-btns"><button class="s4-btn" data-action="cancel-clear">ביטול</button><button class="s4-btn s4-btn--danger danger" data-action="do-clear">כן, מחיקה</button></span></div>`}
+          <span class="s4-btns"><button class="s4-btn" data-action="cancel-clear">ביטול</button><button class="s4-danger danger" data-action="do-clear">כן, מחיקה</button></span></div>`}
     <p class="s4-note">מוחק מהמכשיר הזה את יומן האימונים, התרגילים והאימונים שהוספתם, משקל הגוף והמדידות. לפני המחיקה יורד אוטומטית קובץ גיבוי, כדי שתמיד תהיה דרך חזרה.</p></section>`;
-  return `<div class="settings-pane me-app" id="meAppGroups">${display}${cloud}${data}${help}${about}${clear}</div>`;
+  return { display, cloud, data, help, about, clear };
 }
+
+// ---- Me as an index (BL-116) ----------------------------------------------------------------
+// Me is a short list of rows, each opening its own page with one primary action: פרופיל, כניסה
+// ושמירה, התראות, תצוגה, גיבוי, אודות. Every page is in the DOM (hidden), so a deep link or a test
+// reaches any control; one is shown at a time. The circles layer (circles-ui.js) gives the pages it
+// owns (profile, security, notifications, terms) through renderMePages(); the app adds its own.
+let meOpenPage = "";
+const ME_PAGE_ICONS = {
+  profile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
+};
+function renderMePages(own) {
+  const o = own || {};
+  const p = meAppParts();
+  const pages = [
+    o.profile ? { id: "profile", title: "פרופיל", sub: o.profileSub || "", icon: ME_PAGE_ICONS.profile, html: o.profile } : null,
+    o.security ? { id: "security", title: "כניסה ושמירה", sub: "קוד שחזור, Face ID, התנתקות", icon: "lock", html: o.security } : null,
+    o.notif ? { id: "notif", title: "התראות", sub: o.notifSub || "", icon: ME_PAGE_ICONS.bell, html: o.notif, end: o.notifEnd } : null,
+    { id: "display", title: "תצוגה", sub: "ערכת צבע, גודל טקסט", icon: "sun", html: p.display + (o.terms || "") },
+    { id: "backup", title: "גיבוי", sub: "גיבוי לענן, קובץ גיבוי, מחיקה", icon: "file", html: p.cloud + p.data + p.clear },
+    { id: "about", title: "אודות", sub: "מה חדש, פנייה, פרטיות", icon: "info", html: p.help + p.about },
+  ].filter(Boolean);
+  if (!pages.some((pg) => pg.id === meOpenPage)) meOpenPage = "";
+  const index = `<div class="s4-rows me-index" data-me-index="1"${meOpenPage ? " hidden" : ""}>${pages.map((pg) => s4Row({ icon: pg.icon, title: esc(pg.title), sub: pg.sub ? esc(pg.sub) : "", attrs: `data-action="me-open-page" data-page="${pg.id}" aria-controls="mePage-${pg.id}"`, end: (pg.end || "") + S4_CHEV })).join("")}</div>`;
+  const body = pages.map((pg) => `<section class="me-page" id="mePage-${pg.id}" data-me-page="${pg.id}" aria-labelledby="mePageTitle-${pg.id}"${meOpenPage === pg.id ? "" : " hidden"}>
+    <div class="me-page__head"><button type="button" class="me-back" data-action="me-close-page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>אני</button><h2 class="me-page__title" id="mePageTitle-${pg.id}" tabindex="-1">${esc(pg.title)}</h2></div>
+    ${pg.html}</section>`).join("");
+  return `<div class="settings-pane me-app me-pages" id="meAppGroups">${index}${body}</div>`;
+}
+window.renderMePages = renderMePages;
+/** Opens one of Me's pages ("" for the index), in place, without a render. */
+function openMePage(id) {
+  meOpenPage = id || "";
+  const root = document.getElementById("meAppGroups");
+  if (!root) return;
+  const index = root.querySelector("[data-me-index]");
+  if (index) index.hidden = !!meOpenPage;
+  root.querySelectorAll("[data-me-page]").forEach((el) => { el.hidden = el.dataset.mePage !== meOpenPage; });
+  const target = meOpenPage ? document.getElementById("mePageTitle-" + meOpenPage) : root.querySelector(`[data-page]`);
+  try { window.scrollTo(0, 0); } catch (e) { /* jsdom */ }
+  if (target && target.focus) target.focus({ preventScroll: true });
+}
+window.openMePage = openMePage;
+/** Opens the Me page that holds what `x` (a selector or an element) names, unless one is already shown.
+ *  For deep links to a Me control (and the end-to-end harness, which taps controls by selector). */
+window.openMePageFor = function (x) {
+  let els = [];
+  try { els = typeof x === "string" ? Array.from(document.querySelectorAll(x)) : x ? [x] : []; } catch (e) { return false; }
+  if (!els.length) return false;
+  const shown = (el) => !el.closest("[data-me-page][hidden], [data-me-index][hidden]");
+  if (els.some(shown)) return false;
+  const pg = els[0].closest("[data-me-page]");
+  if (!pg) return false;
+  openMePage(pg.dataset.mePage);
+  return true;
+};
 
 function updateLogQuickUI(field) {
   const valMap = { weight, reps, sets, durationSeconds };
@@ -6915,7 +6978,7 @@ function render() {
   } else if (tab === "me") {
     // Me's app groups (Settings, folded in) are drawn by Me itself, before the account actions; when
     // the circles layer is missing they are added here, so the display and the backup never vanish.
-    try { if (!content.includes('id="meAppGroups"')) content += renderSettingsBody(); } catch (err) { console.error("me groups render error:", err); }
+    try { if (!content.includes('id="meAppGroups"')) content += renderMePages(null); } catch (err) { console.error("me groups render error:", err); }
     try { content += renderMeFooter(); } catch (err) { console.error("me footer render error:", err); }
   }
   try { renderHeaderAvatar(); } catch (err) { console.error("header avatar render error:", err); }
@@ -7824,8 +7887,9 @@ function openSettings() {
   // BL-107b: Settings is folded into Me; "הגדרות" opens Me on its display group.
   closeNavMenu();
   if (typeof window.switchAppTab === "function") {
+    meOpenPage = "display";
     window.switchAppTab("me");
-    setTimeout(() => { const g = document.getElementById("meDisplay"); if (g && g.scrollIntoView) g.scrollIntoView({ block: "start" }); }, 0);
+    setTimeout(() => { openMePage("display"); }, 0);
     return;
   }
   settingsOpen = true;
@@ -8342,7 +8406,9 @@ document.addEventListener("click", (e) => {
   else if (action === "install-app") { installApp(); }
   else if (action === "dismiss-install-hint") { dismissInstallBanner(); }
   else if (action === "dismiss-ios-install-hint") { dismissIOSInstallBanner(); }
-  else if (action === "switch-tab") { tab = el.dataset.tab; closeNavMenu(); render(); pageScrollTo(0); }
+  else if (action === "switch-tab") { tab = el.dataset.tab; if (tab === "me") meOpenPage = ""; closeNavMenu(); render(); pageScrollTo(0); }
+  else if (action === "me-open-page") { openMePage(el.dataset.page); }
+  else if (action === "me-close-page") { openMePage(""); }
   else if (action === "open-day") { openCalendarDay(el.dataset.date); }
   else if (action === "open-nav-menu") { openNavMenu(); }
   else if (action === "close-nav-menu") {

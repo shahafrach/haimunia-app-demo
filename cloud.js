@@ -2138,7 +2138,7 @@
   function backupDeleteHtml() {
     if (!state.user) return "";
     if (!state.ui.backupDeleteConfirm) {
-      return `<button class="link-btn" data-community-action="backup-delete" style="display:block;margin-top:10px;color:var(--color-danger);">מחיקת הגיבוי מהענן</button>`;
+      return `<button class="s4-danger" data-community-action="backup-delete">מחיקת הגיבוי מהענן</button>`;
     }
     const alsoProfile = state.profile ? " גם הפרופיל והשיתופים במעגלים יוסרו מיד." : "";
     return `<div class="footer-note" role="group" aria-labelledby="backupDeleteTitle" style="margin-top:12px;padding:10px;border-radius:8px;border:1px solid var(--color-danger);">
@@ -2146,7 +2146,7 @@
       <div style="margin-bottom:10px;">כל מה שגובה לענן, יחד עם החשבון שנפתח לגיבוי, יימחק לצמיתות בתוך 30 יום.${esc(alsoProfile)} האימונים שבמכשיר הזה נשארים, והגיבוי האוטומטי ייכבה כדי שהשמירה הבאה לא תפתח גיבוי חדש.</div>
       <div class="chip-row" style="margin-top:0;">
         <button class="chip-btn" data-community-action="backup-delete-cancel">ביטול</button>
-        <button class="chip-btn primary danger" data-community-action="backup-delete-confirm">מחיקה</button>
+        <button class="s4-danger danger" data-community-action="backup-delete-confirm">מחיקה</button>
       </div>
     </div>`;
   }

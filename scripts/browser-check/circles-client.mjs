@@ -45,7 +45,8 @@ function seed(over) {
       { id: ME, handle: "member_me", display_name: "אני", emoji: "💪", recovery_verified_at: VERIFIED },
       { id: DANA, handle: "dana_k", display_name: "דנה", emoji: "🦁", recovery_verified_at: VERIFIED },
     ],
-    circle_members: [membership()],
+    // A circle with a friend in it (BL-116: alone, the screen is the invite instead of the shared week).
+    circle_members: [membership(), membership({}, { user_id: DANA, role: "member", joined_at: "2026-10-02T00:00:00Z" })],
     member_targets: [], circle_targets: [], post_training_partners: [], workout_posts: [], benchmark_results: [], blocks: [], reactions: [],
     notifications: [], notification_preferences: [], analytics_events: [],
   }, over || {});
@@ -199,14 +200,16 @@ const browser = await chromium.launch();
   // The gear sheet: the invite (code, QR, short link), the target, the members, leave.
   await page.click('[data-community-action="c-gear-open"]');
   // BL-107b: the code shows at once, no extra tap.
-  await page.waitForSelector("#circleInviteLink", { timeout: 5000 });
-  const link = await page.inputValue("#circleInviteLink");
+  const SHEET = '[data-cloud-dialog="circleSheet"] ';
+  await page.waitForSelector(SHEET + "[data-invite-link]", { timeout: 5000 });
+  const link = await page.getAttribute(SHEET + "[data-invite-link]", "data-invite-link");
+  check("invite: no raw link field (BL-116)", !(await page.$("#circleInviteLink")));
   const u = new URL(link);
   check("invite: the short link carries the code after #, never in the query (BL-12b)", u.hash === "#j=BX4M9TQ2" && u.search === "" && !link.includes(TOKEN), link);
-  check("invite: the code in large type", (await page.textContent("[data-invite-code]")) === "BX4M-9TQ2");
-  const qr = await page.evaluate(() => { const q = document.querySelector("[data-invite-qr]"); if (!q) return null; const r = q.getBoundingClientRect(); return { w: r.width, h: r.height, modules: q.querySelector("path").getAttribute("d").split("M").length - 1 }; });
+  check("invite: the code in large type", (await page.textContent(SHEET + "[data-invite-code]")) === "BX4M-9TQ2");
+  const qr = await page.evaluate(() => { const q = document.querySelector('[data-cloud-dialog="circleSheet"] [data-invite-qr]'); if (!q) return null; const r = q.getBoundingClientRect(); return { w: r.width, h: r.height, modules: q.querySelector("path").getAttribute("d").split("M").length - 1 }; });
   check("invite: a QR of the link, 180px, drawn by the vendored generator", qr && Math.round(qr.w) === 180 && qr.modules > 100, JSON.stringify(qr));
-  const copy = await tapSize(page, '[data-community-action="c-invite-copy"]');
+  const copy = await tapSize(page, SHEET + '[data-community-action="c-invite-copy"]');
   check("invite: copy is a 44px tap target", copy && copy.h >= 44, JSON.stringify(copy));
   const steps = await page.$$eval('[data-community-action="c-target-step"]', (els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
   check("gear: the target stepper's buttons are 52px", steps.length === 2 && steps.every((h) => h >= 52), steps.join(","));

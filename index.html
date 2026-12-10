@@ -1069,10 +1069,15 @@
   .s4-row__main > span{ display:block; font-size:0.875rem; font-weight:600; color:var(--color-text-muted); overflow-wrap:break-word; }
   .s4-row__chev{ width:20px; height:20px; flex:none; color:var(--color-text-muted); }
   .s4-row .tab-badge{ margin:0; }
-  input.s4-switch, .me-s4 input[type="checkbox"]{ -webkit-appearance:none; appearance:none; position:relative; flex:none; width:52px; height:32px; margin:0; border-radius:16px; background:var(--color-line); cursor:pointer; transition:background var(--motion-fast, .15s); }
-  input.s4-switch::after, .me-s4 input[type="checkbox"]::after{ content:""; position:absolute; top:3px; inset-inline-end:3px; width:26px; height:26px; border-radius:50%; background:var(--color-surface); box-shadow:var(--shadow-1); transition:inset-inline-end var(--motion-fast, .15s); }
-  input.s4-switch:checked, .me-s4 input[type="checkbox"]:checked{ background:var(--color-accent-fill); }
-  input.s4-switch:checked::after, .me-s4 input[type="checkbox"]:checked::after{ inset-inline-end:23px; }
+  /* BL-116 (BL-110): the knob is drawn on the control itself (a radial gradient), not in an ::after,
+     which WebKit on iPhone did not paint in the off state. Off: the knob at the start side (the right,
+     RTL) on --color-line (3.87:1 against the knob, AA for UI parts); on: at the end side on the accent. */
+  input.s4-switch, .me-s4 input[type="checkbox"]{ -webkit-appearance:none; appearance:none; position:relative; flex:none; width:52px; height:32px; margin:0; border-radius:16px; cursor:pointer;
+    background:radial-gradient(circle at calc(100% - 16px) 50%, var(--color-surface) 0 12.5px, transparent 13.5px), var(--color-line); transition:background var(--motion-fast, .15s); }
+  input.s4-switch::after, .me-s4 input[type="checkbox"]::after{ content:none; }
+  input.s4-switch:checked, .me-s4 input[type="checkbox"]:checked{ background:radial-gradient(circle at 16px 50%, var(--color-surface) 0 12.5px, transparent 13.5px), var(--color-accent-fill); }
+  [dir="ltr"] input.s4-switch, [dir="ltr"] .me-s4 input[type="checkbox"]{ background:radial-gradient(circle at 16px 50%, var(--color-surface) 0 12.5px, transparent 13.5px), var(--color-line); }
+  [dir="ltr"] input.s4-switch:checked, [dir="ltr"] .me-s4 input[type="checkbox"]:checked{ background:radial-gradient(circle at calc(100% - 16px) 50%, var(--color-surface) 0 12.5px, transparent 13.5px), var(--color-accent-fill); }
   input.s4-switch:disabled, .me-s4 input[type="checkbox"]:disabled{ opacity:.5; }
   input.s4-switch:focus-visible, .me-s4 input[type="checkbox"]:focus-visible{ outline:3px solid var(--color-focus); outline-offset:2px; }
   .s4-step{ display:inline-flex; align-items:center; gap:4px; flex:none; padding:4px; border-radius:14px; background:var(--color-surface-2); }
@@ -1089,6 +1094,30 @@
   .s4-danger{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:52px; margin-top:10px; border-radius:16px; border:1.5px solid var(--color-danger); background:transparent; color:var(--color-danger); font-weight:700; font-size:1rem; }
   .s4-danger svg{ width:20px; height:20px; }
   .me-account{ margin-top:28px; }
+  /* BL-116: Me is an index of pages; one page shows at a time. */
+  .me-index{ margin-bottom:var(--space-md); }
+  .me-page[hidden], .me-index[hidden]{ display:none; }
+  .me-page__head{ display:flex; align-items:center; gap:8px; margin:0 0 12px; }
+  .me-page__title{ margin:0; font-family:var(--font-display); font-weight:700; font-size:1.25rem; }
+  .me-back{ display:inline-flex; align-items:center; gap:4px; min-height:44px; padding:0 10px 0 4px; border-radius:22px; font-weight:700; color:var(--color-accent); }
+  .me-back svg{ width:20px; height:20px; }
+  .me-page .s4-btns .s4-danger{ margin-top:0; }
+  /* BL-116 (BL-114): "קוד חדש" is a quiet row with a chevron, not bold text. */
+  .c4-more--row summary{ list-style:none; justify-content:space-between; gap:8px; padding:0 14px; margin-top:10px; border-radius:14px; background:var(--color-surface); color:var(--color-text); font-weight:600; text-align:start; }
+  .c4-more--row summary::-webkit-details-marker{ display:none; }
+  .c4-more--row summary svg{ width:18px; height:18px; flex:none; color:var(--color-text-muted); transform:rotate(0deg); }
+  .c4-more--row[open] summary svg{ transform:rotate(-90deg); }
+  .c4-alone{ margin-bottom:var(--space-md); }
+  .c4-alone h2{ margin:2px 0 6px; font-family:var(--font-display); font-weight:700; font-size:1.125rem; }
+  /* BL-116 (BL-114): a sheet stops below the status bar, and installed (where #appShell is the
+     stacking context and the tab bar sits above every sheet) it stops above the tab bar. */
+  .modal-sheet.c4-sheet{ max-height:calc(100% - max(env(safe-area-inset-top,0px), 20px) - 8px); }
+  @media (display-mode: standalone){
+    .modal-overlay[data-cloud-dialog]{ bottom:var(--bottom-wrap-h, 92px); }
+  }
+  /* BL-116 (BL-111): the avatar's emoji in a span of its own, in the system emoji fonts at a normal
+     weight, so no text face or synthetic bold stands between WebKit and the glyph. */
+  .header-avatar__face{ display:block; font-family:"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Segoe UI Symbol", system-ui, sans-serif; font-weight:400; font-style:normal; font-synthesis:none; line-height:1; font-size:24px; }
   .me-account .s4-btn{ margin:0; }
   /* The panels the circles layer draws keep their markup and take the S4 card. */
   .me-s4 .ach-section{ margin-top:24px; }
@@ -1242,7 +1271,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
         <span id="notificationsBadge" aria-hidden="true" style="display:none; position:absolute; top:0; left:0; background:var(--color-accent-fill); color:var(--color-on-accent); font-size:9px; font-weight:800; min-width:15px; height:15px; border-radius:8px; align-items:center; justify-content:center; padding:0 3px; line-height:1;"></span>
       </button>
-      <button id="meAvatarBtn" class="header-avatar" data-action="switch-tab" data-tab="me" aria-label="אני: הפרופיל וההגדרות">🙂</button>
+      <button id="meAvatarBtn" class="header-avatar" data-action="switch-tab" data-tab="me" aria-label="אני: הפרופיל וההגדרות"><span class="header-avatar__face" aria-hidden="true">🙂</span></button>
   </header>
 
   <main id="main" tabindex="-1" aria-label="תוכן ראשי"><div id="content" role="tabpanel"></div></main>

@@ -4,7 +4,7 @@
 // against the in-page mock backend (lib/mockCloud.mjs).
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
-import { switchTab, consoleErrorCollector, dismissWelcomeModal } from "./lib/actions.mjs";
+import { switchTab, consoleErrorCollector, dismissWelcomeModal, waitMeVisible, revealMe } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 
 let failed = false;
@@ -51,7 +51,8 @@ await dismissWelcomeModal(page);
 
 // BL-107b: no bell on Today; the notifications are a row in Me.
 await page.evaluate(() => window.switchAppTab("me"));
-await page.waitForSelector("#communityHead", { timeout: 5000 });
+await waitMeVisible(page, "#communityHead", 5000);
+await revealMe(page, '#content [data-community-action="feed-notifications"]');
 await page.click('#content [data-community-action="feed-notifications"]');
 await page.waitForSelector("[data-notif-center]", { timeout: 5000 });
 await page.waitForFunction(() => {

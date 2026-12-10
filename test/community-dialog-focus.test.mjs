@@ -233,6 +233,7 @@ test("notification centre: focus-in, trap, Escape restores focus, backdrop close
   await waitFor(() => !!window.document.querySelector('[data-community-action="feed-notifications"]'), 3000);
   const bell = window.document.querySelector('[data-community-action="feed-notifications"]');
   assert.ok(bell, "the notification bell renders");
+  window.openMePageFor(bell); // BL-116: on Me's התראות page
   bell.focus();
   bell.click();
   const settle = async () => {
@@ -318,6 +319,7 @@ test("confirm sheet: focus-in, trap, Escape restores focus, backdrop closes", as
   // The signed-in home carries the real delete-account control; it is the
   // opener, so the restore target resolves to it rather than to a stand-in.
   const opener = window.document.querySelector('[data-community-action="delete-account"]');
+  window.openMePageFor(opener); // BL-116: on Me's כניסה ושמירה page
   opener.focus();
   opener.click();
   await waitFor(() => !!window.document.querySelector('[data-cloud-dialog="confirmSheet"]'), 3000);

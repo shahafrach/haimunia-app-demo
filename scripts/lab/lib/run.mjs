@@ -10,6 +10,7 @@
 // run OPEN, not PASS: red in every count, named with its row, and not the workflow's failure until the row merges.
 // A persona that needs an unmerged row is SKIP with the row's ID. BOX-LOG screens are also checked for sideways
 // scroll at 320, 375 and 390 px wide (NARROW_WIDTHS), the viewport put back after.
+import { avatarPainted } from "../../browser-check/lib/png.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -117,14 +118,17 @@ export class Run {
         rec.narrow = await sidewaysAtWidths(page, NARROW_WIDTHS);
         if (rec.narrow.length) { rec.sideways = true; rec.sidewaysDetail = [rec.sidewaysDetail, "at " + rec.narrow.join(", ")].filter(Boolean).join("; "); }
         rec.tabbar = await tabbarAfterResize(page);
+        // BL-116 (BL-111): the header avatar shows the member's emoji, not an empty circle (WebKit here).
+        rec.avatar = await avatarPainted(page).catch((e) => ({ ok: false, why: String(e.message || e).slice(0, 80) }));
       }
     } catch (e) {
       rec.error = String(e.message || e).slice(0, 300);
     }
     rec.tabbarBad = !!(rec.tabbar && rec.tabbar.shown && rec.tabbar.off.some((d) => d !== 0));
-    rec.ok = !rec.error && !rec.sideways && rec.axe.length === 0 && rec.small.length === 0 && !rec.tabbarBad;
+    rec.avatarBad = !!(rec.avatar && !rec.avatar.ok);
+    rec.ok = !rec.error && !rec.sideways && rec.axe.length === 0 && rec.small.length === 0 && !rec.tabbarBad && !rec.avatarBad;
     this.screens.push(rec);
-    console.log(`${rec.ok ? "  ok " : "  BAD"}  [${this.id}] screen ${name}${rec.axe.length ? " axe:" + rec.axe.map((v) => v.id).join(",") : ""}${rec.sideways ? " sideways " + rec.sidewaysDetail : ""}${rec.small.length ? " <44px:" + rec.smallCount : ""}${rec.tabbarBad ? " tabbar-off:" + rec.tabbar.off.join("/") : ""}${rec.error ? " " + rec.error : ""}`);
+    console.log(`${rec.ok ? "  ok " : "  BAD"}  [${this.id}] screen ${name}${rec.axe.length ? " axe:" + rec.axe.map((v) => v.id).join(",") : ""}${rec.sideways ? " sideways " + rec.sidewaysDetail : ""}${rec.small.length ? " <44px:" + rec.smallCount : ""}${rec.tabbarBad ? " tabbar-off:" + rec.tabbar.off.join("/") : ""}${rec.avatarBad ? " avatar-blank:" + JSON.stringify(rec.avatar) : ""}${rec.error ? " " + rec.error : ""}`);
     return rec;
   }
 

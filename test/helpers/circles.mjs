@@ -33,6 +33,15 @@ export function createCirclesMock(opts = {}) {
   const mock = createMockSupabase();
   const circles = opts.circles || [membership()];
   mock.db.circle_members = circles.slice();
+  // A circle has a friend in it unless a test says it is new (opts.alone): a circle with only me in
+  // it shows the invite instead of the shared week (BL-116).
+  if (!opts.alone) {
+    for (const m of circles) {
+      if (m.user_id === ME && !mock.db.circle_members.some((r) => r.club_id === m.club_id && r.user_id !== ME)) {
+        mock.db.circle_members.push({ club_id: m.club_id, user_id: FRIEND, role: "member", joined_at: "2026-10-02T00:00:00Z", share_defaults: {}, profiles: { display_name: "דנה", emoji: "🦁" } });
+      }
+    }
+  }
   mock.db.profiles = [
     { id: ME, handle: "member_me", display_name: "אני", emoji: "💪", recovery_verified_at: "2026-10-01T00:00:00Z" },
     { id: FRIEND, handle: "dana_k", display_name: "דנה", emoji: "🦁", recovery_verified_at: "2026-10-01T00:00:00Z" },

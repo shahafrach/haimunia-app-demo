@@ -16,7 +16,7 @@
 
   function sheetFrame(titleId, title, inner) {
     return `<div class="modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="${titleId}" data-cloud-dialog="circleSheet" style="align-items:flex-end;padding:0;">
-      <div class="modal-sheet" style="border-radius:20px 20px 0 0;max-height:88vh;overflow:auto;width:100%;">
+      <div class="modal-sheet c4-sheet" style="border-radius:20px 20px 0 0;overflow:auto;width:100%;">
         <div style="padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 16px);">
           <div class="flex" style="justify-content:space-between;align-items:center;margin-bottom:12px;">
             <h2 id="${titleId}" style="margin-top:0;font-weight:800;font-size:17px;margin-bottom:0;">${esc(title)}</h2>
@@ -99,25 +99,28 @@
         <form id="circleInvite"><details class="c4-more"><summary>כמה אנשים יכולים להצטרף</summary>${field("circleInvite", "max_uses", "מספר בין 1 ל-20 (אופציונלי)", `<input class="text-input" name="max_uses" inputmode="numeric" dir="ltr" maxlength="2" placeholder="${c.type === "couple" ? "1" : "5"}" value="${esc(uiDraft("circleInvite.max_uses", ""))}" data-draft="circleInvite.max_uses"/>`)}</details>
         <button class="primary-btn" type="submit"${state.circles.busy.invite ? " disabled" : ""}>${C4_ICONS.qr}${state.circles.busy.invite ? "יוצרים…" : "יצירת קוד הזמנה"}</button></form></div>`;
     }
-    const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-    return `<div class="card c4-invite-card" data-invite-ready="1">${err}<p class="c4-eyebrow">קוד הזמנה</p>
+    // BL-116: "שליחת הזמנה" is the one primary action, the phone's share sheet (shareInvite falls back
+    // to the copy where there is none); the copy is the quiet second. No raw link field: the code and
+    // the QR are what a person types or scans.
+    return `<div class="card c4-invite-card" data-invite-ready="1" data-invite-link="${esc(sheet.link)}">${err}<p class="c4-eyebrow">קוד הזמנה</p>
       ${sheet.code ? `<p class="c4-code" dir="ltr" data-invite-code="1">${esc(CirclesCore.formatJoinCode(sheet.code))}</p>` : ""}${c4QrSvg(sheet.link)}
-      ${canShare ? `<button class="primary-btn" data-community-action="c-invite-share">${C4_ICONS.share}שליחת הזמנה</button>` : ""}
-      <button class="${canShare ? "c4-secondary" : "primary-btn"}" data-community-action="c-invite-copy">${sheet.copied ? "הועתק" : "העתקת הקישור"}</button>
-      <label class="field c4-linkfield"><span class="field-label">הקישור</span><input class="text-input" id="circleInviteLink" dir="ltr" readonly value="${esc(sheet.link || "")}" data-select-on-focus/></label>
+      <button class="primary-btn" data-community-action="c-invite-share">${C4_ICONS.share}שליחת הזמנה</button>
+      <button class="c4-secondary" data-community-action="c-invite-copy">${sheet.copied ? "הועתק" : "העתקת הקישור"}</button>
       <p class="c4-note">${bidiText("תקף שבוע. בטלפון אחר מקלידים את הקוד במסך ההצטרפות. שלחו רק למי שרוצים להזמין.")}</p>
-      <form id="circleInvite" class="c4-newcode"><details class="c4-more"><summary>קוד חדש, או הגבלת מספר המצטרפים</summary>${field("circleInvite", "max_uses", "כמה אנשים יכולים להצטרף (1 עד 20, אופציונלי)", `<input class="text-input" name="max_uses" inputmode="numeric" dir="ltr" maxlength="2" placeholder="${c.type === "couple" ? "1" : "5"}" value="${esc(uiDraft("circleInvite.max_uses", ""))}" data-draft="circleInvite.max_uses"/>`)}
+      <form id="circleInvite" class="c4-newcode"><details class="c4-more c4-more--row"><summary><span class="c4-row__main"><b>קוד חדש, או הגבלת מספר המצטרפים</b></span>${C4_ICONS.chev}</summary>${field("circleInvite", "max_uses", "כמה אנשים יכולים להצטרף (1 עד 20, אופציונלי)", `<input class="text-input" name="max_uses" inputmode="numeric" dir="ltr" maxlength="2" placeholder="${c.type === "couple" ? "1" : "5"}" value="${esc(uiDraft("circleInvite.max_uses", ""))}" data-draft="circleInvite.max_uses"/>`)}
         <button class="c4-secondary" type="submit"${state.circles.busy.invite ? " disabled" : ""}>${state.circles.busy.invite ? "יוצרים…" : "יצירת קוד חדש"}</button></details></form></div>`;
   }
   function gearSheetHtml(c, sheet) {
     const target = c4MyTarget(c);
+    // BL-116: an unset target shows "—", not the default it would start from.
+    const set = c4TargetIsSet(c);
     const met = c4WeeksMetEver(target);
     const owner = circleIsOwner(c);
     const body = `${inviteSectionHtml(c, sheet)}
       <p class="c4-group-h" id="c4TargetLabel">יעד שבועי</p>
       <div class="c4-stepper" role="group" aria-labelledby="c4TargetLabel">
         <button type="button" data-community-action="c-target-step" data-id="${esc(c.id)}" data-delta="1" aria-label="יותר אימונים בשבוע"${target >= 21 ? " disabled" : ""}>${C4_ICONS.plus}</button>
-        <div class="c4-stepper__val" aria-live="polite"><span class="num" data-target-value="1">${target}</span><small>אימונים בשבוע</small></div>
+        <div class="c4-stepper__val" aria-live="polite"><span class="num" data-target-value="1">${set ? target : "—"}</span><small>${set ? "אימונים בשבוע" : "עוד לא נקבע"}</small></div>
         <button type="button" data-community-action="c-target-step" data-id="${esc(c.id)}" data-delta="-1" aria-label="פחות אימונים בשבוע"${target <= 1 ? " disabled" : ""}>${C4_ICONS.minus}</button></div>
       <p class="c4-note">${bidiText(`לכל אחד, מול עצמו. שבוע שלא הושג לא מוחק כלום: ${met === 0 ? "כל שבוע שיושג יישמר" : met === 1 ? "השבוע שהושג נשמר" : met + " השבועות שהושגו נשמרים"}.`)}</p>
       <p class="c4-group-h">חברים</p>${membersSectionHtml(c)}
@@ -132,7 +135,7 @@
       const roster = state.circles.members[c.id];
       const n = Array.isArray(roster) ? roster.length : 0;
       const on = cur && c.id === cur.id;
-      return `<button class="c4-row c4-row--btn" data-community-action="c-pick" data-id="${esc(c.id)}" aria-current="${on ? "true" : "false"}" aria-pressed="${on ? "true" : "false"}"><span class="av av--lg" aria-hidden="true">${esc(c.emoji || "🙂")}</span><span class="c4-row__main"><b><bdi>${esc(c.name)}</bdi></b><span>${esc(c.type === "couple" ? "מעגל זוגי" : "מעגל חברים")}${n ? ` · ${n} ${n === 1 ? "חבר" : "חברים"}` : ""}</span></span>${on ? `<span class="c4-tag">מוצג</span>` : C4_ICONS.chev}</button>`;
+      return `<button class="c4-row c4-row--btn" data-community-action="c-pick" data-id="${esc(c.id)}" aria-current="${on ? "true" : "false"}" aria-pressed="${on ? "true" : "false"}"><span class="av av--lg" aria-hidden="true">${esc(c.emoji || "🙂")}</span><span class="c4-row__main"><b><bdi>${esc(c.name)}</bdi></b><span>${esc(c.type === "couple" ? "מעגל זוגי" : "מעגל חברים")}${n === 1 ? " · רק אני כאן" : n ? ` · ${n} חברים` : ""}</span></span>${on ? `<span class="c4-tag">מוצג</span>` : C4_ICONS.chev}</button>`;
     }).join("");
     return sheetFrame("circleSwitchTitle", "המעגלים שלי", `<div class="c4-rows">${rows}</div>
       <p class="c4-note">${bidiText("מוצג מעגל אחד בכל פעם, והאפליקציה זוכרת את האחרון. כל אימון יכול להופיע בכמה מעגלים.")}</p>
@@ -272,8 +275,9 @@
       case "c-target-step": {
         const c = circleById(id);
         if (!c) return true;
-        const n = Math.max(1, Math.min(21, c4MyTarget(c) + (Number(el.dataset.delta) || 0)));
-        if (n !== c4MyTarget(c)) saveWeeklyTarget(c.id, n);
+        // Unset, the first tap either way sets the default the stepper started from (BL-116).
+        const n = c4TargetIsSet(c) ? Math.max(1, Math.min(21, c4MyTarget(c) + (Number(el.dataset.delta) || 0))) : c4MyTarget(c);
+        if (n !== c4MyTarget(c) || !c4TargetIsSet(c)) saveWeeklyTarget(c.id, n);
         return true;
       }
       case "c-section": setSection(el.dataset.section); return true;
@@ -285,8 +289,9 @@
       case "c-founder-create": createFounderLink(); return true;
       case "c-founder-share": shareFounderLink(); return true;
       case "c-founder-copy": copyFounderLink(); return true;
-      case "c-invite-share": shareInvite(); return true;
-      case "c-invite-copy": copyInvite(); return true;
+      case "c-invite-share": shareInvite(el.dataset.scope === "screen" ? screenInviteFor(circleById(id)) : null); return true;
+      case "c-invite-copy": copyInvite(el.dataset.scope === "screen" ? screenInviteFor(circleById(id)) : null); return true;
+      case "c-screen-invite": { const h = screenInviteFor(circleById(id)); if (h) createInvite(null, h); return true; }
       case "c-leave-ask": {
         const c = circleById(id);
         if (!c) return true;

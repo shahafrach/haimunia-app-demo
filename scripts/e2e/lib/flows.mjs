@@ -103,8 +103,8 @@ export const goProgress = nav("#tabJournalBtn", '.journal-seg [data-tab="history
 export async function openMe(s, p) {
   await clearIncidentals(s, p);
   await p.tap('#meAvatarBtn:visible, .journal-head__av'); // BL-104: on יומן the big avatar in its header
-  // BL-106/107b: Me opens on the profile card (its form opens on "עריכה") and S4 groups.
-  const ok = await p.waitVisible("#communityHead.me-card, #content [data-gate-pitch], #content #meDisplay", 8000);
+  // BL-116: Me opens on its index of pages (פרופיל, כניסה ושמירה, התראות, תצוגה, גיבוי, אודות).
+  const ok = await p.waitVisible("#content [data-me-index], #content [data-gate-pitch]", 8000);
   s.check(ok, "Me opens from the header avatar");
   return ok;
 }
@@ -115,7 +115,7 @@ export async function section(s, p, name) {
   if (name === "members") return openGear(s, p);
   if (name === "benchmark") return p.tap('[data-community-action="c-section"][data-section="benchmark"]');
   await closeSheet(p);
-  await p.waitVisible('[data-circle-week="ours"]', 12000);
+  await p.waitVisible('[data-circle-week]', 12000); // BL-116: "mine" when the circle has only me in it
 }
 export async function openGear(s, p) {
   if (await p.has('[data-cloud-dialog="circleSheet"] #circleGearTitle')) return true;
@@ -210,14 +210,14 @@ export async function createCircle(s, p, { type = "friends", name, emoji = "🔥
 export async function makeInvite(s, p, { maxUses, fresh = false } = {}) {
   // BL-105/107b: the gear sheet shows the invite code and link at once; a use limit is a new code.
   await openGear(s, p);
-  await p.waitVisible("#circleInvite, #circleInviteLink", 15000);
+  await p.waitVisible('#circleInvite, [data-cloud-dialog="circleSheet"] [data-invite-link]', 15000);
   // The gear keeps this session's code; "יצירת קוד חדש" (with or without a use limit) makes another.
   if (maxUses || fresh) {
     await p.page.locator("#circleInvite details").first().evaluate((d) => { d.open = true; }).catch(() => {});
     if (maxUses) await p.type('#circleInvite input[name="max_uses"]', maxUses);
-    const before = await p.page.inputValue("#circleInviteLink").catch(() => "");
+    const before = await p.page.getAttribute('[data-cloud-dialog="circleSheet"] [data-invite-link]', "data-invite-link").catch(() => "");
     await p.tap('#circleInvite button[type="submit"]');
-    await until(async () => (await p.page.inputValue("#circleInviteLink").catch(() => "")) !== before || await p.has('[data-cloud-dialog="circleSheet"] .field-error'), { timeout: 15000 });
+    await until(async () => (await p.page.getAttribute('[data-cloud-dialog="circleSheet"] [data-invite-link]', "data-invite-link").catch(() => "")) !== before || await p.has('[data-cloud-dialog="circleSheet"] .field-error'), { timeout: 15000 });
     if (await p.has('[data-cloud-dialog="circleSheet"] .field-error')) {
       const error = await p.page.locator('[data-cloud-dialog="circleSheet"] .field-error').first().innerText().catch(() => "");
       await closeSheet(p);
@@ -225,7 +225,8 @@ export async function makeInvite(s, p, { maxUses, fresh = false } = {}) {
     }
   }
   const link = await until(async () => {
-    if (await p.has("#circleInviteLink")) return p.page.inputValue("#circleInviteLink");
+    // BL-116: no raw link field; the sheet's invite card carries the link in data-invite-link.
+    if (await p.has('[data-cloud-dialog="circleSheet"] [data-invite-link]')) return p.page.getAttribute('[data-cloud-dialog="circleSheet"] [data-invite-link]', "data-invite-link");
     return null;
   }, { timeout: 15000 });
   if (!link) {
@@ -260,6 +261,8 @@ export async function leaveCircle(s, p) {
 export async function shareSetting(s, p, circleName, key, on) {
   // BL-107b: S4 switches; each names its circle in its label ("<what> ב<circle>").
   const input = p.page.locator(`#circleShareSettings input[data-share-setting="${key}"][aria-label$="ב${circleName}"]`).first();
+  await input.waitFor({ state: "attached" });
+  await p.reveal(input); // BL-116: on Me's פרופיל page
   await input.waitFor({ state: "visible" });
   const now = await input.isChecked();
   if (now === on) return false;
@@ -411,7 +414,7 @@ export async function seeInFeed(s, p, pattern, { timeout = 8000, absent = false 
 /** "השבוע שלנו" (BL-105): each day's column as its spoken label, and my three numbers. */
 export async function weekHero(p) {
   return p.page.evaluate(() => {
-    const hero = document.querySelector('[data-circle-week="ours"]');
+    const hero = document.querySelector('[data-circle-week]'); // "ours", or "mine" alone in the circle (BL-116)
     if (!hero) return null;
     return {
       days: [...hero.querySelectorAll(".c4-day")].map((d) => d.getAttribute("aria-label") || ""),

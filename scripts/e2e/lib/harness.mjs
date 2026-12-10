@@ -66,7 +66,13 @@ export class Person {
 
   // ---- doing things, counted ------------------------------------------------
   loc(target) { return typeof target === "string" ? this.page.locator(target).first() : target; }
+  /** BL-116: Me is an index of pages; a control on a closed page is opened first (app.js openMePageFor). */
+  async reveal(target) {
+    if (typeof target === "string") await this.page.evaluate((sel) => typeof window.openMePageFor === "function" && window.openMePageFor(sel), target).catch(() => {});
+    else if (target && typeof target.evaluate === "function") await target.first().evaluate((el) => typeof window.openMePageFor === "function" && window.openMePageFor(el), null, { timeout: 2000 }).catch(() => {});
+  }
   async tap(target, opts = {}) {
+    await this.reveal(target);
     const loc = this.loc(target);
     const timeout = opts.timeout || DEFAULT_TIMEOUT;
     await loc.waitFor({ state: "visible", timeout });
@@ -98,6 +104,7 @@ export class Person {
     this.cnt.taps++;
   }
   async type(target, value) {
+    await this.reveal(target);
     const loc = this.loc(target);
     await loc.waitFor({ state: "visible" });
     await loc.fill(String(value));
@@ -143,7 +150,13 @@ export class Person {
     } catch (e) { return false; }
   }
   async waitVisible(selector, timeout = DEFAULT_TIMEOUT) {
-    try { await this.page.locator(selector).first().waitFor({ state: "visible", timeout }); return true; } catch (e) { return false; }
+    // BL-116: a control on a closed Me page is opened, as a member would by its row.
+    const end = Date.now() + timeout;
+    for (;;) {
+      await this.reveal(selector);
+      const left = end - Date.now();
+      try { await this.page.locator(selector).first().waitFor({ state: "visible", timeout: Math.max(1, Math.min(1000, left)) }); return true; } catch (e) { if (left <= 1000) return false; }
+    }
   }
   async waitHidden(selector, timeout = DEFAULT_TIMEOUT) {
     try { await this.page.locator(selector).first().waitFor({ state: "hidden", timeout }); return true; } catch (e) { return false; }

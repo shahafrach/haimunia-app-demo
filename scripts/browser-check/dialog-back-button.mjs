@@ -68,8 +68,7 @@ import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
 import {
   switchTab, dismissWelcomeModal, selectMovement, consoleErrorCollector,
-  clickOverlayBackdrop, readAppConfirm, resolveAppConfirm,
-} from "./lib/actions.mjs";
+  clickOverlayBackdrop, readAppConfirm, resolveAppConfirm, waitMeVisible, revealMe } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 
 let failed = false;
@@ -182,6 +181,7 @@ async function runAppDialogs(browser) {
   // ---- navMenu: retired in BL-101 (S4 has no hamburger; no control opens it) ----
   // ---- settings: folded into Me (BL-107b), no longer a dialog. The support sheet from Me's help group is.
   await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
+  await revealMe(page, "#meHelp [data-action='open-support']");
   await page.click("#meHelp [data-action='open-support']");
   await page.waitForFunction(() => document.getElementById("supportOverlay")?.classList.contains("open"), { timeout: 5000 });
   await checkBackCloses(page, "support (from Me)", "#supportOverlay");
@@ -289,7 +289,7 @@ async function runCloudMemberDialogs(browser) {
   await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
   await dismissWelcomeModal(page);
   await switchTab(page, "tabCommunityBtn");
-  await page.waitForSelector("#communityHead", { timeout: 5000 });
+  await waitMeVisible(page, "#communityHead", 5000);
 
   // ---- prPrompt: no on-screen trigger by design (client reaction to a
   // detected PR) — opened the same way test/community-dialog-focus.test.mjs
@@ -326,20 +326,20 @@ async function runCloudMemberDialogs(browser) {
   // ---- notifCenter --------------------------------------------------------
   // BL-107b: no bell on Today; the notifications are a row in Me.
   await page.evaluate(() => window.switchAppTab("me"));
-  await page.waitForSelector('#content [data-community-action="feed-notifications"]', { timeout: 5000 });
+  await waitMeVisible(page, '#content [data-community-action="feed-notifications"]', 5000);
   await page.click('#content [data-community-action="feed-notifications"]');
   await page.waitForSelector('[data-cloud-dialog="notifCenter"]', { timeout: 5000 });
   await checkBackCloses(page, "notifCenter", '[data-cloud-dialog="notifCenter"]');
 
   // ---- termSheet (Account tab's glossary entry point) --------------------
   await page.evaluate(() => window.switchAppTab("me"));
-  await page.waitForSelector('[data-community-action="term-glossary-open"]', { timeout: 5000 });
+  await waitMeVisible(page, '[data-community-action="term-glossary-open"]', 5000);
   await page.click('[data-community-action="term-glossary-open"]');
   await page.waitForSelector('[data-cloud-dialog="termSheet"]', { timeout: 5000 });
   await checkBackCloses(page, "termSheet", '[data-cloud-dialog="termSheet"]');
 
   // ---- confirmSheet (delete-account, Account tab) — back must cancel ----
-  await page.waitForSelector('[data-community-action="delete-account"]', { timeout: 5000 });
+  await waitMeVisible(page, '[data-community-action="delete-account"]', 5000);
   await page.click('[data-community-action="delete-account"]');
   await page.waitForSelector('[data-cloud-dialog="confirmSheet"]', { timeout: 5000 });
   await checkBackCloses(page, "confirmSheet (delete-account)", '[data-cloud-dialog="confirmSheet"]');

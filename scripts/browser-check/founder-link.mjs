@@ -11,7 +11,7 @@
 // real project.
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
-import { consoleErrorCollector, dismissWelcomeModal, passRecoveryCode } from "./lib/actions.mjs";
+import { consoleErrorCollector, dismissWelcomeModal, passRecoveryCode, waitMeVisible } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 
 let failed = false;
@@ -109,7 +109,7 @@ const browser = await chromium.launch();
   await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
   await dismissWelcomeModal(page);
   await page.evaluate(() => window.switchAppTab("me"));
-  await page.waitForSelector("#founderLinkPanel", { timeout: 8000 });
+  await waitMeVisible(page, "#founderLinkPanel", 8000);
   await page.locator("#founderLinkPanel").scrollIntoViewIfNeeded();
   const l = await layout(page);
   check("me: the page is right-to-left", l.dir === "rtl", l.dir);
