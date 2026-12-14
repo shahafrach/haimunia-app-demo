@@ -47,7 +47,7 @@ await page.waitForTimeout(200);
 // it. The old copy was "בחרו אימון כדי להתחיל" on a screen with ZERO
 // interactive elements outside the three subtab pills - a dead end two
 // audit personas escaped only by guessing that "benchmarks" must be where
-// workouts live. The copy is now "בחרו אימון ונרשום אותו" and the state
+// workouts live. The copy is now "בחרו WOD ונרשום אותו" (BL-117: one name, WOD) and the state
 // carries a real door out of it. Both halves are asserted below, because
 // the copy alone was never the fix: an empty state that names itself but
 // still offers no action is the same dead end with better wording.
@@ -66,7 +66,7 @@ const emptyState = await page.evaluate(() => {
 });
 check(
   "the log subtab shows the pick-a-WOD empty state on a fresh load, not a pre-filled form",
-  emptyState.text.includes("בחרו אימון ונרשום אותו") && !emptyState.hasLogForm, // BL-115: the library, with this as its heading
+  emptyState.text.includes("בחרו WOD ונרשום אותו") && !emptyState.hasLogForm, // BL-115: the library, with this as its heading
   emptyState.text.replace(/\s+/g, " ").trim().slice(0, 80),
 );
 check(
