@@ -79,7 +79,9 @@ async function common(label, page, errors) {
   // BL-102 (S4): the week strip, the open logging card, today's entries.
   const strip = await box(page, "[data-week-ring]");
   check(`${label}: the week strip is there and inside the screen`, strip && strip.h >= 44 && fits(strip), JSON.stringify(strip));
-  check(`${label}: what is left this week, no percent of the target (BL-73)`, await page.evaluate(() => /עוד 2 השבוע|השבוע מתחיל מחדש ביום ראשון/.test(document.querySelector("[data-week-next]").textContent) && !/מהיעד/.test(document.body.innerText)));
+  // BL-117: with no target chosen (signed out, no circle) the line counts the week and never says "עוד N".
+  const re = label === "circles" ? "עוד 2 השבוע|השבוע מתחיל מחדש ביום ראשון" : "^(כל אימון השבוע נספר|אימון אחד השבוע|\\d+ אימונים השבוע)$";
+  check(`${label}: the week's line, no percent of the target (BL-73, BL-117)`, await page.evaluate((r) => new RegExp(r).test(document.querySelector("[data-week-next]").textContent.trim()) && !/מהיעד/.test(document.body.innerText), re));
   const repeat = await box(page, '[data-action="home-repeat"]');
   check(`${label}: the one-tap repeat is a 44px target inside the screen`, repeat && repeat.h >= 44 && fits(repeat), JSON.stringify(repeat));
   const chip = await box(page, '[data-action="home-ex"]');
