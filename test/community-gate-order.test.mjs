@@ -79,7 +79,7 @@ test("the invite-code screen's own reassurance moves UP to the gate verbatim, be
     "the sentence that bounds the invite code - it does not touch your workout log - must be on the FIRST screen");
   // And a plain statement of what the tab even is, which the old gate never
   // made at all.
-  assert.match(text, /מעגל הוא קבוצה קטנה של חברים/);
+  assert.match(text, /מעגל הוא זוג או כמה חברים/);
 });
 
 test("the staff sentence is deleted from the gate and rewritten in member terms on the login screen", async () => {

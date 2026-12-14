@@ -130,7 +130,7 @@
   // that stops this from painting on top of the PR prompt for the same save.
   // (The decoration's OWN visibility is checked where it belongs, on the
   // sheet's share control below - "only_me" offers no share at all.) shareEarnedAchievement() below is a TAP on a decoration the member
-  // went and found in "ההישגים שלי", so it opens the sheet directly: a switch
+  // went and found in יומן › מדליות, so it opens the sheet directly: a switch
   // that says "do not offer" must not disable a control the member pressed.
   function onAchievementUnlocked(payload) {
     if (!payload || !payload.code) return;
@@ -233,31 +233,25 @@
       </div>
     </div>`;
   }
-  function renderMyAchievements() {
-    if (!state.user || !state.profile) return "";
+  // BL-117: one concept, one name, one place. The medals the server holds for me (member_achievements)
+  // are drawn in יומן › מדליות with the offline ones (app.js renderAchievementsContent), never as a
+  // second list in Me. Each row: the code, its Hebrew title and line, and the share state.
+  function communityEarnedMedals() {
+    if (!state.user || !state.profile) return [];
     const list = Array.isArray(state.achievements.mine) ? state.achievements.mine : [];
-    const rowsHtml = list.map((r) => {
+    return list.map((r) => {
       const code = achCodeOf(r);
-      // The row is already in hand and already carries the definition's own
-      // name and icon (loadMyAchievements selects them), so a code this map
-      // has never heard of renders the seeded Hebrew label rather than the
-      // raw code.
       const meta = achMeta(code, r);
-      // One share control: into the circles, named and with the SHARE_ICONS
-      // stroke icon. There is no card for a medal, so no share out of the app.
-      const share = r.shared_at
-        ? `<span style="color:var(--color-text-muted);font-size:12px;">שותף למעגל</span>`
-        : r.visibility === "only_me"
-          ? ""
-          : `<button class="chip-btn" data-community-action="ach-share-later" data-id="${esc(r.id)}" data-code="${esc(code)}">${SHARE_ICONS.club} שיתוף למעגל</button>`;
-      // data-achievement-id: the anchor a `target.achievement` notification
-      // tap (navigateToNotifTarget) scrolls to and briefly highlights - the
-      // same scrollIntoView pattern the `target.post` branch already uses
-      // off data-post-id. r.id is member_achievements.id, the exact value
-      // notif_on_achievement's own deep link carries (`?ma=<member_
-      // achievements.id>`), so the notification's target and this row's
-      // anchor always agree.
-      return `<div class="log-row" data-achievement-id="${esc(r.id)}" style="flex-wrap:wrap;gap:6px;"><span style="min-width:0;">${esc(meta.icon)} ${esc(meta.title)}</span><span class="chip-row" style="margin:0;justify-content:flex-end;flex:1 1 auto;">${share}</span></div>`;
-    }).join("");
-    return `<div class="ach-section" style="margin-top:18px;">${sectionHead("var(--color-accent)", "ההישגים שלי")}${list.length ? `<div class="log-list">${rowsHtml}</div>` : `<div class="empty">אין עדיין הישגים</div>`}</div>`;
+      return { id: r.id, code, title: meta.title, explanation: meta.explanation, shared: !!r.shared_at, canShare: r.visibility !== "only_me" };
+    });
   }
+  window.communityEarnedMedals = communityEarnedMedals;
+  // The one share control of an earned medal: into the circles, named and with the SHARE_ICONS
+  // stroke icon. There is no card for a medal, so no share out of the app.
+  function communityMedalShareHtml(m) {
+    if (!m) return "";
+    if (m.shared) return `<span class="medal-shared">שותף למעגל</span>`;
+    if (!m.canShare) return "";
+    return `<button class="chip-btn" data-community-action="ach-share-later" data-id="${esc(m.id)}" data-code="${esc(m.code)}">${SHARE_ICONS.club} שיתוף למעגל</button>`;
+  }
+  window.communityMedalShareHtml = communityMedalShareHtml;

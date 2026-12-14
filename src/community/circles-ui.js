@@ -105,7 +105,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       // invited to and give both doors (join, or "I already have an account").
       if (j.token && !state.signupStarted && state.ui.gateView !== "login") {
         return gateCard(`<div style="font-weight:800;font-size:20px;margin-bottom:8px;">הוזמנת להצטרף למעגל</div>
-          <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:18px;">${bidiText("מעגל הוא קבוצה קטנה וסגורה של חברים שרואים זה את האימונים והשיאים של זה. היומן הפרטי שלכם נשאר במכשיר.")}</div>
+          <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:18px;">${bidiText("מעגל הוא זוג או כמה חברים, סגור לכל השאר. רואים זה את האימונים והשיאים של זה. היומן הפרטי שלכם נשאר במכשיר.")}</div>
           ${signupExplainerHtml()}
           <button class="save-btn" data-community-action="start-signup">הצטרפות למעגל</button>
           <div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px;">
@@ -116,7 +116,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       if (!state.signupStarted && state.ui.recovery.view === "form") return recoveryFormHtml();
       if (!state.signupStarted && state.ui.gateView !== "login") {
         return gateCard(`<div data-gate-pitch="1" style="font-weight:800;font-size:20px;margin-bottom:8px;">המעגלים שלכם</div>
-          <div style="color:var(--color-text);font-size:15px;line-height:1.5;margin-bottom:12px;">${bidiText("מעגל הוא קבוצה קטנה של חברים או זוג, שרואים זה את האימונים, השיאים והשבוע של זה.")}</div>
+          <div style="color:var(--color-text);font-size:15px;line-height:1.5;margin-bottom:12px;">${bidiText("מעגל הוא זוג או כמה חברים, סגור לכל השאר. רואים זה את האימונים, השיאים והשבוע של זה.")}</div>
           <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:18px;">${bidiText("הכניסה בקישור הזמנה שמקבלים מחבר/ה במעגל. הקישור לא נוגע ליומן האימונים הפרטי שלכם.")}</div>
           ${signupExplainerHtml()}
           <button class="save-btn" data-community-action="start-signup">יש לי קישור הזמנה</button>
@@ -393,11 +393,11 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const where = c ? `מעבר למעגל ${c.name}` : "מעבר למעגלים";
     // The button's name is its own words (WCAG 2.5.3, label in name), then, for a screen reader only,
     // who trained on which day and where the tap goes.
-    const more = `. ${said.join(". ")}${said.length ? ". " : ""}${where}`;
+    const more = [...said, where].join(". ");
     const open = live && c ? `data-community-action="c-open-circle" data-id="${esc(c.id)}"` : `data-action="switch-tab" data-tab="community"`;
     const circlesAttr = known === "list" ? "list" : known === "unknown" ? (hinted && hinted.length ? "hint" : "pending") : "";
     return `<button class="week" data-home-week="1" data-week-ring="strip"${circlesAttr ? ` data-home-circles="${circlesAttr}"` : ""}${circlesAttr === "pending" ? ' aria-busy="true"' : ""} data-weeks-met="${sum.weeksMet || 0}" ${open}>
-      <span class="w-txt"><span data-week-next="1">${bidiText(line)}</span>${sub}<span class="sr-only">${esc(more)}</span></span>
+      <span class="w-txt"><span data-week-next="1">${bidiText(line)}</span>${sub}<span class="sr-only"> ${esc(more)}</span></span>
       <span class="days">${cols}</span></button>`;
   }
   // Today's entries, or the rest-day button, or the rest day itself (one tap undoes it).
@@ -643,13 +643,16 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function c4StatsHtml(c, week, people) {
     const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
     const done = CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(new Date()));
-    const target = c4MyTarget(c);
+    // BL-117: with no target chosen, nothing is measured against the default (no x/3, no weeks met).
+    // Alone in a circle the week card is "mine" (c null), and the target is still the shown circle's.
+    const tc = c || currentCircle();
+    const target = c4TargetIsSet(tc) ? c4MyTarget(tc) : 0;
     const paused = homeSignedIn() && isPausedNow();
-    const met = c4WeeksMetEver(target);
+    const met = target ? c4WeeksMetEver(target) : 0;
     const stat = (big, label, attr) => `<div class="c4-stat"${attr || ""}><b><span class="num">${big}</span></b><span>${esc(label)}</span></div>`;
     // A count of nothing is a quiet dash, never a "0" headline (BL-73; app.js kindStat is the twin).
     const kind = (n) => (n > 0 ? String(n) : `<span aria-hidden="true">—</span><span class="sr-only">עוד אין</span>`);
-    return `<div class="c4-stats">${paused ? stat("—", "בהפסקה השבוע", ' data-stat="target"') : stat(`<bdi>${done}/${target}</bdi>`, "היעד השבועי שלי", ' data-stat="target"')}${stat(kind(met), "שבועות ביעד, סך הכול", ' data-stat="weeks-met"')}${c ? stat(kind(c4TogetherCount(people)), "אימונים יחד השבוע", ' data-stat="together"') : ""}</div>`;
+    return `<div class="c4-stats">${paused ? stat("—", "בהפסקה השבוע", ' data-stat="target"') : target ? stat(`<bdi>${done}/${target}</bdi>`, "היעד השבועי שלי", ' data-stat="target"') : stat(`<span aria-hidden="true">—</span>`, "יעד שבועי: עוד לא נקבע", ' data-stat="target" data-target-unset="1"')}${stat(kind(met), "שבועות ביעד, סך הכול", ' data-stat="weeks-met"')}${c ? stat(kind(c4TogetherCount(people)), "אימונים יחד השבוע", ' data-stat="together"') : ""}</div>`;
   }
   function c4OursHtml(c) {
     const week = c4Week();
@@ -666,7 +669,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const f = state.circles.feed[c.id];
     const loading = !f || (!f.loaded && f.loading);
     return `<section class="c4-ours" data-circle-week="ours"${loading ? ' aria-busy="true"' : ""} aria-labelledby="c4WeekTitle"><p class="c4-eyebrow">השבוע שלנו · <bdi>${esc(range)}</bdi></p>
-      <h2 id="c4WeekTitle"><span class="num">${total}</span> ${total === 1 ? "אימון" : "אימונים"} ביחד השבוע</h2>${c4StripHtml(week, people)}${legend}${c4StatsHtml(c, week, people)}</section>`;
+      <h2 id="c4WeekTitle"><span class="num">${total}</span> ${total === 1 ? "אימון" : "אימונים"} במעגל השבוע</h2>${c4StripHtml(week, people)}${legend}${c4StatsHtml(c, week, people)}</section>`;
   }
   // The title row: the circle's name opens the switcher, the gear opens the circle's sheet.
   function c4HeadHtml(c) {
@@ -682,7 +685,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const n = Array.isArray(roster) ? roster.length : 0;
     const stack = (roster || []).slice(0, 4).map((m) => c4Av(m.emoji, circleTintFor(m.user_id))).join("");
     const kind = c.type === "couple" ? "מעגל זוגי" : "כל אחד מול היעד שלו";
-    return `<p class="c4-sub">${stack ? `<span class="stack">${stack}</span>` : ""}<span>${n === 1 ? "רק אני כאן · " : n ? `<span class="num">${n}</span> חברים · ` : ""}${esc(kind)}${c.mode === "weekly_competition" ? " · תחרות שבועית באחוזים" : ""}</span></p>
+    return `<p class="c4-sub">${stack ? `<span class="stack">${stack}</span>` : ""}<span>${n === 1 ? "רק אני כאן" : (n ? `<span class="num">${n}</span> חברים · ` : "") + esc(kind)}${c.mode === "weekly_competition" ? " · תחרות שבועית באחוזים" : ""}</span></p>
       ${c.welcome_line ? `<p class="c4-welcome" data-welcome-line="1">${bidiText(c.welcome_line)}</p>` : ""}`;
   }
   // The month's challenge: the circle's benchmark of the month, a calm card. "רישום התוצאה" opens
@@ -841,7 +844,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     ["share_workouts", "אימונים", "מה עשיתי"],
     ["share_prs", "שיאים", ""],
     ["share_weekly_count", "מספר האימונים בשבוע", ""],
-    ["show_weights", "משקלים מוחלטים", "בלי זה מופיע רק האחוז"],
+    ["show_weights", "משקלים מוחלטים", "בלי זה המשקל לא מוצג"],
   ];
   function shareSettingsHtml() {
     if (!state.circles.list.length) return "";
@@ -905,7 +908,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // BL-116: uploading the device's history is a backup, so it sits on the גיבוי page, under the cloud.
     const migrate = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: "upload", title: "סנכרון היסטוריה פרטית", sub: "מעלה לענן אימונים מהיומן במכשיר הזה", attrs: 'data-community-action="migrate"' })}</div>`;
     const profile = head + targetAndPauseHtml() + shareSettingsHtml() + renderSharePromptPrefPanel()
-      + renderMyAchievements() + founderLinkPanelHtml() + renderBlockedMembersPanel();
+      + founderLinkPanelHtml() + renderBlockedMembersPanel();
     const account = `<div class="me-account">
           <button class="s4-btn" data-community-action="sign-out">התנתקות</button>
           <button class="s4-danger" data-community-action="delete-account">מחיקת החשבון</button>

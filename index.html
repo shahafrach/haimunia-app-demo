@@ -256,8 +256,8 @@
   .home-sec .tag{ font-size:0.8125rem; letter-spacing:0; padding:2px 10px; background:var(--color-accent-soft); color:var(--color-accent-soft-ink); border:0; }
   .home-sec .empty .link-btn{ min-width:44px; justify-content:center; }
   .home-sec .empty{ padding:22px 16px; border:1.5px dashed var(--color-hair); border-radius:var(--radius-card); font-weight:600; font-size:0.9375rem; color:var(--color-text-muted); }
-  .rest-link{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:48px; margin-top:10px; color:var(--color-text-muted); font-weight:700; }
-  .rest-link svg{ width:20px; height:20px; }
+  .rest-link{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:48px; margin-top:10px; color:var(--color-text-muted); font-size:0.9375rem; font-weight:700; }
+  .rest-link svg{ width:1.25rem; height:1.25rem; }
   .next-card{ display:flex; gap:14px; align-items:flex-start; margin-top:22px; padding:16px; }
   .next-card__glyph{ display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:14px; background:var(--color-accent-soft); color:var(--color-accent-soft-ink); }
   .next-card__glyph svg{ width:24px; height:24px; }
@@ -1007,6 +1007,9 @@
   .ach-row, .ach-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(6.5rem, 100%), 1fr)); gap:10px; overflow:visible; padding:0; }
   .medal-badge{ width:auto; min-height:112px; padding:14px 8px; border-radius:16px; background:var(--card-bg); box-shadow:var(--card-shadow); text-align:center; font-size:0.8125rem; font-weight:700; line-height:1.3; }
   .medal-badge.locked{ background:transparent; box-shadow:inset 0 0 0 1.5px var(--color-hair); }
+  .medal-share{ margin-top:8px; }
+  .medal-share .chip-btn{ min-height:44px; font-size:0.75rem; padding-inline:8px; max-width:100%; white-space:normal; }
+  .medal-shared{ font-size:0.75rem; font-weight:600; color:var(--color-text-muted); }
   .medal-mark{ width:44px; height:44px; margin:0 auto 8px; border-radius:var(--radius-pill); display:grid; place-items:center; background:var(--color-surface-2); color:var(--color-text-muted); }
   .medal-mark svg{ width:24px; height:24px; }
   .medal-mark.t-sun{ background:var(--color-tint-sun); color:var(--color-tint-sun-ink); }
@@ -1106,7 +1109,8 @@
   .c4-more--row summary::-webkit-details-marker{ display:none; }
   .c4-more--row summary svg{ width:18px; height:18px; flex:none; color:var(--color-text-muted); transform:rotate(0deg); }
   .c4-more--row[open] summary svg{ transform:rotate(-90deg); }
-  .c4-alone{ margin-bottom:var(--space-md); }
+  .c4-alone{ margin-block:var(--space-md); padding-top:20px; }
+  .c4-alone .c4-eyebrow{ margin-bottom:2px; }
   .c4-alone h2{ margin:2px 0 6px; font-family:var(--font-display); font-weight:700; font-size:1.125rem; }
   /* BL-116 (BL-114): a sheet stops below the status bar, and installed (where #appShell is the
      stacking context and the tab bar sits above every sheet) it stops above the tab bar. */
@@ -1146,7 +1150,7 @@
   .me-app .appearance-label, .me-app #textScaleRowLabel{ margin:14px 0 8px !important; font-weight:700; font-size:0.9375rem !important; color:var(--color-text) !important; }
   .me-app #appearanceField > .appearance-label:first-child{ margin-top:0 !important; }
   .me-app .appearance-note, .me-app #textScaleField > div:last-child{ margin-top:6px; font-size:0.8125rem !important; color:var(--color-text-muted); }
-  .me-app .settings-warn{ margin:10px 6px 0; }
+  .me-app .settings-warn{ margin:0 0 10px; }
   .me-notif .s4-group{ margin-top:24px; }
   .me-card .chip-row{ flex-direction:row; flex-wrap:wrap; gap:8px; }
   .me-card .chip-row .chip-btn{ width:auto; min-width:44px; min-height:44px; margin:0; padding:0 10px; }
