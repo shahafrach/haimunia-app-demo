@@ -13,7 +13,7 @@ import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
-import { switchTab, consoleErrorCollector, dismissWelcomeModal } from "./lib/actions.mjs";
+import { switchTab, consoleErrorCollector, dismissWelcomeModal, waitMeVisible, revealMe } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 
 const require = createRequire(import.meta.url);
@@ -181,7 +181,7 @@ for (const [width, name] of [[320, "320px"]]) {
   await page.waitForSelector("#app", { state: "visible", timeout: 30000 });
   await dismissWelcomeModal(page);
   await page.evaluate(() => switchAppTab("me"));
-  await page.waitForSelector("#communityHead", { timeout: 20000 });
+  await waitMeVisible(page, "#communityHead", 20000);
   await page.evaluate(() => {
     state.ui.mfa.has = false; state.ui.recovery.has = true;
     state.notif.prefsLoaded = true;
@@ -190,7 +190,11 @@ for (const [width, name] of [[320, "320px"]]) {
     rerender();
   });
   check("Me shows the security panel and both schedules", (await page.locator("#mfaPanel").count()) === 1 && (await page.locator("[data-reminder-schedule]").count()) === 2);
+  await revealMe(page, "#mfaPanel"); // BL-116: כניסה ושמירה is its own page
   await auditScreen(page, `Me: security off + schedules ${name}`);
+  await revealMe(page, "[data-reminder-schedule]");
+  await auditScreen(page, `Me: notifications and schedules ${name}`);
+  await revealMe(page, "#mfaPanel");
   // A press that gives the window focus first re-renders (focus -> loadNotifUnread -> rerender) and swallows the
   // click, an older quirk this row leaves alone; a first tap on the heading gives the window focus.
   await page.click("#passkeyPanel h2");

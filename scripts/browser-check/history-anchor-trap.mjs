@@ -20,7 +20,7 @@
 // pass by re-pushing unconditionally on every single pop.
 import { chromium } from "playwright";
 import { resolveTarget } from "./lib/target.mjs";
-import { dismissWelcomeModal, consoleErrorCollector } from "./lib/actions.mjs";
+import { dismissWelcomeModal, consoleErrorCollector, waitMeVisible, revealMe } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 
 let failed = false;
@@ -71,7 +71,8 @@ check("no dialog was accidentally opened or closed by the bare swipe", dialogsOp
 // BL-106: medals are a page now; BL-107b: Settings is part of Me. The support sheet, opened from Me's
 // help group, is the dialog here.
 await page.locator("#meAvatarBtn:visible, .journal-head__av").first().click();
-await page.click("#meHelp [data-action='open-support']");
+await revealMe(page, "#meHelp [data-action='open-support']");
+  await page.click("#meHelp [data-action='open-support']");
 await page.waitForSelector("#supportOverlay.open", { state: "visible", timeout: 5000 });
 await page.evaluate(() => history.back());
 await page.waitForFunction(() => !document.getElementById("supportOverlay")?.classList.contains("open"), { timeout: 5000 });

@@ -66,6 +66,7 @@ import {
   dismissCelebrationIfOpen,
   switchTab,
   consoleErrorCollector,
+  waitMeVisible,
 } from "./lib/actions.mjs";
 
 let failed = false;
@@ -281,7 +282,7 @@ check(
 console.log("\n---- 10: one row style at the foot of Me ----");
 await page.evaluate(() => { const o = document.getElementById("wodPickerOverlay"); if (o) o.classList.remove("open"); });
 await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
-await page.waitForSelector("#meHelp .s4-row"); // BL-107b: the foot's rows are Me's help group, S4 rows
+await waitMeVisible(page, "#meHelp .s4-row"); // BL-107b: the foot's rows are Me's help group, S4 rows (BL-116: on its אודות page)
 await page.waitForTimeout(250);
 const navRows = await page.evaluate(() =>
   [...document.querySelectorAll("#meHelp .s4-row")].map((el) => {
@@ -644,7 +645,7 @@ const darkToday = await page.evaluate(() => {
 });
 check("dark theme: today still takes the accent", darkToday && darkToday.bg === darkToday.energy, JSON.stringify(darkToday));
 await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
-await page.waitForSelector("#meHelp .s4-row"); // BL-107b: the foot's rows are Me's help group, S4 rows
+await waitMeVisible(page, "#meHelp .s4-row"); // BL-107b: the foot's rows are Me's help group, S4 rows (BL-116: on its אודות page)
 await page.waitForTimeout(250);
 const darkNav = await page.evaluate(() =>
   [...document.querySelectorAll("#meHelp .s4-row")].map((el) => getComputedStyle(el).flexDirection));

@@ -86,11 +86,16 @@ await world.step(dana, "create-circle", "Create a Friends circle", async (s) => 
 await world.step(dana, "weekly-target", "Set a weekly target of 3", async (s) => {
   await openMe(s, dana);
   // BL-107b: the target is a stepper that starts at 3 with none set; one tap down and one up saves 3.
+  // BL-116: unset reads "—" and the first tap sets 3; set, one tap down and one up saves 3.
   const minus = dana.page.locator('#circleTargetPanel [data-community-action="c-target-step"][data-delta="-1"]').first();
+  await dana.reveal(minus);
   await minus.scrollIntoViewIfNeeded();
-  const down = dana.rpc("set_weekly_target");
-  await dana.tap(minus);
-  await down;
+  const unset = ((await dana.page.locator("#circleTargetPanel [data-target-value]").first().textContent()) || "").trim() === "—";
+  if (!unset) {
+    const down = dana.rpc("set_weekly_target");
+    await dana.tap(minus);
+    await down;
+  }
   const saved = dana.rpc("set_weekly_target");
   await dana.tap('#circleTargetPanel [data-community-action="c-target-step"][data-delta="1"]');
   s.check(!!(await saved), "set_weekly_target was called");
@@ -230,15 +235,22 @@ await world.step(dana, "week-view", "Open the week view", async (s) => {
   s.check(!!hero && /\d+\/\d+/.test(hero.target), "it shows her week against her own target", hero ? hero.target : "");
   s.check(!!hero && !/%|דירוג:|מקום/.test(hero.text), "and no percent or ranking", hero ? hero.text.slice(0, 120) : "");
   s.note("Week: " + (hero ? hero.text.slice(0, 160) : ""));
-  const ready = await dana.waitVisible('[data-week-card="ready"]', 15000);
-  s.check(ready, "the week card can be shared");
-}, { primary: ['[data-circle-week="ours"]', '[data-week-card="ready"]'], contrast: ['[data-circle-week="ours"] .c4-eyebrow', '[data-circle-week="ours"] .c4-stat span'] });
+  // BL-116: alone in her circle, the screen offers the invite; there is no week to share with nobody.
+  if (await dana.has("[data-circle-alone]")) {
+    s.check(await dana.waitVisible('[data-circle-alone][data-invite-ready="1"]', 15000), "alone in the circle, the screen is the invite: code, QR, שליחת הזמנה");
+    s.check(!(await dana.has('[data-week-card]')), "and no week card to share");
+  } else {
+    const ready = await dana.waitVisible('[data-week-card="ready"]', 15000);
+    s.check(ready, "the week card can be shared");
+  }
+}, { primary: ['[data-circle-week]'], contrast: ['[data-circle-week] .c4-eyebrow', '[data-circle-week] .c4-stat span'] });
 
 // 12. Notification switches ---------------------------------------------------------------------------------------
 await world.step(dana, "notifications", "Turn on all seven notification switches", async (s) => {
   await openMe(s, dana);
   const toggles = dana.page.locator("input[data-notif-pref-toggle]");
   await toggles.first().waitFor({ state: "attached", timeout: 10000 });
+  await dana.reveal(toggles);
   s.check((await toggles.count()) === 7, "there are seven switches", String(await toggles.count()));
   await toggles.first().scrollIntoViewIfNeeded();
   const labels = await dana.page.$$eval("[data-notif-pref-row]", (rows) => rows.map((r) => r.innerText.replace(/\s+/g, " ").trim()));

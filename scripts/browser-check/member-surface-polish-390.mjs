@@ -15,7 +15,7 @@
 // hides three of them.
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
-import { switchTab, consoleErrorCollector, dismissWelcomeModal } from "./lib/actions.mjs";
+import { switchTab, consoleErrorCollector, dismissWelcomeModal, waitMeVisible } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 
 let failed = false;
@@ -123,7 +123,7 @@ async function noHorizontalOverflow(where) {
 // =====================================================================
 // 3. One achievement row, two NAMED share actions, no emoji on either
 // =====================================================================
-await page.waitForSelector("[data-achievement-id]", { timeout: 8000 });
+await waitMeVisible(page, "[data-achievement-id]", 8000); // BL-116: on Me's פרופיל page
 const ach = await page.evaluate(() => {
   const row = document.querySelector("[data-achievement-id]");
   const btns = [...row.querySelectorAll(".chip-btn")];
@@ -169,6 +169,7 @@ check("and is clear of it by a readable gap", !!hint && hint.gap >= 4, JSON.stri
 // =====================================================================
 // 6. One compact row per notification type, one switch
 // =====================================================================
+await waitMeVisible(page, "[data-notif-pref-toggle]"); // BL-116: on Me's התראות page
 const prefs = await page.evaluate(() => {
   const boxes = [...document.querySelectorAll("[data-notif-pref-toggle]")];
   return {

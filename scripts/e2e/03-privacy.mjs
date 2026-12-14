@@ -288,6 +288,7 @@ await world.step(noa, "noa-sees-offline-post", "Noa sees the post that was queue
 let founderToken = null;
 await world.step(noa, "founder-send", "Noa sends a friend a founder link", async (s) => {
   await openMe(s, noa);
+  await noa.reveal('[data-community-action="c-founder-open"]');
   await noa.page.locator('[data-community-action="c-founder-open"]').scrollIntoViewIfNeeded();
   await noa.tap('[data-community-action="c-founder-open"]');
   s.check(await noa.waitVisible('[data-community-action="c-founder-create"]', 6000), "the sheet offers to create the link");
@@ -335,6 +336,7 @@ await world.step(dev, "founder-friend", "The friend signs up and creates their o
 // 15. Avi deletes his account ---------------------------------------------------------------------------------------------------------------
 await world.step(avi, "avi-deletes", "Avi deletes his account", async (s) => {
   await openMe(s, avi);
+  await avi.reveal('[data-community-action="delete-account"]');
   await avi.page.locator('[data-community-action="delete-account"]').scrollIntoViewIfNeeded();
   await avi.tap('[data-community-action="delete-account"]');
   const ask = await avi.waitVisible('[data-cloud-dialog="confirmSheet"]', 6000);
@@ -363,7 +365,7 @@ await world.step(noa, "noa-sees-avi-gone", "Avi disappears from the circle", asy
   s.check(!members.some((m) => /אבי/.test(m)), "Avi is not in the member list", members.join(" | "));
   await section(s, noa, "feed");
   const header = await noa.inner(".c4-sub");
-  s.check(/(^|\D)1 חבר(\s|$|·)/.test(header), "and the circle's header counts one member", header.slice(0, 120));
+  s.check(/רק אני כאן/.test(header), "and the circle's header says she is the only one (BL-116)", header.slice(0, 120));
   s.note("Header after the deletion: " + header.slice(0, 140));
   await sleep(800);
   const cards = await feedCards(noa);
@@ -374,6 +376,6 @@ await world.step(noa, "noa-sees-avi-gone", "Avi disappears from the circle", asy
   s.check(count(`select count(*) from public.reactions where user_id = ${q(aviId)}`) === 0, "and his reactions");
   s.check(count(`select count(*) from public.workout_posts where author_id = ${q(aviId)} and deleted_at is null`) === 0, "and his posts");
   s.note("The circle's view after the deletion: " + (await noa.text()).slice(0, 260));
-}, { primary: ['[data-circle-week="ours"]'] });
+}, { primary: ['[data-circle-week]'] });
 
 process.exit(await world.finish());
