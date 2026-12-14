@@ -15,7 +15,7 @@
 // Every request off 127.0.0.1 is answered here with 204.
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
-import { dismissWelcomeModal } from "./lib/actions.mjs";
+import { dismissWelcomeModal, waitMeVisible } from "./lib/actions.mjs";
 
 let failed = false;
 function check(label, ok, detail = "") { console.log(`${ok ? "PASS" : "FAIL"}  ${label}${detail ? " — " + detail : ""}`); if (!ok) failed = true; }
@@ -73,6 +73,7 @@ check("after the sheets, the tab bar takes the tap", (await state()).activeTab =
 // 2. A sheet from Me for real (BL-107b: Settings is part of Me; the support sheet is the sheet), then the app confirm on top
 await page.evaluate(() => window.switchAppTab("home"));
 await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
+await waitMeVisible(page, '#meHelp [data-action="open-support"]'); // BL-116: on Me's אודות page
 await page.click('#meHelp [data-action="open-support"]');
 await page.waitForSelector("#supportOverlay.open");
 await frame();

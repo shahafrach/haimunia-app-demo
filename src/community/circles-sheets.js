@@ -17,8 +17,8 @@
   function sheetFrame(titleId, title, inner) {
     return `<div class="modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="${titleId}" data-cloud-dialog="circleSheet" style="align-items:flex-end;padding:0;">
       <div class="modal-sheet c4-sheet" style="border-radius:20px 20px 0 0;overflow:auto;width:100%;">
-        <div style="padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 16px);">
-          <div class="flex" style="justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div class="c4-sheet__body">
+          <div class="c4-sheet__head">
             <h2 id="${titleId}" style="margin-top:0;font-weight:800;font-size:17px;margin-bottom:0;">${esc(title)}</h2>
             ${sheetCloseBtnHtml("c-sheet-close")}
           </div>
@@ -143,6 +143,8 @@
   }
 
   function founderSheetHtml(sheet) {
+    // BL-116: the same order as the invite: "שליחת הקישור" (the share sheet, the copy where there is
+    // none) first, the copy second. The link field stays: a founder link has no code to type instead.
     const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
     const intro = `<div style="color:var(--color-text-muted);font-size:13px;line-height:1.6;margin-bottom:10px;">${bidiText(FOUNDER_EXPLAIN_TEXT)}</div>`;
     const err = sheet.error ? `<div class="field-error" role="alert" data-founder-error="1" style="margin-bottom:10px;">${esc(sheet.error)}</div>` : "";
@@ -150,7 +152,8 @@
       ? `<div data-founder-ready="1">
           <label class="field"><span class="field-label">הקישור לחבר/ה</span><input class="text-input" id="founderLink" dir="ltr" readonly value="${esc(sheet.link)}" data-select-on-focus/></label>
           <div class="footer-note" style="margin:6px 0 10px;">${esc("הקישור מוצג רק עכשיו, תקף 7 ימים ופועל פעם אחת.")}</div>
-          <div class="chip-row">${canShare ? `<button class="chip-btn primary" data-community-action="c-founder-share">שיתוף</button>` : ""}<button class="chip-btn${canShare ? "" : " primary"}" data-community-action="c-founder-copy">${sheet.copied ? "הועתק" : "העתקה"}</button></div>
+          ${canShare ? `<button class="primary-btn" data-community-action="c-founder-share">${C4_ICONS.share}שליחת הקישור</button>` : ""}
+          <button class="${canShare ? "c4-secondary" : "primary-btn"}" data-community-action="c-founder-copy">${sheet.copied ? "הועתק" : "העתקת הקישור"}</button>
         </div>`
       : `<button class="save-btn" data-community-action="c-founder-create"${state.circles.busy.founder ? " disabled" : ""}>${state.circles.busy.founder ? "יוצרים…" : "יצירת קישור"}</button>`;
     return sheetFrame("circleFounderTitle", "קישור לחבר שרוצה מעגל משלו", intro + err + body);

@@ -855,7 +855,9 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // BL-116: the pause is one choice of four, "בלי הפסקה" first, the current one marked.
     const paused = isPausedNow();
     const left = paused && mine.pausedUntil ? Math.ceil((Date.parse(mine.pausedUntil) - Date.now()) / 86400000) : 0;
-    const chosen = !paused ? 0 : left <= 7 ? 7 : left <= 14 ? 14 : 30;
+    // The length chosen this session marks its option; after a reload, the nearest length to what is left.
+    const pc = mine.pauseChoice;
+    const chosen = !paused ? 0 : pc && pc.until === mine.pausedUntil ? pc.days : left <= 7 ? 7 : left <= 14 ? 14 : 30;
     const opt = (days, label) => `<button type="button" data-community-action="c-pause" data-days="${days}" aria-pressed="${chosen === days ? "true" : "false"}">${label}</button>`;
     const pause = `<p class="s4-subh" id="mePauseLabel">הפסקה (פציעה, חופשה)</p><div class="seg" role="group" aria-labelledby="mePauseLabel">${opt(0, "בלי הפסקה")}${opt(7, "שבוע")}${opt(14, "שבועיים")}${opt(30, "חודש")}</div>
       ${paused ? `<p class="s4-note" data-pause-until="1">${esc("בהפסקה עד " + shortHebDate(mine.pausedUntil) + ". המעגל רואה \"בהפסקה\".")}</p>` : ""}`;
@@ -888,8 +890,9 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // The bell's list, as a row: notifications are reached from Me (no bell on Today or Me).
     const unread = state.notif && state.notif.unreadLoaded ? (Number(state.notif.unread) || 0) : 0;
     const inbox = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>', title: "ההתראות שקיבלתי", sub: unread ? (unread === 1 ? "התראה אחת חדשה" : `${unread} חדשות`) : "", attrs: `data-community-action="feed-notifications" aria-haspopup="dialog" aria-label="${esc("ההתראות שקיבלתי" + (unread ? (unread === 1 ? ", התראה אחת חדשה" : `, ${unread} חדשות`) : ""))}"`, end: (unread ? `<span class="tab-badge" aria-hidden="true">${unread}</span>` : "") + S4_CHEV })}</div>`;
-    const security = meGroup("כניסה ושמירה", `${recoveryPanelHtml()}${passkeyPanelHtml()}${mfaPanelHtml()}
-      <div class="s4-rows s4-rows--gap">${s4Row({ icon: "upload", title: "סנכרון היסטוריה פרטית", sub: "מעלה לענן אימונים מהיומן במכשיר הזה", attrs: 'data-community-action="migrate"' })}</div>`, ' id="meSecurity"');
+    const security = meGroup("כניסה ושמירה", `${recoveryPanelHtml()}${passkeyPanelHtml()}${mfaPanelHtml()}`, ' id="meSecurity"');
+    // BL-116: uploading the device's history is a backup, so it sits on the גיבוי page, under the cloud.
+    const migrate = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: "upload", title: "סנכרון היסטוריה פרטית", sub: "מעלה לענן אימונים מהיומן במכשיר הזה", attrs: 'data-community-action="migrate"' })}</div>`;
     const profile = head + targetAndPauseHtml() + shareSettingsHtml() + renderSharePromptPrefPanel()
       + renderMyAchievements() + founderLinkPanelHtml() + renderBlockedMembersPanel();
     const account = `<div class="me-account">
@@ -899,6 +902,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const inner = pages({
       profile: profile, profileSub: [p.display_name || "", where].filter(Boolean).join(" · "),
       security: security + account,
+      backupExtra: migrate,
       notif: `<div class="me-notif">${renderNotifPrefsPanel()}${inbox}</div>`,
       notifSub: unread ? (unread === 1 ? "התראה אחת חדשה" : `${unread} חדשות`) : "",
       notifEnd: unread ? `<span class="tab-badge" aria-hidden="true">${unread}</span>` : "",

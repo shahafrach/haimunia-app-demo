@@ -451,7 +451,7 @@
       if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(founderShareText() + "\n" + sheet.link); ok = true; }
     } catch (e) { ok = false; }
     sheet.copied = ok;
-    sheet.error = ok ? "" : "ההעתקה לא הצליחה. אפשר להקליד את הקוד בטלפון השני, במסך ההצטרפות.";
+    sheet.error = ok ? "" : "ההעתקה לא הצליחה. אפשר ללחוץ על הקישור, לסמן אותו ולהעתיק ידנית.";
     rerender();
   }
 
@@ -613,6 +613,8 @@
     const until = days ? pauseUntilDate(days) : null;
     const { error } = await client.rpc("set_pause", { p_until: until });
     if (error) return setMessage(CIRCLES.circleErrorText(error, "שמירת ההפסקה נכשלה"));
+    // The length chosen, for the segment's selected state (this session; the server keeps the date only).
+    state.circles.mine.pauseChoice = until ? { until: until, days: days } : null;
     await loadMyTarget();
     clearWeekCache();
     setMessage(until ? "ההפסקה נשמרה. המעגל רואה שאת/ה בהפסקה" : "חזרתם מההפסקה");

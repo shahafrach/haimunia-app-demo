@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
-import { createCirclesMock, bootCommunity, bootCircle, waitFor, click, membership, CIRCLE_A, CODE } from "./helpers/circles.mjs";
+import { createCirclesMock, bootCommunity, bootCircle, waitFor, click, membership, CIRCLE_A, CODE, ME } from "./helpers/circles.mjs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
@@ -126,4 +126,43 @@ test("the header avatar's emoji sits in its own span in the emoji fonts (BL-111)
   const face = window.document.querySelector("#meAvatarBtn .header-avatar__face");
   assert.ok(face && face.textContent.length > 0);
   assert.match(html, /\.header-avatar__face\{[^}]*font-family:"Apple Color Emoji"[^}]*font-weight:400/);
+});
+
+test("the pause is one choice of four, בלי הפסקה first and marked; the choice made is the one marked", async () => {
+  const mock = createCirclesMock({ circles: [membership()] });
+  mock.onRpc("set_pause", (args) => { mock.db.member_targets = [{ user_id: ME, paused_until: args.p_until }]; return { data: null, error: null }; });
+  const window = await bootMe(mock);
+  const seg = () => [...window.document.querySelectorAll('#circleTargetPanel .seg button[data-community-action="c-pause"]')];
+  assert.deepEqual(seg().map((b) => b.textContent), ["בלי הפסקה", "שבוע", "שבועיים", "חודש"]);
+  assert.deepEqual(seg().map((b) => b.getAttribute("aria-pressed")), ["true", "false", "false", "false"]);
+  assert.equal(window.document.querySelector('#circleTargetPanel [data-target-value]').textContent, "—", "an unset target is a dash");
+  click(window, '#circleTargetPanel [data-community-action="c-pause"][data-days="30"]');
+  await waitFor(() => seg()[3] && seg()[3].getAttribute("aria-pressed") === "true", 4000);
+  assert.deepEqual(seg().map((b) => b.getAttribute("aria-pressed")), ["false", "false", "false", "true"]);
+  assert.ok(window.document.querySelector("[data-pause-until]"), "the date it ends");
+  const before = mock.callsTo("set_pause").length;
+  click(window, '#circleTargetPanel [data-community-action="c-pause"][data-days="0"]');
+  await waitFor(() => seg()[0].getAttribute("aria-pressed") === "true", 4000);
+  assert.equal(mock.callsTo("set_pause").length, before + 1);
+  assert.equal(mock.callsTo("set_pause").at(-1).p_until, null);
+});
+
+test("each page says its title once; the history upload is on the backup page", async () => {
+  const mock = createCirclesMock({ circles: [membership()] });
+  const window = await bootMe(mock);
+  for (const p of window.document.querySelectorAll("[data-me-page]")) {
+    const title = p.querySelector(".me-page__title").textContent;
+    const shown = [...p.querySelectorAll(".s4-group__h")].filter((h) => !h.hidden && h.textContent === title);
+    assert.equal(shown.length, 0, `page ${p.dataset.mePage} repeats "${title}"`);
+  }
+  assert.ok(window.document.querySelector('[data-me-page="backup"] [data-community-action="migrate"]'));
+  assert.ok(!window.document.querySelector('[data-me-page="security"] [data-community-action="migrate"]'));
+});
+
+test("the circle sheets keep their title and close on top while they scroll (BL-114)", async () => {
+  const mock = createCirclesMock({ circles: [membership()] });
+  const window = await bootCircle(mock);
+  click(window, '[data-community-action="c-gear-open"]');
+  await waitFor(() => !!window.document.querySelector('[data-cloud-dialog="circleSheet"] .c4-sheet__head [data-community-action="c-sheet-close"]'), 4000);
+  assert.match(html, /\.c4-sheet__head\{ position:sticky; top:0;/);
 });

@@ -6634,17 +6634,24 @@ function renderMePages(own) {
     o.security ? { id: "security", title: "כניסה ושמירה", sub: "קוד שחזור, Face ID, התנתקות", icon: "lock", html: o.security } : null,
     o.notif ? { id: "notif", title: "התראות", sub: o.notifSub || "", icon: ME_PAGE_ICONS.bell, html: o.notif, end: o.notifEnd } : null,
     { id: "display", title: "תצוגה", sub: "ערכת צבע, גודל טקסט", icon: "sun", html: p.display + (o.terms || "") },
-    { id: "backup", title: "גיבוי", sub: "גיבוי לענן, קובץ גיבוי, מחיקה", icon: "file", html: p.cloud + p.data + p.clear },
+    { id: "backup", title: "גיבוי", sub: "גיבוי לענן, קובץ גיבוי, מחיקה", icon: "file", html: p.cloud + (o.backupExtra || "") + p.data + p.clear },
     { id: "about", title: "אודות", sub: "מה חדש, פנייה, פרטיות", icon: "info", html: p.help + p.about },
   ].filter(Boolean);
   if (!pages.some((pg) => pg.id === meOpenPage)) meOpenPage = "";
   const index = `<div class="s4-rows me-index" data-me-index="1"${meOpenPage ? " hidden" : ""}>${pages.map((pg) => s4Row({ icon: pg.icon, title: esc(pg.title), sub: pg.sub ? esc(pg.sub) : "", attrs: `data-action="me-open-page" data-page="${pg.id}" aria-controls="mePage-${pg.id}"`, end: (pg.end || "") + S4_CHEV })).join("")}</div>`;
   const body = pages.map((pg) => `<section class="me-page" id="mePage-${pg.id}" data-me-page="${pg.id}" aria-labelledby="mePageTitle-${pg.id}"${meOpenPage === pg.id ? "" : " hidden"}>
     <div class="me-page__head"><button type="button" class="me-back" data-action="me-close-page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>אני</button><h2 class="me-page__title" id="mePageTitle-${pg.id}" tabindex="-1">${esc(pg.title)}</h2></div>
-    ${pg.html}</section>`).join("");
+    ${meDedupeHeading(pg.html, pg.title)}</section>`).join("");
   return `<div class="settings-pane me-app me-pages" id="meAppGroups">${index}${body}</div>`;
 }
 window.renderMePages = renderMePages;
+/** A page's first group heading that repeats the page's own title is kept for its labels but not
+ *  shown: "התראות" under "התראות" reads twice. */
+function meDedupeHeading(html, title) {
+  const h = `<h2 class="s4-group__h">${esc(title)}</h2>`;
+  const at = html.indexOf(h);
+  return at < 0 ? html : html.slice(0, at) + `<h2 class="s4-group__h" hidden>${esc(title)}</h2>` + html.slice(at + h.length);
+}
 /** Opens one of Me's pages ("" for the index), in place, without a render. */
 function openMePage(id) {
   meOpenPage = id || "";
