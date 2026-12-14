@@ -163,7 +163,7 @@ export class Run {
       for (const p of this.unexpectedProbes) console.log(`  WHY  [${this.id}] probe ${p.name} on ${p.screen}: ${p.message}`);
       for (const h of this.http) console.log(`  WHY  [${this.id}] backend answered ${h}`);
       for (const s of this.screens.filter((x) => !x.ok)) {
-        console.log(`  WHY  [${this.id}] screen ${s.name}:${(s.axe || []).map((v) => ` axe ${v.id}×${v.nodes} [${v.sample}] ${v.help}`).join(";")}${s.sideways ? " sideways " + (s.sidewaysDetail || "") : ""}${(s.small || []).length ? " <44px: " + s.small.join("; ") : ""}${s.tabbarBad ? " tab bar off the bottom (px; resize/keyboard/resume): " + s.tabbar.off.join("/") : ""}${s.error ? " " + s.error : ""}`);
+        console.log(`  WHY  [${this.id}] screen ${s.name}:${(s.axe || []).map((v) => ` axe ${v.id}×${v.nodes} [${v.sample}] ${v.help}`).join(";")}${s.sideways ? " sideways " + (s.sidewaysDetail || "") : ""}${(s.small || []).length ? " <44px: " + s.small.join("; ") : ""}${s.tabbarBad ? " tab bar off the bottom (px; resize/keyboard/resume): " + s.tabbar.off.join("/") : ""}${s.avatarBad ? " header avatar blank: " + JSON.stringify(s.avatar) : ""}${s.error ? " " + s.error : ""}`);
       }
     }
     return this.toJSON();

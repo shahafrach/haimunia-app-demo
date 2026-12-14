@@ -47,6 +47,16 @@ export async function avatarPainted(page) {
   if (!el) return null;
   const box = await el.boundingBox();
   if (!box || box.width < 8) return { ok: false, why: "no box" };
+  // Only an avatar a person can see is judged: one scrolled off the screen, or under a sheet or a
+  // full-screen step (first run, the update banner's overlay), is not "blank", it is not there.
+  const seen = await el.evaluate((b) => {
+    const r = b.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) return false;
+    const x = Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1), y = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
+    const top = document.elementFromPoint(x, y);
+    return !!top && (top === b || b.contains(top));
+  });
+  if (!seen) return null;
   const clip = { x: box.x + box.width * 0.25, y: box.y + box.height * 0.25, width: box.width * 0.5, height: box.height * 0.5 };
   const img = readPng(await page.screenshot({ clip, animations: "disabled" }));
   const n = colourCount(img);

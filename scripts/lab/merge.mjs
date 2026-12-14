@@ -37,7 +37,7 @@ const axeCount = {};
 for (const s of screens) for (const v of s.axe || []) axeCount[v.id] = (axeCount[v.id] || 0) + 1;
 const why = (r) => [
   ...r.steps.filter((s) => !s.ok && !s.skipped).map((s) => `step "${s.name}": ${s.error || ""}${(s.checks || []).filter((c) => !c.ok).map((c) => ` ✗ ${c.what}${c.detail ? " (" + c.detail + ")" : ""}`).join("")}`),
-  ...r.screens.filter((s) => !s.ok).map((s) => `screen ${s.name}:${(s.axe || []).length ? " axe " + s.axe.map((v) => `${v.id}×${v.nodes}`).join(", ") : ""}${s.sideways ? " sideways " + (s.sidewaysDetail || "") : ""}${(s.small || []).length ? " <44px " + s.small.join("; ") : ""}${s.tabbarBad ? " tab bar off the bottom (px; resize/keyboard/resume) " + s.tabbar.off.join("/") : ""}${s.error ? " " + s.error : ""}`),
+  ...r.screens.filter((s) => !s.ok).map((s) => `screen ${s.name}:${(s.axe || []).length ? " axe " + s.axe.map((v) => `${v.id}×${v.nodes}`).join(", ") : ""}${s.sideways ? " sideways " + (s.sidewaysDetail || "") : ""}${(s.small || []).length ? " <44px " + s.small.join("; ") : ""}${s.tabbarBad ? " tab bar off the bottom (px; resize/keyboard/resume) " + s.tabbar.off.join("/") : ""}${s.avatarBad ? " header avatar blank " + JSON.stringify(s.avatar) : ""}${s.error ? " " + s.error : ""}`),
   ...(r.console || []).map((c) => "console: " + c),
   ...(r.forbidden || []).map((c) => "left the machine (blocked): " + c),
   ...(r.unexpectedProbes || []).map((p) => `probe ${p.name} on ${p.screen}: ${p.message}`),
