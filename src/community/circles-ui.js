@@ -327,7 +327,9 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   // the phone; signed in, it is backed up and the circles see only what the member shares.
   function homeFirstRunLine() {
     const lead = "בוחרים תרגיל, רושמים סט אחד, ושומרים. השבוע, השיאים והשבועות ביעד יופיעו כאן.";
-    if (!homeSignedIn()) return `${lead} הכול נשאר במכשיר שלכם, בלי חשבון.`;
+    // "בלי חשבון" only when there is no account at all: a signed-in member whose profile is still
+    // loading has one (homeSignedIn() also waits for the display name).
+    if (!(state.user && !state.user.is_anonymous)) return `${lead} הכול נשאר במכשיר שלכם, בלי חשבון.`;
     return state.circles.list.length ? `${lead} המעגל רואה רק מה שתבחרו לשתף.` : `${lead} היומן נשמר גם בחשבון שלכם.`;
   }
   // First run: nothing logged yet.

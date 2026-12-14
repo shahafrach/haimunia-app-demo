@@ -1091,14 +1091,27 @@ let seenAchievementIds = new Set();
 async function loadSeenAchievements() {
   try {
     const v = await dbGetSetting(SEEN_ACHIEVEMENTS_KEY);
-    if (Array.isArray(v)) { seenAchievementIds = new Set(v); return; }
+    if (Array.isArray(v)) {
+      seenAchievementIds = new Set(v);
+      seenAchievementsLoaded = true;
+      // BL-115: whatever the log already earns at open was earned by past workouts (history synced or
+      // restored since the list was written, or a medal a release added), so it joins the list
+      // quietly. Otherwise the first save after it announces "5 מדליות חדשות" for old work.
+      backfillSeenAchievements();
+      return;
+    }
   } catch (e) { /* fall through to baseline */ }
   // First time this ships: baseline whatever's already earned silently, so
   // existing progress doesn't trigger a flood of celebrations on next open.
   seenAchievementIds = new Set(ACHIEVEMENTS.filter((a) => a.earned()).map((a) => a.id));
+  seenAchievementsLoaded = true;
   dbSetSetting(SEEN_ACHIEVEMENTS_KEY, [...seenAchievementIds]).catch(() => {});
 }
+// Silently adds what is earned now. Only after the stored list was read: the list is also the
+// "stays earned" record, so writing it from an empty set at start-up would drop medals.
+let seenAchievementsLoaded = false;
 function backfillSeenAchievements() {
+  if (!seenAchievementsLoaded) return;
   let added = false;
   for (const a of ACHIEVEMENTS) if (!seenAchievementIds.has(a.id) && a.earned()) { seenAchievementIds.add(a.id); added = true; }
   if (added) dbSetSetting(SEEN_ACHIEVEMENTS_KEY, [...seenAchievementIds]).catch(() => {});
@@ -1539,7 +1552,7 @@ function renderMomentBody(m) {
   const e = m.entry || null;
   const mov = e ? movementById(e.exerciseId) : null;
   const pr = m.donePr || null;
-  const title = m.wodPr ? `שיא חדש ב-⁨${m.wodPr.name}⁩` : pr ? "שיא אישי חדש" : m.prs[0] ? "שיא אישי חדש" :  momentState && momentState.manual ? "סיכום האימון" : "האימון נשמר";
+  const title = m.wodPr ? `שיא חדש ב-⁨${m.wodPr.name}⁩` : pr ? "שיא אישי חדש" : m.prs[0] ? "שיא אישי חדש" : momentState && momentState.manual ? "סיכום האימון" : "האימון נשמר";
   // The name and the numbers each keep their own direction inside the Hebrew line (S4 "describe").
   const subHtml = e && mov ? `<bdi>${esc(mov.name)}</bdi> · <span class="num">${bidiUnit(setText(e))}</span>`
     : m.wodPr ? `<span class="num">${esc(m.wodPr.result)}</span>` : `${esc(fmtDate(m.date))}${m.sets ? ` · ${esc(String(m.sets))} סטים` : ""}`;
@@ -1555,8 +1568,8 @@ function renderMomentBody(m) {
     band = `<section class="moment-pr prband" role="status"><span class="pr-badge">${DONE_ICONS.star}<span>שיא חדש</span></span>
       <p class="prband__label">${bidiText(m.wodPr ? m.wodPr.name : p.name)}</p><p class="prband__big"><span class="num">${esc(m.wodPr ? m.wodPr.result : kgText(p.weight))}</span></p>${m.wodPr ? "" : `<p class="prband__unit">${esc("ק״ג × " + p.reps)}</p>`}</section>`;
   }
-  // BL-107: when the headline already says the target was met, the line under it gives only the count.
-  const weeks = m.week.weekJustMet ? `<p class="done-week">${title === "היעד השבועי הושג" ? "" : "היעד השבועי הושג. "}${esc(BoxLogProgress.weeksMetLine(weeksMetEver()))}, סך הכול.</p>` : "";
+  // BL-115: the headline says what happened (saved, or a record); the week's target is this sub-line.
+  const weeks = m.week.weekJustMet ? `<p class="done-week">היעד השבועי הושג. ${esc(BoxLogProgress.weeksMetLine(weeksMetEver()))}, סך הכול.</p>` : "";
   const medal = m.medalLine ? `<p class="done-medal" role="status">${bidiText(m.medalLine)}</p>` : "";
   return `<div class="done"><div class="done-tick" aria-hidden="true">${DONE_ICONS.check}</div>
     <h2 class="moment-headline" id="momentTitle" tabindex="-1">${bidiText(title)}</h2>
@@ -7571,7 +7584,7 @@ function renderWodTab() {
     <!-- BL-115 (S4 יומן › WOD): no second row of tabs. The library first, "+ WOD חדש" above it and
          "התוצאות שלי" beside it; a picked WOD (or my results) has one way back to the library. -->
     <div class="wod-top">${wodSubTab === "log" && !wodById(selectedWodId)
-      ? `<button type="button" class="secondary-btn wod-new-top" data-action="open-wod-builder" data-name="">+ WOD חדש</button><button type="button" class="link-btn wod-view-link" data-action="switch-wod-subtab" data-subtab="history">התוצאות שלי</button>`
+      ? `<button type="button" class="primary-btn wod-new-top" data-action="open-wod-builder" data-name="">${HOME_ICONS.plus}WOD חדש</button><button type="button" class="link-btn wod-view-link" data-action="switch-wod-subtab" data-subtab="history">התוצאות שלי</button>`
       : `<button type="button" class="link-btn wod-back" data-action="wod-library">${ICONS.chevronsLeft.replace("m15 6-6 6 6 6", "m9 6 6 6-6 6")}לספריית ה-WOD</button>`}</div>
     <div id="wodContent" role="region" aria-label="${wodSubTab === "history" ? "התוצאות שלי" : wodSubTab === "log" && !wodById(selectedWodId) ? "ספריית האימונים" : "רישום אימון"}"></div>
       </div>
