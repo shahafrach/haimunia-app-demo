@@ -177,9 +177,9 @@
   /* Inside the welcome sheet and the medals list the page is a plain column: no scene, a normal title. */
   #welcomeOverlay .scene-page{ padding-block-start:0; margin-inline:0; min-height:0; }
   #welcomeOverlay .scene-page::before, #welcomeOverlay .scene-page::after{ content:none; }
-  #welcomeOverlay .scene-page__intro{ position:static; color:var(--color-text); opacity:1; margin:0 0 var(--space-md); }
+  #welcomeOverlay .scene-page__intro{ flex-shrink:0; position:static; color:var(--color-text); opacity:1; margin:0 0 var(--space-md); }
   #welcomeOverlay .scene-page__title{ color:var(--color-text); font-size:var(--text-display); }
-  #welcomeOverlay .scene-sheet{ margin-block-start:0; min-height:0; padding:0; border-radius:0; box-shadow:none; background:none; }
+  #welcomeOverlay .scene-sheet{ flex-shrink:0; margin-block-start:0; min-height:0; padding:0; border-radius:0; box-shadow:none; background:none; }
   /* ---- Home in S4 tokens (BL-100) ------------------------------------------------------
      The Iron Ledger Home (BL-93) re-dressed in S4: paper, white layered cards, Rubik for numbers
      and heads, Assistant for text. The S4 Home itself (greeting, week strip, the open logging
@@ -1319,6 +1319,8 @@
     :root[data-layout="desktop"] #bottomTabBar{ display:none; }
     :root[data-layout="desktop"] #meAvatarBtn{ display:none !important; }
     :root[data-layout="desktop"] .side-rail{ position:fixed; z-index:35; top:0; bottom:0; inset-inline-start:0; width:var(--rail-w); display:flex; flex-direction:column; align-items:stretch; gap:var(--space-sm); padding:calc(max(env(safe-area-inset-top,0px), 28px) + 12px) 12px var(--space-lg); background:var(--bar-bg); border-inline-end:1px solid var(--color-border); -webkit-backdrop-filter:var(--bar-filter); backdrop-filter:var(--bar-filter); }
+    /* BL-21: the update banner sits beside the rail, not over its first button (axe target-size: a covered target). The banner's position is an inline style, so these need !important. */
+    :root[data-layout="desktop"] #updateBanner{ inset-inline-start:var(--rail-w) !important; inline-size:auto !important; }
     :root[data-layout="desktop"] .rail-tabs{ display:flex; flex-direction:column; gap:var(--space-sm); }
     :root[data-layout="desktop"] .rail-btn{ position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:72px; padding:8px 4px; border:0; border-radius:16px; background:none; color:var(--tab-inactive); font-weight:600; font-size:var(--text-tab); cursor:pointer; }
     :root[data-layout="desktop"] .rail-btn svg{ width:26px; height:26px; }
@@ -1362,10 +1364,14 @@
      particular), so the copy tells the user the reliable fix — close and
      reopen the app — rather than implying a tap alone is enough. Tapping
      still fires the same SKIP_WAITING handshake as a bonus shortcut. -->
-<button id="updateBanner" data-action="reload-app" role="status" aria-live="polite" style="display:none; position:fixed; top:0; left:0; right:0; z-index:60; background:var(--color-accent-fill); color:var(--color-on-accent); text-align:center; padding:calc(max(env(safe-area-inset-top,0px), 28px) + 16px) 20px 16px; width:100%; box-shadow:var(--shadow-2);">
+<!-- BL-21: the live region is the wrapper, not the button. role="status" on the <button> replaced its
+     button role, and a status takes no name from its text, so axe reported a nameless button (button-name). -->
+<div id="updateBannerLive" role="status">
+<button type="button" id="updateBanner" data-action="reload-app" style="display:none; position:fixed; top:0; left:0; right:0; z-index:60; background:var(--color-accent-fill); color:var(--color-on-accent); text-align:center; padding:calc(max(env(safe-area-inset-top,0px), 28px) + 16px) 20px 16px; width:100%; box-shadow:var(--shadow-2);">
   <div style="font-weight:800; font-size:16px; margin-bottom:3px;">עדכון חדש זמין</div>
   <div style="font-weight:600; font-size:13px; opacity:.85;">סגרו את האפליקציה ופתחו אותה מחדש כדי לעדכן</div>
 </button>
+</div>
 
 <!-- The two "add to home screen" banners used to live here, as their own
      position:fixed;bottom:0 elements. They are children of #bottomNavWrap
