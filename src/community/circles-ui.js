@@ -685,7 +685,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const n = Array.isArray(roster) ? roster.length : 0;
     const stack = (roster || []).slice(0, 4).map((m) => c4Av(m.emoji, circleTintFor(m.user_id))).join("");
     const kind = c.type === "couple" ? "מעגל זוגי" : "כל אחד מול היעד שלו";
-    return `<p class="c4-sub">${stack ? `<span class="stack">${stack}</span>` : ""}<span>${n === 1 ? "רק אני כאן" : (n ? `<span class="num">${n}</span> חברים · ` : "") + esc(kind)}${c.mode === "weekly_competition" ? " · תחרות שבועית באחוזים" : ""}</span></p>
+    return `<p class="c4-sub">${stack ? `<span class="stack">${stack}</span>` : ""}<span>${n === 1 ? (c.type === "couple" ? "רק אני כאן · " + esc(kind) : "רק אני כאן") : (n ? `<span class="num">${n}</span> חברים · ` : "") + esc(kind)}${c.mode === "weekly_competition" ? " · תחרות שבועית באחוזים" : ""}</span></p>
       ${c.welcome_line ? `<p class="c4-welcome" data-welcome-line="1">${bidiText(c.welcome_line)}</p>` : ""}`;
   }
   // The month's challenge: the circle's benchmark of the month, a calm card. "רישום התוצאה" opens
