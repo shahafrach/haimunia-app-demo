@@ -271,10 +271,10 @@ async function walkSignedIn(browser, pass, audit) {
   await page.waitForFunction(() => !document.querySelector("#momentOverlay.open"), null, { timeout: 5000 });
   await page.waitForSelector('[data-home-composer="sets"]', { timeout: 5000 });
   await audit(page, "Home logging card, sets and rest timer");
-  await page.evaluate(() => { showToast("נשמר", { label: "בטלו", run: () => {} }); render(); });
+  await page.evaluate(() => { window.showToast("נשמר", { label: "בטלו", run: () => {} }); render(); });
   await page.waitForSelector("#appToastDock :is(button, [role=status], div)", { timeout: 4000 }).catch(() => {});
   await audit(page, "toast with an undo");
-  await page.evaluate(() => { settleToast(true); render(); });
+  await page.evaluate(() => { window.settleToast(true); render(); });
   await page.evaluate(() => { const b = document.getElementById("updateBanner"); if (b) b.style.display = "block"; });
   await audit(page, "update banner");
   await page.evaluate(() => { const b = document.getElementById("updateBanner"); if (b) b.style.display = "none"; });
@@ -294,7 +294,7 @@ async function walkSignedIn(browser, pass, audit) {
   await audit(page, "יומן: WOD");
   await page.evaluate(() => window.switchAppTab("add"));
   await audit(page, "the full log");
-  await page.evaluate(() => { const e = entries[0]; askAppConfirm({ title: "מחיקת הסט", message: "למחוק את הסט?", confirmLabel: "מחיקה", destructive: true, onConfirm: () => {} }); void e; });
+  await page.evaluate(() => window.askAppConfirm({ title: "מחיקת הסט", message: "למחוק את הסט?", confirmLabel: "מחיקה", destructive: true, onConfirm: () => {} }));
   await page.waitForSelector("#appConfirmOverlay", { timeout: 4000 });
   await audit(page, "app confirm");
   await click(page, '#appConfirmOverlay [data-action="app-confirm-no"]');
