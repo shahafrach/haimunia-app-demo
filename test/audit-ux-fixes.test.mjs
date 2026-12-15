@@ -11,7 +11,7 @@ import fs from "node:fs";
 import { bootApp } from "./helpers/boot.mjs";
 import { cloudSource } from "./helpers/community-src.mjs";
 
-const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8") + "\n" + fs.readFileSync(new URL("../app.css", import.meta.url), "utf8"); // BL-25: the app CSS is app.css
 // The community layer, not one file of it: cloud.js is being split into
 // src/community/*.js, and what this test asserts is a property of the layer.
 // Every pattern below is unchanged.

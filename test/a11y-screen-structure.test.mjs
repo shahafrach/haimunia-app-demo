@@ -247,7 +247,7 @@ test("a11y structure — community, the signed-in home", async () => {
 // ---------------------------------------------------------------------------
 
 test("focus rings are drawn from a theme token, in both themes", () => {
-  const css = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(root, "index.html"), "utf8") + "\n" + fs.readFileSync(path.join(root, "app.css"), "utf8"); // BL-25: the app CSS is app.css
 
   const rules = [...css.matchAll(/:focus(?:-visible|-within)?[^{]*\{([^}]*outline\s*:[^;}]*)/g)].map((m) => m[1]);
   assert.ok(rules.length >= 3, `expected the app-wide focus rules, found ${rules.length}`);

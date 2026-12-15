@@ -117,7 +117,7 @@
     return (post && (post.created_at || post.published_at || post.occurred_on)) || null;
   }
   // Authorless posts render the club mark, never a broken avatar (COMM-107).
-  const CLUB_MARK_HTML = `<span aria-hidden="true" class="avatar-badge" style="width:40px;height:40px;font-size:16px;background:var(--color-accent);">◎</span>`;
+  const CLUB_MARK_HTML = `<span aria-hidden="true" class="u-w-40 u-h-40 u-fs-16 u-bg-accent avatar-badge">◎</span>`;
 
   // Members have an emoji, not a photo (decisions.md: Profile). The circle feed
   // carries it on the post; anything without one falls back to the initial.
@@ -126,8 +126,9 @@
     if (!emoji) return avatarHtml(name, size);
     // S4 (BL-105): the author's emoji on their member tint, the same one "השבוע שלנו" gives them.
     const tint = post && post.author_id && typeof window.circleTintFor === "function" ? window.circleTintFor(post.author_id) : "";
-    const bg = tint ? `background:var(--color-tint-${tint});border:0;` : "background:var(--color-surface);border:1px solid var(--color-border);";
-    return `<span aria-hidden="true" class="avatar-badge" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.55)}px;${bg}">${esc(emoji)}</span>`;
+    // BL-25: classes, not a style attribute (strict CSP). 36 and 40 are the two sizes.
+    const bg = tint ? `${bgClass(`var(--color-tint-${tint})`)} avatar-badge--tint` : "avatar-badge--plain";
+    return `<span aria-hidden="true" class="avatar-badge avatar-badge--${size === 36 ? "36" : "40"} avatar-badge--emoji ${bg}">${esc(emoji)}</span>`;
   }
 
   function postHeadHtml(post, opts) {
@@ -139,7 +140,7 @@
     // shares - used by the announcement card so a club notice reads at a
     // glance instead of looking like any other club-voice row in the feed.
     const avatar = opts.markIcon
-      ? `<span aria-hidden="true" class="avatar-badge post-mark-icon" style="width:40px;height:40px;font-size:17px;">${opts.markIcon}</span>`
+      ? `<span aria-hidden="true" class="u-w-40 u-h-40 u-fs-17 avatar-badge post-mark-icon">${opts.markIcon}</span>`
       // Feed polish pass: 36px -> 40px, matching the reference mockup's
       // heavier avatar weight relative to the rest of the card - scoped to
       // just this one call site (the main feed card's own head), not every
@@ -264,16 +265,16 @@
   function postBodyHtml(post) {
     const body = post && post.body;
     if (!body) return "";
-    return `<div class="post-body" style="white-space:pre-wrap;line-height:1.6;">${bidiText(String(body).slice(0, POST_BODY_MAX))}</div>`;
+    return `<div class="u-ws-pre-wrap u-lh-1_6 post-body">${bidiText(String(body).slice(0, POST_BODY_MAX))}</div>`;
   }
 
   function captionEditPanel() {
     const e = state.posts.captionEdit;
-    return `<div class="post-inline-edit" style="margin-top:10px;border-top:1px solid var(--color-border);padding-top:10px;">
+    return `<div class="u-mt-10 u-border-top-1-solid-border u-pt-10 post-inline-edit">
       <label class="field"><span class="field-label">עריכת כיתוב</span>
         <textarea class="text-input" data-caption-edit maxlength="${POST_BODY_MAX}" rows="3">${esc(e.body || "")}</textarea></label>
       <div class="chip-row"><button class="chip-btn" data-community-action="caption-cancel">ביטול</button><button class="chip-btn primary" data-community-action="caption-save"${captionSaveBlocked() ? " disabled" : ""}>שמירה</button></div>
-      ${e.error ? `<div class="field-error" role="alert" style="margin-top:8px;">${esc(e.error)}</div>` : ""}
+      ${e.error ? `<div class="u-mt-8 field-error" role="alert">${esc(e.error)}</div>` : ""}
     </div>`;
   }
   // Emptying a text-only post is not a save. Mirrors the composer's own
@@ -399,17 +400,17 @@
     const rows = (loaded || []).filter((r) => !(typeof isBlockedUser === "function" && isBlockedUser(r.user_id)));
     if (!loaded || !rows.length) return "";
     const pid = esc(post.id);
-    const names = rows.map((r) => `<span style="color:var(--color-text);font-weight:700;">${esc(trainingPartnerName(r))}</span>`)
+    const names = rows.map((r) => `<span class="u-c-text u-fw-700">${esc(trainingPartnerName(r))}</span>`)
       .join(`<span aria-hidden="true">, </span>`);
     // The member's own escape hatch, on the card rather than behind the
     // author's sheet: being able to remove the tag is the whole reason being
     // tagged is acceptable, and it must not require finding a menu.
     const taggedMe = !!(state.user && rows.some((r) => r.user_id === state.user.id));
     const untag = taggedMe
-      ? `<button class="link-btn" data-community-action="partner-untag-self" data-id="${pid}" style="font-size:12px;">הסרת התיוג שלי</button>`
+      ? `<button class="u-fs-12 link-btn" data-community-action="partner-untag-self" data-id="${pid}">הסרת התיוג שלי</button>`
       : "";
-    return `<div class="post-partners" data-post-partners="ready" data-post-id="${pid}" style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--color-text-muted);font-size:12.5px;line-height:1.6;">
-      <span aria-hidden="true">🤝</span><span style="font-weight:800;color:var(--color-text);">התאמנו יחד</span>${names}${untag}
+    return `<div class="u-mt-8 u-d-flex u-fwr-wrap u-ai-center u-gap-6 u-c-text-muted u-fs-12_5 u-lh-1_6 post-partners" data-post-partners="ready" data-post-id="${pid}">
+      <span aria-hidden="true">🤝</span><span class="u-fw-800 u-c-text">התאמנו יחד</span>${names}${untag}
     </div>`;
   }
 
@@ -427,16 +428,16 @@
     const atCap = picked.length >= TRAINING_PARTNERS_MAX;
     const rows = options.map((o) => {
       const on = picked.indexOf(o.user_id) >= 0;
-      return `<label class="field flex gap-6" style="align-items:center;">
+      return `<label class="u-ai-center field flex gap-6">
         <input type="checkbox" data-partner-pick="${esc(o.user_id)}"${on ? " checked" : ""}${!on && atCap ? " disabled" : ""}/>
-        <span style="font-size:13px;">${esc(trainingPartnerName(o))}${(p.pending || []).indexOf(o.user_id) >= 0 ? ` <span style="color:var(--color-text-muted);font-size:11.5px;">(ממתין לאישור)</span>` : ""}</span>
+        <span class="u-fs-13">${esc(trainingPartnerName(o))}${(p.pending || []).indexOf(o.user_id) >= 0 ? ` <span class="u-c-text-muted u-fs-11_5">(ממתין לאישור)</span>` : ""}</span>
       </label>`;
     }).join("");
     const body = p.loading
       ? `<div class="empty">טוען…</div>`
       // BL-27: a failed load is said as such, with נסו שוב, never as "no one else in the circle".
       : p.loadFailed
-        ? `<div class="field-error" role="alert" data-load-failed="partners">טעינת חברי המעגל נכשלה.</div><button class="chip-btn" data-community-action="partners-retry" style="margin-top:6px;">נסו שוב</button>`
+        ? `<div class="field-error" role="alert" data-load-failed="partners">טעינת חברי המעגל נכשלה.</div><button class="u-mt-6 chip-btn" data-community-action="partners-retry">נסו שוב</button>`
       : options.length
         ? rows
         // "On no signal, show nothing" does not apply inside a sheet the
@@ -444,13 +445,13 @@
         // it reads as broken. The two real causes are named, because one of
         // them is the member's own setting and they can change it.
         : `<div class="empty">אין עוד חברים במעגל הזה.</div>`;
-    return `<div class="post-inline-edit" data-partners-panel="${esc(post.id)}" style="margin-top:10px;border-top:1px solid var(--color-border);padding-top:10px;">
-      <div class="field-label" style="margin-bottom:6px;">מי התאמן/ה איתכם?</div>
-      <div style="color:var(--color-text-muted);font-size:12px;margin-bottom:8px;">התיוג ממתין לאישור של מי שסימנתם. רק אחרי האישור האימון נספר גם לשבוע שלו/שלה.</div>
+    return `<div class="u-mt-10 u-border-top-1-solid-border u-pt-10 post-inline-edit" data-partners-panel="${esc(post.id)}">
+      <div class="u-mb-6 field-label">מי התאמן/ה איתכם?</div>
+      <div class="u-c-text-muted u-fs-12 u-mb-8">התיוג ממתין לאישור של מי שסימנתם. רק אחרי האישור האימון נספר גם לשבוע שלו/שלה.</div>
       ${body}
-      ${atCap ? `<div style="color:var(--color-text-muted);font-size:12px;margin-top:6px;">אפשר לתייג עד ${TRAINING_PARTNERS_MAX} חברים.</div>` : ""}
-      ${p.error && !p.loadFailed ? `<div class="field-error" role="alert" style="margin-top:8px;">${esc(p.error)}</div>` : ""}
-      <div class="chip-row" style="margin-top:8px;">
+      ${atCap ? `<div class="u-c-text-muted u-fs-12 u-mt-6">אפשר לתייג עד ${TRAINING_PARTNERS_MAX} חברים.</div>` : ""}
+      ${p.error && !p.loadFailed ? `<div class="u-mt-8 field-error" role="alert">${esc(p.error)}</div>` : ""}
+      <div class="u-mt-8 chip-row">
         <button class="chip-btn" data-community-action="partners-cancel">ביטול</button>
         <button class="chip-btn primary" data-community-action="partners-save"${p.saving || p.loading || p.loadFailed ? " disabled" : ""}>${p.saving ? "שומר…" : "שמירה"}</button>
       </div>
@@ -639,11 +640,11 @@
     const icon = m.badge_icon || "🏅";
     const when = m.earned_on || post.occurred_on || "";
     const why = m.explanation || post.result_text || "";
-    const result = `<div class="post-result-block"><div class="flex gap-10" style="align-items:center;">
-        <span aria-hidden="true" style="font-size:26px;">${esc(icon)}</span>
-        <div><div class="post-title" style="margin:0;">${bidiText(title)}</div>${when ? `<div style="color:var(--color-text-muted);font-size:12px;">${esc(shortHebDate(when))}</div>` : ""}</div>
+    const result = `<div class="post-result-block"><div class="u-ai-center flex gap-10">
+        <span aria-hidden="true" class="u-fs-26">${esc(icon)}</span>
+        <div><div class="u-m-0 post-title">${bidiText(title)}</div>${when ? `<div class="u-c-text-muted u-fs-12">${esc(shortHebDate(when))}</div>` : ""}</div>
       </div>
-      ${why ? `<div style="color:var(--color-text-muted);font-size:13px;margin-top:6px;">${bidiText(why)}</div>` : ""}</div>`;
+      ${why ? `<div class="u-c-text-muted u-fs-13 u-mt-6">${bidiText(why)}</div>` : ""}</div>`;
     return postCardShell(post, postCardBody(post, result));
   }
 
@@ -672,7 +673,7 @@
   // @media (prefers-reduced-motion) guard on its shimmer), not an inline
   // background repeated six times here.
   function renderPostCardSkeleton() {
-    return `<article class="chart-card post-card" aria-hidden="true"><div class="post-head"><span class="avatar-badge skeleton-block" style="width:40px;height:40px;border-radius:50%;"></span><div class="post-head-text"><div class="skeleton-block" style="width:110px;height:12px;"></div><div class="skeleton-block" style="width:64px;height:10px;margin-top:6px;"></div></div></div><div class="skeleton-block" style="height:150px;border-radius:12px;margin-top:10px;"></div><div class="skeleton-block" style="height:11px;margin-top:12px;"></div><div class="skeleton-block" style="height:11px;width:70%;margin-top:7px;"></div><div class="skeleton-block" style="height:28px;width:150px;border-radius:999px;margin-top:14px;"></div></article>`;
+    return `<article class="chart-card post-card" aria-hidden="true"><div class="post-head"><span class="u-w-40 u-h-40 u-r-50pct avatar-badge skeleton-block"></span><div class="post-head-text"><div class="u-w-110 u-h-12 skeleton-block"></div><div class="u-w-64 u-h-10 u-mt-6 skeleton-block"></div></div></div><div class="u-h-150 u-r-12 u-mt-10 skeleton-block"></div><div class="u-h-11 u-mt-12 skeleton-block"></div><div class="u-h-11 u-w-70pct u-mt-7 skeleton-block"></div><div class="u-h-28 u-w-150 u-r-999 u-mt-14 skeleton-block"></div></article>`;
   }
 
   const POST_CARD_RENDERERS = {
@@ -979,20 +980,20 @@
     const p = state.posts.prPrompt;
     if (!p) return "";
     const r = p.record;
-    const line = (label, val) => (val != null && val !== "") ? `<div style="font-size:12.5px;color:var(--color-text-muted);">${esc(label)}: <span class="mono" style="color:var(--color-accent);">${esc(val)}</span></div>` : "";
-    return `<div class="modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="prPromptTitle" data-cloud-dialog="prPrompt" style="align-items:center;padding:0 16px;">
-      <div class="modal-sheet" id="prPrompt" style="border-radius:22px;max-height:90vh;overflow:auto;">
-        <div style="padding:22px 20px calc(env(safe-area-inset-bottom,0px) + 18px);">
-          <h2 id="prPromptTitle" style="margin-top:0;color:var(--color-text);font-weight:800;font-size:17px;margin-bottom:6px;">שיא חדש! לשתף עם המעגלים?</h2>
-          <div style="display:inline-block;font-size:11px;font-weight:800;color:var(--color-on-pr);background:var(--color-pr-fill);border:2px solid var(--color-pr);border-radius:999px;padding:0 8px;margin-bottom:8px;">★ שיא</div>
+    const line = (label, val) => (val != null && val !== "") ? `<div class="u-fs-12_5 u-c-text-muted">${esc(label)}: <span class="u-c-accent mono">${esc(val)}</span></div>` : "";
+    return `<div class="u-ai-center u-p-0-16 modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="prPromptTitle" data-cloud-dialog="prPrompt">
+      <div class="u-r-22 u-maxh-90vh u-overflow-auto modal-sheet" id="prPrompt">
+        <div class="u-p-22-20-calc-safebottom-18">
+          <h2 id="prPromptTitle" class="u-mt-0 u-c-text u-fw-800 u-fs-17 u-mb-6">שיא חדש! לשתף עם המעגלים?</h2>
+          <div class="u-d-inline-block u-fs-11 u-fw-800 u-c-on-pr u-bg-pr-fill u-bd-2-solid-pr u-r-999 u-p-0-8 u-mb-8">★ שיא</div>
           ${line("תרגיל", r.movement || r.movement_name)}
           ${line("תוצאה חדשה", r.new_result || r.new_value)}
           ${line("תוצאה קודמת", r.previous_result || r.previous_value)}
           ${line("שיפור", r.improvement)}
-          ${p.showNote ? `<label class="field" style="margin-top:8px;"><span class="field-label">הערה</span><textarea class="text-input" data-pr-note maxlength="${POST_BODY_MAX}" rows="3">${esc(p.note || "")}</textarea></label>` : ""}
+          ${p.showNote ? `<label class="u-mt-8 field"><span class="field-label">הערה</span><textarea class="text-input" data-pr-note maxlength="${POST_BODY_MAX}" rows="3">${esc(p.note || "")}</textarea></label>` : ""}
           ${circlePickListHtml(p.picked, "data-pr-circle", (c) => CirclesCore.effectiveDefaults(c).show_weights ? "המשקל יוצג" : "בלי משקל מוחלט: רק התרגיל והשיפור באחוזים")}
-          ${p.error ? `<div class="field-error" role="alert" style="margin-top:8px;">${esc(p.error)}</div>` : ""}
-          <div class="chip-row" style="margin-top:14px;">
+          ${p.error ? `<div class="u-mt-8 field-error" role="alert">${esc(p.error)}</div>` : ""}
+          <div class="u-mt-14 chip-row">
             <button class="chip-btn primary" data-community-action="pr-share"${p.publishing ? " disabled" : ""}>${p.publishing ? "משתף…" : "שיתוף"}</button>
             ${sharingPrCardButtonHtml()}
             ${p.showNote ? "" : `<button class="chip-btn" data-community-action="pr-add-note">הוספת הערה</button>`}

@@ -1,7 +1,7 @@
 // The one-source rule: a color literal may appear only inside the token block of
 // tokens.css (between "tokens:start" and "tokens:end"), which index.html,
 // privacy.html, terms.html and 404.html all link. Everything else says
-// var(--color-...). That covers CSS, inline style="" attributes, SVG attributes
+// var(--color-...). That covers CSS (app.css and the page stylesheets), SVG attributes
 // and strings built in JS. Canvas code reads tokens with getComputedStyle.
 //
 // Allowed outside the block: the two static <meta name="theme-color"> tags (the
@@ -63,6 +63,10 @@ function offenders(file) {
 const FILES = [
   path.join(root, "index.html"),
   path.join(root, "tokens.css"),
+  // BL-25: the app stylesheet and the legal and 404 pages' rules left their inline <style> blocks.
+  path.join(root, "app.css"),
+  path.join(root, "legal.css"),
+  path.join(root, "not-found.css"),
   path.join(root, "privacy.html"),
   path.join(root, "terms.html"),
   path.join(root, "404.html"),
@@ -89,7 +93,9 @@ test("the token block itself is the single place literals live, and it is not em
 });
 
 test("the old per-theme color blocks are gone", () => {
-  const css = html.slice(html.indexOf('<style id="app-css">'));
+  // BL-25: the app stylesheet is app.css now, not a <style> block in index.html.
+  const css = fs.readFileSync(path.join(root, "app.css"), "utf8");
+  assert.ok(css.length > 10000, "app.css holds the app stylesheet");
   assert.ok(!/prefers-color-scheme\s*:\s*dark/.test(css), "no @media (prefers-color-scheme: dark) outside the token layer");
   assert.ok(!/:root\[data-theme="dark"\]/.test(css), "no :root[data-theme=dark] color block outside the token layer");
   // tokens.css has no OS-dark block: every theme value is one light-dark() declaration. The one

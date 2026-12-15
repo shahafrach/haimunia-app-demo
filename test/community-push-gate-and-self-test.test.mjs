@@ -277,7 +277,7 @@ test("app_opened is not a WCAM event - opening the app is not participating in t
 // ===== the iOS install line ===========================================
 
 test("the iOS install hint says notifications need the installed app, and the Chrome banner does not", () => {
-  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8") + "\n" + fs.readFileSync(new URL("../app.css", import.meta.url), "utf8"); // BL-25: the app CSS is app.css
   const ios = html.slice(html.indexOf('id="iosInstallBanner"'));
   const iosCard = ios.slice(0, ios.indexOf("</div>\n  </div>"));
   assert.match(iosCard, /התראות עובדות רק מהאפליקציה המותקנת/, "the one line, on the iOS banner");
@@ -289,7 +289,7 @@ test("the iOS install hint says notifications need the installed app, and the Ch
 
   // Built from tokens already used by the two lines above it, so it themes
   // itself and needs no rule in either dark block (CLAUDE.md).
-  assert.match(iosCard, /color:var\(--color-text-muted\); margin-bottom:12px;">גם התראות/);
+  assert.match(iosCard, /u-c-text-muted u-mb-12">גם התראות/); // BL-25: classes, not a style attribute
 });
 
 test("the iOS banner renders that line to a member on iOS Safari, and never in the installed app", async () => {

@@ -11,7 +11,7 @@ import assert from "node:assert";
 import fs from "node:fs";
 import { bootApp } from "./helpers/boot.mjs";
 
-const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8") + "\n" + fs.readFileSync(new URL("../app.css", import.meta.url), "utf8"); // BL-25: the app CSS is app.css
 const tokensCss = fs.readFileSync(new URL("../tokens.css", import.meta.url), "utf8");
 
 function badgeByName(window, text) {

@@ -123,14 +123,15 @@ check(
 // lifts BL-02's marks (data-layer-inert) for the measurement and puts them back after.
 await page.evaluate(() => {
   document.querySelectorAll("[data-layer-inert]").forEach((el) => el.removeAttribute("inert"));
-  const style = document.createElement("style");
-  style.id = "__preFixStackingControl";
+  // BL-25: a constructed sheet (CSSOM); the strict CSP blocks an injected <style>.
+  const style = new CSSStyleSheet();
+  window.__preFixStackingControl = style;
   // BL-70: the header is in normal flow now (the photo hero is gone), so the control also
   // puts back the old classic header, positioned over the page at z-index 20, which is
   // what main's z-index:1 used to trap the backdrop under.
   // BL-104: on יומן the header's small avatar steps aside, so the old 64px band is put back too.
-  style.textContent = "body[data-scene] main{ position:relative; z-index:1; } .header{ position:absolute; z-index:20; inset-block-start:0; inset-inline:0; min-height:64px; }";
-  document.head.appendChild(style);
+  style.replaceSync("body[data-scene] main{ position:relative; z-index:1; } .header{ position:absolute; z-index:20; inset-block-start:0; inset-inline:0; min-height:64px; }");
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, style];
 });
 await page.waitForTimeout(50);
 
@@ -148,7 +149,7 @@ check(
 );
 
 await page.evaluate(() => {
-  document.getElementById("__preFixStackingControl")?.remove();
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== window.__preFixStackingControl);
   document.querySelectorAll("[data-layer-inert]").forEach((el) => el.setAttribute("inert", ""));
 });
 await page.waitForTimeout(50);

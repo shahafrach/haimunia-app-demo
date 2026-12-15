@@ -17,7 +17,7 @@ import { createMockSupabase } from "./helpers/mockSupabase.mjs";
 import { cloudSource } from "./helpers/community-src.mjs";
 
 const VERIFIED = new Date().toISOString();
-const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8") + "\n" + fs.readFileSync(new URL("../app.css", import.meta.url), "utf8"); // BL-25: the app CSS is app.css
 
 function member(id, name, extra) {
   return Object.assign({

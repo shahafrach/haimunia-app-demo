@@ -22,8 +22,8 @@ disagree, decisions.md wins.
 **Buildless vanilla JavaScript, Supabase, Cloudflare Pages, Hebrew RTL PWA.**
 
 No framework. No bundler. No build step. No TypeScript, no JSX, no Sass, no
-PostCSS. `index.html` carries the app stylesheet inline and links `tokens.css`
-(fonts and every design token, shared with the legal pages), and `app.js`,
+PostCSS. `index.html` links `tokens.css` (fonts and every design token, shared
+with the legal pages) and `app.css` (the app stylesheet), and `app.js`,
 `cloud.js` and `src/*.js` are classic `<script>` tags that share one global
 scope. **The repository root is the website** — Cloudflare Pages serves it
 verbatim, which is why `functions/_middleware.js` exists to 404 the paths
@@ -71,6 +71,15 @@ invisible: a local `db reset` replays the edited file and passes while the
 database still carries what the original did. Corrections go in a NEW
 migration. `scripts/check-migration-immutability.mjs` enforces this against
 the merge base and runs in CI.
+
+**Strict CSP: no inline styles, logical CSS only.** style-src has no
+`'unsafe-inline'`, so no `style=` attribute, `<style>` block or
+`setAttribute("style")` anywhere: use a class (a one-off goes in the `u-*`
+block at the end of `app.css`); JS may set `el.style.x` or a custom property
+through CSSOM. Sides are start and end (`margin-inline`, `padding-inline`,
+`inset-inline`, `text-align:start`), never left and right.
+`test/csp-inline-style-guard.test.mjs` and `test/rtl-logical-css-guard.test.mjs`
+fail on either.
 
 **Any new file the app loads goes into the `sw.js` precache list.** Add the
 `<script>`/asset and forget the precache entry and the app breaks offline

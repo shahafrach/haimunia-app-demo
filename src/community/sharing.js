@@ -172,10 +172,10 @@
   function sharingWeekButtonHtml(circle) {
     const slot = sharingState.week[circle.id];
     if (!slot || slot.status === "failed" || slot.status === "empty") return "";
-    const note = `<div class="footer-note" style="margin-top:6px;">בתמונה: מי התאמן השבוע. בלי אחוזים, בלי דירוג ובלי משקלים.</div>`;
+    const note = `<div class="u-mt-6 footer-note">בתמונה: מי התאמן השבוע. בלי אחוזים, בלי דירוג ובלי משקלים.</div>`;
     // Until the picture is ready there is no button at all, so nothing can sit on "preparing".
     if (slot.status !== "ready") return "";
-    return `<div style="margin-top:12px;"><button class="chip-btn" type="button" data-community-action="sh-week-card" data-id="${esc(circle.id)}" data-week-card="ready">${SHARE_ICONS.outward} שיתוף כרטיס השבוע</button>${note}</div>`;
+    return `<div class="u-mt-12"><button class="chip-btn" type="button" data-community-action="sh-week-card" data-id="${esc(circle.id)}" data-week-card="ready">${SHARE_ICONS.outward} שיתוף כרטיס השבוע</button>${note}</div>`;
   }
   function sharingShareWeekCard(/** @type {string} */ clubId) {
     const slot = sharingState.week[clubId];
@@ -268,17 +268,17 @@
   }
 
   function sharingStepIcon(/** @type {string} */ path) {
-    return `<span aria-hidden="true" style="flex:none;width:44px;height:44px;border-radius:12px;background:var(--color-surface-sunken);border:1px solid var(--color-border);color:var(--color-accent);display:flex;align-items:center;justify-content:center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${path}</svg></span>`;
+    return `<span aria-hidden="true" class="u-flex-none u-w-44 u-h-44 u-r-12 u-bg-surface-sunken u-bd-1-solid-border u-c-accent u-d-flex u-ai-center u-jc-center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${path}</svg></span>`;
   }
   function sharingStepRow(/** @type {string} */ icon, /** @type {string} */ text) {
-    return `<li class="log-row" style="gap:12px;align-items:center;list-style:none;">${icon}<span style="font-size:14px;line-height:1.5;">${text}</span></li>`;
+    return `<li class="u-gap-12 u-ai-center u-lst-none log-row">${icon}<span class="u-fs-14 u-lh-1_5">${text}</span></li>`;
   }
   function sharingFrame(/** @type {string} */ titleId, /** @type {string} */ title, /** @type {string} */ inner) {
-    return `<div class="modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="${titleId}" data-cloud-dialog="sharingSheet" style="align-items:flex-end;padding:0;">
-      <div class="modal-sheet" style="border-radius:20px 20px 0 0;max-height:88vh;overflow:auto;width:100%;">
-        <div style="padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 16px);">
-          <div class="flex" style="justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h2 id="${titleId}" style="margin-top:0;font-weight:800;font-size:17px;margin-bottom:0;">${esc(title)}</h2>
+    return `<div class="u-ai-flex-end u-p-0 modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="${titleId}" data-cloud-dialog="sharingSheet">
+      <div class="u-r-20-20-0-0 u-maxh-88vh u-overflow-auto u-w-100pct modal-sheet">
+        <div class="u-p-18-18-calc-safebottom-16">
+          <div class="u-jc-space-between u-ai-center u-mb-12 flex">
+            <h2 id="${titleId}" class="u-mt-0 u-fw-800 u-fs-17 u-mb-0">${esc(title)}</h2>
             ${sheetCloseBtnHtml("sh-close")}
           </div>
           ${inner}
@@ -289,7 +289,7 @@
   function sharingInstallSheetHtml(/** @type {any} */ s) {
     if (s.mode === "native") {
       return sharingFrame("sharingInstallTitle", "להוסיף למסך הבית?", `<div data-install-steps="native">
-        <div style="color:var(--color-text-muted);font-size:14px;line-height:1.7;margin-bottom:14px;">${bidiText("כך המעגלים נפתחים בלחיצה אחת, כמו כל אפליקציה, והיומן שלכם נשמר במכשיר.")}</div>
+        <div class="u-c-text-muted u-fs-14 u-lh-1_7 u-mb-14">${bidiText("כך המעגלים נפתחים בלחיצה אחת, כמו כל אפליקציה, והיומן שלכם נשמר במכשיר.")}</div>
         <div class="chip-row"><button class="save-btn" type="button" data-community-action="sh-install-native">התקנה</button><button class="chip-btn" type="button" data-community-action="sh-close">לא עכשיו</button></div>
       </div>`);
     }
@@ -297,20 +297,20 @@
     const plusIcon = sharingStepIcon('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>');
     const doneIcon = sharingStepIcon('<path d="M4 11.5 12 5l8 6.5"/><path d="M6 10v9h12v-9"/><path d="m9.5 14 2 2 3.5-3.5"/>');
     return sharingFrame("sharingInstallTitle", "להוסיף למסך הבית", `<div data-install-steps="ios">
-      <div style="color:var(--color-text-muted);font-size:13px;line-height:1.7;margin-bottom:10px;">${bidiText("שלושה צעדים ב-Safari, ואחר כך פותחים את " + brandName() + " מהמסך הבית.")}</div>
-      <ol class="log-list" style="padding:0;margin:0;">
+      <div class="u-c-text-muted u-fs-13 u-lh-1_7 u-mb-10">${bidiText("שלושה צעדים ב-Safari, ואחר כך פותחים את " + brandName() + " מהמסך הבית.")}</div>
+      <ol class="u-p-0 u-m-0 log-list">
         ${sharingStepRow(shareIcon, bidiText("לוחצים על כפתור השיתוף בסרגל התחתון של Safari."))}
         ${sharingStepRow(plusIcon, bidiText("גוללים ובוחרים ״הוספה למסך הבית״."))}
         ${sharingStepRow(doneIcon, bidiText("לוחצים ״הוספה״. האייקון מופיע עם שאר האפליקציות."))}
       </ol>
-      <div class="chip-row" style="margin-top:14px;"><button class="chip-btn" type="button" data-community-action="sh-close">הבנתי</button></div>
+      <div class="u-mt-14 chip-row"><button class="chip-btn" type="button" data-community-action="sh-close">הבנתי</button></div>
     </div>`);
   }
   function sharingWeekOfferHtml(/** @type {any} */ s) {
     const c = circleById(s.clubId);
     const body = s.status === "ready"
-      ? `<div style="color:var(--color-text-muted);font-size:14px;line-height:1.7;margin-bottom:6px;">${bidiText("כרטיס השבוע שעבר (" + s.label + ") מוכן לשיתוף ב-WhatsApp.")}</div>
-         <div class="footer-note" style="margin-bottom:12px;">בתמונה מופיעים שמות החברים והאחוז של כל אחד מהיעד שלו. בלי דירוג ובלי משקלים.</div>
+      ? `<div class="u-c-text-muted u-fs-14 u-lh-1_7 u-mb-6">${bidiText("כרטיס השבוע שעבר (" + s.label + ") מוכן לשיתוף ב-WhatsApp.")}</div>
+         <div class="u-mb-12 footer-note">בתמונה מופיעים שמות החברים והאחוז של כל אחד מהיעד שלו. בלי דירוג ובלי משקלים.</div>
          <div class="chip-row"><button class="save-btn" type="button" data-community-action="sh-week-offer-share">${SHARE_ICONS.outward} שיתוף</button><button class="chip-btn" type="button" data-community-action="sh-close">לא עכשיו</button></div>`
       : `<div class="empty" aria-busy="true">מכינים את הכרטיס…</div>`;
     return sharingFrame("sharingWeekTitle", "השבוע שעבר ב" + (c ? c.name : "המעגל"), `<div data-week-offer="${esc(s.status)}">${body}</div>`);
@@ -354,13 +354,13 @@
       : h.platform === "android"
         ? ["לוחצים על ⋮ בפינה העליונה.", "בוחרים ״פתיחה ב-Chrome״ או ״פתיחה בדפדפן״.", "ההזמנה נפתחת שם, ושם מצטרפים."]
         : ["לוחצים על ״העתקת הקישור״.", "פותחים את Safari או Chrome ומדביקים בשורת הכתובת.", "ההזמנה נפתחת שם, ושם מצטרפים."];
-    const steps = how.map((t, i) => `<li class="log-row" style="gap:12px;align-items:center;list-style:none;"><span aria-hidden="true" class="mono" style="flex:none;width:30px;height:30px;border-radius:50%;background:var(--color-surface-sunken);border:1px solid var(--color-border);color:var(--color-accent);display:flex;align-items:center;justify-content:center;font-weight:800;">${i + 1}</span><span style="font-size:14px;line-height:1.5;">${bidiText(t)}</span></li>`).join("");
+    const steps = how.map((t, i) => `<li class="u-gap-12 u-ai-center u-lst-none log-row"><span aria-hidden="true" class="u-flex-none u-w-30 u-h-30 u-r-50pct u-bg-surface-sunken u-bd-1-solid-border u-c-accent u-d-flex u-ai-center u-jc-center u-fw-800 mono">${i + 1}</span><span class="u-fs-14 u-lh-1_5">${bidiText(t)}</span></li>`).join("");
     return gateCard(`<div data-inapp-browser="${esc(h.id)}">
-      <div style="font-weight:800;font-size:20px;margin-bottom:8px;">${bidiText("ההזמנה צריכה להיפתח בדפדפן")}</div>
-      <div style="color:var(--color-text-muted);font-size:14px;line-height:1.7;margin-bottom:14px;">${bidiText("הדפדפן שבתוך " + h.label + " לא שומר מידע ולא מאפשר הוספה למסך הבית, אז ההצטרפות והיומן שלכם לא יישארו. הקישור שלכם כבר מכיל את ההזמנה.")}</div>
-      <ol class="log-list" style="padding:0;margin:0 0 14px;">${steps}</ol>
+      <div class="u-fw-800 u-fs-20 u-mb-8">${bidiText("ההזמנה צריכה להיפתח בדפדפן")}</div>
+      <div class="u-c-text-muted u-fs-14 u-lh-1_7 u-mb-14">${bidiText("הדפדפן שבתוך " + h.label + " לא שומר מידע ולא מאפשר הוספה למסך הבית, אז ההצטרפות והיומן שלכם לא יישארו. הקישור שלכם כבר מכיל את ההזמנה.")}</div>
+      <ol class="u-p-0 u-m-0-0-14 log-list">${steps}</ol>
       <div class="chip-row"><button class="save-btn" type="button" data-community-action="sh-inapp-copy">העתקת הקישור</button></div>
-      <div style="display:flex;justify-content:center;margin-top:16px;"><button class="gate-alt" type="button" data-community-action="sh-inapp-continue">להמשיך כאן בכל זאת</button></div>
+      <div class="u-d-flex u-jc-center u-mt-16"><button class="gate-alt" type="button" data-community-action="sh-inapp-continue">להמשיך כאן בכל זאת</button></div>
       ${uiMessageHtml()}
     </div>`);
   }

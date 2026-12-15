@@ -28,7 +28,7 @@ import assert from "node:assert";
 import fs from "node:fs";
 import { bootApp } from "./helpers/boot.mjs";
 
-const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8") + "\n" + fs.readFileSync(new URL("../app.css", import.meta.url), "utf8"); // BL-25: the app CSS is app.css
 
 const pickAMovement = (window) => {
   window.document.querySelector('[data-action="open-picker"]').click();
@@ -150,7 +150,7 @@ test("the tour offer keeps its place, its copy and its 64px target, and loses on
   assert.match(logTab, /סיור קצר במסכים/, "it must stay reachable from the screen it was approved for");
   assert.ok(logTab.indexOf('data-action="open-picker"') < logTab.indexOf('data-action="open-onboarding"'),
     "still below the picker");
-  assert.match(logTab, /class="exercise-row tour-offer"[^>]*min-height:64px/,
+  assert.match(logTab, /class="u-minh-64 [^"]*exercise-row tour-offer"/, // BL-25: min-height:64px as a class
     "scripts/browser-check/first-run-sequence.mjs measures this target in a real browser");
   assert.doesNotMatch(logTab, /open-onboarding"[^>]*border-color:var\(--brass\)/,
     "a one-minute optional explainer does not get the brass accent on the same screen as the primary action");

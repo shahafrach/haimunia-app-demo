@@ -42,12 +42,14 @@ async function open(standalone, short = false) {
   page.on("console", (m) => { if (m.type() === "error" && !/frame-ancestors/.test(m.text())) errors.push(m.text()); });
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, (route) => route.fulfill({ status: 204, body: "" }));
-  await page.route(/\/(index\.html)?(\?[^/]*)?(#.*)?$/, async (route) => {
+  // BL-25: the app CSS is app.css, so it is rewritten along with the page.
+  await page.route(/\/(index\.html|app\.css)?(\?[^/]*)?(#.*)?$/, async (route) => {
     const res = await route.fetch();
+    const css = /\/app\.css(\?|#|$)/.test(route.request().url());
     let body = SAFE(await res.text(), short ? SHORT : 44);
     if (standalone) body = body.replace(/\(display-mode:\s*standalone\)/g, "(min-width: 1px)");
     if (short) body = body.replace(/100lvh|100vh/g, SH + "px");
-    await route.fulfill({ response: res, body, headers: { ...res.headers(), "content-type": "text/html; charset=utf-8" } });
+    await route.fulfill({ response: res, body, headers: { ...res.headers(), "content-type": css ? "text/css; charset=utf-8" : "text/html; charset=utf-8" } });
   });
   if (standalone) await page.addInitScript(() => { Object.defineProperty(navigator, "standalone", { get: () => true }); });
   await page.goto(target.url, { waitUntil: "domcontentloaded" });
@@ -61,7 +63,8 @@ async function open(standalone, short = false) {
 async function keyboardAndResume(page) {
   // A long enough page to scroll, padded so every engine has room.
   await page.evaluate(() => { const p = document.createElement("div"); p.id = "bl01Pad"; p.setAttribute("aria-hidden", "true"); p.className = "bl01-pad"; document.getElementById("app").appendChild(p); });
-  await page.addStyleTag({ content: ".bl01-pad{ height:2000px; }" }).catch(() => {});
+  // BL-25: a constructed sheet (CSSOM); the strict CSP blocks an injected <style>.
+  await page.evaluate(() => { const s = new CSSStyleSheet(); s.replaceSync(".bl01-pad{ height:2000px; }"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; });
   await page.evaluate(() => window.scrollTo(0, 300));
   const placeBefore = await page.evaluate(() => Math.round(window.scrollY));
   // The keyboard: a field takes focus and the viewport goes 100px short.

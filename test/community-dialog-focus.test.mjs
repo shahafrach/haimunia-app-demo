@@ -31,7 +31,8 @@ const VERIFIED = new Date().toISOString();
 function focusables(dlg) {
   return Array.prototype.slice
     .call(dlg.querySelectorAll('button, [href], input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])'))
-    .filter((n) => !n.disabled && n.getAttribute("aria-hidden") !== "true" && !/display:\s*none/.test(n.getAttribute("style") || ""));
+    .filter((n) => !n.disabled && n.getAttribute("aria-hidden") !== "true"
+      && n.style.display !== "none" && !(n.classList.contains("u-d-none") && !n.style.display)); // BL-25: same as cloud.js
 }
 // Let every in-flight loader land before capturing node references.
 //

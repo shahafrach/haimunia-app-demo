@@ -32,6 +32,7 @@ const REQUIRED_ASSETS = [
   "./frame-guard.js",
   "./theme-init.js",
   "./tokens.css",
+  "./app.css",
   "./src/theme.js",
   "./src/progress.js",
   "./src/shared/safe-helpers.js",
@@ -85,6 +86,7 @@ const OPTIONAL_ASSETS = [
   // (or failed) offline.
   "./privacy.html",
   "./terms.html",
+  "./legal.css",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",

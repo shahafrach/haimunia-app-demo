@@ -137,7 +137,7 @@ check("the server holds exactly the tags that were saved", JSON.stringify(tagged
 const geom = await page.evaluate(() => {
   const line = document.querySelector('[data-post-partners="ready"]');
   const card = line.closest(".post-card");
-  const names = Array.from(line.querySelectorAll('span[style*="font-weight:700"]'));
+  const names = Array.from(line.querySelectorAll("span.u-fw-700") /* BL-25 */);
   const r = (el) => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width }; };
   return {
     line: r(line),

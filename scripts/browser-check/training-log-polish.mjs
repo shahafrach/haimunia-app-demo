@@ -80,15 +80,16 @@ const VIEWPORT = { width: 390, height: 844 };
 // A stylesheet override that can be put back, so a control is one call.
 async function withPatchedCss(page, css, fn) {
   await page.evaluate((text) => {
-    const el = document.createElement("style");
-    el.id = "__controlPatch";
-    el.textContent = text;
-    document.head.appendChild(el);
+    // BL-25: a constructed sheet (CSSOM); the strict CSP blocks an injected <style>.
+    const el = new CSSStyleSheet();
+    el.replaceSync(text);
+    window.__controlPatch = el;
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, el];
   }, css);
   try {
     return await fn();
   } finally {
-    await page.evaluate(() => document.getElementById("__controlPatch")?.remove());
+    await page.evaluate(() => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== window.__controlPatch); });
   }
 }
 

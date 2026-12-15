@@ -34,7 +34,7 @@ import { cloudSource } from "./helpers/community-src.mjs";
 // src/community/*.js, and what this test asserts is a property of the layer.
 // Every pattern below is unchanged.
 const src = cloudSource();
-const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8") + "\n" + fs.readFileSync(new URL("../app.css", import.meta.url), "utf8"); // BL-25: the app CSS is app.css
 // redeem_invite_code constrains p_code to ^[a-f0-9]{40,128}$, and
 // captureInviteDeepLink() re-checks the same shape before it will prefill.
 const CODE = "a1b2c3d4e5".repeat(4) + "f00d";

@@ -28,7 +28,7 @@ const LOG = { url: "https://example.test/?tab=add" };
 // src/community/*.js, and what this test asserts is a property of the layer.
 // Every pattern below is unchanged.
 const cloudJs = cloudSource();
-const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8") + "\n" + fs.readFileSync(new URL("../app.css", import.meta.url), "utf8"); // BL-25: the app CSS is app.css
 const VERIFIED = new Date().toISOString();
 
 // =====================================================================
@@ -134,7 +134,7 @@ test("a recent-entry chip is a real button that fills weight, reps and sets", as
   assert.equal(chip.dataset.weight, "92.5");
   assert.equal(chip.dataset.reps, "5");
   assert.equal(chip.dataset.sets, "3");
-  assert.ok(Number(chip.style.minHeight.replace("px", "")) >= 44 || /min-height:44px/.test(chip.getAttribute("style") || ""),
+  assert.ok(chip.classList.contains("u-minh-44"), // BL-25: min-height:44px as a class
     "it carries a real touch target, since it is now a control rather than a label");
 
   // Move the fields away from the saved values, then tap.
