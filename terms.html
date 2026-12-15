@@ -11,7 +11,7 @@
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'self';
   script-src 'self';
-  style-src 'self' 'unsafe-inline';
+  style-src 'self';
   font-src 'self';
   img-src 'self';
   connect-src 'self';
@@ -26,36 +26,7 @@
 <meta name="theme-color" content="#141312" media="(prefers-color-scheme: dark)" />
 <link rel="icon" href="./icon-192.png" />
 <link rel="stylesheet" href="./tokens.css" />
-<style>
-  * { box-sizing: border-box; }
-  h1, h2, h3 { margin: 0; font: inherit; }
-  html,body{ margin:0; padding:0; background:var(--color-bg); color:var(--color-text); font-family:var(--font-body); }
-  a{ color:inherit; }
-  a:focus-visible, [tabindex]:focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }
-
-  .page-wrap{ max-width:640px; margin:0 auto; padding:24px var(--space-md) calc(env(safe-area-inset-bottom,0px) + 40px); }
-  .header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; gap:12px; }
-  .header-logo{ display:inline-flex; align-items:center; gap:var(--space-sm); font-weight:800; font-size:var(--text-title); letter-spacing:.04em; direction:ltr; }
-  .header-logo svg{ width:28px; height:28px; stroke:var(--color-accent); fill:none; }
-  .back-link{ color:var(--color-text-muted); font-size:var(--text-caption); font-weight:700; text-decoration:underline; white-space:nowrap; display:inline-flex; align-items:center; min-height:44px; min-width:44px; }
-  .page-title{ font-weight:800; font-size:var(--text-display); color:var(--color-text); margin-bottom:6px; }
-  .updated-note{ color:var(--color-text-muted); font-size:var(--text-caption); margin-bottom:var(--space-lg); }
-  .intro{ font-size:var(--text-label); line-height:1.6; color:var(--color-text); margin-bottom:var(--space-lg); }
-
-  /* One .chart-card per policy section, the same card as index.html's. */
-  .chart-card{ background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-sheet); padding:var(--space-md); margin-bottom:var(--space-md); box-shadow:var(--card-shadow); }
-  .chart-card h2{ font-size:var(--text-body); font-weight:800; color:var(--color-text); margin-bottom:var(--space-sm); }
-  .chart-card p{ font-size:var(--text-label); line-height:1.6; color:var(--color-text); margin:0 0 10px; }
-  .chart-card p:last-child{ margin-bottom:0; }
-  .chart-card ul{ margin:0 0 10px; padding-inline-start:20px; display:flex; flex-direction:column; gap:6px; }
-  .chart-card ul:last-child{ margin-bottom:0; }
-  .chart-card li{ font-size:var(--text-label); line-height:1.6; color:var(--color-text); }
-  .chart-card strong{ font-weight:700; }
-  code{ font-family:monospace; font-size:.95em; }
-
-  .footer-links{ text-align:center; margin-top:var(--space-sm); }
-  .footer-links a{ color:var(--color-text-muted); font-size:var(--text-caption); text-decoration:underline; }
-</style>
+<link rel="stylesheet" href="./legal.css" />
 </head>
 <body>
 <div class="page-wrap">
@@ -141,7 +112,7 @@
     </p>
   </section>
 
-  <p class="updated-note" dir="ltr" style="text-align:center">&copy; Shahaf Rachmany, all rights reserved.</p>
+  <p class="updated-note legal-copyright" dir="ltr">&copy; Shahaf Rachmany, all rights reserved.</p>
 
   <div class="footer-links"><a href="./privacy.html">מדיניות פרטיות</a> · <a href="./index.html">חזרה לאפליקציה</a></div>
 </div>

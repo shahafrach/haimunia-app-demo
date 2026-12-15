@@ -214,17 +214,17 @@
     const a = state.achievements.unlock;
     if (!a) return "";
     const canShare = !!a.memberAchievementId && a.visibility !== "only_me";
-    return `<div class="modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="achUnlockTitle" data-cloud-dialog="achUnlock" style="align-items:center;padding:0 16px;">
-      <div class="modal-sheet" id="achUnlock" style="border-radius:22px;max-height:90vh;overflow:auto;">
-        <div style="padding:22px 20px calc(env(safe-area-inset-bottom,0px) + 18px);text-align:center;">
-          <div style="font-size:44px;line-height:1;margin-bottom:8px;" aria-hidden="true">${esc(a.icon)}</div>
-          <h2 id="achUnlockTitle" style="margin-top:0;color:var(--color-text);font-weight:800;font-size:18px;margin-bottom:4px;">מדליה חדשה נפתחה</h2>
-          <div style="color:var(--color-accent);font-weight:800;font-size:15px;">${esc(a.title)}</div>
-          ${a.explanation ? `<div style="color:var(--color-text-muted);font-size:12.5px;margin-top:6px;">${esc(a.explanation)}</div>` : ""}
-          ${a.showNote ? `<label class="field" style="margin-top:10px;text-align:right;"><span class="field-label">הערה</span><textarea class="text-input" data-ach-note maxlength="${POST_BODY_MAX}" rows="3">${esc(a.note || "")}</textarea></label>` : ""}
-          ${canShare ? `<div style="text-align:right;margin-top:10px;">${circlePickListHtml(a.picked || [], "data-ach-circle")}</div>` : ""}
-          ${a.error ? `<div class="field-error" role="alert" style="margin-top:8px;">${esc(a.error)}</div>` : ""}
-          <div class="chip-row" style="margin-top:14px;justify-content:center;">
+    return `<div class="u-ai-center u-p-0-16 modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="achUnlockTitle" data-cloud-dialog="achUnlock">
+      <div class="u-r-22 u-maxh-90vh u-overflow-auto modal-sheet" id="achUnlock">
+        <div class="u-p-22-20-calc-safebottom-18 u-ta-center">
+          <div class="u-fs-44 u-lh-1 u-mb-8" aria-hidden="true">${esc(a.icon)}</div>
+          <h2 id="achUnlockTitle" class="u-mt-0 u-c-text u-fw-800 u-fs-18 u-mb-4">מדליה חדשה נפתחה</h2>
+          <div class="u-c-accent u-fw-800 u-fs-15">${esc(a.title)}</div>
+          ${a.explanation ? `<div class="u-c-text-muted u-fs-12_5 u-mt-6">${esc(a.explanation)}</div>` : ""}
+          ${a.showNote ? `<label class="u-mt-10 u-ta-start field"><span class="field-label">הערה</span><textarea class="text-input" data-ach-note maxlength="${POST_BODY_MAX}" rows="3">${esc(a.note || "")}</textarea></label>` : ""}
+          ${canShare ? `<div class="u-ta-start u-mt-10">${circlePickListHtml(a.picked || [], "data-ach-circle")}</div>` : ""}
+          ${a.error ? `<div class="u-mt-8 field-error" role="alert">${esc(a.error)}</div>` : ""}
+          <div class="u-mt-14 u-jc-center chip-row">
             ${canShare ? `<button class="chip-btn primary" data-community-action="ach-share"${a.sharing ? " disabled" : ""}>${a.sharing ? "משתף…" : "שיתוף"}</button>` : ""}
             ${canShare && !a.showNote ? `<button class="chip-btn" data-community-action="ach-add-note">הוספת הערה</button>` : ""}
             <button class="chip-btn" data-community-action="ach-not-now">לא עכשיו</button>

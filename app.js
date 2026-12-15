@@ -304,7 +304,7 @@ function shownMemberName() {
 // leftward in an RTL document; see the note above renderWodBenchmarksSection
 // for the same rule stated for the literal "›".
 function navChevronHtml() {
-  return `<span style="transform:scaleX(-1); display:inline-flex; color:var(--color-text-muted); flex-shrink:0;" aria-hidden="true">${ICONS.chevron}</span>`;
+  return `<span class="u-transform-scalex-1 u-d-inline-flex u-c-text-muted u-fsh-0" aria-hidden="true">${ICONS.chevron}</span>`;
 }
 // The nav menu's rows: one pass over getNavItems(). withIds carries the real
 // tabAddBtn/tabHistoryBtn/etc ids and the "tabbtn" class. onlyOther restricts
@@ -1930,10 +1930,10 @@ function renderNotificationsList() {
   el.innerHTML = toShow.slice().reverse().map((r) => `
     <div class="cat-group">
       <div class="cat-head flex items-center gap-8">
-        <span class="cat-name mono" style="direction:ltr; unicode-bidi:isolate;">${esc(r.version)}</span>
-        <span style="color:var(--color-text-muted); font-size:11px; margin-inline-start:auto;">${esc(fmtDate(r.date))}</span>
+        <span class="u-direction-ltr u-unicode-bidi-isolate cat-name mono">${esc(r.version)}</span>
+        <span class="u-c-text-muted u-fs-11 u-ms-auto">${esc(fmtDate(r.date))}</span>
       </div>
-      <ul style="margin:6px 0 4px; padding-inline-start:20px; color:var(--color-text); font-size:13.5px; line-height:1.6;">
+      <ul class="u-m-6-0-4 u-ps-20 u-c-text u-fs-13_5 u-lh-1_6">
         ${r.items.map((i) => `<li>${esc(i)}</li>`).join("")}
       </ul>
     </div>`).join("");
@@ -2073,23 +2073,23 @@ function renderSupportContent() {
     return `
     <div class="settings-block">
       <div class="settings-block-title">פנייה</div>
-      <div class="footer-note" style="margin-bottom:0;">${esc("פנייה נשלחת מתוך החשבון שלכם, בלי מייל ובלי טלפון. כדי לכתוב פנייה צריך להיכנס לחשבון.")}</div>
-      <button class="chip-btn" data-action="open-me" style="margin-top:10px;">כניסה לחשבון</button>
+      <div class="u-mb-0 footer-note">${esc("פנייה נשלחת מתוך החשבון שלכם, בלי מייל ובלי טלפון. כדי לכתוב פנייה צריך להיכנס לחשבון.")}</div>
+      <button class="u-mt-10 chip-btn" data-action="open-me">כניסה לחשבון</button>
     </div>`;
   }
   return `
     <div class="settings-block">
       <div class="settings-block-title">פנייה</div>
-      <div class="footer-note" style="margin-bottom:8px;">${esc("תקלה, שאלה, או בקשה לקבל את המידע שלכם או למחוק אותו. כותבים כאן, בלי מייל ובלי טלפון.")}</div>
+      <div class="u-mb-8 footer-note">${esc("תקלה, שאלה, או בקשה לקבל את המידע שלכם או למחוק אותו. כותבים כאן, בלי מייל ובלי טלפון.")}</div>
       <label class="field"><span class="field-label">מה תרצו לספר?</span>
         <textarea class="text-input" id="supportMessage" rows="5" dir="auto" maxlength="4000" placeholder="למשל: לחצתי על שיתוף ולא קרה כלום"></textarea>
       </label>
       <div class="chip-row"><button class="chip-btn primary" data-action="support-send-club">שליחה</button></div>
-      <div class="footer-note" id="supportSendNote" role="status" aria-live="polite" style="margin-bottom:0;"></div>
+      <div class="u-mb-0 footer-note" id="supportSendNote" role="status" aria-live="polite"></div>
     </div>
     <div class="settings-block">
       <div class="settings-block-title">מה נשלח</div>
-      <div class="footer-note" style="margin-bottom:0;">${esc("רק הטקסט שכתבתם, מספר הגרסה (" + APP_VERSION + ") והחשבון שממנו כתבתם, כדי שאפשר יהיה לענות ולטפל בבקשות גישה ומחיקה. לא נשלחים פרטי המכשיר ולא יומן האימונים.")}</div>
+      <div class="u-mb-0 footer-note">${esc("רק הטקסט שכתבתם, מספר הגרסה (" + APP_VERSION + ") והחשבון שממנו כתבתם, כדי שאפשר יהיה לענות ולטפל בבקשות גישה ומחיקה. לא נשלחים פרטי המכשיר ולא יומן האימונים.")}</div>
     </div>`;
 }
 let supportOpenerEl = null;
@@ -2163,7 +2163,7 @@ function applyOnboardingCopy() {
     // keeps it out of the innerHTML sink census entirely.
     const note = document.createElement("div");
     note.id = "onboardingReopenNote";
-    note.style.cssText = "color:var(--color-text-muted); font-size:12.5px; text-align:center; margin-top:10px;";
+    note.className = "u-c-text-muted u-fs-12_5 u-ta-center u-mt-10";
     note.textContent = "אפשר לחזור לזה מתי שרוצים, בהגדרות.";
     primary.insertAdjacentElement("afterend", note);
   }
@@ -3553,7 +3553,7 @@ function renderUserGreeting() {
   // esc()/Number()/an allow-listed constant. Same escaping either way -
   // bidiText() calls esc() itself - so the isolation is built here and the
   // sink keeps a bare identifier.
-  const greetingHtml = userName ? `<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">שלום ${bidiText(userName)}</span>${ICONS.chevronsLeft}` : "";
+  const greetingHtml = userName ? `<span class="u-overflow-hidden u-text-overflow-ellipsis u-ws-nowrap">שלום ${bidiText(userName)}</span>${ICONS.chevronsLeft}` : "";
   el.innerHTML = greetingHtml;
   el.setAttribute("aria-label", userName ? `שלום ${userName}, פתיחת מדליות והישגים` : "פתיחת מדליות והישגים");
 }
@@ -3584,8 +3584,7 @@ function openWelcomeModal(editing) {
     // .link-btn is sized for a line of text inside a paragraph; this one is
     // the only exit from a focus-trapping sheet on the first screen a member
     // ever sees, so it gets a real 44px target regardless of its font size.
-    skipBtn.style.minHeight = "44px";
-    skipBtn.style.padding = "10px 16px";
+    skipBtn.classList.add("u-minh-44", "u-p-10-16");
   }
   const input = document.getElementById("welcomeNameInput");
   if (input) {
@@ -4565,12 +4564,12 @@ function setTextScalePref(pref) {
 // wrong mechanism. Left alone deliberately, raised rather than guessed.
 function renderTextScaleRow() {
   const opts = [["normal", "רגיל"], ["large", "גדול"]];
-  return `<div id="textScaleField" style="margin-bottom:8px;">
-    <div id="textScaleRowLabel" style="font-size:13px; font-weight:700; color:var(--color-text); margin-bottom:8px;">גודל טקסט</div>
-    <div id="textScaleRow" class="segmented" role="radiogroup" aria-labelledby="textScaleRowLabel" style="margin-top:0;">
+  return `<div id="textScaleField" class="u-mb-8">
+    <div id="textScaleRowLabel" class="u-fs-13 u-fw-700 u-c-text u-mb-8">גודל טקסט</div>
+    <div id="textScaleRow" class="u-mt-0 segmented" role="radiogroup" aria-labelledby="textScaleRowLabel">
       ${opts.map(([val, label]) => `<button class="segmented-opt" data-action="set-text-scale" data-pref="${val}" role="radio" aria-checked="${textScalePref === val}">${label}</button>`).join("")}
     </div>
-    <div style="color:var(--color-text-muted); font-size:13px; margin-top:8px;">כך ייראה הטקסט באפליקציה</div>
+    <div class="u-c-text-muted u-fs-13 u-mt-8">כך ייראה הטקסט באפליקציה</div>
   </div>`;
 }
 
@@ -4671,8 +4670,8 @@ function renderWodBuilderFormats() {
   const emomEl = document.getElementById("wodBuilderEmomOptions");
   if (emomEl) {
     emomEl.innerHTML = isEmom ? `
-      <div style="color:var(--color-text-muted); font-size:11px; font-weight:700; letter-spacing:.5px; margin-bottom:6px;">כמה דקות</div>
-      <div class="steppers" style="margin-bottom:16px;">${renderStepper("emomMinutes", "דקות", builderEmomMinutes, 1, 1, "builder-emom-minutes")}</div>
+      <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">כמה דקות</div>
+      <div class="u-mb-16 steppers">${renderStepper("emomMinutes", "דקות", builderEmomMinutes, 1, 1, "builder-emom-minutes")}</div>
     ` : "";
   }
   const movesLabel = document.getElementById("wodBuilderMovesLabel");
@@ -4682,8 +4681,8 @@ function renderWodBuilderFormats() {
   const capEl = document.getElementById("wodBuilderTimeCapOptions");
   if (capEl) {
     capEl.innerHTML = (builderFormat && !isEmom) ? `
-      <div style="color:var(--color-text-muted); font-size:11px; font-weight:700; letter-spacing:.5px; margin-bottom:6px;">מגבלת זמן (אופציונלי, 0 = ללא)</div>
-      <div class="steppers" style="margin-bottom:16px;">${renderStepper("timeCapMinutes", "דקות", builderTimeCapMinutes, 1, 0, "builder-time-cap")}</div>
+      <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">מגבלת זמן (אופציונלי, 0 = ללא)</div>
+      <div class="u-mb-16 steppers">${renderStepper("timeCapMinutes", "דקות", builderTimeCapMinutes, 1, 0, "builder-time-cap")}</div>
     ` : "";
   }
 }
@@ -4697,23 +4696,23 @@ function renderWodBuilderMovements(query) {
   const byCategory = bag();
   filtered.forEach((m) => { (byCategory[m.category] = byCategory[m.category] || []).push(m); });
   const addRow = builderMoveSearch.trim() && !exactMatch
-    ? `<div style="border:1px solid var(--color-accent); border-radius:12px; padding:10px 12px; margin-bottom:10px;">
-         <div style="font-weight:700; font-size:13px; color:var(--color-accent); margin-bottom:8px;">הוספת "${bidiText(builderMoveSearch.trim())}": לאיזו קטגוריה?</div>
+    ? `<div class="u-bd-1-solid-accent u-r-12 u-p-10-12 u-mb-10">
+         <div class="u-fw-700 u-fs-13 u-c-accent u-mb-8">הוספת "${bidiText(builderMoveSearch.trim())}": לאיזו קטגוריה?</div>
          <div class="flex wrap gap-8">
-           ${WOD_MOVE_CATEGORIES.map((cat) => `<button class="format-chip" style="flex:0 0 auto; padding:8px 14px;" data-action="add-builder-movement-tag" data-name="${esc(builderMoveSearch.trim())}" data-category="${cat}">${esc(wodMoveCatLabel(cat))}</button>`).join("")}
+           ${WOD_MOVE_CATEGORIES.map((cat) => `<button class="u-flex-0-0-auto u-p-8-14 format-chip" data-action="add-builder-movement-tag" data-name="${esc(builderMoveSearch.trim())}" data-category="${cat}">${esc(wodMoveCatLabel(cat))}</button>`).join("")}
          </div>
        </div>`
-    : `<button class="movement-btn" data-action="focus-wod-builder-search" style="border-color:var(--color-accent); margin-bottom:10px;">
-         <span style="font-weight:700; font-size:14px; color:var(--color-accent);">+ הוספת תרגיל/סקילס חדש</span>
+    : `<button class="u-border-color-accent u-mb-10 movement-btn" data-action="focus-wod-builder-search">
+         <span class="u-fw-700 u-fs-14 u-c-accent">+ הוספת תרגיל/סקילס חדש</span>
        </button>`;
   if (Object.keys(byCategory).length === 0) {
-    const noneHtml = builderMoveSearch.trim() ? `<div style="color:var(--color-text-muted); text-align:center; padding:16px 0; font-size:13px;">לא נמצא תרגיל התואם ל-"${bidiText(builderMoveSearch)}"</div>` : "";
+    const noneHtml = builderMoveSearch.trim() ? `<div class="u-c-text-muted u-ta-center u-p-16-0 u-fs-13">לא נמצא תרגיל התואם ל-"${bidiText(builderMoveSearch)}"</div>` : "";
     el.innerHTML = addRow + noneHtml;
     return;
   }
   el.innerHTML = addRow + Object.entries(byCategory).map(([cat, items]) => `
     <div class="cat-group">
-      <div class="cat-head"><div class="dot" style="background:${esc(catColor(cat))}"></div><h3 class="cat-name">${esc(wodMoveCatLabel(cat))}</h3></div>
+      <div class="cat-head"><div class="dot ${bgClass(catColor(cat))}"></div><h3 class="cat-name">${esc(wodMoveCatLabel(cat))}</h3></div>
       ${items.map((m) => {
         const entry = builderMovements[m.name];
         const checked = !!(entry && entry.checked);
@@ -4733,19 +4732,19 @@ function renderWodBuilderMovements(query) {
         const rotationNum = isEmom && checked ? activeBuilderMovementNames().indexOf(m.name) + 1 : null;
         return `
         <button class="movecheck-row ${checked ? "checked" : ""}" data-action="toggle-builder-movement" data-name="${esc(m.name)}" role="checkbox" aria-checked="${checked}">
-          <span style="font-weight:600; font-size:14px;">${rotationNum ? `${rotationNum}. ` : ""}${bidiText(m.name)}${isRest ? ` <span style="background:var(--color-border); color:var(--color-text); border-radius:6px; padding:2px 6px; font-size:10.5px; font-weight:700;">מנוחה</span>` : ""}</span>
+          <span class="u-fw-600 u-fs-14">${rotationNum ? `${rotationNum}. ` : ""}${bidiText(m.name)}${isRest ? ` <span class="u-bg-border u-c-text u-r-6 u-p-2-6 u-fs-10_5 u-fw-700">מנוחה</span>` : ""}</span>
           <div class="movecheck-box">${checked ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--color-on-accent)" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>' : ""}</div>
         </button>
         ${checked && isEmom ? `
-        <div class="flex gap-8" style="margin:-2px 0 6px; padding:0 2px;">
-          <button class="format-chip ${isRest ? "active" : ""}" style="flex:0 0 auto; padding:6px 12px; font-size:11.5px;" data-action="toggle-builder-movement-rest" data-name="${esc(m.name)}" role="checkbox" aria-checked="${isRest}">מנוחה: סבב ללא תרגיל</button>
+        <div class="u-m-n2-0-6 u-p-0-2 flex gap-8">
+          <button class="u-flex-0-0-auto u-p-6-12 u-fs-11_5 format-chip ${isRest ? "active" : ""}" data-action="toggle-builder-movement-rest" data-name="${esc(m.name)}" role="checkbox" aria-checked="${isRest}">מנוחה: סבב ללא תרגיל</button>
         </div>` : ""}
         ${checked && !isRest ? `
-        <div class="flex gap-8" style="margin:-2px 0 6px; padding:0 2px;" role="radiogroup" aria-label="חזרות או זמן: ${esc(m.name)}">
-          <button class="format-chip ${!isDuration ? "active" : ""}" style="flex:0 0 auto; padding:6px 12px; font-size:11.5px;" data-action="toggle-builder-movement-type" data-name="${esc(m.name)}" data-type="reps" role="radio" aria-checked="${!isDuration}">חזרות</button>
-          <button class="format-chip ${isDuration ? "active" : ""}" style="flex:0 0 auto; padding:6px 12px; font-size:11.5px;" data-action="toggle-builder-movement-type" data-name="${esc(m.name)}" data-type="duration" role="radio" aria-checked="${isDuration}">זמן</button>
+        <div class="u-m-n2-0-6 u-p-0-2 flex gap-8" role="radiogroup" aria-label="חזרות או זמן: ${esc(m.name)}">
+          <button class="u-flex-0-0-auto u-p-6-12 u-fs-11_5 format-chip ${!isDuration ? "active" : ""}" data-action="toggle-builder-movement-type" data-name="${esc(m.name)}" data-type="reps" role="radio" aria-checked="${!isDuration}">חזרות</button>
+          <button class="u-flex-0-0-auto u-p-6-12 u-fs-11_5 format-chip ${isDuration ? "active" : ""}" data-action="toggle-builder-movement-type" data-name="${esc(m.name)}" data-type="duration" role="radio" aria-checked="${isDuration}">זמן</button>
         </div>
-        <div class="flex" style="gap:8px; margin:0 0 10px; padding:0 2px;">
+        <div class="u-gap-8 u-m-0-0-10 u-p-0-2 flex">
           ${isDuration ? renderStepper(m.name, "שניות", data.durationSeconds, 5, 1, "builder-movement-duration") : renderStepper(m.name, isEmom ? "חזרות בכל סבב" : "חזרות", data.reps, 1, 0, "builder-movement-reps")}
           ${hasWeight ? renderStepper(m.name, "ק״ג", data.weight, 2.5, 0, "builder-movement-weight") : ""}
         </div>` : ""}`;
@@ -5170,7 +5169,7 @@ const ICONS = {
   down: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2.2" stroke-linecap="round"><path d="M3 7l6 6 4-4 8 8"/><path d="M14 17h7v-7"/></svg>',
   flat: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
   // BL-106 (S4): one plain chevron for "goes somewhere", not the doubled one. The name stays.
-  chevronsLeft: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle;"><path d="m15 6-6 6 6 6"/></svg>',
+  chevronsLeft: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="u-va-middle"><path d="m15 6-6 6 6 6"/></svg>',
   // The two log-screen empty-state glyphs. Drawn to cloud.js's
   // EMPTY_STATE_ICONS conventions on purpose - 28-box, 1.8 stroke, round
   // caps and joins, currentColor - so the log screen's empty state and the
@@ -5222,28 +5221,27 @@ const ICONS = {
 // that sentence is a product rule and not a caption: a member has to be able
 // to tell an Epley estimate from a tested single before loading a bar to it.
 function renderStrengthPctChips(est) {
-  const chipStyle = "background:var(--color-surface-sunken); border:1px solid var(--color-border); border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:700; color:var(--color-text-muted); min-height:44px; cursor:pointer;";
   return `
-    <div style="margin-bottom:12px;" id="strengthPctChips">
-      <div style="color:var(--color-text-muted); font-size:11px; font-weight:700; letter-spacing:.5px; margin-bottom:6px;" id="strengthPctLabel">משקלי עבודה: אחוז מ־1RM משוער (${est} ק״ג)</div>
+    <div class="u-mb-12" id="strengthPctChips">
+      <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6" id="strengthPctLabel">משקלי עבודה: אחוז מ־1RM משוער (${est} ק״ג)</div>
       <div class="flex wrap gap-8" role="group" aria-labelledby="strengthPctLabel">
         ${STRENGTH_PCT_CHIPS.map((pct) => {
           const loadKg = roundToIncrement(est * pct / 100, pctIncrement);
           const shown = formatPlateKg(loadKg);
-          return `<button type="button" class="mono" data-action="set-weight-from-pct" data-pct="${pct}" data-kg="${esc(String(loadKg))}" style="${chipStyle}">${pct}% <span style="color:var(--color-text);">${shown}</span><span class="sr-only"> ק״ג, מילוי מהיר</span></button>`;
+          return `<button type="button" class="mono pct-chip" data-action="set-weight-from-pct" data-pct="${pct}" data-kg="${esc(String(loadKg))}">${pct}% <span class="u-c-text">${shown}</span><span class="sr-only"> ק״ג, מילוי מהיר</span></button>`;
         }).join("")}
       </div>
-      <div style="color:var(--color-text-muted); font-size:11px; font-weight:700; letter-spacing:.5px; margin:10px 0 6px;" id="pctIncrementLabel">עיגול לקפיצה של</div>
+      <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-m-10-0-6" id="pctIncrementLabel">עיגול לקפיצה של</div>
       <div class="flex gap-8" role="radiogroup" aria-labelledby="pctIncrementLabel">
         ${PCT_INCREMENTS.map((inc) => `<button class="format-chip ${pctIncrement === inc ? "active" : ""}" data-action="set-pct-increment" data-inc="${inc}" role="radio" aria-checked="${pctIncrement === inc}">${formatPlateKg(inc)} ק״ג</button>`).join("")}
       </div>
-      <div class="footer-note" style="margin:10px 0 0;">מחושב מ־1RM משוער (${est} ק״ג), הערכה מהסטים שרשמתם, לא מקס שנבדק. נקודת פתיחה להתאמה.</div>
+      <div class="u-m-10-0-0 footer-note">מחושב מ־1RM משוער (${est} ק״ג), הערכה מהסטים שרשמתם, לא מקס שנבדק. נקודת פתיחה להתאמה.</div>
     </div>`;
 }
 function renderBarWeightRow() {
   return `<div id="barWeightRow">
-    <div style="color:var(--color-text-muted); font-size:11px; font-weight:700; letter-spacing:.5px; margin-bottom:6px;" id="barWeightLabel">משקל המוט</div>
-    <div class="flex gap-8" style="margin-bottom:12px;" role="radiogroup" aria-labelledby="barWeightLabel">
+    <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6" id="barWeightLabel">משקל המוט</div>
+    <div class="u-mb-12 flex gap-8" role="radiogroup" aria-labelledby="barWeightLabel">
       ${BAR_OPTIONS.map((kg) => `<button class="format-chip ${barWeight === kg ? "active" : ""}" data-action="set-bar-weight" data-kg="${kg}" role="radio" aria-checked="${barWeight === kg}">${kg} ק״ג</button>`).join("")}
     </div>
   </div>`;
@@ -5253,7 +5251,7 @@ function renderBarbell(w) {
   const left = [...plates].reverse();
   const right = plates;
   const renderSide = (list) => list.map((p) =>
-    `<div class="plate" style="width:${p.w}px;height:${p.h}px;background:${p.color};"></div>`
+    `<div class="plate plate--${p.id}"></div>`
   ).join("");
   return `
     <div class="barbell">
@@ -5302,10 +5300,10 @@ function renderCompactChart(data, chartLabel) {
     </div>`).join("");
   const missing = CHART_MIN_TREND_POINTS - data.length;
   return `<div class="chart-compact" role="img" aria-label="${esc(chartLabel)}">${rows}</div>
-    <div style="color:var(--color-text-muted); font-size:11.5px; text-align:center; margin-top:6px;">עוד ${missing} ${missing === 1 ? "נתון" : "נתונים"} ותראו כאן מגמה</div>`;
+    <div class="u-c-text-muted u-fs-11_5 u-ta-center u-mt-6">עוד ${missing} ${missing === 1 ? "נתון" : "נתונים"} ותראו כאן מגמה</div>`;
 }
 function renderChart(data) {
-  if (!data.length) return `<div class="flex col items-center" style="padding:32px 0; gap:8px;">${ICONS.dumbbell}<span style="color:var(--color-text-muted); font-size:13px;">אין עדיין נתונים לתרגיל הזה</span></div>`;
+  if (!data.length) return `<div class="u-p-32-0 u-gap-8 flex col items-center">${ICONS.dumbbell}<span class="u-c-text-muted u-fs-13">אין עדיין נתונים לתרגיל הזה</span></div>`;
   const n = data.length;
   // Every point gets its own date label now (rotated, to fit more before they
   // overlap). Few points still render at the original full-width 300 viewBox;
@@ -5353,7 +5351,7 @@ function renderChart(data) {
   // Before any of the plot is emitted, and after chartLabel: a chart with
   // fewer than three points is not drawn at all. See renderCompactChart().
   if (n < CHART_MIN_TREND_POINTS) return renderCompactChart(data, chartLabel);
-  const svg = `<svg role="img" aria-label="${esc(chartLabel)}" viewBox="0 0 ${w} ${h}" style="${wide ? `width:${w}px;` : "width:100%;"} height:${h}px; display:block;">
+  const svg = `<svg role="img" aria-label="${esc(chartLabel)}" viewBox="0 0 ${w} ${h}" width="${wide ? w : "100%"}" height="${h}" class="u-d-block">
     <polyline points="${polyline}" fill="none" stroke="var(--chart-line)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
     ${dots}${labels}
   </svg>`;
@@ -5361,10 +5359,10 @@ function renderChart(data) {
   // the app's own best habit is telling the member what a number is built
   // from. Only worth saying once there are two points to have a direction.
   // Unconditional now: nothing below this line runs for n < 3.
-  const axisNote = `<div style="color:var(--color-text-muted); font-size:11px; text-align:center; margin-top:4px;">משמאל לימין: מהישן לחדש.</div>`;
+  const axisNote = `<div class="u-c-text-muted u-fs-11 u-ta-center u-mt-4">משמאל לימין: מהישן לחדש.</div>`;
   // A wide chart in an RTL scroll box opens at its right edge, which is now the newest data:
   // where the member wants to be. No direction override is needed.
-  return (wide ? `<div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">${svg}</div>` : svg) + axisNote;
+  return (wide ? `<div class="u-overflow-x-auto u--webkit-overflow-scrolling-touch">${svg}</div>` : svg) + axisNote;
 }
 
 // showExercise: true for a superset (two exercises in the same group) so
@@ -5402,15 +5400,15 @@ function ladderRoundSummary(r, showExercise) {
 function renderTourCard() {
   if (!shouldShowTourCard()) return "";
   return `
-    <button class="exercise-row tour-offer" data-action="open-onboarding" style="min-height:64px; margin-bottom:12px;">
-      <div style="text-align:right;">
-        <div style="font-weight:700; font-size:13.5px; color:var(--color-text);">סיור קצר במסכים</div>
+    <button class="u-minh-64 u-mb-12 exercise-row tour-offer" data-action="open-onboarding">
+      <div class="u-ta-start">
+        <div class="u-fw-700 u-fs-13_5 u-c-text">סיור קצר במסכים</div>
         <!-- "שלוש" is a claim about the explainer's contents, so it is pinned
              rather than trusted: scripts/browser-check/first-run-sequence.mjs
              asserts the overlay has exactly three rows, one per tab (BL-120). -->
-        <div style="color:var(--color-text-muted); font-size:12.5px; margin-top:2px;">דקה, ומכירים את שלוש הלשוניות</div>
+        <div class="u-c-text-muted u-fs-12_5 u-mt-2">דקה, ומכירים את שלוש הלשוניות</div>
       </div>
-      <span style="color:var(--color-text-muted); flex-shrink:0;">${ICONS.chevronsLeft}</span>
+      <span class="u-c-text-muted u-fsh-0">${ICONS.chevronsLeft}</span>
     </button>`;
 }
 
@@ -5428,12 +5426,12 @@ function renderTourCard() {
 function renderBackupConsentCard() {
   if (!shouldShowBackupConsent()) return "";
   return `
-    <div class="card" style="margin-top:12px;">
-      <div style="font-weight:700; font-size:14px; color:var(--color-text); margin-bottom:4px;">לגבות את האימונים?</div>
-      <div style="color:var(--color-text-muted); font-size:12.5px; margin-bottom:12px;">הגיבוי פרטי, רק אתם רואים אותו, ומאפשר לשחזר הכול אם מחליפים מכשיר.</div>
+    <div class="u-mt-12 card">
+      <div class="u-fw-700 u-fs-14 u-c-text u-mb-4">לגבות את האימונים?</div>
+      <div class="u-c-text-muted u-fs-12_5 u-mb-12">הגיבוי פרטי, רק אתם רואים אותו, ומאפשר לשחזר הכול אם מחליפים מכשיר.</div>
       <div class="flex items-center gap-10">
-        <button class="chip-btn" data-action="backup-consent-yes" style="flex:1; min-height:44px;">כן, לגבות</button>
-        <button class="chip-btn" data-action="backup-consent-no" style="flex:1; min-height:44px;">לא עכשיו</button>
+        <button class="u-flex-1 u-minh-44 chip-btn" data-action="backup-consent-yes">כן, לגבות</button>
+        <button class="u-flex-1 u-minh-44 chip-btn" data-action="backup-consent-no">לא עכשיו</button>
       </div>
     </div>`;
 }
@@ -5464,11 +5462,11 @@ function renderLogTab() {
       </div>
       <div class="scene-sheet">
 
-    ${!storageOK ? `<div class="footer-note" style="color:var(--color-danger); background:color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); border:1px solid var(--color-danger); border-radius:12px; padding:10px 14px; margin-bottom:12px;" role="alert">${esc(storageErrMsg)}</div>` : ""}
+    ${!storageOK ? `<div class="u-c-danger u-bg-color-mix-in-srgb-danger-10pct-surface u-bd-1-solid-danger u-r-12 u-p-10-14 u-mb-12 footer-note" role="alert">${esc(storageErrMsg)}</div>` : ""}
     ${editingEntryId ? `
-    <div style="background:var(--color-accent-soft); border:1px solid var(--color-accent); border-radius:12px; padding:10px 14px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between;">
-      <span style="color:var(--color-accent); font-weight:700; font-size:13px;">עריכת סט קיים</span>
-      <button data-action="cancel-edit-entry" style="color:var(--color-text-muted); font-size:12px; text-decoration:underline;">ביטול</button>
+    <div class="u-bg-accent-soft u-bd-1-solid-accent u-r-12 u-p-10-14 u-mb-12 u-d-flex u-ai-center u-jc-space-between">
+      <span class="u-c-accent u-fw-700 u-fs-13">עריכת סט קיים</span>
+      <button data-action="cancel-edit-entry" class="u-c-text-muted u-fs-12 u-td-underline">ביטול</button>
     </div>` : ""}
 
     <div class="scene-summary-meta"><bdi>${esc(fmtDate(logDate))}</bdi></div>
@@ -5476,9 +5474,9 @@ function renderLogTab() {
     ${dayEntries.length === 0 ? `
     <div class="day-empty">${ICONS.emptyDay}<span>${isToday ? "עדיין לא נרשמו סטים היום. כאן מתעדים את האימון שהושלם." : `עדיין לא נרשמו סטים ב-${esc(dayLabel)}.`}</span></div>` : `
     <h2 class="section-label">${isToday ? "סיכום האימון" : `סיכום ${esc(dayLabel)}`}</h2>
-    <div class="chart-card" style="margin-bottom:8px;">${renderDayEntriesListHtml(dayEntries, [])}</div>
-    <button class="chip-btn primary" data-action="open-moment" style="width:100%; margin-bottom:8px;">סיכום האימון והשבוע</button>
-    <button class="link-btn link-btn--tap" data-action="view-log-date-calendar" style="display:flex; align-items:center; justify-content:space-between; width:100%; margin-bottom:0;">
+    <div class="u-mb-8 chart-card">${renderDayEntriesListHtml(dayEntries, [])}</div>
+    <button class="u-w-100pct u-mb-8 chip-btn primary" data-action="open-moment">סיכום האימון והשבוע</button>
+    <button class="u-d-flex u-ai-center u-jc-space-between u-w-100pct u-mb-0 link-btn link-btn--tap" data-action="view-log-date-calendar">
       <span>הערות לאימון ופרטי היום · ${bidiText(setText(dayEntries[0]))}</span>
       <span class="flex items-center gap-6">לוח השנה${ICONS.chevronsLeft}</span>
     </button>`}
@@ -5491,10 +5489,10 @@ function renderLogTab() {
     <button class="exercise-select${movementExplicitlyChosen ? "" : " pick-hero"}" data-action="open-picker">
       ${movementExplicitlyChosen ? `
       <div class="flex items-center gap-8">
-        <div class="dot" style="background:${esc(catColor(selected.category))}"></div>
-        <span style="font-weight:800; font-size:16px;">${bidiText(selected.name)}</span>
+        <div class="dot ${bgClass(catColor(selected.category))}"></div>
+        <span class="u-fw-800 u-fs-16">${bidiText(selected.name)}</span>
       </div>
-      <span class="flex items-center gap-6" style="color:var(--color-text-muted); font-size:12px; font-weight:600;">שינוי${ICONS.chevronsLeft}</span>` : `
+      <span class="u-c-text-muted u-fs-12 u-fw-600 flex items-center gap-6">שינוי${ICONS.chevronsLeft}</span>` : `
       <span class="pick-hero-title">מה עשינו היום?</span>
       <span class="pick-hero-cta">בחירת תרגיל${ICONS.chevronsLeft}</span>`}
     </button>
@@ -5505,7 +5503,7 @@ function renderLogTab() {
       // One tap to switch lifts, prefilled from that lift's last session.
       const ids = recentLiftIds(6).filter((id) => !(movementExplicitlyChosen && id === selectedId));
       if (!ids.length || ladderMode || editingEntryId) return "";
-      return `<div class="chip-row" role="group" aria-label="תרגילים אחרונים" style="margin:-4px 0 12px;">${ids.map((id) => `<button type="button" class="chip-btn" data-action="pick-recent-lift" data-id="${esc(id)}">${bidiText(movementById(id).name)}</button>`).join("")}</div>`;
+      return `<div class="u-m-n4-0-12 chip-row" role="group" aria-label="תרגילים אחרונים">${ids.map((id) => `<button type="button" class="chip-btn" data-action="pick-recent-lift" data-id="${esc(id)}">${bidiText(movementById(id).name)}</button>`).join("")}</div>`;
     })()}
 
     ${renderTourCard()}
@@ -5530,22 +5528,22 @@ function renderLogTab() {
     <h2 class="sr-only">רישום סט</h2>
     <div class="rx-toggle" role="radiogroup" aria-label="סוג רישום">
       <button class="rx-btn ${!isDuration ? "active-type" : ""}" data-action="set-log-entry-type" data-type="reps" role="radio" aria-checked="${!isDuration}">משקל וחזרות</button>
-      <button class="rx-btn ${isDuration ? "active-type" : ""}" data-action="set-log-entry-type" data-type="duration" role="radio" aria-checked="${isDuration}"><span style="display:inline-flex; width:16px; height:16px; vertical-align:-3px; margin-left:4px;">${ICONS.stopwatchIcon}</span>החזקה בזמן</button>
+      <button class="rx-btn ${isDuration ? "active-type" : ""}" data-action="set-log-entry-type" data-type="duration" role="radio" aria-checked="${isDuration}"><span class="u-d-inline-flex u-w-16 u-h-16 u-va-n3 u-me-4">${ICONS.stopwatchIcon}</span>החזקה בזמן</button>
     </div>
 
-    <div class="flex items-center gap-8" style="margin-bottom:12px;">
-      <input type="date" id="logDateInput" value="${esc(logDate)}" max="${todayISO()}" aria-label="תאריך רישום הסט" style="flex:1; min-width:0; background:var(--color-surface); border:1px solid var(--color-border); border-radius:14px; padding:12px 14px; color:var(--color-text); font-size:14px; font-weight:700; font-family:inherit;" />
+    <div class="u-mb-12 flex items-center gap-8">
+      <input type="date" id="logDateInput" value="${esc(logDate)}" max="${todayISO()}" aria-label="תאריך רישום הסט" class="u-flex-1 u-minw-0 u-bg-surface u-bd-1-solid-border u-r-14 u-p-12-14 u-c-text u-fs-14 u-fw-700 u-ff-inherit" />
       ${logDate !== todayISO() ? `<button data-action="reset-log-date" class="reset-date-btn">היום</button>` : ""}
     </div>
 
     ${(est || bestHold || last) ? `
     <div class="stat-row">
-      ${est ? `<div class="stat-card stat-hero"><div class="stat-label">${EST_SHORT}</div><div class="stat-value mono" style="color:var(--color-accent);">${estKgText(est)} ק״ג</div></div>` : ""}
-      ${bestHold ? `<div class="stat-card stat-hero"><div class="stat-label">שיא החזקה</div><div class="stat-value mono" style="color:var(--color-accent);">${formatDuration(bestHold)}</div></div>` : ""}
-      ${last ? `<button data-action="prefill-last" class="stat-card stat-hero" style="text-align:right;">
+      ${est ? `<div class="stat-card stat-hero"><div class="stat-label">${EST_SHORT}</div><div class="u-c-accent stat-value mono">${estKgText(est)} ק״ג</div></div>` : ""}
+      ${bestHold ? `<div class="stat-card stat-hero"><div class="stat-label">שיא החזקה</div><div class="u-c-accent stat-value mono">${formatDuration(bestHold)}</div></div>` : ""}
+      ${last ? `<button data-action="prefill-last" class="u-ta-start stat-card stat-hero">
         <div class="flex items-center justify-between gap-6">
           <span class="stat-label">אימון אחרון</span>
-          <span style="color:var(--color-text-muted);">${ICONS.repeat}</span>
+          <span class="u-c-text-muted">${ICONS.repeat}</span>
         </div>
         <div class="stat-value mono">${bidiUnit(setText(last))}</div>
         <span class="sr-only">. מילוי הנתונים מהאימון האחרון</span>
@@ -5558,8 +5556,8 @@ function renderLogTab() {
       const recent = recentEntriesFor(selectedId);
       if (recent.length === 0) return "";
       return `
-      <div style="margin-bottom:12px;">
-        <div style="color:var(--color-text-muted); font-size:11px; font-weight:700; letter-spacing:.5px; margin-bottom:6px;">ב-14 הימים האחרונים</div>
+      <div class="u-mb-12">
+        <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">ב-14 הימים האחרונים</div>
         <div class="flex wrap gap-8">
           ${recent.map((e) => {
             // TAP TO PREFILL (2026-09-15). These chips existed already and were
@@ -5578,9 +5576,9 @@ function renderLogTab() {
             // weight/reps/sets triple to copy, so a tap would silently do
             // nothing, which is worse than a chip that plainly isn't a button.
             const fillable = !isDuration && typeof e.weight === "number" && typeof e.reps === "number";
-            const label = `${esc(fmtDate(e.date))}: <span style="color:var(--color-text);">${bidiUnit(setText(e))}</span>`;
-            if (!fillable) return `<span class="mono" style="background:var(--color-surface-sunken); border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:700; color:var(--color-text-muted);">${label}</span>`;
-            return `<button type="button" class="mono" data-action="prefill-from-recent" data-weight="${esc(String(e.weight))}" data-reps="${esc(String(e.reps))}" data-sets="${esc(String(e.sets || 1))}" style="background:var(--color-surface-sunken); border:1px solid var(--color-border); border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:700; color:var(--color-text-muted); min-height:44px; cursor:pointer;">${label}<span class="sr-only">. מילוי מהיר</span></button>`;
+            const label = `${esc(fmtDate(e.date))}: <span class="u-c-text">${bidiUnit(setText(e))}</span>`;
+            if (!fillable) return `<span class="u-bg-surface-sunken u-r-10 u-p-6-10 u-fs-12_5 u-fw-700 u-c-text-muted mono">${label}</span>`;
+            return `<button type="button" class="u-bg-surface-sunken u-bd-1-solid-border u-r-10 u-p-6-10 u-fs-12_5 u-fw-700 u-c-text-muted u-minh-44 u-cursor-pointer mono" data-action="prefill-from-recent" data-weight="${esc(String(e.weight))}" data-reps="${esc(String(e.reps))}" data-sets="${esc(String(e.sets || 1))}">${label}<span class="sr-only">. מילוי מהיר</span></button>`;
           }).join("")}
         </div>
       </div>`;
@@ -5589,7 +5587,7 @@ function renderLogTab() {
     ${isDuration || !isBarbell ? "" : renderBarWeightRow()}
 
     <div class="bar-wrap" id="barWrap">
-      <div class="pr-flash" id="prFlash" style="display:none;">${ICONS.flame}<span>שיא חדש!</span></div>
+      <div class="u-d-none pr-flash" id="prFlash">${ICONS.flame}<span>שיא חדש!</span></div>
       ${isDuration || !isBarbell ? "" : `<div id="barbellVisual">${renderBarbell(weight)}</div>`}
     </div>
 
@@ -5617,42 +5615,42 @@ function renderLogTab() {
       // where the full control (live round count, block label, panel)
       // still gets the same weight it always did.
       if (!ladderMode) {
-        return `<button data-action="toggle-ladder-mode" class="link-btn link-btn--tap" aria-pressed="false" style="display:block; margin-bottom:12px; font-size:12.5px;">${ICONS.ladder} רישום סולם / סופרסט</button>`;
+        return `<button data-action="toggle-ladder-mode" class="u-d-block u-mb-12 u-fs-12_5 link-btn link-btn--tap" aria-pressed="false">${ICONS.ladder} רישום סולם / סופרסט</button>`;
       }
       return `
-      <button data-action="toggle-ladder-mode" class="movement-btn active" aria-pressed="true" style="margin-bottom:0;">
+      <button data-action="toggle-ladder-mode" class="u-mb-0 movement-btn active" aria-pressed="true">
         <div class="flex items-center gap-8">
-          <span style="display:inline-flex; color:var(--color-accent); flex-shrink:0;">${ICONS.ladder}</span>
-          <div style="text-align:right;">
-            <div aria-live="polite" style="font-weight:700; font-size:14px; color:var(--color-accent);">${rounds.length ? `${modeLabel} פעיל: ${rounds.length === 1 ? "סט אחד נרשם" : `${rounds.length} סטים נרשמו`} · הבא: ${nextNum}` : `${modeLabel} פעיל: קבעו את הסט הראשון למטה`}</div>
+          <span class="u-d-inline-flex u-c-accent u-fsh-0">${ICONS.ladder}</span>
+          <div class="u-ta-start">
+            <div aria-live="polite" class="u-fw-700 u-fs-14 u-c-accent">${rounds.length ? `${modeLabel} פעיל: ${rounds.length === 1 ? "סט אחד נרשם" : `${rounds.length} סטים נרשמו`} · הבא: ${nextNum}` : `${modeLabel} פעיל: קבעו את הסט הראשון למטה`}</div>
           </div>
         </div>
-        <span style="color:var(--color-accent); font-size:12px; font-weight:700; flex-shrink:0;">סיום</span>
+        <span class="u-c-accent u-fs-12 u-fw-700 u-fsh-0">סיום</span>
       </button>
-      <div style="border:1px solid var(--color-accent); border-top:none; border-radius:0 0 12px 12px; padding:10px 12px; margin-bottom:12px; margin-top:-1px;">
-        <div class="flex items-center gap-8" style="margin-bottom:10px;" role="radiogroup" aria-label="תווית בלוק (לא חובה)">
-          <span style="color:var(--color-text-muted); font-size:11px; font-weight:700;">בלוק:</span>
-          ${["A", "B", "C", "D"].map((l) => `<button class="format-chip ${ladderBlockLabel === l ? "active" : ""}" style="flex:0 0 auto; padding:5px 12px; font-size:12px;" data-action="set-ladder-block-label" data-label="${l}" role="radio" aria-checked="${ladderBlockLabel === l}">${l}</button>`).join("")}
-          ${ladderBlockLabel ? `<button class="format-chip" style="flex:0 0 auto; padding:5px 12px; font-size:12px;" data-action="set-ladder-block-label" data-label="">ללא</button>` : ""}
+      <div class="u-bd-1-solid-accent u-border-top-none u-r-0-0-12-12 u-p-10-12 u-mb-12 u-mt-n1">
+        <div class="u-mb-10 flex items-center gap-8" role="radiogroup" aria-label="תווית בלוק (לא חובה)">
+          <span class="u-c-text-muted u-fs-11 u-fw-700">בלוק:</span>
+          ${["A", "B", "C", "D"].map((l) => `<button class="u-flex-0-0-auto u-p-5-12 u-fs-12 format-chip ${ladderBlockLabel === l ? "active" : ""}" data-action="set-ladder-block-label" data-label="${l}" role="radio" aria-checked="${ladderBlockLabel === l}">${l}</button>`).join("")}
+          ${ladderBlockLabel ? `<button class="u-flex-0-0-auto u-p-5-12 u-fs-12 format-chip" data-action="set-ladder-block-label" data-label="">ללא</button>` : ""}
         </div>
         ${partner ? (() => {
           const primary = movementById(ladderPrimaryId);
           return `
-        <div class="flex items-center gap-8" style="margin-bottom:10px;" role="radiogroup" aria-label="תרגיל נוכחי בסופרסט">
-          <button class="format-chip ${selectedId === ladderPrimaryId ? "active" : ""}" style="padding:8px 10px; font-size:12.5px;" data-action="ladder-switch-exercise" data-id="${esc(ladderPrimaryId)}" role="radio" aria-checked="${selectedId === ladderPrimaryId}">${bidiText(primary ? primary.name : "?")}</button>
-          <button class="format-chip ${selectedId === ladderPartnerId ? "active" : ""}" style="padding:8px 10px; font-size:12.5px;" data-action="ladder-switch-exercise" data-id="${esc(ladderPartnerId)}" role="radio" aria-checked="${selectedId === ladderPartnerId}">${bidiText(partner.name)}</button>
+        <div class="u-mb-10 flex items-center gap-8" role="radiogroup" aria-label="תרגיל נוכחי בסופרסט">
+          <button class="u-p-8-10 u-fs-12_5 format-chip ${selectedId === ladderPrimaryId ? "active" : ""}" data-action="ladder-switch-exercise" data-id="${esc(ladderPrimaryId)}" role="radio" aria-checked="${selectedId === ladderPrimaryId}">${bidiText(primary ? primary.name : "?")}</button>
+          <button class="u-p-8-10 u-fs-12_5 format-chip ${selectedId === ladderPartnerId ? "active" : ""}" data-action="ladder-switch-exercise" data-id="${esc(ladderPartnerId)}" role="radio" aria-checked="${selectedId === ladderPartnerId}">${bidiText(partner.name)}</button>
         </div>`;
         })() : `
-        <button data-action="open-picker" data-target="partner" class="link-btn link-btn--tap" style="display:block; margin-bottom:10px; font-size:12.5px;">${ICONS.repeat} הוספת תרגיל שני (סופרסט)</button>`}
+        <button data-action="open-picker" data-target="partner" class="u-d-block u-mb-10 u-fs-12_5 link-btn link-btn--tap">${ICONS.repeat} הוספת תרגיל שני (סופרסט)</button>`}
         ${rounds.length ? `<div class="flex wrap gap-8">
           ${rounds.map((r, i) => `
-            <span class="flex items-center gap-6 mono" style="background:var(--color-surface-sunken); border-radius:10px; padding:6px 10px; font-size:13px; font-weight:700;">
+            <span class="u-bg-surface-sunken u-r-10 u-p-6-10 u-fs-13 u-fw-700 flex items-center gap-6 mono">
               ${i + 1}. ${esc(ladderRoundSummary(r, isSuperset))}
-              <button data-action="delete-entry" data-id="${esc(r.id)}" aria-label="מחיקת סט ${i + 1} מה${modeLabel}" style="color:var(--color-text-muted); padding:0; display:inline-flex;">
+              <button data-action="delete-entry" data-id="${esc(r.id)}" aria-label="מחיקת סט ${i + 1} מה${modeLabel}" class="u-c-text-muted u-p-0 u-d-inline-flex">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
               </button>
             </span>`).join("")}
-        </div>` : `<div style="color:var(--color-text-muted); font-size:12px;">אפשר לשנות משקל וחזרות לכל סט בנפרד. לחצו על כפתור השמירה בכל פעם שסט מוכן</div>`}
+        </div>` : `<div class="u-c-text-muted u-fs-12">אפשר לשנות משקל וחזרות לכל סט בנפרד. לחצו על כפתור השמירה בכל פעם שסט מוכן</div>`}
       </div>`;
     })()}
     `}
@@ -5695,12 +5693,12 @@ function renderHistoryListArea() {
   if (activeExercises().length === 0) {
     // BL-82: the empty state is a drawing (the barbell), not a 16px icon. Composed above the sink.
     const progressEmptyArt = ICONS.dumbbell;
-    const progressEmptyHtml = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${progressEmptyArt}<span style="color:var(--color-text-muted); font-size:13px;">רשמו סט כדי להתחיל לראות התקדמות</span></div>`;
+    const progressEmptyHtml = `<div class="u-p-40-0 u-gap-8 flex col items-center">${progressEmptyArt}<span class="u-c-text-muted u-fs-13">רשמו סט כדי להתחיל לראות התקדמות</span></div>`;
     area.innerHTML = progressEmptyHtml;
     return;
   }
   if (active.length === 0) {
-    const noneHtml = `<div style="color:var(--color-text-muted); text-align:center; padding:20px 0; font-size:13px;">לא נמצא תרגיל התואם ל-"${bidiText(historySearch)}"</div>`;
+    const noneHtml = `<div class="u-c-text-muted u-ta-center u-p-20-0 u-fs-13">לא נמצא תרגיל התואם ל-"${bidiText(historySearch)}"</div>`;
     area.innerHTML = noneHtml;
     return;
   }
@@ -6143,23 +6141,23 @@ function renderBodyweightArea() {
   const chartData = sorted.map((e) => ({ dateLabel: fmtDate(e.date), est1RM: e.weight, isPR: false }));
   const header = `
     <h2 class="section-label">משקל גוף</h2>
-    <button class="exercise-row ${bodyweightExpanded ? "active" : ""}" data-action="toggle-bodyweight" style="${bodyweightExpanded ? "margin-bottom:0; border-bottom-left-radius:0; border-bottom-right-radius:0;" : ""}">
+    <button class="exercise-row ${bodyweightExpanded ? "active row-joined" : ""}" data-action="toggle-bodyweight">
       <div class="flex items-center gap-8">
-        <span style="display:inline-flex; transition:transform .2s; transform:rotate(${bodyweightExpanded ? "90deg" : "180deg"});">${ICONS.chevron}</span>
-        <span style="font-weight:700; font-size:14px;">משקל גוף</span>
+        <span class="chev-turn${bodyweightExpanded ? " is-open" : ""}">${ICONS.chevron}</span>
+        <span class="u-fw-700 u-fs-14">משקל גוף</span>
       </div>
-      ${last ? `<span class="mono" style="color:var(--color-accent); font-weight:700; font-size:14px;">${bidiUnit(`${last.weight} ק״ג`)}</span>` : `<span style="color:var(--color-text-muted); font-size:12px;">אין עדיין מדידות</span>`}
+      ${last ? `<span class="u-c-accent u-fw-700 u-fs-14 mono">${bidiUnit(`${last.weight} ק״ג`)}</span>` : `<span class="u-c-text-muted u-fs-12">אין עדיין מדידות</span>`}
     </button>`;
   const detail = bodyweightExpanded ? `
-    <div class="chart-card" style="margin-top:-4px; border-top-left-radius:0; border-top-right-radius:0; border-top:none;">
-      ${last ? `<div style="color:var(--color-text-muted); font-size:12px; margin-bottom:${chartData.length ? "12px" : "0"};">עודכן לאחרונה: ${fmtDate(last.date)}</div>` : ""}
+    <div class="u-mt-n4 u-border-start-start-radius-0 u-border-start-end-radius-0 u-border-top-none chart-card">
+      ${last ? `<div class="u-c-text-muted u-fs-12 ${chartData.length ? "u-mb-12" : "u-mb-0"}">עודכן לאחרונה: ${fmtDate(last.date)}</div>` : ""}
       ${chartData.length ? renderChart(chartData) : ""}
-      <div class="steppers" style="margin-top:14px; margin-bottom:0;">
+      <div class="u-mt-14 u-mb-0 steppers">
         ${renderStepper("bwWeight", "משקל (ק״ג)", bwWeight, 0.5, 0, "bw-step")}
       </div>
-      <button data-action="save-bw" class="save-btn" style="max-width:none; margin-top:14px;"${bwWeight > 0 ? "" : " disabled"}>רישום משקל גוף להיום</button>
+      <button data-action="save-bw" class="u-maxw-none u-mt-14 save-btn"${bwWeight > 0 ? "" : " disabled"}>רישום משקל גוף להיום</button>
     </div>
-    <div style="height:8px;"></div>` : "";
+    <div class="u-h-8"></div>` : "";
   el.innerHTML = header + detail;
 }
 
@@ -6174,25 +6172,25 @@ function renderMeasureArea() {
   // outranking the actual measurements below it - now it's a plain row
   // after the real data, same weight as everything else on screen.
   const addRow = measureAddOpen
-    ? `<div style="border:1px solid var(--color-accent); border-radius:12px; padding:10px 12px; margin-top:${types.length ? "8px" : "0"};">
-         <input id="measureTypeInput" class="text-input" dir="auto" maxlength="80" autocomplete="off" placeholder="לדוגמה: היקף מותן" aria-label="שם מדד חדש" style="margin-bottom:8px;" />
+    ? `<div class="measure-add-box ${types.length ? "u-mt-8" : "u-mt-0"}">
+         <input id="measureTypeInput" class="u-mb-8 text-input" dir="auto" maxlength="80" autocomplete="off" placeholder="לדוגמה: היקף מותן" aria-label="שם מדד חדש" />
          <div class="flex gap-8">
-           <button data-action="confirm-add-measure-type" class="save-btn" style="max-width:none; flex:1;">הוספה</button>
-           <button data-action="cancel-add-measure-type" style="color:var(--color-text-muted); font-size:13px; padding:0 10px;">ביטול</button>
+           <button data-action="confirm-add-measure-type" class="u-maxw-none u-flex-1 save-btn">הוספה</button>
+           <button data-action="cancel-add-measure-type" class="u-c-text-muted u-fs-13 u-p-0-10">ביטול</button>
          </div>
        </div>`
-    : `<button class="link-btn link-btn--tap" data-action="open-add-measure-type" style="margin-top:${types.length ? "8px" : "0"};">+ הוספת מדד חדש</button>`;
+    : `<button class="link-btn link-btn--tap" data-action="open-add-measure-type" class="${types.length ? "u-mt-8" : "u-mt-0"}">+ הוספת מדד חדש</button>`;
 
   const rows = types.map((t) => {
     const expanded = measureExpandedId === t.id;
     const last = latestMeasurement(t.id);
     const header = `
-      <button class="exercise-row ${expanded ? "active" : ""}" data-action="toggle-measure-type" data-id="${esc(t.id)}" style="${expanded ? "margin-bottom:0; border-bottom-left-radius:0; border-bottom-right-radius:0;" : ""}">
+      <button class="exercise-row ${expanded ? "active row-joined" : ""}" data-action="toggle-measure-type" data-id="${esc(t.id)}">
         <div class="flex items-center gap-8">
-          <span style="display:inline-flex; transition:transform .2s; transform:rotate(${expanded ? "90deg" : "180deg"});">${ICONS.chevron}</span>
-          <span style="font-weight:700; font-size:14px;">${bidiText(t.name)}</span>
+          <span class="chev-turn${expanded ? " is-open" : ""}">${ICONS.chevron}</span>
+          <span class="u-fw-700 u-fs-14">${bidiText(t.name)}</span>
         </div>
-        ${last ? `<span class="mono" style="color:var(--color-accent); font-weight:700; font-size:14px;">${bidiUnit(`${last.value} ס״מ`)}</span>` : `<span style="color:var(--color-text-muted); font-size:12px;">אין עדיין מדידות</span>`}
+        ${last ? `<span class="u-c-accent u-fw-700 u-fs-14 mono">${bidiUnit(`${last.value} ס״מ`)}</span>` : `<span class="u-c-text-muted u-fs-12">אין עדיין מדידות</span>`}
       </button>`;
     if (!expanded) return header;
 
@@ -6201,35 +6199,35 @@ function renderMeasureArea() {
     const chartData = sorted.map((e) => ({ dateLabel: fmtDate(e.date), est1RM: e.value, isPR: false }));
     const recent = measureEntriesFor(t.id).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 8);
     const detail = `
-      <div class="chart-card" style="margin-top:-4px; border-top-left-radius:0; border-top-right-radius:0; border-top:none;">
-        <div class="flex items-center justify-between" style="margin-bottom:${chartData.length ? "12px" : "0"};">
-          ${last ? `<span style="color:var(--color-text-muted); font-size:12px;">עודכן לאחרונה: ${fmtDate(last.date)}</span>` : `<span style="color:var(--color-text-muted); font-size:12px;">אין עדיין מדידות</span>`}
+      <div class="u-mt-n4 u-border-start-start-radius-0 u-border-start-end-radius-0 u-border-top-none chart-card">
+        <div class="flex items-center justify-between ${chartData.length ? "u-mb-12" : "u-mb-0"}">
+          ${last ? `<span class="u-c-text-muted u-fs-12">עודכן לאחרונה: ${fmtDate(last.date)}</span>` : `<span class="u-c-text-muted u-fs-12">אין עדיין מדידות</span>`}
           <button data-action="delete-measure-type" data-id="${esc(t.id)}" aria-label="מחיקת מדד" class="icon-btn-sm">${ICONS.trash}</button>
         </div>
         ${chartData.length ? renderChart(chartData) : ""}
-        <div class="steppers" style="margin-top:14px; margin-bottom:0;">
+        <div class="u-mt-14 u-mb-0 steppers">
           ${renderStepper(t.id, 'ס״מ', measureValues[t.id], 0.5, 0, "measure-step")}
         </div>
-        <button data-action="save-measurement" data-id="${esc(t.id)}" class="save-btn" style="max-width:none; margin-top:14px;"${measureValues[t.id] > 0 ? "" : " disabled"}>רישום מדידה להיום</button>
+        <button data-action="save-measurement" data-id="${esc(t.id)}" class="u-maxw-none u-mt-14 save-btn"${measureValues[t.id] > 0 ? "" : " disabled"}>רישום מדידה להיום</button>
         ${recent.length ? `
-        <div class="log-list" style="margin-top:14px;">
+        <div class="u-mt-14 log-list">
           ${recent.map((e) => `
             <div class="log-row">
-              <span style="color:var(--color-text-muted); font-size:12px;">${fmtDate(e.date)}</span>
+              <span class="u-c-text-muted u-fs-12">${fmtDate(e.date)}</span>
               <div class="flex items-center gap-10">
-                <span class="mono" style="font-size:13px;">${bidiUnit(`${e.value} ס״מ`)}</span>
+                <span class="u-fs-13 mono">${bidiUnit(`${e.value} ס״מ`)}</span>
                 <button data-action="delete-measurement-entry" data-id="${esc(e.id)}" aria-label="מחיקת מדידה" class="icon-btn-sm">${ICONS.trash}</button>
               </div>
             </div>`).join("")}
         </div>` : ""}
       </div>
-      <div style="height:8px;"></div>`;
+      <div class="u-h-8"></div>`;
     return header + detail;
   }).join("");
 
   // BL-107: with nothing tracked yet the heading stays away; only the add link shows.
   el.innerHTML = `
-    ${types.length || measureAddOpen ? `<h2 class="section-label" style="margin-top:4px;">מדדי גוף</h2>` : ""}
+    ${types.length || measureAddOpen ? `<h2 class="u-mt-4 section-label">מדדי גוף</h2>` : ""}
     ${rows}
     ${addRow}
   `;
@@ -6378,11 +6376,11 @@ function renderBenchmarkAttemptRow(item, attempt) {
   // rounds+reps pair, a kilo figure) and the run-level isolation rule keeps
   // those bare - see the bidi binding's own comment. The date and effort tag
   // are this file's own strings with no member input in them at all.
-  return `<div data-benchmark-attempt="${esc(attempt.id)}" class="flex items-center justify-between" style="padding:7px 0; border-bottom:1px solid var(--color-border);">
-    <span style="color:var(--color-text-muted); font-size:12px;">${esc(fmtDate(attempt.date))}${esc(wodEffortTag(attempt.effort))}</span>
+  return `<div data-benchmark-attempt="${esc(attempt.id)}" class="u-p-7-0 u-border-bottom-1-solid-border flex items-center justify-between">
+    <span class="u-c-text-muted u-fs-12">${esc(fmtDate(attempt.date))}${esc(wodEffortTag(attempt.effort))}</span>
     <span class="flex items-center gap-6">
-      ${isBest ? `<span style="color:var(--color-accent); font-size:11px; font-weight:700;">שיא</span>` : ""}
-      <span class="mono" style="font-weight:700; font-size:13px; color:${isBest ? "var(--color-accent)" : "var(--color-text)"};">${bidiUnit(attempt.text)}</span>
+      ${isBest ? `<span class="u-c-accent u-fs-11 u-fw-700">שיא</span>` : ""}
+      <span class="mono u-fw-700 u-fs-13 ${isBest ? "u-c-accent" : "u-c-text"}">${bidiUnit(attempt.text)}</span>
     </span>
   </div>`;
 }
@@ -6402,37 +6400,37 @@ function renderBenchmarkCard(item) {
   });
   const attempts = item.all.slice().reverse(); // newest first, like every other list here
   return `
-    <div class="chart-card" style="margin-top:-4px; border-top-left-radius:0; border-top-right-radius:0; border-top:none;">
-      ${item.subtitle ? `<div class="wod-desc" style="margin-bottom:10px;">${bidiText(item.subtitle)}</div>` : ""}
-      ${item.retestDue ? `<div class="footer-note" style="margin:0 0 10px; text-align:center;">עברו ${item.daysSince} יום מאז הניסיון האחרון. זה הזמן לבדוק שוב.</div>` : ""}
-      ${item.tracked.length ? renderChart(chartData) : `<div style="color:var(--color-text-muted); font-size:13px; text-align:center; padding:18px 0;">אין עדיין תוצאה לבנצ'מרק הזה</div>`}
+    <div class="u-mt-n4 u-border-start-start-radius-0 u-border-start-end-radius-0 u-border-top-none chart-card">
+      ${item.subtitle ? `<div class="u-mb-10 wod-desc">${bidiText(item.subtitle)}</div>` : ""}
+      ${item.retestDue ? `<div class="u-m-0-0-10 u-ta-center footer-note">עברו ${item.daysSince} יום מאז הניסיון האחרון. זה הזמן לבדוק שוב.</div>` : ""}
+      ${item.tracked.length ? renderChart(chartData) : `<div class="u-c-text-muted u-fs-13 u-ta-center u-p-18-0">אין עדיין תוצאה לבנצ'מרק הזה</div>`}
       ${item.effort !== null && item.tracked.length < item.all.length
-        ? `<div class="footer-note" style="margin-top:10px; text-align:center;">הגרף והשיא מציגים את הניסיונות ב${esc(wodEffortLabel(item.effort))} בלבד. תוצאות בדרגות מאמץ שונות אינן ברות השוואה. כל הניסיונות מופיעים ברשימה למטה.</div>` : ""}
+        ? `<div class="u-mt-10 u-ta-center footer-note">הגרף והשיא מציגים את הניסיונות ב${esc(wodEffortLabel(item.effort))} בלבד. תוצאות בדרגות מאמץ שונות אינן ברות השוואה. כל הניסיונות מופיעים ברשימה למטה.</div>` : ""}
       ${(() => {
         // Rx and scaled are two lists: a scaled result is never a row on the Rx line, and never a failure.
         const split = BoxLogProgress.splitBenchmarkAttempts(attempts);
-        const list = (title, cls, rows) => rows.length ? `<h3 class="section-label" style="margin-top:14px;"><span class="bench-lvl ${cls}">${title}</span></h3>${rows.map((a) => renderBenchmarkAttemptRow(item, a)).join("")}` : "";
+        const list = (title, cls, rows) => rows.length ? `<h3 class="u-mt-14 section-label"><span class="bench-lvl ${cls}">${title}</span></h3>${rows.map((a) => renderBenchmarkAttemptRow(item, a)).join("")}` : "";
         return list("Rx", "rx", split.rx) + list("מותאם (Scaled)", "scaled", split.scaled);
       })()}
-      <button class="link-btn" data-action="log-benchmark" data-id="${esc(item.refId)}" style="display:block; margin:12px auto 0;">רישום ניסיון ב-${esc(item.name)}</button>
+      <button class="u-d-block u-m-12-auto-0 link-btn" data-action="log-benchmark" data-id="${esc(item.refId)}">רישום ניסיון ב-${esc(item.name)}</button>
     </div>
-    <div style="height:8px;"></div>`;
+    <div class="u-h-8"></div>`;
 }
 
 function renderBenchmarkRow(item) {
   const open = benchmarkExpandedId === item.id;
   const best = item.best ? formatBenchmarkValue(item, item.best.value) : null;
   return `
-    <button class="exercise-row ${open ? "active" : ""}" data-action="toggle-benchmark" data-id="${esc(item.id)}" aria-expanded="${open}" style="${open ? "margin-bottom:0; border-bottom-left-radius:0; border-bottom-right-radius:0;" : ""}">
+    <button class="exercise-row ${open ? "active row-joined" : ""}" data-action="toggle-benchmark" data-id="${esc(item.id)}" aria-expanded="${open}">
       <div class="flex items-center gap-8">
-        <span style="display:inline-flex; transition:transform .2s; transform:rotate(${open ? "90deg" : "180deg"});">${ICONS.chevron}</span>
-        <span style="font-weight:700; font-size:14px;">${bidiText(item.name)}</span>
-        ${item.retestDue ? `<span data-benchmark-retest="${esc(item.id)}" style="color:var(--color-accent); border:1px solid var(--color-accent); border-radius:999px; padding:1px 7px; font-size:10px; font-weight:700;">לבדיקה מחדש</span>` : ""}
+        <span class="chev-turn${open ? " is-open" : ""}">${ICONS.chevron}</span>
+        <span class="u-fw-700 u-fs-14">${bidiText(item.name)}</span>
+        ${item.retestDue ? `<span data-benchmark-retest="${esc(item.id)}" class="u-c-accent u-bd-1-solid-accent u-r-999 u-p-1-7 u-fs-10 u-fw-700">לבדיקה מחדש</span>` : ""}
       </div>
-      <span style="text-align:left;">
+      <span class="u-ta-end">
         ${best
-          ? `<span class="mono" style="display:block; color:var(--color-accent); font-weight:700; font-size:14px;">${bidiUnit(best)}</span>`
-          : `<span style="display:block; color:var(--color-text-muted); font-size:12px;">טרם נוסה</span>`}
+          ? `<span class="u-d-block u-c-accent u-fw-700 u-fs-14 mono">${bidiUnit(best)}</span>`
+          : `<span class="u-d-block u-c-text-muted u-fs-12">טרם נוסה</span>`}
       </span>
     </button>`;
 }
@@ -6466,7 +6464,7 @@ function benchmarkSectionHtml() {
   const due = items.filter((i) => i.retestDue);
   return `
     <h2 class="section-label">בנצ'מרקים</h2>
-    ${due.length ? `<div class="footer-note" style="margin:0 0 10px;">${due.length === 1 ? `בנצ'מרק אחד לא נבדק` : `${due.length} בנצ'מרקים לא נבדקו`} מעל ${BENCHMARK_RETEST_DAYS} יום: ${esc(due.map((i) => i.name).join(", "))}</div>` : ""}
+    ${due.length ? `<div class="u-m-0-0-10 footer-note">${due.length === 1 ? `בנצ'מרק אחד לא נבדק` : `${due.length} בנצ'מרקים לא נבדקו`} מעל ${BENCHMARK_RETEST_DAYS} יום: ${esc(due.map((i) => i.name).join(", "))}</div>` : ""}
     <div class="rows bench-rows">${items.map((item) => renderBenchmarkRow(item) + (benchmarkExpandedId === item.id ? renderBenchmarkCard(item) : "")).join("")}</div>`;
 }
 
@@ -6961,11 +6959,11 @@ function renderHistoryTab() {
       ${renderJournalHeader("pageTitle-history")}
       <div class="scene-sheet">
 
-    ${!storageOK ? `<div class="footer-note" style="color:var(--color-danger); background:color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); border:1px solid var(--color-danger); border-radius:12px; padding:10px 14px; margin-bottom:12px;" role="alert">${esc(storageErrMsg)}</div>` : ""}
+    ${!storageOK ? `<div class="u-c-danger u-bg-color-mix-in-srgb-danger-10pct-surface u-bd-1-solid-danger u-r-12 u-p-10-14 u-mb-12 footer-note" role="alert">${esc(storageErrMsg)}</div>` : ""}
 
     ${activeExercises().length > 0 ? `<h2 class="section-label sr-only">שיאים כלל-זמנים</h2>` : ""}
     ${activeExercises().length > 6 ? `
-    <div class="search-box" style="margin:0 0 12px;">
+    <div class="u-m-0-0-12 search-box">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
       <input id="historySearch" dir="auto" placeholder="חיפוש בתרגילים שלכם" aria-label="חיפוש בתרגילים שלכם" value="${esc(historySearch)}" />
     </div>` : ""}
@@ -7033,7 +7031,7 @@ function meAppParts() {
       ${s4Row({ icon: "file", title: "ייצוא גיבוי", sub: "כל האימונים בקובץ אחד", attrs: 'data-action="export-data"' })}
       ${s4Row({ icon: "upload", title: "ייבוא גיבוי", sub: "טעינת קובץ גיבוי קיים", attrs: 'data-action="import-data"' })}
     </div>
-    ${storageOK && backupSettingsPanel ? "" : `<p class="s4-note"${storageOK ? "" : ' style="color:var(--color-danger);" role="alert"'}>${storageLine}</p>`}
+    ${storageOK && backupSettingsPanel ? "" : `<p class="u-c-danger s4-note"${storageOK ? "" : ' role="alert"'}>${storageLine}</p>`}
     <p class="s4-note">קובץ הגיבוי הוא קובץ טקסט פשוט וכולל את יומן האימונים המלא, התרגילים והאימונים שהוספתם, משקל גוף ומדידות, בלי השם שלכם ובלי הגדרות. הוא יורד לתיקיית ההורדות של המכשיר ונשאר שם: במכשיר משותף כל מי שמשתמש בו יכול לפתוח אותו. שמרו אותו במקום בטוח, ומחקו אותו מההורדות אם אינכם צריכים אותו שם.</p></section>`;
   const help = s4Group("עזרה והתאמה", `<div class="s4-rows">
       ${s4Row({ icon: "spark", title: "מה חדש באפליקציה", attrs: 'data-action="open-release-notes"', end: (unseen ? `<span class="tab-badge" aria-label="${unseen} חדשים">${unseen}</span>` : "") + S4_CHEV })}
@@ -7051,7 +7049,7 @@ function meAppParts() {
   const clear = `<section class="s4-group settings-block" id="meClear"><h2 class="s4-group__h settings-block-title">מחיקת נתונים</h2>
     ${!confirmClear
       ? `<button class="s4-danger danger" data-action="ask-clear">${S4_ROW_ICONS.trash}מחיקת כל הנתונים מהמכשיר</button>`
-      : `<div class="s4-card s4-card--pad" role="group" aria-label="מחיקת כל הנתונים"><p class="s4-note" style="margin:0 0 10px;">למחוק את הכל מהמכשיר הזה? לפני המחיקה יורד קובץ גיבוי.</p>
+      : `<div class="s4-card s4-card--pad" role="group" aria-label="מחיקת כל הנתונים"><p class="u-m-0-0-10 s4-note">למחוק את הכל מהמכשיר הזה? לפני המחיקה יורד קובץ גיבוי.</p>
           <span class="s4-btns"><button class="s4-btn" data-action="cancel-clear">ביטול</button><button class="s4-danger danger" data-action="do-clear">כן, מחיקה</button></span></div>`}
     <p class="s4-note">מוחק מהמכשיר הזה את יומן האימונים, התרגילים והאימונים שהוספתם, משקל הגוף והמדידות. לפני המחיקה יורד אוטומטית קובץ גיבוי, כדי שתמיד תהיה דרך חזרה.</p>
     ${typeof window.renderBackupDeleteHtml === "function" ? window.renderBackupDeleteHtml() : ""}</section>`;
@@ -7708,8 +7706,8 @@ function renderWodLogSection() {
   // named WODs by group. Tapping one opens it for logging; "+ WOD חדש" sits above (renderWodTab).
   if (!w) return `
     <button class="exercise-select wod-search" data-action="open-wod-picker">
-      <span style="font-weight:700;">חיפוש בכל ה-WOD, גם שלי</span>
-      <span class="flex items-center gap-6" style="color:var(--color-text-muted);">${ICONS.chevronsLeft}</span>
+      <span class="u-fw-700">חיפוש בכל ה-WOD, גם שלי</span>
+      <span class="u-c-text-muted flex items-center gap-6">${ICONS.chevronsLeft}</span>
     </button>
     <h2 class="sr-only">בחרו WOD ונרשום אותו</h2>
     ${renderWodBenchmarksSection()}`;
@@ -7744,13 +7742,13 @@ function renderWodLogSection() {
     // A rest station gets a label and no stepper; a timed station steps in
     // seconds. Its target weight, when it has one, goes in the label.
     inputsHtml = `
-    <div style="color:var(--color-text-muted); font-size:11px; font-weight:700; letter-spacing:.5px; margin-bottom:6px;">EMOM ${w.emomMinutes}: לפי תרגיל, לכל סבב</div>
+    <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">EMOM ${w.emomMinutes}: לפי תרגיל, לכל סבב</div>
     <div class="steppers">
       ${w.emomMovements.map((name, i) => {
         const type = w.emomMovementTypes?.[i] || "reps";
         const weight = w.emomTargetWeights?.[i];
         const weightSuffix = weight ? ` (${weight} ק״ג)` : "";
-        if (type === "rest") return `<div class="stepper" style="opacity:.7;"><span class="stepper-label">${i + 1}. מנוחה</span></div>`;
+        if (type === "rest") return `<div class="u-opacity-_7 stepper"><span class="stepper-label">${i + 1}. מנוחה</span></div>`;
         if (type === "duration") return renderStepper(String(i), `${i + 1}. ${name}${weightSuffix}: שניות`, wodEmomReps[i], 5, 0, "wod-emom-step");
         return renderStepper(String(i), `${i + 1}. ${name}${weightSuffix}: חזרות`, wodEmomReps[i], 1, 0, "wod-emom-step");
       }).join("")}
@@ -7764,60 +7762,60 @@ function renderWodLogSection() {
   return `
     <h2 class="sr-only">רישום תוצאת אימון</h2>
     ${editingWodEntryId ? `
-    <div style="background:var(--color-accent-soft); border:1px solid var(--color-accent); border-radius:12px; padding:10px 14px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between;">
-      <span style="color:var(--color-accent); font-weight:700; font-size:13px;">עריכת אימון קיים</span>
-      <button data-action="cancel-edit-wod-entry" style="color:var(--color-text-muted); font-size:12px; text-decoration:underline;">ביטול</button>
+    <div class="u-bg-accent-soft u-bd-1-solid-accent u-r-12 u-p-10-14 u-mb-12 u-d-flex u-ai-center u-jc-space-between">
+      <span class="u-c-accent u-fw-700 u-fs-13">עריכת אימון קיים</span>
+      <button data-action="cancel-edit-wod-entry" class="u-c-text-muted u-fs-12 u-td-underline">ביטול</button>
     </div>` : ""}
 
     <button class="exercise-select" data-action="open-wod-picker">
       <div class="flex items-center gap-8">
-        <div class="dot" style="background:${esc(catColor(w.category))}"></div>
+        <div class="dot ${bgClass(catColor(w.category))}"></div>
         <div>
-          <span style="font-weight:800; font-size:16px;">${bidiText(w.name)}</span>
+          <span class="u-fw-800 u-fs-16">${bidiText(w.name)}</span>
           ${wodDescHtml(w)}
-          ${w.timeCapSeconds ? `<div class="wod-desc" style="color:var(--color-accent);">מגבלת זמן: ${formatClock(w.timeCapSeconds)}</div>` : ""}
+          ${w.timeCapSeconds ? `<div class="u-c-accent wod-desc">מגבלת זמן: ${formatClock(w.timeCapSeconds)}</div>` : ""}
         </div>
       </div>
-      <span class="flex items-center gap-6" style="color:var(--color-text-muted); font-size:12px; font-weight:600;">שינוי${ICONS.chevronsLeft}</span>
+      <span class="u-c-text-muted u-fs-12 u-fw-600 flex items-center gap-6">שינוי${ICONS.chevronsLeft}</span>
     </button>
 
-    <div class="flex items-center gap-8" style="margin-bottom:12px;">
-      <input type="date" id="wodLogDateInput" value="${esc(wodLogDate)}" max="${todayISO()}" aria-label="תאריך רישום האימון" style="flex:1; min-width:0; background:var(--color-surface); border:1px solid var(--color-border); border-radius:14px; padding:12px 14px; color:var(--color-text); font-size:14px; font-weight:700; font-family:inherit;" />
+    <div class="u-mb-12 flex items-center gap-8">
+      <input type="date" id="wodLogDateInput" value="${esc(wodLogDate)}" max="${todayISO()}" aria-label="תאריך רישום האימון" class="u-flex-1 u-minw-0 u-bg-surface u-bd-1-solid-border u-r-14 u-p-12-14 u-c-text u-fs-14 u-fw-700 u-ff-inherit" />
       ${wodLogDate !== todayISO() ? `<button data-action="reset-wod-log-date" class="reset-date-btn">היום</button>` : ""}
     </div>
 
     ${history.length > 0 ? `
-    <div style="background:var(--color-accent-soft); border:1px solid var(--color-accent); border-radius:14px; padding:12px 14px; margin-bottom:16px;">
-      <div style="color:var(--color-accent); font-weight:800; font-size:13px; margin-bottom:8px;">↺ עשית את זה ${history.length === 1 ? "פעם אחת" : `${history.length} פעמים`} בעבר. השוואה למטה</div>
+    <div class="u-bg-accent-soft u-bd-1-solid-accent u-r-14 u-p-12-14 u-mb-16">
+      <div class="u-c-accent u-fw-800 u-fs-13 u-mb-8">↺ עשית את זה ${history.length === 1 ? "פעם אחת" : `${history.length} פעמים`} בעבר. השוואה למטה</div>
       <div class="flex items-center justify-between">
         <div>
           <div class="stat-label">שיא</div>
-          <div class="mono" style="color:var(--color-accent); font-weight:800; font-size:16px;">${bidiUnit(best)}</div>
+          <div class="u-c-accent u-fw-800 u-fs-16 mono">${bidiUnit(best)}</div>
         </div>
-        <div style="text-align:left;">
+        <div class="u-ta-end">
           <div class="stat-label">אחרון (${fmtDate(history[0].date)})</div>
-          <div class="mono" style="font-weight:700; font-size:16px;">${bidiUnit(formatWodEntry(history[0]) + wodEffortTag(history[0].rx))}</div>
+          <div class="u-fw-700 u-fs-16 mono">${bidiUnit(formatWodEntry(history[0]) + wodEffortTag(history[0].rx))}</div>
         </div>
       </div>
     </div>` : `
     <div class="stat-row">
-      <div class="stat-card"><div class="stat-label">שיא</div><div class="stat-value mono" style="color:var(--color-accent);">${best}</div></div>
-      <div class="stat-card"><div class="stat-label">איך מודדים</div><div class="stat-value" style="font-size:14px;">${esc(SCORE_TYPE_LABELS[w.scoreType] || "")}<span class="term-sub">${esc(SCORE_TYPE_GLOSS[w.scoreType] || "")}</span></div></div>
+      <div class="stat-card"><div class="stat-label">שיא</div><div class="u-c-accent stat-value mono">${best}</div></div>
+      <div class="stat-card"><div class="stat-label">איך מודדים</div><div class="u-fs-14 stat-value">${esc(SCORE_TYPE_LABELS[w.scoreType] || "")}<span class="term-sub">${esc(SCORE_TYPE_GLOSS[w.scoreType] || "")}</span></div></div>
     </div>`}
 
     ${(() => {
       const recent = recentWodEntriesFor(selectedWodId);
       if (recent.length === 0) return "";
       return `
-      <div style="margin-bottom:16px;">
-        <div style="color:var(--color-text-muted); font-size:11px; font-weight:700; letter-spacing:.5px; margin-bottom:6px;">ב-14 הימים האחרונים</div>
+      <div class="u-mb-16">
+        <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">ב-14 הימים האחרונים</div>
         <div class="flex wrap gap-8">
-          ${recent.map((e) => `<span class="mono" style="background:var(--color-surface-sunken); border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:700; color:var(--color-text-muted);">${bidiUnitHtml(`${esc(fmtDate(e.date))}: <span style="color:var(--color-text);">${esc(formatWodEntry(e))}</span>${esc(wodEffortTag(e.rx))}`)}</span>`).join("")}
+          ${recent.map((e) => `<span class="u-bg-surface-sunken u-r-10 u-p-6-10 u-fs-12_5 u-fw-700 u-c-text-muted mono">${bidiUnitHtml(`${esc(fmtDate(e.date))}: <span class="u-c-text">${esc(formatWodEntry(e))}</span>${esc(wodEffortTag(e.rx))}`)}</span>`).join("")}
         </div>
       </div>`;
     })()}
 
-    <div id="wodFlashBox" class="flex items-center justify-center" style="display:none; gap:6px; color:var(--color-on-pr); font-weight:800; font-size:14px; background:var(--color-pr-fill); border:2px solid var(--color-pr); border-radius:14px; padding:10px 0; margin-bottom:16px;">${ICONS.flame}<span data-wod-flash-label>שיא חדש!</span></div>
+    <div id="wodFlashBox" class="u-d-none u-gap-6 u-c-on-pr u-fw-800 u-fs-14 u-bg-pr-fill u-bd-2-solid-pr u-r-14 u-p-10-0 u-mb-16 flex items-center justify-center">${ICONS.flame}<span data-wod-flash-label>שיא חדש!</span></div>
 
     <!-- Design spec §3.6. Hebrew-first with the English kept in parentheses,
          so Rx and Scaled stay LEARNABLE rather than disappearing - the member
@@ -7831,38 +7829,38 @@ function renderWodLogSection() {
          unmade choice must not look like a made one, which is precisely how
          the old pre-selected Rx read. All of this CSS already shipped in
          index.html and was inert until these labels existed. -->
-    <div style="color:var(--color-text); font-weight:700; font-size:13px; margin-bottom:6px;">איך ביצעתם את האימון?</div>
+    <div class="u-c-text u-fw-700 u-fs-13 u-mb-6">איך ביצעתם את האימון?</div>
     <div class="rx-toggle ${wodRx === null ? "unset" : ""}" role="radiogroup" aria-label="איך ביצעתם את האימון">
       <button class="rx-btn ${wodRx === true ? "active-rx" : ""}" data-action="set-rx" data-rx="1" role="radio" aria-checked="${wodRx === true}">מלא (Rx)<span class="term-sub">בדיוק כפי שנכתב</span></button>
       <button class="rx-btn ${wodRx === false ? "active-scaled" : ""}" data-action="set-rx" data-rx="0" role="radio" aria-checked="${wodRx === false}">מותאם (Scaled)<span class="term-sub">במשקלים שמתאימים לי</span></button>
       <button class="rx-btn ${wodRx === WOD_EFFORT_PLUS ? "active-plus" : ""}" data-action="set-rx" data-rx="plus" role="radio" aria-checked="${wodRx === WOD_EFFORT_PLUS}">מוגבר (Rx+)<span class="term-sub">כבד מהמוגדר</span></button>
     </div>
-    ${wodRx === null ? `<div class="footer-note" role="status" style="color:var(--color-accent); margin-top:-10px; margin-bottom:16px;">בחרו איך ביצעתם את האימון</div>` : ""}
+    ${wodRx === null ? `<div class="u-c-accent u-mt-n10 u-mb-16 footer-note" role="status">בחרו איך ביצעתם את האימון</div>` : ""}
 
-    <input id="wodPartnerTagInput" class="text-input" dir="auto" maxlength="${LIMITS.partnerTag}" style="margin-bottom:16px;" placeholder="עם פרטנר? (אופציונלי, לדוגמה עם דנה)" aria-label="שם הפרטנר (אופציונלי)" value="${esc(wodPartnerTag)}" />
+    <input id="wodPartnerTagInput" class="u-mb-16 text-input" dir="auto" maxlength="${LIMITS.partnerTag}" placeholder="עם פרטנר? (אופציונלי, לדוגמה עם דנה)" aria-label="שם הפרטנר (אופציונלי)" value="${esc(wodPartnerTag)}" />
 
     ${wodRx === false ? `
-    <div class="steppers" style="margin-bottom:16px;">
+    <div class="u-mb-16 steppers">
       ${renderStepper("wodScaledWeight", "משקל מותאם (ק״ג)", wodScaledWeight, 2.5, 0, "wod-step")}
     </div>
-    <input id="wodNotesInput" class="text-input" dir="auto" style="margin-bottom:8px;" placeholder="שינוי בתרגיל? (אופציונלי, לדוגמה מתח עם רצועה)" aria-label="שינוי בתרגיל (אופציונלי)" value="${esc(wodNotes)}" />
-    <div class="flex items-center justify-between" style="margin-bottom:16px;">
-      ${lastScaled ? `<button data-action="copy-last-scaled" style="color:var(--color-text-muted); font-size:12px; text-align:right;">↺ בפעם הקודמת: ${lastScaled.notes ? bidiText(lastScaled.notes) + ", " : ""}${formatWodEntry(lastScaled)}</button>` : `<span style="color:var(--color-text-muted); font-size:12px;">פעם ראשונה שמתאימים את זה</span>`}
+    <input id="wodNotesInput" class="u-mb-8 text-input" dir="auto" placeholder="שינוי בתרגיל? (אופציונלי, לדוגמה מתח עם רצועה)" aria-label="שינוי בתרגיל (אופציונלי)" value="${esc(wodNotes)}" />
+    <div class="u-mb-16 flex items-center justify-between">
+      ${lastScaled ? `<button data-action="copy-last-scaled" class="u-c-text-muted u-fs-12 u-ta-start">↺ בפעם הקודמת: ${lastScaled.notes ? bidiText(lastScaled.notes) + ", " : ""}${formatWodEntry(lastScaled)}</button>` : `<span class="u-c-text-muted u-fs-12">פעם ראשונה שמתאימים את זה</span>`}
     </div>` : ""}
 
     ${inputsHtml}
 
     ${dayWods.length === 0 ? `
     <div class="empty">${isToday ? "עדיין לא נרשמו אימונים היום." : `עדיין לא נרשמו אימונים ב-${esc(dayLabel)}.`}</div>` : `
-    <button class="exercise-row" data-action="view-log-wod-date-calendar" style="margin-bottom:0;">
+    <button class="u-mb-0 exercise-row" data-action="view-log-wod-date-calendar">
       <div class="flex items-center gap-8">
         ${dayWods[0].isPR ? ICONS.flame : ""}
-        <div style="text-align:right;">
-          <div style="font-weight:700; font-size:13px;">אחרון: ${bidiText(wodById(dayWods[0].wodId) ? wodById(dayWods[0].wodId).name : "?")}: ${formatWodEntry(dayWods[0])} (${wodEffortLabel(dayWods[0].rx)})</div>
-          <div style="color:var(--color-text-muted); font-size:11px;">${dayWods.length} אימון${dayWods.length === 1 ? "" : "ים"} נרשמו ${isToday ? "היום" : `ב-${esc(dayLabel)}`}</div>
+        <div class="u-ta-start">
+          <div class="u-fw-700 u-fs-13">אחרון: ${bidiText(wodById(dayWods[0].wodId) ? wodById(dayWods[0].wodId).name : "?")}: ${formatWodEntry(dayWods[0])} (${wodEffortLabel(dayWods[0].rx)})</div>
+          <div class="u-c-text-muted u-fs-11">${dayWods.length} אימון${dayWods.length === 1 ? "" : "ים"} נרשמו ${isToday ? "היום" : `ב-${esc(dayLabel)}`}</div>
         </div>
       </div>
-      <span class="flex items-center gap-6" style="color:var(--color-text-muted); font-size:12px; font-weight:600;">צפייה ביום${ICONS.chevronsLeft}</span>
+      <span class="u-c-text-muted u-fs-12 u-fw-600 flex items-center gap-6">צפייה ביום${ICONS.chevronsLeft}</span>
     </button>`}
   `;
 }
@@ -7909,27 +7907,27 @@ function renderWodDetailCard(w) {
   }
   const recent = list.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 8);
   return `
-    <div class="chart-card" style="margin-top:-4px; border-top-left-radius:0; border-top-right-radius:0; border-top:none;">
-      <div class="flex items-center justify-between" style="margin-bottom:12px;">
-        <span style="font-weight:800; font-size:15px;">${bidiText(w.name)}</span>
-        ${isEmom ? "" : `<span class="mono" style="color:var(--color-accent); font-weight:700; font-size:13px;">${bidiUnit(`שיא: ${formatWodBest(w.id)}`)}</span>`}
+    <div class="u-mt-n4 u-border-start-start-radius-0 u-border-start-end-radius-0 u-border-top-none chart-card">
+      <div class="u-mb-12 flex items-center justify-between">
+        <span class="u-fw-800 u-fs-15">${bidiText(w.name)}</span>
+        ${isEmom ? "" : `<span class="u-c-accent u-fw-700 u-fs-13 mono">${bidiUnit(`שיא: ${formatWodBest(w.id)}`)}</span>`}
       </div>
       ${chartHtml}
-      <div class="log-list" style="margin-top:12px;">
+      <div class="u-mt-12 log-list">
         ${recent.map((e) => `
-          <div class="log-row" style="${e.notes ? "flex-direction:column; align-items:stretch; gap:4px;" : ""}">
-            <div class="flex items-center justify-between" style="width:100%;">
+          <div class="log-row${e.notes ? " log-row--notes" : ""}">
+            <div class="u-w-100pct flex items-center justify-between">
               <div class="flex items-center gap-8">
                 ${e.isPR ? ICONS.flame : ""}
-                <span style="color:var(--color-text-muted); font-size:12px;">${fmtDate(e.date)}</span>
-                <span style="color:var(--color-text-muted); font-size:11px;">${wodEffortLabel(e.rx)}${e.partnerTag ? ` · ${bidiText(e.partnerTag)}` : ""}</span>
+                <span class="u-c-text-muted u-fs-12">${fmtDate(e.date)}</span>
+                <span class="u-c-text-muted u-fs-11">${wodEffortLabel(e.rx)}${e.partnerTag ? ` · ${bidiText(e.partnerTag)}` : ""}</span>
               </div>
               <span class="flex items-center gap-6">
-                <span class="mono" style="font-size:13px;">${bidiUnit(formatWodEntry(e))}</span>
+                <span class="u-fs-13 mono">${bidiUnit(formatWodEntry(e))}</span>
                 ${typeof window.renderShareControl === "function" ? window.renderShareControl("wod_entry", e.id) : ""}
               </span>
             </div>
-            ${e.notes ? `<div style="color:var(--color-text-muted); font-size:12px;">${bidiText(e.notes)}</div>` : ""}
+            ${e.notes ? `<div class="u-c-text-muted u-fs-12">${bidiText(e.notes)}</div>` : ""}
           </div>`).join("")}
       </div>
     </div>`;
@@ -7954,26 +7952,26 @@ function renderWodHistoryListArea() {
     // BL-82: the empty state is a drawing, not only a line of text.
     const emptyArt = ICONS.dumbbell;
     // Composed above the sink: the icon is this app's own static markup (ICONS), never member text.
-    const emptyHtml = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${emptyArt}<span style="color:var(--color-text-muted); font-size:13px;">עוד לא נרשם כאן אימון. כל אימון שתרשמו יופיע כאן עם השיא שלכם בו</span></div>`;
+    const emptyHtml = `<div class="u-p-40-0 u-gap-8 flex col items-center">${emptyArt}<span class="u-c-text-muted u-fs-13">עוד לא נרשם כאן אימון. כל אימון שתרשמו יופיע כאן עם השיא שלכם בו</span></div>`;
     area.innerHTML = emptyHtml;
     return;
   }
   if (active.length === 0) {
-    const noneHtml = `<div style="color:var(--color-text-muted); text-align:center; padding:20px 0; font-size:13px;">לא נמצא אימון התואם ל-"${bidiText(wodHistorySearch)}"</div>`;
+    const noneHtml = `<div class="u-c-text-muted u-ta-center u-p-20-0 u-fs-13">לא נמצא אימון התואם ל-"${bidiText(wodHistorySearch)}"</div>`;
     area.innerHTML = noneHtml;
     return;
   }
   area.innerHTML = active.map((w) => {
     const row = `
-      <button class="exercise-row ${wodHistoryId === w.id ? "active" : ""}" data-action="select-wod-history" data-id="${esc(w.id)}" style="${wodHistoryId === w.id ? "margin-bottom:0; border-bottom-left-radius:0; border-bottom-right-radius:0;" : ""}">
+      <button class="exercise-row ${wodHistoryId === w.id ? "active row-joined" : ""}" data-action="select-wod-history" data-id="${esc(w.id)}">
         <div class="flex items-center gap-8">
-          <span style="display:inline-flex; transition:transform .2s; transform:rotate(${wodHistoryId === w.id ? "90deg" : "180deg"});">${ICONS.chevron}</span>
-          <div class="dot" style="background:${esc(catColor(w.category))}"></div>
-          <span style="font-weight:700; font-size:14px;">${bidiText(w.name)}</span>
+          <span class="chev-turn${wodHistoryId === w.id ? " is-open" : ""}">${ICONS.chevron}</span>
+          <div class="dot ${bgClass(catColor(w.category))}"></div>
+          <span class="u-fw-700 u-fs-14">${bidiText(w.name)}</span>
         </div>
-        <span class="mono" style="color:var(--color-accent); font-weight:700; font-size:14px;">${bidiUnit(formatWodBest(w.id))}</span>
+        <span class="u-c-accent u-fw-700 u-fs-14 mono">${bidiUnit(formatWodBest(w.id))}</span>
       </button>`;
-    const detail = wodHistoryId === w.id ? renderWodDetailCard(w) + `<div style="height:8px;"></div>` : "";
+    const detail = wodHistoryId === w.id ? renderWodDetailCard(w) + `<div class="u-h-8"></div>` : "";
     return row + detail;
   }).join("");
 }
@@ -7982,7 +7980,7 @@ function renderWodHistorySection() {
   return `
     ${activeWods().length > 0 ? `
     <h2 class="section-label">שיאים כלל-זמנים</h2>
-    <div class="search-box" style="margin:0 0 12px;">
+    <div class="u-m-0-0-12 search-box">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
       <input id="wodHistorySearch" dir="auto" placeholder="חיפוש באימונים שלכם" aria-label="חיפוש באימונים שלכם" value="${esc(wodHistorySearch)}" />
     </div>` : `<h2 class="sr-only">שיאים כלל-זמנים</h2>`}
@@ -8050,7 +8048,7 @@ function wodCatLabel(cat) {
 // typeof guard only protects a test harness that loads app.js alone.
 function renderWodGlossaryLink() {
   if (typeof window.openTermGlossary !== "function") return "";
-  return `<button class="link-btn" data-action="open-wod-glossary" style="display:block; margin:0 0 10px;">מילון מונחים: WOD, AMRAP, Thruster ועוד</button>`;
+  return `<button class="u-d-block u-m-0-0-10 link-btn" data-action="open-wod-glossary">מילון מונחים: WOD, AMRAP, Thruster ועוד</button>`;
 }
 function renderWodBenchmarksSection() {
   const groups = Object.entries(
@@ -8060,7 +8058,7 @@ function renderWodBenchmarksSection() {
     <div class="cat-group">
       <div class="cat-head"><h2 class="cat-name">${esc(wodCatLabel(cat))}</h2></div>
       ${list.map((w) => `<button class="movement-btn" data-action="select-benchmark" data-id="${esc(w.id)}">
-        <div><span style="font-weight:700;">${bidiText(w.name)}</span>${wodDescHtml(w)}</div>
+        <div><span class="u-fw-700">${bidiText(w.name)}</span>${wodDescHtml(w)}</div>
         <span class="wod-chev" aria-hidden="true">${ICONS.chevronsLeft}</span>
       </button>`).join("")}
     </div>`).join("");
@@ -8075,7 +8073,7 @@ function renderWodTab() {
       ${renderJournalHeader("pageTitle-wod")}
       <div class="scene-sheet">
 
-    ${!storageOK ? `<div class="footer-note" style="color:var(--color-danger); background:color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); border:1px solid var(--color-danger); border-radius:12px; padding:10px 14px; margin-bottom:12px;" role="alert">${esc(storageErrMsg)}</div>` : ""}
+    ${!storageOK ? `<div class="u-c-danger u-bg-color-mix-in-srgb-danger-10pct-surface u-bd-1-solid-danger u-r-12 u-p-10-14 u-mb-12 footer-note" role="alert">${esc(storageErrMsg)}</div>` : ""}
     <!-- BL-115 (S4 יומן › WOD): no second row of tabs. The library first, "+ WOD חדש" above it and
          "התוצאות שלי" beside it; a picked WOD (or my results) has one way back to the library. -->
     <div class="wod-top">${wodSubTab === "log" && !wodById(selectedWodId)
@@ -8541,28 +8539,28 @@ function renderPickerList(query) {
   filtered.forEach((m) => { (byCategory[m.category] = byCategory[m.category] || []).push(m); });
   const list = document.getElementById("pickerList");
   const addRow = query.trim() && !exactMatch
-    ? `<div style="border:1px solid var(--color-accent); border-radius:12px; padding:10px 12px; margin-top:4px; margin-bottom:8px;">
-         <div style="font-weight:700; font-size:13px; color:var(--color-accent); margin-bottom:8px;">הוספת "${bidiText(query.trim())}": לאיזו קטגוריה?</div>
+    ? `<div class="u-bd-1-solid-accent u-r-12 u-p-10-12 u-mt-4 u-mb-8">
+         <div class="u-fw-700 u-fs-13 u-c-accent u-mb-8">הוספת "${bidiText(query.trim())}": לאיזו קטגוריה?</div>
          <div class="flex wrap gap-8">
-           ${MOVEMENT_CATEGORIES.map((cat) => `<button class="format-chip" style="flex:0 0 auto; padding:8px 14px;" data-action="add-movement" data-name="${esc(query.trim())}" data-category="${cat}">${esc(pickerCatLabel(cat))}</button>`).join("")}
+           ${MOVEMENT_CATEGORIES.map((cat) => `<button class="u-flex-0-0-auto u-p-8-14 format-chip" data-action="add-movement" data-name="${esc(query.trim())}" data-category="${cat}">${esc(pickerCatLabel(cat))}</button>`).join("")}
          </div>
        </div>`
-    : `<button class="movement-btn" data-action="focus-picker-search" style="border-color:var(--color-accent); margin-top:4px; margin-bottom:8px;">
-         <span style="font-weight:700; font-size:14px; color:var(--color-accent);">+ הוספת תרגיל חדש</span>
+    : `<button class="u-border-color-accent u-mt-4 u-mb-8 movement-btn" data-action="focus-picker-search">
+         <span class="u-fw-700 u-fs-14 u-c-accent">+ הוספת תרגיל חדש</span>
        </button>`;
   if (Object.keys(byCategory).length === 0) {
-    list.innerHTML = addRow + `<div style="color:var(--color-text-muted); text-align:center; padding:16px 0; font-size:13px;">לא נמצא תרגיל</div>`;
+    list.innerHTML = addRow + `<div class="u-c-text-muted u-ta-center u-p-16-0 u-fs-13">לא נמצא תרגיל</div>`;
     return;
   }
   list.innerHTML = addRow + Object.entries(byCategory).map(([cat, items]) => `
     <div class="cat-group">
-      <div class="cat-head"><div class="dot" style="background:${esc(catColor(cat))}"></div><h3 class="cat-name">${esc(pickerCatLabel(cat))}</h3></div>
+      <div class="cat-head"><div class="dot ${bgClass(catColor(cat))}"></div><h3 class="cat-name">${esc(pickerCatLabel(cat))}</h3></div>
       ${items.map((m) => {
         const heName = movementHeName(m);
         return `
         <button class="movement-btn ${selectedId === m.id ? "active" : ""}" data-action="pick-movement" data-id="${esc(m.id)}">
-          <span class="movement-btn__names"><span style="font-weight:600; font-size:14px;">${bidiText(heName)}</span>${heName !== m.name ? `<span class="movement-btn__en" lang="en" dir="ltr">${esc(m.name)}</span>` : ""}</span>
-          ${selectedId === m.id ? `<div class="dot" style="background:var(--color-accent);"></div>` : ""}
+          <span class="movement-btn__names"><span class="u-fw-600 u-fs-14">${bidiText(heName)}</span>${heName !== m.name ? `<span class="movement-btn__en" lang="en" dir="ltr">${esc(m.name)}</span>` : ""}</span>
+          ${selectedId === m.id ? `<div class="u-bg-accent dot"></div>` : ""}
         </button>`;
       }).join("")}
     </div>`).join("");
@@ -8611,31 +8609,31 @@ function renderWodPickerList(query) {
   filtered.forEach((w) => { (byCategory[w.category] = byCategory[w.category] || []).push(w); });
   const list = document.getElementById("wodPickerList");
   const addRow = query.trim() && !exactMatch
-    ? `<button class="movement-btn" data-action="open-wod-builder" data-name="${esc(query.trim())}" style="border-color:var(--color-accent-fill); margin-top:4px;">
-         <span style="font-weight:700; font-size:14px; color:var(--color-accent);">+ בניית "${bidiText(query.trim())}" כאימון חדש</span>
+    ? `<button class="u-border-color-accent-fill u-mt-4 movement-btn" data-action="open-wod-builder" data-name="${esc(query.trim())}">
+         <span class="u-fw-700 u-fs-14 u-c-accent">+ בניית "${bidiText(query.trim())}" כאימון חדש</span>
        </button>`
-    : `<button class="movement-btn" data-action="open-wod-builder" data-name="" style="border-color:var(--color-accent-fill); margin-top:4px;">
-         <span style="font-weight:700; font-size:14px; color:var(--color-accent);">+ יצירת אימון</span>
+    : `<button class="u-border-color-accent-fill u-mt-4 movement-btn" data-action="open-wod-builder" data-name="">
+         <span class="u-fw-700 u-fs-14 u-c-accent">+ יצירת אימון</span>
        </button>`;
   if (Object.keys(byCategory).length === 0) {
-    list.innerHTML = addRow + `<div style="color:var(--color-text-muted); text-align:center; padding:16px 0; font-size:13px;">לא נמצא אימון</div>`;
+    list.innerHTML = addRow + `<div class="u-c-text-muted u-ta-center u-p-16-0 u-fs-13">לא נמצא אימון</div>`;
     return;
   }
   const order = ["Girls", "Heroes", "Custom"];
   const cats = Object.keys(byCategory).sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  list.innerHTML = addRow + `<div style="height:12px;"></div>` + cats.map((cat) => `
+  list.innerHTML = addRow + `<div class="u-h-12"></div>` + cats.map((cat) => `
     <div class="cat-group">
-      <div class="cat-head"><div class="dot" style="background:${esc(catColor(cat))}"></div><h3 class="cat-name">${esc(wodCatLabel(cat))}</h3></div>
+      <div class="cat-head"><div class="dot ${bgClass(catColor(cat))}"></div><h3 class="cat-name">${esc(wodCatLabel(cat))}</h3></div>
       ${byCategory[cat].map((w) => `
-        <div class="movement-btn ${selectedWodId === w.id ? "active" : ""}" style="padding:0; overflow:hidden;">
-        <button style="flex:1; padding:12px 14px; text-align:right;" data-action="pick-wod" data-id="${esc(w.id)}">
+        <div class="u-p-0 u-overflow-hidden movement-btn ${selectedWodId === w.id ? "active" : ""}">
+        <button class="u-flex-1 u-p-12-14 u-ta-start" data-action="pick-wod" data-id="${esc(w.id)}">
           <div>
-            <span style="font-weight:600; font-size:14px;">${bidiText(w.name)}</span>
+            <span class="u-fw-600 u-fs-14">${bidiText(w.name)}</span>
             ${wodDescHtml(w)}
           </div>
-          ${selectedWodId === w.id ? `<div class="dot" style="background:var(--color-accent);"></div>` : ""}
+          ${selectedWodId === w.id ? `<div class="u-bg-accent dot"></div>` : ""}
         </button>
-        ${w.category === "Custom" && wodEntriesFor(w.id).length === 0 ? `<button data-action="delete-custom-wod" data-id="${esc(w.id)}" aria-label="מחיקת ${esc(w.name)}" style="padding:12px; color:var(--color-danger);">✕</button>` : ""}
+        ${w.category === "Custom" && wodEntriesFor(w.id).length === 0 ? `<button data-action="delete-custom-wod" data-id="${esc(w.id)}" aria-label="מחיקת ${esc(w.name)}" class="u-p-12 u-c-danger">✕</button>` : ""}
         </div>`).join("")}
     </div>`).join("");
 }

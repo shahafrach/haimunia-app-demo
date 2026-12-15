@@ -15,11 +15,11 @@
 // Classic <script>, no IIFE, loaded before cloud.js.
 
   function sheetFrame(titleId, title, inner) {
-    return `<div class="modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="${titleId}" data-cloud-dialog="circleSheet" style="align-items:flex-end;padding:0;">
-      <div class="modal-sheet c4-sheet" style="border-radius:20px 20px 0 0;overflow:auto;width:100%;">
+    return `<div class="u-ai-flex-end u-p-0 modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="${titleId}" data-cloud-dialog="circleSheet">
+      <div class="u-r-20-20-0-0 u-overflow-auto u-w-100pct modal-sheet c4-sheet">
         <div class="c4-sheet__body">
           <div class="c4-sheet__head">
-            <h2 id="${titleId}" style="margin-top:0;font-weight:800;font-size:17px;margin-bottom:0;">${esc(title)}</h2>
+            <h2 id="${titleId}" class="u-mt-0 u-fw-800 u-fs-17 u-mb-0">${esc(title)}</h2>
             ${sheetCloseBtnHtml("c-sheet-close")}
           </div>
           ${inner}
@@ -65,10 +65,10 @@
       ${field("circleSettings", "emoji", "אימוג'י", `<input class="text-input" name="emoji" dir="auto" maxlength="16" value="${esc(uiDraft("circleSettings.emoji", c.emoji))}" data-draft="circleSettings.emoji"/>`)}
       <div class="chip-row" role="group" aria-label="בחירת אימוג'י">${EMOJI_CHOICES.map((e) => `<button type="button" class="chip-btn" data-community-action="c-emoji-pick" data-emoji="${esc(e)}" data-form="circleSettings" aria-label="${esc(e)}">${e}</button>`).join("")}</div>
       ${field("circleSettings", "mode", "מצב", `<select class="text-input" name="mode" data-draft="circleSettings.mode"><option value="together"${mode === "together" ? " selected" : ""}>ביחד (בלי דירוג)</option><option value="weekly_competition"${mode === "weekly_competition" ? " selected" : ""}>תחרות שבועית (אחוז מהיעד האישי)</option></select>`)}
-      <label class="log-row" style="justify-content:space-between;gap:12px;cursor:pointer;margin-top:8px;"><span style="font-size:13px;">בנצ'מרק של החודש</span><input type="checkbox" name="benchmark_enabled" data-draft="circleSettings.benchmark_enabled"${bench ? " checked" : ""} aria-label="בנצ'מרק של החודש"/></label>
+      <label class="u-jc-space-between u-gap-12 u-cursor-pointer u-mt-8 log-row"><span class="u-fs-13">בנצ'מרק של החודש</span><input type="checkbox" name="benchmark_enabled" data-draft="circleSettings.benchmark_enabled"${bench ? " checked" : ""} aria-label="בנצ'מרק של החודש"/></label>
       ${field("circleSettings", "invite_policy", "מי מזמין", `<select class="text-input" name="invite_policy" data-draft="circleSettings.invite_policy"><option value="owner"${policy === "owner" ? " selected" : ""}>רק בעלי המעגל</option><option value="any_member"${policy === "any_member" ? " selected" : ""}>כל חבר/ה במעגל</option></select>`)}
       ${field("circleSettings", "welcome_line", "שורת פתיחה (עד 200 תווים)", `<textarea class="text-input" name="welcome_line" maxlength="200" rows="2" data-draft="circleSettings.welcome_line">${esc(uiDraft("circleSettings.welcome_line", c.welcome_line))}</textarea>`)}
-      <button class="save-btn" type="submit"${state.circles.busy.settings ? " disabled" : ""} style="margin-top:14px;">${state.circles.busy.settings ? "שומרים…" : "שמירה"}</button>
+      <button class="u-mt-14 save-btn" type="submit"${state.circles.busy.settings ? " disabled" : ""}>${state.circles.busy.settings ? "שומרים…" : "שמירה"}</button>
     </form>`);
   }
 
@@ -135,7 +135,7 @@
   function inviteSectionHtml(c, sheet) {
     if (!canInvite(c)) return "";
     loadQrLib().catch(() => {});
-    const err = sheet.error ? `<div class="field-error" role="alert" style="margin:0 0 10px;">${esc(sheet.error)}</div>` : "";
+    const err = sheet.error ? `<div class="u-m-0-0-10 field-error" role="alert">${esc(sheet.error)}</div>` : "";
     if (!sheet.link && state.circles.busy.invite) {
       return `<div class="card c4-invite-card" data-invite-ready="0" aria-busy="true"><p class="c4-eyebrow">קוד הזמנה</p><p class="c4-code c4-code--wait" aria-hidden="true">····-····</p><p class="c4-note">מכינים קוד…</p></div>`;
     }
@@ -192,12 +192,12 @@
     // BL-116: the same order as the invite: "שליחת הקישור" (the share sheet, the copy where there is
     // none) first, the copy second. The link field stays: a founder link has no code to type instead.
     const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-    const intro = `<div style="color:var(--color-text-muted);font-size:13px;line-height:1.6;margin-bottom:10px;">${bidiText(FOUNDER_EXPLAIN_TEXT)}</div>`;
-    const err = sheet.error ? `<div class="field-error" role="alert" data-founder-error="1" style="margin-bottom:10px;">${esc(sheet.error)}</div>` : "";
+    const intro = `<div class="u-c-text-muted u-fs-13 u-lh-1_6 u-mb-10">${bidiText(FOUNDER_EXPLAIN_TEXT)}</div>`;
+    const err = sheet.error ? `<div class="u-mb-10 field-error" role="alert" data-founder-error="1">${esc(sheet.error)}</div>` : "";
     const body = sheet.link
       ? `<div data-founder-ready="1">
           <label class="field"><span class="field-label">הקישור לחבר/ה</span><input class="text-input" id="founderLink" dir="ltr" readonly value="${esc(sheet.link)}" data-select-on-focus/></label>
-          <div class="footer-note" style="margin:6px 0 10px;">${esc("הקישור מוצג רק עכשיו, תקף 7 ימים ופועל פעם אחת.")}</div>
+          <div class="u-m-6-0-10 footer-note">${esc("הקישור מוצג רק עכשיו, תקף 7 ימים ופועל פעם אחת.")}</div>
           ${canShare ? `<button class="primary-btn" data-community-action="c-founder-share">${C4_ICONS.share}שליחת הקישור</button>` : ""}
           <button class="${canShare ? "c4-secondary" : "primary-btn"}" data-community-action="c-founder-copy">${sheet.copied ? "הועתק" : "העתקת הקישור"}</button>
         </div>`
@@ -213,25 +213,25 @@
         const d = CirclesCore.effectiveDefaults(c);
         return d.show_weights ? "עם משקלים" : "בלי משקלים מוחלטים";
       });
-    return sheetFrame("circleShareTitle", "לאילו מעגלים האימון הזה?", `<div style="color:var(--color-text-muted);font-size:13px;line-height:1.6;">${bidiText("האימון של " + shortHebDate(day) + ". מעגל שמבטלים בו נמחק ממנו הפוסט של האימון הזה, ושום דבר אחר לא משתנה. מעגל שמסמנים מקבל את כל האימון של היום, גם אם הוסר ממנו קודם.")}</div>
+    return sheetFrame("circleShareTitle", "לאילו מעגלים האימון הזה?", `<div class="u-c-text-muted u-fs-13 u-lh-1_6">${bidiText("האימון של " + shortHebDate(day) + ". מעגל שמבטלים בו נמחק ממנו הפוסט של האימון הזה, ושום דבר אחר לא משתנה. מעגל שמסמנים מקבל את כל האימון של היום, גם אם הוסר ממנו קודם.")}</div>
       ${list}
-      ${sheet.error ? `<div class="field-error" role="alert" style="margin-top:8px;">${esc(sheet.error)}</div>` : ""}
-      <button class="save-btn" data-community-action="c-share-apply"${sheet.saving || sheet.loading ? " disabled" : ""} style="margin-top:14px;">${sheet.saving ? "שומרים…" : "שמירה"}</button>`);
+      ${sheet.error ? `<div class="u-mt-8 field-error" role="alert">${esc(sheet.error)}</div>` : ""}
+      <button class="u-mt-14 save-btn" data-community-action="c-share-apply"${sheet.saving || sheet.loading ? " disabled" : ""}>${sheet.saving ? "שומרים…" : "שמירה"}</button>`);
   }
 
   function medalSheetHtml(sheet) {
-    return sheetFrame("circleMedalTitle", "שיתוף מדליה", `<div style="font-size:14px;line-height:1.6;">${bidiText(sheet.body)}</div>
+    return sheetFrame("circleMedalTitle", "שיתוף מדליה", `<div class="u-fs-14 u-lh-1_6">${bidiText(sheet.body)}</div>
       ${circlePickListHtml(sheet.picked, "data-medal-circle")}
-      ${sheet.error ? `<div class="field-error" role="alert" style="margin-top:8px;">${esc(sheet.error)}</div>` : ""}
-      <button class="save-btn" data-community-action="c-medal-send"${sheet.saving ? " disabled" : ""} style="margin-top:14px;">${sheet.saving ? "משתפים…" : "שיתוף"}</button>`);
+      ${sheet.error ? `<div class="u-mt-8 field-error" role="alert">${esc(sheet.error)}</div>` : ""}
+      <button class="u-mt-14 save-btn" data-community-action="c-medal-send"${sheet.saving ? " disabled" : ""}>${sheet.saving ? "משתפים…" : "שיתוף"}</button>`);
   }
 
   function joinSheetHtml() {
     const j = state.circles.join;
-    return sheetFrame("circleJoinTitle", "הצטרפות למעגל", `<div style="color:var(--color-text-muted);font-size:0.9375rem;line-height:1.6;margin-bottom:10px;">${bidiText("הקלידו את הקוד שקיבלתם, או הדביקו את הקישור. אפשר להיות עד 10 מעגלים.")}</div>
-      ${j.error ? `<div class="field-error" role="alert" data-join-error="1" style="margin-bottom:10px;">${esc(j.error)}</div>` : ""}
-      ${j.error && j.token && !j.busy ? `<button class="save-btn" data-community-action="c-join-retry" style="margin-bottom:12px;">נסו שוב</button>` : ""}
-      <form id="circleJoin">${field("circleJoin", "link", "קוד או קישור הזמנה", `<input class="text-input" name="link" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" value="${esc(j.draft || "")}" data-circle-join-draft required/>`)}<button class="save-btn" type="submit"${j.busy ? " disabled" : ""} style="margin-top:12px;">${j.busy ? "מצטרפים…" : "הצטרפות"}</button></form>`);
+    return sheetFrame("circleJoinTitle", "הצטרפות למעגל", `<div class="u-c-text-muted u-fs-0_9375rem u-lh-1_6 u-mb-10">${bidiText("הקלידו את הקוד שקיבלתם, או הדביקו את הקישור. אפשר להיות עד 10 מעגלים.")}</div>
+      ${j.error ? `<div class="u-mb-10 field-error" role="alert" data-join-error="1">${esc(j.error)}</div>` : ""}
+      ${j.error && j.token && !j.busy ? `<button class="u-mb-12 save-btn" data-community-action="c-join-retry">נסו שוב</button>` : ""}
+      <form id="circleJoin">${field("circleJoin", "link", "קוד או קישור הזמנה", `<input class="text-input" name="link" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" value="${esc(j.draft || "")}" data-circle-join-draft required/>`)}<button class="u-mt-12 save-btn" type="submit"${j.busy ? " disabled" : ""}>${j.busy ? "מצטרפים…" : "הצטרפות"}</button></form>`);
   }
 
   function renderCircleSheet() {
@@ -255,11 +255,11 @@
     if (!b) return "";
     const where = b.names.length === 1 ? "ב" + b.names[0] : "ב-" + b.names.length + " מעגלים";
     const text = b.queued ? "האימון יישלח " + where + " כשהחיבור יחזור" : "האימון שותף " + where;
-    return `<div role="status" aria-live="polite" data-share-bar="1" data-dock="1" style="position:fixed;left:0;right:0;bottom:calc(var(--bottom-nav-reserve) - 108px);display:flex;justify-content:center;padding:0 16px;z-index:60;">
-      <div style="max-width:448px;width:100%;background:var(--color-surface);border:1px solid var(--color-accent);border-radius:14px;padding:10px 14px;box-shadow:var(--card-shadow);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <span style="font-size:13px;font-weight:700;flex:1 1 auto;min-width:0;">${bidiText(text)}</span>
+    return `<div role="status" aria-live="polite" data-share-bar="1" data-dock="1" class="u-position-fixed u-inset-inline-0 u-bottom-calc-bottom-nav-reserve-n-108 u-d-flex u-jc-center u-p-0-16 u-z-index-60">
+      <div class="u-maxw-448 u-w-100pct u-bg-surface u-bd-1-solid-accent u-r-14 u-p-10-14 u-sh-card-shadow u-d-flex u-ai-center u-gap-10 u-fwr-wrap">
+        <span class="u-fs-13 u-fw-700 u-flex-1-1-auto u-minw-0">${bidiText(text)}</span>
         <button class="chip-btn" data-community-action="c-share-bar-change" data-day="${esc(b.day)}">שינוי</button>
-        <button class="icon-btn" data-community-action="c-share-bar-close" aria-label="סגירה" style="color:var(--color-text-muted);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        <button class="u-c-text-muted icon-btn" data-community-action="c-share-bar-close" aria-label="סגירה"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div></div>`;
   }
 
@@ -269,7 +269,7 @@
     if (!window.isCommunitySignedIn || !window.isCommunitySignedIn() || !state.circles.list.length) return "";
     const item = typeof window.communityDayItemFor === "function" ? window.communityDayItemFor(type, id) : null;
     if (!item) return "";
-    return `<button data-community-action="c-share-open" data-day="${esc(item.day)}" aria-label="לאילו מעגלים האימון הזה" style="color:var(--color-text-muted);padding:4px;line-height:0;">${SHARE_ICONS.club}</button>`;
+    return `<button data-community-action="c-share-open" data-day="${esc(item.day)}" aria-label="לאילו מעגלים האימון הזה" class="u-c-text-muted u-p-4 u-lh-0">${SHARE_ICONS.club}</button>`;
   };
 
   function openMedalShareSheet(body) {

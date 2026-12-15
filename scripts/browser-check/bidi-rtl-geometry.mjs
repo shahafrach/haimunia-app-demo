@@ -351,7 +351,7 @@ await page.waitForSelector("#wodHistorySearch", { timeout: 5000 });
 await page.fill("#wodHistorySearch", E2E_QUERY);
 await page.dispatchEvent("#wodHistorySearch", "input");
 await page.waitForTimeout(200);
-const emptySel = "#wodHistoryListArea div[style*='padding:20px 0']";
+const emptySel = "#wodHistoryListArea div.u-p-20-0"; // BL-25: a class, not a style attribute
 const emptyFound = await page.locator(emptySel).count();
 check("the history search's no-match line renders at all", emptyFound > 0);
 if (emptyFound > 0) {

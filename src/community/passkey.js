@@ -220,13 +220,13 @@
   function passkeySignInHtml(where) {
     const p = passkeySignIn;
     if (!passkeyReady() || !passkeyAuthSplit()) return "";
-    const err = p.error ? `<div class="field-error" role="alert" data-passkey-error="1" style="margin-bottom:10px;">${esc(p.error)}</div>` : "";
-    if (p.busy) return `<div data-passkey-signin="busy" role="status" style="font-weight:700;margin:4px 0 12px;">נכנסים עם ${esc(passkeyName())}…</div>`;
+    const err = p.error ? `<div class="u-mb-10 field-error" role="alert" data-passkey-error="1">${esc(p.error)}</div>` : "";
+    if (p.busy) return `<div data-passkey-signin="busy" role="status" class="u-fw-700 u-m-4-0-12">נכנסים עם ${esc(passkeyName())}…</div>`;
     if (!p.prep) { if (!p.loading) setTimeout(preparePasskeySignIn, 0); return err; }
     const label = (p.error ? "נסו שוב עם " : "כניסה עם ") + passkeyName();
     const or = where === "recover" ? "או עם קוד השחזור:" : "או עם שם משתמש וסיסמה:";
     return `${err}<button class="save-btn" type="button" data-community-action="passkey-signin" data-passkey-signin="ready">${esc(label)}</button>
-      <div style="color:var(--color-text-muted);font-size:13px;margin:12px 0 8px;">${bidiText(or)}</div>`;
+      <div class="u-c-text-muted u-fs-13 u-m-12-0-8">${bidiText(or)}</div>`;
   }
 
   // ---- Enrolment ----------------------------------------------------------------------------------------
@@ -286,9 +286,9 @@
   function passkeyEnrollButtonHtml(disabled, quiet) {
     const g = passkeyEnroll;
     if (!passkeyCanEnroll()) return "";
-    if (g.done) return `<div data-passkey-enrolled="1" role="status" style="font-weight:700;margin:10px 0;">${esc(passkeyName())} הופעל. בפעם הבאה נכנסים במבט.</div>`;
-    const err = g.error ? `<div class="field-error" role="alert" data-passkey-error="1" style="margin:8px 0;">${esc(g.error)}</div>` : "";
-    if (g.busy) return `<div role="status" style="font-weight:700;margin:10px 0;">מפעילים את ${esc(passkeyName())}…</div>`;
+    if (g.done) return `<div data-passkey-enrolled="1" role="status" class="u-fw-700 u-m-10-0">${esc(passkeyName())} הופעל. בפעם הבאה נכנסים במבט.</div>`;
+    const err = g.error ? `<div class="u-m-8-0 field-error" role="alert" data-passkey-error="1">${esc(g.error)}</div>` : "";
+    if (g.busy) return `<div role="status" class="u-fw-700 u-m-10-0">מפעילים את ${esc(passkeyName())}…</div>`;
     if (!passkeyFresh()) return err;
     if (!g.prep) { if (!g.loading) setTimeout(preparePasskeyEnroll, 0); return err; }
     return `${err}<button class="chip-btn${quiet ? "" : " primary"}" type="button" data-community-action="passkey-enroll" data-passkey-enroll="ready"${disabled ? " disabled" : ""}>הפעלת ${esc(passkeyName())}</button>`;
@@ -303,12 +303,12 @@
     const quiet = !!(state.ui.recovery && state.ui.recovery.has === false);
     let body;
     if (g.done) body = passkeyEnrollButtonHtml(false, quiet);
-    else if (passkeyFresh()) body = passkeyEnrollButtonHtml(false, quiet) || `<div style="color:var(--color-text-muted);font-size:13px;margin-top:8px;">מכינים…</div>`;
-    else if (g.reauthOpen) body = `<form id="communityPasskeyReauth" style="margin-top:10px;">${field("communityPasskeyReauth", "password", "הסיסמה שלכם, לאישור", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" required/>`)}<div class="chip-row" style="margin-top:8px;"><button class="chip-btn primary" type="submit"${g.busy ? " disabled" : ""}>המשך</button><button class="chip-btn" type="button" data-community-action="passkey-reauth-cancel">ביטול</button></div></form>`;
-    else body = `<button class="chip-btn${quiet ? "" : " primary"}" type="button" data-community-action="passkey-reauth-open" style="margin-top:8px;">הפעלת ${esc(passkeyName())}</button>`;
-    return `<div class="ach-section" id="passkeyPanel" style="margin-top:18px;">${sectionHead("var(--color-accent)", "כניסה עם " + passkeyName())}
+    else if (passkeyFresh()) body = passkeyEnrollButtonHtml(false, quiet) || `<div class="u-c-text-muted u-fs-13 u-mt-8">מכינים…</div>`;
+    else if (g.reauthOpen) body = `<form id="communityPasskeyReauth" class="u-mt-10">${field("communityPasskeyReauth", "password", "הסיסמה שלכם, לאישור", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" required/>`)}<div class="u-mt-8 chip-row"><button class="chip-btn primary" type="submit"${g.busy ? " disabled" : ""}>המשך</button><button class="chip-btn" type="button" data-community-action="passkey-reauth-cancel">ביטול</button></div></form>`;
+    else body = `<button class="u-mt-8 chip-btn${quiet ? "" : " primary"}" type="button" data-community-action="passkey-reauth-open">הפעלת ${esc(passkeyName())}</button>`;
+    return `<div class="u-mt-18 ach-section" id="passkeyPanel">${sectionHead("var(--color-accent)", "כניסה עם " + passkeyName())}
       <div class="chart-card">
-        <div style="font-size:13.5px;line-height:1.7;">${bidiText("נכנסים במבט, בלי סיסמה. זה עדיין ניסיוני: הסיסמה וקוד השחזור ממשיכים לעבוד תמיד." + (g.done || passkeyFresh() ? "" : " מפעילים רק אחרי כניסה טרייה, לכן מבקשים כאן את הסיסמה פעם אחת."))}</div>
+        <div class="u-fs-13_5 u-lh-1_7">${bidiText("נכנסים במבט, בלי סיסמה. זה עדיין ניסיוני: הסיסמה וקוד השחזור ממשיכים לעבוד תמיד." + (g.done || passkeyFresh() ? "" : " מפעילים רק אחרי כניסה טרייה, לכן מבקשים כאן את הסיסמה פעם אחת."))}</div>
         ${body}
       </div></div>`;
   }

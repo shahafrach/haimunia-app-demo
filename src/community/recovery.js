@@ -175,12 +175,12 @@
   function recoveryFormHtml() {
     const r = recoveryUi();
     return gateCard(`<button class="gate-back" data-community-action="recovery-close" aria-label="חזרה"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-      <div style="font-weight:800;font-size:20px;margin:6px 0 8px;">איפוס סיסמה</div>
-      <div data-recovery-ways="1" style="font-size:14px;line-height:1.6;margin-bottom:10px;">${bidiText(passkeyRecoveryWays())}</div>
+      <div class="u-fw-800 u-fs-20 u-m-6-0-8">איפוס סיסמה</div>
+      <div data-recovery-ways="1" class="u-fs-14 u-lh-1_6 u-mb-10">${bidiText(passkeyRecoveryWays())}</div>
       ${passkeySignInHtml("recover")}
-      <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:14px;">${bidiText("מקלידים את שם הכניסה, את קוד השחזור ששמרתם ואת הסיסמה החדשה. אחרי האיפוס מקבלים קוד שחזור חדש, והקוד הישן מפסיק לעבוד.")}</div>
-      ${r.error ? `<div class="field-error" role="alert" data-recovery-error="1" style="margin-bottom:10px;">${esc(r.error)}</div>` : ""}
-      <form id="communityRecover">${field("communityRecover", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(LOGIN_NAME_LABEL)}" value="${esc(r.draftUsername || "")}" required/>`)}${field("communityRecover", "code", "קוד שחזור", `<input class="text-input mono" name="code" dir="ltr" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX" required/>`)}${field("communityRecover", "password", "סיסמה חדשה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT))}<button class="save-btn" type="submit"${r.busy ? " disabled" : ""} style="margin-top:12px;">${r.busy ? "מאפסים…" : "איפוס הסיסמה"}</button></form>
+      <div class="u-c-text-muted u-fs-14 u-lh-1_6 u-mb-14">${bidiText("מקלידים את שם הכניסה, את קוד השחזור ששמרתם ואת הסיסמה החדשה. אחרי האיפוס מקבלים קוד שחזור חדש, והקוד הישן מפסיק לעבוד.")}</div>
+      ${r.error ? `<div class="u-mb-10 field-error" role="alert" data-recovery-error="1">${esc(r.error)}</div>` : ""}
+      <form id="communityRecover">${field("communityRecover", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(LOGIN_NAME_LABEL)}" value="${esc(r.draftUsername || "")}" required/>`)}${field("communityRecover", "code", "קוד שחזור", `<input class="text-input mono" name="code" dir="ltr" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX" required/>`)}${field("communityRecover", "password", "סיסמה חדשה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT))}<button class="u-mt-12 save-btn" type="submit"${r.busy ? " disabled" : ""}>${r.busy ? "מאפסים…" : "איפוס הסיסמה"}</button></form>
 `);
   }
 
@@ -188,21 +188,21 @@
   function recoveryShowHtml() {
     const r = recoveryUi();
     const title = r.source === "recover" ? "הסיסמה אופסה. זה קוד השחזור החדש שלכם" : r.source === "mfa" ? "האימות הדו-שלבי כובה. זה קוד השחזור החדש שלכם" : "קוד השחזור שלכם";
-    if (r.busy) return gateCard(`<div style="font-weight:800;font-size:18px;margin-bottom:6px;">יוצרים קוד שחזור…</div><div style="color:var(--color-text-muted);font-size:13px;">שנייה אחת.</div>`);
+    if (r.busy) return gateCard(`<div class="u-fw-800 u-fs-18 u-mb-6">יוצרים קוד שחזור…</div><div class="u-c-text-muted u-fs-13">שנייה אחת.</div>`);
     if (!r.code) {
-      return gateCard(`<div style="font-weight:800;font-size:18px;margin-bottom:6px;">${esc(title)}</div>
-        <div class="field-error" role="alert" data-recovery-error="1" style="margin:8px 0 14px;">${esc(r.error || RECOVERY_ISSUE_ERROR)}</div>
+      return gateCard(`<div class="u-fw-800 u-fs-18 u-mb-6">${esc(title)}</div>
+        <div class="u-m-8-0-14 field-error" role="alert" data-recovery-error="1">${esc(r.error || RECOVERY_ISSUE_ERROR)}</div>
         <button class="save-btn" data-community-action="recovery-retry">ניסיון חוזר</button>
-        <div style="display:flex;justify-content:center;margin-top:12px;"><button class="gate-alt" data-community-action="recovery-skip">להמשיך בלי קוד (אפשר ליצור ב"אני")</button></div>`);
+        <div class="u-d-flex u-jc-center u-mt-12"><button class="gate-alt" data-community-action="recovery-skip">להמשיך בלי קוד (אפשר ליצור ב"אני")</button></div>`);
     }
-    return gateCard(`<div style="font-weight:800;font-size:20px;margin-bottom:8px;">${esc(title)}</div>
-      <div style="color:var(--color-text-muted);font-size:14px;line-height:1.7;margin-bottom:14px;">${bidiText("אין אימייל לאפס איתו סיסמה, אז הקוד הזה הוא הדרך לחזור לחשבון אם תשכחו אותה. הוא מוצג פעם אחת בלבד. שמרו אותו במקום שאתם סומכים עליו: מנהל סיסמאות, או הודעה לעצמכם.")}</div>
-      <div data-recovery-code="1" dir="ltr" class="mono" style="font-size:24px;font-weight:800;letter-spacing:.06em;text-align:center;padding:16px 8px;border:1px solid var(--color-border-strong);border-radius:14px;background:var(--color-surface-sunken);user-select:all;word-break:break-all;">${esc(r.code)}</div>
-      <div style="display:flex;justify-content:center;margin:12px 0;"><button class="chip-btn" data-community-action="recovery-copy">${r.copied ? "הועתק" : "העתקת הקוד"}</button></div>
-      ${r.error ? `<div class="field-error" role="alert" style="margin-bottom:10px;">${esc(r.error)}</div>` : ""}
-      <label class="log-row" style="gap:12px;cursor:pointer;justify-content:flex-start;"><input type="checkbox" data-recovery-saved="1"${r.saved ? " checked" : ""}/><span style="font-weight:700;">שמרתי</span><span style="color:var(--color-text-muted);font-size:12.5px;">את הקוד במקום בטוח</span></label>
+    return gateCard(`<div class="u-fw-800 u-fs-20 u-mb-8">${esc(title)}</div>
+      <div class="u-c-text-muted u-fs-14 u-lh-1_7 u-mb-14">${bidiText("אין אימייל לאפס איתו סיסמה, אז הקוד הזה הוא הדרך לחזור לחשבון אם תשכחו אותה. הוא מוצג פעם אחת בלבד. שמרו אותו במקום שאתם סומכים עליו: מנהל סיסמאות, או הודעה לעצמכם.")}</div>
+      <div data-recovery-code="1" dir="ltr" class="u-fs-24 u-fw-800 u-ls-_06em u-ta-center u-p-16-8 u-bd-1-solid-border-strong u-r-14 u-bg-surface-sunken u-user-select-all u-wb-break-all mono">${esc(r.code)}</div>
+      <div class="u-d-flex u-jc-center u-m-12-0"><button class="chip-btn" data-community-action="recovery-copy">${r.copied ? "הועתק" : "העתקת הקוד"}</button></div>
+      ${r.error ? `<div class="u-mb-10 field-error" role="alert">${esc(r.error)}</div>` : ""}
+      <label class="u-gap-12 u-cursor-pointer u-jc-flex-start log-row"><input type="checkbox" data-recovery-saved="1"${r.saved ? " checked" : ""}/><span class="u-fw-700">שמרתי</span><span class="u-c-text-muted u-fs-12_5">את הקוד במקום בטוח</span></label>
       ${r.source === "signup" ? passkeyEnrollButtonHtml(!r.saved) : ""}
-      <button class="save-btn" data-community-action="recovery-continue"${r.saved ? "" : " disabled"} style="margin-top:12px;">${r.source === "recover" ? "להתחברות" : "המשך"}</button>`);
+      <button class="u-mt-12 save-btn" data-community-action="recovery-continue"${r.saved ? "" : " disabled"}>${r.source === "recover" ? "להתחברות" : "המשך"}</button>`);
   }
 
   // Me: whether there is a code, and the way to make a new one.
@@ -213,11 +213,11 @@
     // Me opens, so opening Me never repaints under a tap.
     if (r.has == null) return "";
     const rotate = r.rotateOpen
-      ? `<form id="communityRecoveryRotate" style="margin-top:10px;">${field("communityRecoveryRotate", "password", "הסיסמה שלכם, לאישור", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" required/>`)}<div class="chip-row" style="margin-top:8px;"><button class="chip-btn primary" type="submit"${r.busy ? " disabled" : ""}>${r.has ? "יצירת קוד חדש" : "יצירת קוד שחזור"}</button><button class="chip-btn" type="button" data-community-action="recovery-rotate-cancel">ביטול</button></div></form>`
-      : `<button class="chip-btn${r.has ? "" : " primary"}" data-community-action="recovery-rotate-open" style="margin-top:8px;">${r.has ? "קוד שחזור חדש" : "יצירת קוד שחזור"}</button>`;
-    return `<div class="ach-section" id="recoveryPanel" data-recovery-has="${r.has ? "1" : "0"}" style="margin-top:18px;">${sectionHead("var(--color-accent)", "קוד שחזור")}
-      <div class="chart-card" ${r.has ? "" : `style="border-color:var(--color-accent);"`}>
-        <div style="font-size:13.5px;line-height:1.7;">${bidiText(r.has ? "יש לכם קוד שחזור. הוא מאפס את הסיסמה אם תשכחו אותה. קוד חדש מבטל את הקודם, ומוצג פעם אחת." : "עוד אין לכם קוד שחזור. בלעדיו אי אפשר לאפס סיסמה שנשכחה, כי אין אימייל. יוצרים קוד, שומרים אותו, וזהו.")}</div>
+      ? `<form id="communityRecoveryRotate" class="u-mt-10">${field("communityRecoveryRotate", "password", "הסיסמה שלכם, לאישור", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" required/>`)}<div class="u-mt-8 chip-row"><button class="chip-btn primary" type="submit"${r.busy ? " disabled" : ""}>${r.has ? "יצירת קוד חדש" : "יצירת קוד שחזור"}</button><button class="chip-btn" type="button" data-community-action="recovery-rotate-cancel">ביטול</button></div></form>`
+      : `<button class="u-mt-8 chip-btn${r.has ? "" : " primary"}" data-community-action="recovery-rotate-open">${r.has ? "קוד שחזור חדש" : "יצירת קוד שחזור"}</button>`;
+    return `<div class="u-mt-18 ach-section" id="recoveryPanel" data-recovery-has="${r.has ? "1" : "0"}">${sectionHead("var(--color-accent)", "קוד שחזור")}
+      <div class="chart-card${r.has ? "" : " chart-card--accent"}">
+        <div class="u-fs-13_5 u-lh-1_7">${bidiText(r.has ? "יש לכם קוד שחזור. הוא מאפס את הסיסמה אם תשכחו אותה. קוד חדש מבטל את הקודם, ומוצג פעם אחת." : "עוד אין לכם קוד שחזור. בלעדיו אי אפשר לאפס סיסמה שנשכחה, כי אין אימייל. יוצרים קוד, שומרים אותו, וזהו.")}</div>
         ${rotate}
       </div></div>`;
   }

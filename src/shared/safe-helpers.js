@@ -577,12 +577,22 @@
   function brandWordmark() { return brandCfg().wordmark || brandName(); }
   function brandChampionTitle() { return brandCfg().championTitle || ("אלוף " + brandName()); }
 
+  // BL-25 (strict CSP): a colour token as a class, never as a style attribute. Takes the
+  // colour string a data table holds (var() of a --color- name) and returns its u-bg-* class
+  // from app.css; anything else gives "", so no caller can smuggle a value in.
+  // test/csp-inline-style-guard.test.mjs checks that every token the tables use has its class.
+  function bgClass(value) {
+    var m = /^var\(--(?:color-)?([a-z0-9-]+)\)$/.exec(String(value == null ? "" : value).trim());
+    return m ? "u-bg-" + m[1] : "";
+  }
+
   // On the global directly, not only inside BoxLogSafe: app.js and cloud.js
   // call these as bare identifiers from inside template literals, the same way
   // they call esc().
   global.brandName = brandName;
   global.brandWordmark = brandWordmark;
   global.brandChampionTitle = brandChampionTitle;
+  global.bgClass = bgClass;
 
   // Frozen so a later script cannot swap out an escape function under the
   // rest of the app — the whole point of having one copy is that there is
@@ -595,5 +605,6 @@
     cleanStr, cleanMultilineStr, cleanNum, cleanId, cleanISODate, cleanTs,
     uid,
     brandName, brandWordmark, brandChampionTitle,
+    bgClass,
   });
 })(typeof window !== "undefined" ? window : globalThis);

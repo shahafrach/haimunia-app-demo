@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const index = fs.readFileSync(path.join(root, "index.html"), "utf8") + "\n" + fs.readFileSync(path.join(root, "app.css"), "utf8"); // BL-25: the app CSS is app.css
 const start = app.indexOf("const VV_SLACK");
 const end = app.indexOf("if (isStandalone()) {\n  syncVisibleViewport();");
 assert.ok(start > -1 && end > start, "the BL-129 block is in app.js");

@@ -12,7 +12,7 @@ import assert from "node:assert";
 import fs from "node:fs";
 
 const appJs = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
-const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8") + "\n" + fs.readFileSync(new URL("../app.css", import.meta.url), "utf8"); // BL-25: the app CSS is app.css
 
 test("the confirm sheet paints above every other overlay, not merely inside one", () => {
   // renderAppConfirmSheet() injects into #content, which is inside #app, while
@@ -32,7 +32,7 @@ test("the confirm sheet paints above every other overlay, not merely inside one"
 
   // Still below page-level chrome, which is not a dialog and should not be
   // buried by a confirm.
-  assert.match(indexHtml, /id="updateBanner"[^>]*z-index:60/, "the update banner stays above it");
+  assert.match(indexHtml, /id="updateBanner"[^>]*u-z-index-60/, "the update banner stays above it"); // BL-25: a class
 });
 
 test("closing a nested dialog does not unlock the page its parent still covers", () => {
