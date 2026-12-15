@@ -1027,6 +1027,9 @@
     rerender();
   }
 
+  // BL-117: יומן › מדליות draws the medals the server holds for me, so it asks for them too.
+  window.communityEnsureDataLoaded = ensureCommunityDataLoaded;
+
   // WHAT TO DO WHEN THE PASSWORD IS GONE. There is no email reset and there
   // never will be (no email, no SMTP), and the staff reset is gone with the
   // staff. The login screen says so rather than leaving a dead end.
@@ -2138,16 +2141,16 @@
   function backupDeleteHtml() {
     if (!state.user) return "";
     if (!state.ui.backupDeleteConfirm) {
-      return `<button class="link-btn" data-community-action="backup-delete" style="display:block;margin-top:10px;color:var(--color-danger);">מחיקת הגיבוי מהענן</button>`;
+      return `<button class="s4-danger" data-community-action="backup-delete">מחיקת הגיבוי מהענן</button>`;
     }
     const alsoProfile = state.profile ? " גם הפרופיל והשיתופים במעגלים יוסרו מיד." : "";
-    return `<div class="footer-note" role="group" aria-labelledby="backupDeleteTitle" style="margin-top:12px;padding:10px;border-radius:8px;border:1px solid var(--color-danger);">
-      <h2 id="backupDeleteTitle" style="margin-top:0;margin-bottom:4px;font-size:13.5px;font-weight:800;color:var(--color-danger);">מחיקת הגיבוי מהענן</h2>
+    return `<div class="s4-card s4-card--pad footer-note" role="group" aria-labelledby="backupDeleteTitle" style="margin-top:12px;">
+      <h2 id="backupDeleteTitle" style="margin-top:0;margin-bottom:4px;font-size:13.5px;font-weight:800;">מחיקת הגיבוי מהענן</h2>
       <div style="margin-bottom:10px;">כל מה שגובה לענן, יחד עם החשבון שנפתח לגיבוי, יימחק לצמיתות בתוך 30 יום.${esc(alsoProfile)} האימונים שבמכשיר הזה נשארים, והגיבוי האוטומטי ייכבה כדי שהשמירה הבאה לא תפתח גיבוי חדש.</div>
-      <div class="chip-row" style="margin-top:0;">
-        <button class="chip-btn" data-community-action="backup-delete-cancel">ביטול</button>
-        <button class="chip-btn primary danger" data-community-action="backup-delete-confirm">מחיקה</button>
-      </div>
+      <span class="s4-btns">
+        <button class="s4-btn" data-community-action="backup-delete-cancel">ביטול</button>
+        <button class="s4-danger danger" data-community-action="backup-delete-confirm">מחיקה</button>
+      </span>
     </div>`;
   }
   window.renderBackupSettingsPanel = function () {

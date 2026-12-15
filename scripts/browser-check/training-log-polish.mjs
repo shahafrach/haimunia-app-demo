@@ -66,6 +66,7 @@ import {
   dismissCelebrationIfOpen,
   switchTab,
   consoleErrorCollector,
+  waitMeVisible,
 } from "./lib/actions.mjs";
 
 let failed = false;
@@ -242,7 +243,7 @@ for (const s of sceneTabs) {
 console.log("\n---- 11 + 12: one category name, and an empty state that fits ----");
 await switchTab(page, "tabWodBtn");
 await page.waitForTimeout(300);
-await page.click("button.subtabbtn[data-subtab='history']");
+await page.click("[data-action='switch-wod-subtab'][data-subtab='history']"); // BL-115: a link above the library
 await page.waitForTimeout(250);
 const emptyHistory = await page.evaluate(() => (document.getElementById("wodHistoryListArea")?.textContent || "").trim());
 check(
@@ -255,12 +256,10 @@ check(
   /אימון/.test(emptyHistory) && /שיא/.test(emptyHistory),
   JSON.stringify(emptyHistory),
 );
-await page.click("button.subtabbtn[data-subtab='benchmarks']");
+await page.click("[data-action='wod-library']"); // BL-115: the library is the catalogue
 await page.waitForTimeout(250);
 const catalogueNames = await page.evaluate(() =>
   [...document.querySelectorAll(".cat-group .cat-name")].map((e) => e.textContent.trim()));
-await page.click("button.subtabbtn[data-subtab='log']");
-await page.waitForTimeout(250);
 await page.click("[data-action='open-wod-picker']");
 await page.waitForTimeout(350);
 const pickerNames = await page.evaluate(() =>
@@ -283,7 +282,7 @@ check(
 console.log("\n---- 10: one row style at the foot of Me ----");
 await page.evaluate(() => { const o = document.getElementById("wodPickerOverlay"); if (o) o.classList.remove("open"); });
 await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
-await page.waitForSelector("#meHelp .s4-row"); // BL-107b: the foot's rows are Me's help group, S4 rows
+await waitMeVisible(page, "#meHelp .s4-row"); // BL-107b: the foot's rows are Me's help group, S4 rows (BL-116: on its אודות page)
 await page.waitForTimeout(250);
 const navRows = await page.evaluate(() =>
   [...document.querySelectorAll("#meHelp .s4-row")].map((el) => {
@@ -539,7 +538,8 @@ const medalOverflow = (page) =>
     return out;
   });
 const rules = await medalOverflow(page);
-check("the medals screen has captions to measure", rules.length > 20, `${rules.length} captions`);
+// BL-115: the medals page draws the earned ones and the next three, not all 59.
+check("the medals screen has captions to measure", rules.length >= 3, `${rules.length} captions`);
 check(
   "no caption overflows its own cell",
   rules.every((r) => !r.overflowsCell),
@@ -550,7 +550,11 @@ check(
   rules.every((r) => !r.outsideViewport),
   JSON.stringify(rules.filter((r) => r.outsideViewport).map((r) => r.text)),
 );
+// The control needs one caption long enough to overflow; the three shown today are short, so one is
+// given a single long word for the measurement (the page is re-rendered right after).
+await page.evaluate(() => { const r = document.querySelector(".medal-rule"); if (r) r.textContent += " " + "אאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאא"; });
 const controlRules = await withPatchedCss(page, ".medal-rule{ overflow-wrap:normal !important; }", () => medalOverflow(page));
+await page.evaluate(() => render());
 check(
   "CONTROL: without the wrap rule, a caption really does overflow",
   controlRules.some((r) => r.overflowsCell),
@@ -641,7 +645,7 @@ const darkToday = await page.evaluate(() => {
 });
 check("dark theme: today still takes the accent", darkToday && darkToday.bg === darkToday.energy, JSON.stringify(darkToday));
 await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
-await page.waitForSelector("#meHelp .s4-row"); // BL-107b: the foot's rows are Me's help group, S4 rows
+await waitMeVisible(page, "#meHelp .s4-row"); // BL-107b: the foot's rows are Me's help group, S4 rows (BL-116: on its אודות page)
 await page.waitForTimeout(250);
 const darkNav = await page.evaluate(() =>
   [...document.querySelectorAll("#meHelp .s4-row")].map((el) => getComputedStyle(el).flexDirection));
@@ -683,7 +687,7 @@ check("dark theme: a three-point chart is still the full plot", darkChart.plot &
 // than assumed to be theme-independent.
 await switchTab(page, "tabWodBtn");
 await page.waitForTimeout(300);
-await page.click("button.subtabbtn[data-subtab='benchmarks']");
+if (await page.locator("[data-action='wod-library']").count()) await page.click("[data-action='wod-library']");
 await page.waitForTimeout(250);
 const darkCatalogue = await page.evaluate(() =>
   [...document.querySelectorAll(".cat-group .cat-name")].map((e) => e.textContent.trim()));
@@ -718,7 +722,7 @@ await page.waitForTimeout(450);
 const darkRules = await medalOverflow(page);
 check(
   "dark theme: no medal caption overflows its cell or the viewport",
-  darkRules.length > 20 && darkRules.every((r) => !r.overflowsCell && !r.outsideViewport),
+  darkRules.length >= 3 && darkRules.every((r) => !r.overflowsCell && !r.outsideViewport),
   `${darkRules.length} captions, ${darkRules.filter((r) => r.overflowsCell || r.outsideViewport).length} overflowing`,
 );
 await page.evaluate(() => { delete document.documentElement.dataset.theme; });

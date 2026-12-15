@@ -283,7 +283,7 @@
   }
 
   /** The one button: right after the recovery code at sign-up, and in Me. "" where it cannot be offered. */
-  function passkeyEnrollButtonHtml(disabled) {
+  function passkeyEnrollButtonHtml(disabled, quiet) {
     const g = passkeyEnroll;
     if (!passkeyCanEnroll()) return "";
     if (g.done) return `<div data-passkey-enrolled="1" role="status" style="font-weight:700;margin:10px 0;">${esc(passkeyName())} הופעל. בפעם הבאה נכנסים במבט.</div>`;
@@ -291,18 +291,21 @@
     if (g.busy) return `<div role="status" style="font-weight:700;margin:10px 0;">מפעילים את ${esc(passkeyName())}…</div>`;
     if (!passkeyFresh()) return err;
     if (!g.prep) { if (!g.loading) setTimeout(preparePasskeyEnroll, 0); return err; }
-    return `${err}<button class="chip-btn primary" type="button" data-community-action="passkey-enroll" data-passkey-enroll="ready"${disabled ? " disabled" : ""}>הפעלת ${esc(passkeyName())}</button>`;
+    return `${err}<button class="chip-btn${quiet ? "" : " primary"}" type="button" data-community-action="passkey-enroll" data-passkey-enroll="ready"${disabled ? " disabled" : ""}>הפעלת ${esc(passkeyName())}</button>`;
   }
 
   /** Me: Face ID, experimental, from a fresh sign-in; otherwise the password once, here. */
   function passkeyPanelHtml() {
     const g = passkeyEnroll;
     if (!passkeyCanEnroll()) return "";
+    // BL-116: one primary on Me's כניסה ושמירה page. With no recovery code yet, making one is it,
+    // and Face ID waits as the quiet second.
+    const quiet = !!(state.ui.recovery && state.ui.recovery.has === false);
     let body;
-    if (g.done) body = passkeyEnrollButtonHtml(false);
-    else if (passkeyFresh()) body = passkeyEnrollButtonHtml(false) || `<div style="color:var(--color-text-muted);font-size:13px;margin-top:8px;">מכינים…</div>`;
+    if (g.done) body = passkeyEnrollButtonHtml(false, quiet);
+    else if (passkeyFresh()) body = passkeyEnrollButtonHtml(false, quiet) || `<div style="color:var(--color-text-muted);font-size:13px;margin-top:8px;">מכינים…</div>`;
     else if (g.reauthOpen) body = `<form id="communityPasskeyReauth" style="margin-top:10px;">${field("communityPasskeyReauth", "password", "הסיסמה שלכם, לאישור", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" required/>`)}<div class="chip-row" style="margin-top:8px;"><button class="chip-btn primary" type="submit"${g.busy ? " disabled" : ""}>המשך</button><button class="chip-btn" type="button" data-community-action="passkey-reauth-cancel">ביטול</button></div></form>`;
-    else body = `<button class="chip-btn primary" type="button" data-community-action="passkey-reauth-open" style="margin-top:8px;">הפעלת ${esc(passkeyName())}</button>`;
+    else body = `<button class="chip-btn${quiet ? "" : " primary"}" type="button" data-community-action="passkey-reauth-open" style="margin-top:8px;">הפעלת ${esc(passkeyName())}</button>`;
     return `<div class="ach-section" id="passkeyPanel" style="margin-top:18px;">${sectionHead("var(--color-accent)", "כניסה עם " + passkeyName())}
       <div class="chart-card">
         <div style="font-size:13.5px;line-height:1.7;">${bidiText("נכנסים במבט, בלי סיסמה. זה עדיין ניסיוני: הסיסמה וקוד השחזור ממשיכים לעבוד תמיד." + (g.done || passkeyFresh() ? "" : " מפעילים רק אחרי כניסה טרייה, לכן מבקשים כאן את הסיסמה פעם אחת."))}</div>

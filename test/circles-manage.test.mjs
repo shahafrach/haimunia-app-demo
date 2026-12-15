@@ -96,7 +96,7 @@ test("invite_policy 'any_member' lets a plain member invite", async () => {
   const mock = createCirclesMock({ circles: [membership({ invite_policy: "any_member" }, { role: "member" })] });
   const window = await bootCircle(mock);
   openGear(window);
-  await waitFor(() => !!window.document.getElementById("circleInviteLink"), 4000);
+  await waitFor(() => !!window.document.querySelector('[data-cloud-dialog="circleSheet"] [data-invite-ready="1"]'), 4000);
   assert.ok(window.document.querySelector("[data-invite-code]"), "the code shows at once");
 });
 
@@ -107,12 +107,12 @@ test("the invite link goes through the Web Share API when the browser has it", a
   window.navigator.share = async (data) => { shared.push(data); };
   openGear(window);
   // BL-107b: the gear shows the code at once: opening it makes the invite.
-  await waitFor(() => !!window.document.getElementById("circleInviteLink"), 4000);
+  await waitFor(() => !!window.document.querySelector('[data-cloud-dialog="circleSheet"] [data-invite-ready="1"]'), 4000);
   assert.deepEqual(mock.callsTo("create_circle_invite_with_code")[0], { p_club_id: CIRCLE_A });
   // Reopening in the same session shows the same code; nothing new is spent.
   click(window, '[data-community-action="c-sheet-close"]');
   openGear(window);
-  await waitFor(() => !!window.document.getElementById("circleInviteLink"), 4000);
+  await waitFor(() => !!window.document.querySelector('[data-cloud-dialog="circleSheet"] [data-invite-ready="1"]'), 4000);
   assert.equal(mock.callsTo("create_circle_invite_with_code").length, 1, "one invite per session, not one per open");
   // A new code with a use limit is one form away.
   const form = window.document.getElementById("circleInvite");
@@ -120,28 +120,29 @@ test("the invite link goes through the Web Share API when the browser has it", a
   submit(window, form);
   await waitFor(() => mock.callsTo("create_circle_invite_with_code").length === 2, 4000);
   assert.deepEqual(mock.callsTo("create_circle_invite_with_code")[1], { p_club_id: CIRCLE_A, p_max_uses: 3 });
-  const link = window.document.getElementById("circleInviteLink").value;
+  // BL-116: no raw link field; the code, the QR and "שליחת הזמנה" carry it.
+  assert.ok(!window.document.getElementById("circleInviteLink"), "no raw URL field");
+  assert.equal(window.document.querySelector("[data-invite-code]").textContent, "BX4M-9TQ2", "the code in large type");
+  click(window, '[data-cloud-dialog="circleSheet"] [data-community-action="c-invite-share"]');
+  await waitFor(() => shared.length === 1, 4000);
+  const link = shared[0].url;
   assert.equal(new URL(link).hash, "#j=" + CODE, "the short link carries the code in the fragment (BL-12b)");
   assert.equal(new URL(link).search, "", "and not in the query");
   assert.ok(!link.includes(TOKEN), "the long token is not in the short link");
-  assert.equal(window.document.querySelector("[data-invite-code]").textContent, "BX4M-9TQ2", "the code in large type");
-  click(window, '[data-community-action="c-invite-share"]');
-  await waitFor(() => shared.length === 1, 4000);
-  assert.equal(shared[0].url, link);
   assert.ok(!(shared[0].text || "").includes(TOKEN), "the token is never in the message");
   assert.match(shared[0].text, /BX4M-9TQ2/, "the message carries the code, for an installed app on an iPhone");
 });
 
-test("without Web Share the link is copied", async () => {
+test("without Web Share, \"שליחת הזמנה\" copies the link", async () => {
   const mock = createCirclesMock({ circles: [membership()] });
   const window = await bootCircle(mock);
   const copied = [];
   Object.defineProperty(window.navigator, "clipboard", { value: { writeText: async (t) => { copied.push(t); } }, configurable: true });
   assert.equal(typeof window.navigator.share, "undefined");
   openGear(window);
-  await waitFor(() => !!window.document.getElementById("circleInviteLink"), 4000);
-  assert.ok(!window.document.querySelector('[data-community-action="c-invite-share"]'), "no share button where there is no share");
-  click(window, '[data-community-action="c-invite-copy"]');
+  await waitFor(() => !!window.document.querySelector('[data-cloud-dialog="circleSheet"] [data-invite-ready="1"]'), 4000);
+  // BL-116: "שליחת הזמנה" is always the primary; without Web Share it copies.
+  click(window, '[data-cloud-dialog="circleSheet"] [data-community-action="c-invite-share"]');
   await waitFor(() => copied.length === 1, 4000);
   assert.match(copied[0], /#j=BX4M9TQ2/);
   await waitFor(() => has(window, "הועתק"), 4000);

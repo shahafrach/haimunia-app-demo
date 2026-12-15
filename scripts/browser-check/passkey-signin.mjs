@@ -11,7 +11,7 @@
 // passkey calls. Nothing here reaches a real project.
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
-import { consoleErrorCollector, dismissWelcomeModal, switchTab } from "./lib/actions.mjs";
+import { consoleErrorCollector, dismissWelcomeModal, switchTab, waitMeVisible } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 
 let failed = false;
@@ -110,7 +110,7 @@ check("tap: the credential goes to Supabase and the member is signed in", kinds.
 
 // Turning Face ID on right after a fresh sign-in: no password asked.
 await page.evaluate(() => switchAppTab("me"));
-await page.waitForSelector('[data-passkey-enroll="ready"]', { timeout: 10000 });
+await waitMeVisible(page, '[data-passkey-enroll="ready"]', 10000); // BL-116: on Me's כניסה ושמירה page
 check("Me after a fresh sign-in: the turn-on button is there, no password asked", (await page.locator("#communityPasskeyReauth").count()) === 0);
 await page.click("#passkeyPanel h2");
 await page.click('[data-passkey-enroll="ready"]');

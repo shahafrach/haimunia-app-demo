@@ -122,7 +122,7 @@ test("an earned achievement offers two NAMED share actions, each with a stroke i
     member_achievements: [{ id: "ma1", user_id: "u1", achievement_id: "ad1", visibility: "club", shared_at: null, unlocked_at: VERIFIED }],
   } });
   const window = await bootCommunity(mock, { syncEnabled: false });
-  await openAccount(window);
+  window.openAchievements(); // BL-117: medals live in יומן › מדליות, not in Me
   await waitFor(() => !!window.document.querySelector("[data-achievement-id]"), 4000);
 
   const row = window.document.querySelector("[data-achievement-id]");
@@ -146,7 +146,7 @@ test("an already-shared achievement says which audience it was shared with", asy
     member_achievements: [{ id: "ma1", user_id: "u1", achievement_id: "ad1", visibility: "club", shared_at: VERIFIED, unlocked_at: VERIFIED }],
   } });
   const window = await bootCommunity(mock, { syncEnabled: false });
-  await openAccount(window);
+  window.openAchievements(); // BL-117: medals live in יומן › מדליות, not in Me
   await waitFor(() => !!window.document.querySelector("[data-achievement-id]"), 4000);
   const row = window.document.querySelector("[data-achievement-id]");
   assert.match(row.textContent, /שותף למעגל/, "'שותף' alone did not say to whom, beside a control that shares elsewhere");

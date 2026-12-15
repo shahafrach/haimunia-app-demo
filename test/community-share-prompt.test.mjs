@@ -221,7 +221,7 @@ test("the switch is about being OFFERED a share, never about being ABLE to share
   assert.notEqual(window.renderShareControl("strength_entry", ids[ids.length - 1]), "");
 
   // And so is the achievement sheet reached by tapping a medal in
-  // "ההישגים שלי": shareEarnedAchievement() opens the sheet DIRECTLY rather
+  // יומן › מדליות: shareEarnedAchievement() opens the sheet DIRECTLY rather
   // than through the coordinator, because a switch that says "do not offer"
   // must never disable a control the member pressed.
   const ach = communityFile("src/community/achievements.js");

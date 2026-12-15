@@ -31,7 +31,7 @@
 // consent decision.
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
-import { consoleErrorCollector, openSettings } from "./lib/actions.mjs";
+import { consoleErrorCollector, openSettings, revealMe } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 
 let failed = false;
@@ -211,11 +211,11 @@ const settings = await page.evaluate(() => {
   const body = document.getElementById("meAppGroups"); // BL-107b: Settings is folded into Me
   const actions = [...body.querySelectorAll("[data-action]")].map((e) => e.dataset.action);
   return {
-    card: body.innerText.includes("עזרה והתאמה"),
+    card: body.textContent.includes("עזרה והתאמה"), // BL-116: on Me's אודות page (closed), so textContent
     tour: actions.includes("open-onboarding"),
     install: actions.includes("show-install-hint"),
     boxStart: actions.includes("edit-box-start-date"),
-    mirrorsChoice: body.innerText.includes("הפעלת גיבוי אוטומטי"),
+    mirrorsChoice: body.textContent.includes("הפעלת גיבוי אוטומטי"),
   };
 });
 check("§1.5: the עזרה והתאמה card exists", settings.card);
@@ -226,6 +226,7 @@ check("§1.5: so does the box-start date", settings.boxStart);
 check("§1.5: the backup answer is mirrored where it can be changed", settings.mirrorsChoice);
 
 // It genuinely reopens — the one claim that makes demoting it honest.
+await revealMe(page, "#meAppGroups [data-action='open-onboarding']");
 await page.click("#meAppGroups [data-action='open-onboarding']");
 await page.waitForFunction(() => document.getElementById("onboardingOverlay").classList.contains("open"), { timeout: 5000 });
 check("§1.5: the explainer really does reopen from Settings, after it has been seen", true);

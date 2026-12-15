@@ -173,7 +173,9 @@
       ? { share_workouts: true, share_prs: true, share_percent: true, share_weekly_count: true, show_weights: false }
       : { share_workouts: false, share_prs: true, share_percent: true, share_weekly_count: true, show_weights: false };
   }
-  const CIRCLES_SHARE_KEYS = Object.freeze(["share_workouts", "share_prs", "share_percent", "share_weekly_count", "show_weights"]);
+  // BL-116 (BL-113): share_percent stays in the server's defaults, but nothing shows a percent of a
+// target in a circle (S4, BL-73), so the client neither offers nor sends it.
+  const CIRCLES_SHARE_KEYS = Object.freeze(["share_workouts", "share_prs", "share_weekly_count", "show_weights"]);
   /**
    * The member's share settings for one circle: the circle type's defaults,
    * overlaid with what circle_members.share_defaults holds.

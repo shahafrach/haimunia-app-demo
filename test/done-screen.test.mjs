@@ -123,7 +123,7 @@ test("a record from Home's card in a circle: the chips are the only share prompt
   await new Promise((r) => setTimeout(r, 200));
   assert.equal($(window, '[data-cloud-dialog="prPrompt"]'), null, "no old 'לשתף עם המעגלים?' sheet");
   assert.equal($(window, "[data-share-bar]"), null, "no 'shared' bar either");
-  assert.match($(window, ".done-note").textContent, /יופיע ב/, "the done screen says where it goes");
+  assert.match($(window, ".done-note").textContent, /יופיע במעגל/, "the done screen says where it goes");
   click(window, '[data-action="close-moment"]');
   await waitFor(() => shared.length === 1, 2000);
   assert.equal(shared[0].rec.viaDone, true);

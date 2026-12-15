@@ -36,7 +36,8 @@ test("signed out: the week strip, the open logging card prefilled from last time
   await seedLog(window, LOG);
   await openHome(window);
   const t = text(window);
-  assert.match($(window, "[data-week-next]").textContent, /עוד 2 השבוע|השבוע מתחיל מחדש ביום ראשון/, "the target as what is left (BL-73)");
+  // BL-117: signed out there is no target, so the line counts the week and never says "עוד N".
+  assert.match($(window, "[data-week-next]").textContent, /^אימון אחד השבוע$|^\d+ אימונים השבוע$/, "the week's count, no target to fall short of");
   assert.equal(window.document.querySelectorAll("[data-week-ring] .d").length, 7, "seven days");
   assert.equal($(window, "[data-home-composer]").dataset.homeComposer, "pick", "the card is open on Home");
   const repeat = $(window, '[data-action="home-repeat"]');

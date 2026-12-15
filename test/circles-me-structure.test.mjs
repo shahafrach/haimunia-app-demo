@@ -102,13 +102,19 @@ test("an emoji is required, and a letter is not an emoji", async () => {
 test("the weekly target and the pause live in Me and go to set_weekly_target and set_pause", async () => {
   const mock = createCirclesMock({ targets: [] });
   const window = await bootMe(mock);
-  // BL-107b: the target is a stepper (S4), not a select; with none set it starts from 3.
+  // BL-107b: the target is a stepper (S4), not a select. BL-116: with none set it reads "—", and the
+  // first tap sets the default it starts from (3), not 3 ± 1.
   assert.equal(window.document.querySelector("select[data-weekly-target]"), null, "no native select");
   const plus = window.document.querySelector('#circleTargetPanel [data-community-action="c-target-step"][data-delta="1"]');
   assert.ok(window.document.querySelector("#circleTargetPanel").textContent.includes("עוד לא נקבע"));
+  assert.equal(window.document.querySelector("#circleTargetPanel [data-target-value]").textContent, "—", "no number that was not chosen");
+  // The pause: four choices, "בלי הפסקה" first and marked while there is no pause.
+  const segs = [...window.document.querySelectorAll('#circleTargetPanel [data-community-action="c-pause"]')];
+  assert.deepEqual(segs.map((b) => b.textContent), ["בלי הפסקה", "שבוע", "שבועיים", "חודש"]);
+  assert.deepEqual(segs.map((b) => b.getAttribute("aria-pressed")), ["true", "false", "false", "false"]);
   plus.click();
   await waitFor(() => mock.callsTo("set_weekly_target").length === 1, 4000);
-  assert.deepEqual(mock.callsTo("set_weekly_target")[0], { p_club_id: plus.dataset.id, p_target: 4 });
+  assert.deepEqual(mock.callsTo("set_weekly_target")[0], { p_club_id: plus.dataset.id, p_target: 3 });
   click(window, '[data-community-action="c-pause"][data-days="14"]');
   await waitFor(() => mock.callsTo("set_pause").length === 1, 4000);
   const until = mock.callsTo("set_pause")[0].p_until;
@@ -122,6 +128,8 @@ test("resuming from a pause sends a null date", async () => {
   const mock = createCirclesMock({ targets: [{ user_id: ME, weekly_target: 3, paused_until: future }] });
   const window = await bootMe(mock);
   await waitFor(() => !!window.document.querySelector('[data-community-action="c-pause"][data-days="0"]'), 4000);
+  await waitFor(() => window.document.querySelector('[data-community-action="c-pause"][data-days="7"]').getAttribute("aria-pressed") === "true", 4000);
+  assert.equal(window.document.querySelector('[data-community-action="c-pause"][data-days="0"]').getAttribute("aria-pressed"), "false", "the current pause is the one marked");
   click(window, '[data-community-action="c-pause"][data-days="0"]');
   await waitFor(() => mock.callsTo("set_pause").length === 1, 4000);
   assert.deepEqual(mock.callsTo("set_pause")[0], { p_until: null });

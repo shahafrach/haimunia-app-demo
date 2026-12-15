@@ -84,7 +84,7 @@ test("picking a different WOD mid-edit does not overwrite the original WOD entry
   // Switch to a built-in benchmark WITHOUT cancelling the edit — the exact
   // sequence that used to corrupt the original entry's identity.
   window.document.getElementById("tabWodBtn").click();
-  window.document.querySelector(".subtabbtn[data-subtab='benchmarks']").click();
+  window.document.querySelector("[data-action='wod-library']").click(); // BL-115: back to the library
   const franBtn = window.document.querySelector("[data-action='select-benchmark'][data-id='fran']");
   assert.ok(franBtn, "Fran should be pickable from the benchmarks list");
   franBtn.click();
