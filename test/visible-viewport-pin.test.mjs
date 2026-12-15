@@ -26,11 +26,11 @@ function fakeRoot() {
 function harness({ innerHeight, vv, standalone = true, focused = false }) {
   const rootEl = fakeRoot();
   const win = { innerHeight, visualViewport: vv };
-  const calls = { reset: 0, frames: [] };
+  const calls = { reset: 0, frames: [], timers: [] };
   const focus = { on: focused };
-  const make = new Function("window", "document", "isStandalone", "keyboardLikelyOpen", "resetLayoutViewport", "requestAnimationFrame",
-    block + "\nreturn { visibleViewportEdges, pinVisibleViewport, syncVisibleViewport };");
-  const api = make(win, { documentElement: rootEl }, () => standalone, () => focus.on, () => { calls.reset++; }, (fn) => calls.frames.push(fn));
+  const make = new Function("window", "document", "isStandalone", "keyboardLikelyOpen", "resetLayoutViewport", "requestAnimationFrame", "setTimeout", "clearTimeout",
+    block + "\nreturn { visibleViewportEdges, pinVisibleViewport, syncVisibleViewport, queueVisibleViewport };");
+  const api = make(win, { documentElement: rootEl }, () => standalone, () => focus.on, () => { calls.reset++; }, (fn) => calls.frames.push(fn), (fn) => { calls.timers.push(fn); return calls.timers.length; }, () => {});
   return { api, rootEl, win, calls, focus };
 }
 
@@ -91,6 +91,22 @@ test("keyboard: a focused field with the visible area 336 px shorter keeps the l
   vv.height = 793;
   h.api.syncVisibleViewport();
   assert.equal(h.rootEl.props.get("--vv-bottom"), "793px", "a field focused by script in the short web view: the bar still moves");
+});
+
+test("a resize is measured in the next frame and again once settled: a stale first frame does not stick", () => {
+  const vv = { height: 744, offsetTop: 0, scale: 1 };
+  const h = harness({ innerHeight: 744, vv });
+  h.api.syncVisibleViewport();
+  h.win.innerHeight = 844;
+  h.api.queueVisibleViewport();
+  h.api.queueVisibleViewport();
+  assert.equal(h.calls.frames.length, 1, "one frame per burst");
+  assert.equal(h.calls.timers.length, 2, "the settle timer restarts with each event");
+  h.calls.frames[0]();
+  assert.equal(h.rootEl.props.get("--vv-bottom"), "744px", "WebKit's first frame still has the old visual viewport");
+  vv.height = 844;
+  h.calls.timers[1]();
+  assert.equal(h.rootEl.props.get("--vv-bottom"), "844px", "the settled measure corrects it");
 });
 
 test("no visualViewport (older engines): innerHeight is the visible bottom", () => {

@@ -8735,7 +8735,14 @@ function syncVisibleViewport() {
   else if (Math.abs(edges.top) < VV_SLACK) vvNudgedAt = null;
   pinVisibleViewport(root, edges);
 }
+// One frame after the event, and once more when the viewport has settled: WebKit can report the old visual
+// viewport in that first frame (or run no frame at all, as in the lab's WebKit after a resize), which left the pin at
+// the size before the change: -100 px after a resize, -300 px after the keyboard. The second measure is one timer per
+// burst of events, restarted by each, not a poll.
+let vvSettleTimer = 0;
 function queueVisibleViewport() {
+  clearTimeout(vvSettleTimer);
+  vvSettleTimer = setTimeout(syncVisibleViewport, 250);
   if (vvQueued) return;
   vvQueued = true;
   requestAnimationFrame(syncVisibleViewport);

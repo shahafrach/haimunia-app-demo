@@ -204,6 +204,7 @@ export async function sidewaysAtWidths(page, widths) {
  * BL-126 (BOX-LOG only, shortView): a fourth reading, the iOS 26 installed web view, where what is visible ends
  * 59 px above the layout viewport's bottom. visualViewport is replaced for a moment with one 59 px shorter and a
  * resize is fired: the bar must end at the visible bottom (the reading is bottom minus that), not at innerHeight.
+ * Installed screens only: a browser tab keeps bottom:0, as Safari moves its own bars.
  */
 export async function tabbarAfterResize(page, { shortView = false } = {}) {
   const measure = () => page.evaluate(() => {
@@ -229,7 +230,9 @@ export async function tabbarAfterResize(page, { shortView = false } = {}) {
   await settle();
   off.push(await measure());
   if (shortView) {
-    off.push(await page.evaluate(async () => {
+    // Installed only (the pin is the installed app's): a browser tab (R, two tabs) leaves the bar to the browser.
+    const installed = await page.evaluate(() => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true);
+    if (installed) off.push(await page.evaluate(async () => {
       const real = window.visualViewport;
       const vis = innerHeight - 59;
       const fake = new EventTarget();
