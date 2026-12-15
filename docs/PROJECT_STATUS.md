@@ -15,7 +15,7 @@ file is stale. Say so in your PR.
 
 | | |
 |---|---|
-| App version | **5.3.0** (`APP_VERSION` in app.js, mirrored to `SW_VERSION` in sw.js by `npm run sync-version`) |
+| App version | **5.3.1** (`APP_VERSION` in app.js, mirrored to `SW_VERSION` in sw.js by `npm run sync-version`) |
 | Migrations | **234** files in `supabase/migrations/`, latest `202612090001_bl63_delete_wins`; #260 adds `202612100001_bl108_medal_titles` (235). Applied to production by the Supabase GitHub integration on each merge to `main`; `check:drift` not run here |
 | pgTAP suites | **68** files in `supabase/tests/` (69 with #260), run by CI in `migration-check`; not run in this session (no Docker) |
 | JS tests | **1747 tests, 1747 pass, 0 fail** (`npm test` in two halves, 962 + 785, 2026-12-10, on the BL-10R branch before the #261 privacy fix was merged in; its tests re-run after the merge: 22 pass) |
