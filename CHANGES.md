@@ -1,3 +1,18 @@
+## 5.3.0: waves D and E, desktop, iPhone bar — 2026-12-15
+
+Waves D and E of the BOX-LOG plan (`QUEUE.md` on branch `coord-boxlog`). App version **5.2.0 → 5.3.0**. Branches: #267, #266, #268, #269, #263, #264, #265, #270, #271, #272, #275, #274, #273, #276, and this release. Migrations: 202612150001 (BL-121), 202612150002 (BL-109).
+
+- **Fixes from the owner's iPhone review (BL-110..BL-117, #267, #266, #268):** off switches show their knob; the header avatar shows on iPhone; Me is a short index of pages; a circle of one opens on an invite with QR and native share; one backup style; medals in Hebrew without a wall of locks; a record counted once; no default target of 3 when none is set.
+- **Anyone can create a circle (BL-121, #269):** a signed-up member creates a circle with no founder code; joining stays invite-only. Daily caps for circle creation and for anonymous error and feedback reports.
+- **Quick wins (BL-120, #270):** exercise search in Hebrew; first run lands on Home; recovery text matches the real paths; one password field with show/hide; the lift page in plain Hebrew; medal progress; English leftovers cleaned.
+- **Per-set logging (BL-122/123, #272):** "עוד סט" with a weight per set, an optional rest timer and a note; a personal weekly target without a circle; "בהפסקה" and "חזרה טובה" in the circle week. A record counts once per lift per day.
+- **Faster first load (BL-124, #271):** 1,335 KB to 729 KB on a cold first visit; the QR library loads on demand.
+- **Backup page (BL-118, #275):** the backup file first, cloud backup as one switch, one delete style, no em dashes anywhere in the app.
+- **Restore a removed day (BL-109, #274):** sharing a day from the share sheet brings back a day you removed from a circle; a done-screen chip sends only the record.
+- **iPhone tab bar (BL-126, #273):** in the installed app the bar sits at the visible bottom (the web view can be 59 pt shorter than the screen), also after the keyboard, resume and rotation.
+- **Desktop (BL-127, #276):** a side rail and two columns from 1024 px; tablet column from 720 px; the היום tab opens Home on every device (it opened the old logger).
+- **Dependencies (#263, #264, #265):** claude-code-action 1.0.296, fake-indexeddb 6.2.9, globals 17.
+
 ## 5.2.0: the S4 redesign — 2026-12-10
 
 Wave C of the BOX-LOG plan (`QUEUE.md` on branch `coord-boxlog`): the S4 look ("log first, together") on every screen, plus the BL-62/BL-63 sync fixes. App version **5.1.0 → 5.2.0**. Branches: #251, #253, #254, #255, #257, #256, #258, #259, #261, #260, #252, #248, #250, and this release.
