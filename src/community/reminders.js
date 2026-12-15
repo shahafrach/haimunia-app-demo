@@ -55,7 +55,7 @@
     const { error } = await client.from("reminder_prefs").upsert(payload, { onConflict: "user_id" });
     r.saving = false;
     if (error) { r.row = prev; setMessage("לא ניתן לשמור את התזמון"); return; }
-    rerender();
+    setMessage("התזמון נשמר");
   }
 
   function reminderToggleDay(kind, day) {

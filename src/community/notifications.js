@@ -636,7 +636,8 @@
       setMessage("לא ניתן לשמור העדפה זו");
       return;
     }
-    rerender();
+    // BL-27: say it landed, unless a line about this same tap (why it is bell-only) is already up.
+    if (state.ui.message) rerender(); else setMessage("ההעדפה נשמרה");
   }
 
   // --- COMM-140 the centre: open, page, mark read --------------------
@@ -888,7 +889,7 @@
     if (c.loading && !c.rows.length) {
       body = `<div class="log-list" aria-busy="true">${`<div class="log-row" aria-hidden="true"><span style="height:12px;width:70%;background:var(--color-border);border-radius:6px;display:inline-block;"></span></div>`.repeat(5)}</div>`;
     } else if (c.error && !c.rows.length) {
-      body = `<div class="empty">לא ניתן לטעון התראות.<div class="chip-row" style="justify-content:center;"><button class="chip-btn primary" data-community-action="notif-retry">ניסיון חוזר</button></div></div>`;
+      body = `<div class="empty" role="alert" data-load-failed="notifications">טעינת ההתראות נכשלה.<div class="chip-row" style="justify-content:center;"><button class="chip-btn primary" data-community-action="notif-retry">נסו שוב</button></div></div>`;
     } else if (!c.rows.length) {
       body = `<div class="empty">אין עדיין התראות.</div>`;
     } else {
@@ -899,7 +900,7 @@
       }).join("");
     }
     const moreHtml = c.rows.length && !c.end
-      ? `<div class="chip-row" style="justify-content:center;margin-top:10px;"><button class="chip-btn" data-community-action="notif-load-more"${c.loadingMore ? " disabled" : ""}>${c.loadingMore ? "טוען…" : c.moreError ? "ניסיון חוזר" : "טעינת עוד"}</button></div>`
+      ? `${c.moreError ? `<p class="field-error" role="alert" data-load-failed="notif-more" style="text-align:center;margin-top:10px;">טעינת ההתראות הקודמות נכשלה.</p>` : ""}<div class="chip-row" style="justify-content:center;margin-top:10px;"><button class="chip-btn" data-community-action="notif-load-more"${c.loadingMore ? " disabled" : ""}>${c.loadingMore ? "טוען…" : c.moreError ? "נסו שוב" : "טעינת עוד"}</button></div>`
       : "";
     const olderHtml = c.end && c.hasOlder && !c.showOlder
       ? `<div class="chip-row" style="justify-content:center;margin-top:6px;"><button class="link-btn" data-community-action="notif-show-older">הצגת התראות ישנות יותר</button></div>`
@@ -1000,7 +1001,7 @@
       ${line("אייפון", "קודם מוסיפים את האפליקציה למסך הבית: בספארי, כפתור השיתוף ← „הוספה למסך הבית”. אחר כך פותחים אותה משם, ובהגדרות המכשיר: הגדרות ← התראות ← BOX-LOG ← „אפשר התראות”.")}
       ${line("אנדרואיד", "הגדרות ← אפליקציות ← BOX-LOG ← התראות ← מפעילים „הצג התראות”. בכרום אפשר גם: ⋮ ← הגדרות אתר ← התראות.")}
       <div class="chip-row" style="margin-top:8px;">
-        <button type="button" class="chip-btn" data-community-action="notif-push-self-test">ניסיון חוזר</button>
+        <button type="button" class="chip-btn" data-community-action="notif-push-self-test">נסו שוב</button>
       </div>
     </div>`;
   }

@@ -29,6 +29,8 @@ const appSrcPaths = [
   path.join(root, "src", "format.js"),
   path.join(root, "src", "sanitize.js"),
   path.join(root, "src", "db.js"),
+  // BL-22: the date sheet, after db.js and before app.js as in index.html.
+  path.join(root, "src", "date-sheet.js"),
   // Same position index.html loads it in: after the core src files and
   // before app.js, which calls into it from render() and from boot.
 ];

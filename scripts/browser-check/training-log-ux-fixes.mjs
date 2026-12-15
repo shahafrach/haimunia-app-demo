@@ -96,8 +96,8 @@ const linkButtons = (page) =>
 // the real form - #logDateInput and the real save action - so this exercises
 // the shipped path rather than a record pushed into IndexedDB behind it.
 async function logSetOn(page, date) {
-  await page.fill("#logDateInput", date);
-  await page.dispatchEvent("#logDateInput", "change");
+  // BL-22: the date field is a button carrying its value; this is what the sheet does on a pick.
+  await page.evaluate((v) => { const el = document.getElementById("logDateInput"); el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); }, date);
   await page.click("[data-action='save-set']");
   await page.waitForTimeout(300);
   await dismissCelebrationIfOpen(page);

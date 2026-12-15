@@ -518,6 +518,8 @@ function clampLogDate(v) {
   if (!clean) return todayISO();
   return clean > todayISO() ? todayISO() : clean;
 }
+// BL-22: the date sheet dots every day that holds a set or a WOD.
+if (typeof setDateSheetMarkedDays === "function") setDateSheetMarkedDays(() => new Set([...entries.map((e) => e.date), ...wodEntries.map((w) => w.date)]));
 let historyId = null;
 let historySearch = "";
 const now0 = new Date();
@@ -579,6 +581,7 @@ let builderEmomMinutes = 10;
 let builderTimeCapMinutes = 0;
 let confirmClear = false;
 let storageOK = true;
+let storageLoadFailed = false; // BL-27: the device read failed (not a save)
 let storageErrMsg = "";
 // Surface write failures instead of swallowing them — a user whose saves are
 // silently failing otherwise believes the log is being kept.
@@ -1351,7 +1354,8 @@ function announceNewMedals(badges, savedLabel) {
 // was a personal record, or null. Badges and a plain PR can land in the
 // same save (a PR that also crosses a tier threshold) - one popup covers
 // both instead of firing twice back to back.
-function celebrateAfterSave(prLabel, savedLabel) {
+// BL-27: `undo`, when given, takes the new record back out; the save's toast then offers בטלו.
+function celebrateAfterSave(prLabel, savedLabel, undo) {
   syncCommunityMilestones();
   const newBadges = claimNewlyEarned();
   if (newBadges.length) {
@@ -1376,7 +1380,7 @@ function celebrateAfterSave(prLabel, savedLabel) {
     // rendered by this point, so without this the confirmation would sit in
     // pendingToast until some unrelated render happened to flush it, which is
     // to say: it would look implemented and do nothing.
-    if (savedLabel) { showToast(savedLabel); render(); }
+    if (savedLabel) { if (typeof undo === "function") offerUndo(savedLabel, undo); else showToast(savedLabel); render(); }
     return;
   }
   showCelebration(prLabel, newBadges);
@@ -2378,7 +2382,7 @@ async function addMovement(name, category) {
   const id = uid("custom");
   const movement = { id, name: trimmed, category: MOVEMENT_CATEGORIES.includes(category) ? category : "Other" };
   customMovements.push(movement);
-  try { await dbAddMovement(movement); } catch (e) { noteStorageError(e); }
+  try { await dbAddMovement(movement); showToast(`נוסף תרגיל: \u2068${trimmed}\u2069`); } catch (e) { noteStorageError(e); }
   choosePickedMovement(id);
   closePicker();
   render();
@@ -2699,7 +2703,7 @@ async function saveSet(sanityConfirmed) {
       // neither gets the quiet check and the toast, nothing more.
       const loud = momentAfterSet(entry, !!existing);
       if (!loud) flashSaved();
-      celebrateAfterSave(null, loud ? null : (mov ? `נשמר: \u2068${mov.name}\u2069, ${celebrationLabel}` : "נשמר"));
+      celebrateAfterSave(null, loud ? null : (mov ? `נשמר: \u2068${mov.name}\u2069, ${celebrationLabel}` : "נשמר"), existing ? null : () => deleteEntry(entry.id));
     }
     if (emitPR && prDetail) emitCommunityPrCreated(entry, mov, prDetail);
     // THE FEED FILLS ITSELF FROM REAL TRAINING. Last, deliberately, and after
@@ -3093,6 +3097,11 @@ window.addEventListener("pagehide", () => { settleToast(false); });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden" && settleToast(false)) render();
 });
+// Paints only the toast, for a write whose own area re-renders by itself (focus stays put).
+function paintToast() {
+  const dock = document.getElementById("appToastDock");
+  if (dock) dock.innerHTML = renderToastBar();
+}
 function renderToastBar() {
   if (!pendingToast) return "";
   // Painted into #appToastDock (index.html), a position:absolute child of
@@ -3372,6 +3381,18 @@ async function saveBodyweight() {
   try { await dbPutBodyweight(entry); storageOK = true; } catch (e) { noteStorageError(e); render(); return; }
   bodyweightEntries = bodyweightEntries.filter((e) => e.id !== entry.id);
   bodyweightEntries.unshift(entry);
+  // BL-27: say it landed, and let a wrong tap be taken back (the earlier reading of today returns).
+  const before = existing ? { ...existing } : null;
+  offerUndo(`משקל הגוף נשמר: ${Math.round(entry.weight * 100) / 100} ק״ג`, () => undoBodyweightSave(entry.id, before));
+  render();
+}
+async function undoBodyweightSave(id, before) {
+  try {
+    if (before) await dbPutBodyweight({ ...before, ts: Date.now() });
+    else await dbDeleteBodyweight(id);
+  } catch (e) { noteStorageError(e); render(); return; }
+  bodyweightEntries = bodyweightEntries.filter((e) => e.id !== id);
+  if (before) bodyweightEntries.unshift({ ...before });
   render();
 }
 
@@ -3394,11 +3415,12 @@ async function addMeasureType(name) {
   }
   const type = { id: uid("meas-type"), name: trimmed };
   measureTypes.push(type);
-  try { await dbAddMeasureType(type); } catch (e) { noteStorageError(e); }
+  try { await dbAddMeasureType(type); showToast(`נוספה מדידה: \u2068${trimmed}\u2069`); } catch (e) { noteStorageError(e); }
   measureValues[type.id] = 0;
   measureExpandedId = type.id;
   measureAddOpen = false;
   renderMeasureArea();
+  paintToast();
 }
 // Named for what it destroys, same as askDeleteEntry above: this was the
 // audit's own framing — the least-guarded destructive action left in the
@@ -3470,7 +3492,21 @@ async function saveMeasurement(typeId) {
   try { await dbPutMeasurement(entry); storageOK = true; } catch (e) { noteStorageError(e); renderMeasureArea(); return; }
   measureEntries = measureEntries.filter((e) => e.id !== entry.id);
   measureEntries.unshift(entry);
+  // BL-27: the same toast and undo as the body weight above.
+  const type = measureTypes.find((t) => t.id === typeId);
+  const before = existing ? { ...existing } : null;
+  offerUndo(`${type ? `\u2068${type.name}\u2069` : "המדידה"}: ${value} ס״מ נשמרה`, () => undoMeasurementSave(entry.id, before));
   renderMeasureArea();
+  paintToast();
+}
+async function undoMeasurementSave(id, before) {
+  try {
+    if (before) await dbPutMeasurement({ ...before, ts: Date.now() });
+    else await dbDeleteMeasurement(id);
+  } catch (e) { noteStorageError(e); render(); return; }
+  measureEntries = measureEntries.filter((e) => e.id !== id);
+  if (before) measureEntries.unshift({ ...before, ts: Date.now() });
+  render();
 }
 // Live bug hunt (2026-09-11): this deleted a single measurement value
 // immediately on tap, with no confirmation and no undo - the only
@@ -3608,8 +3644,9 @@ function openWelcomeModal(editing) {
   if (boxLabel) boxLabel.style.display = welcomeEditing ? "" : "none";
   if (boxInput) {
     boxInput.style.display = welcomeEditing ? "" : "none";
-    boxInput.max = todayISO();
+    boxInput.dataset.max = todayISO();
     boxInput.value = welcomeEditing ? (boxStartDate || "") : "";
+    if (typeof syncDateField === "function") syncDateField(boxInput);
   }
 }
 // The first run's emoji choice (BL-107b, proto "onboard 0"): kept on this device only.
@@ -3681,6 +3718,8 @@ function saveWelcomeForm(name) {
   try { localStorage.setItem(LOCAL_EMOJI_KEY, welcomeEmoji); } catch (e) { /* private mode: 🙂 stays */ }
   const firstRun = !welcomeEditing;
   saveUserName(name);
+  // BL-27: an edit of the profile says it landed (the first run has its own next screen).
+  if (!firstRun) showToast("הפרופיל נשמר");
   // BL-120: the first screen after the welcome sheet is Home's quick card ("רשמו את הסט הראשון").
   if (firstRun && tab === "add" && !urlTabRaw) tab = "home";
   // Design spec §1.2. This function used to open the five-screen explainer
@@ -3972,8 +4011,10 @@ function downloadBackup(payload, filename) {
 }
 
 async function exportData() {
-  downloadBackup(await buildBackupPayload(), `box-log-backup-${todayISO()}.json`);
+  const ok = downloadBackup(await buildBackupPayload(), `box-log-backup-${todayISO()}.json`);
   markExported();
+  // BL-27: the download is the only other sign, and a phone may show none.
+  showToast(ok !== false ? "הגיבוי ירד. שמרו את הקובץ במקום שתמצאו אותו." : "ההורדה נכשלה. נסו שוב.");
   render();
 }
 
@@ -4178,8 +4219,21 @@ async function reloadFromDb() {
     return true;
   } catch (e) {
     noteStorageError(e);
+    // BL-27: a failed READ is not a failed save. Said as such, with נסו שוב, so the empty
+    // screens under it are never taken for "nothing logged yet".
+    storageLoadFailed = true;
     return false;
   }
+}
+// One banner for a storage problem, on every screen that draws it (three, BL-27).
+function storageBannerHtml() {
+  if (storageOK && !storageLoadFailed) return "";
+  const text = storageLoadFailed ? "טעינת האימונים מהמכשיר נכשלה. מה שנשמר לא נמחק." : storageErrMsg;
+  return `<div class="footer-note"${storageLoadFailed ? ' data-load-failed="device"' : ""} style="color:var(--color-danger); background:color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); border:1px solid var(--color-danger); border-radius:12px; padding:10px 14px; margin-bottom:12px;" role="alert">${esc(text)}${storageLoadFailed ? ` <button type="button" class="link-btn" data-action="retry-device-load">נסו שוב</button>` : ""}</div>`;
+}
+async function retryDeviceLoad() {
+  if (await reloadFromDb()) storageLoadFailed = false;
+  render();
 }
 
 async function clearAllData() {
@@ -4276,6 +4330,8 @@ async function clearAllData() {
   wodLogDateExplicitlyChosen = false;
   editingWodEntryId = null;
   confirmClear = false;
+  // BL-27: the wipe says it happened, and where the safety copy went.
+  showToast(hasData ? "כל הנתונים נמחקו מהמכשיר. קובץ גיבוי ירד לפני המחיקה." : "כל הנתונים נמחקו מהמכשיר.");
   renderUserGreeting();
   render();
   // Live bug hunt (2026-09-11): "מחיקת כל הנתונים" is triggered from inside
@@ -4604,7 +4660,15 @@ async function deleteCustomWod(id) {
     render();
     return false;
   }
+  // BL-27: every other delete in the app offers בטלו; this one did not.
+  offerUndo(`נמחק: \u2068${wod.name}\u2069`, () => restoreCustomWod(wod));
+  render();
   return true;
+}
+async function restoreCustomWod(wod) {
+  try { await dbRemoveDeletion("custom_wod", wod.id); await dbAddCustomWod(wod); } catch (e) { noteStorageError(e); render(); return; }
+  if (!customWods.some((w) => w.id === wod.id)) customWods.push(wod);
+  render();
 }
 
 // ---------- WOD builder ----------
@@ -4999,7 +5063,7 @@ async function saveWod(sanityConfirmed) {
       celebrateAfterSave(null, null);
     } else {
       flashSaved();
-      celebrateAfterSave(null, `נשמר: ${w.name}, ${formatWodEntry(entry)}`);
+      celebrateAfterSave(null, `נשמר: ${w.name}, ${formatWodEntry(entry)}`, existing ? null : () => deleteWodEntry(entry.id));
     }
   }
   // Same call, same position and the same reasoning as saveSet()'s - a logged
@@ -5464,7 +5528,7 @@ function renderLogTab() {
       </div>
       <div class="scene-sheet">
 
-    ${!storageOK ? `<div class="footer-note" style="color:var(--color-danger); background:color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); border:1px solid var(--color-danger); border-radius:12px; padding:10px 14px; margin-bottom:12px;" role="alert">${esc(storageErrMsg)}</div>` : ""}
+    ${storageBannerHtml()}
     ${editingEntryId ? `
     <div style="background:var(--color-accent-soft); border:1px solid var(--color-accent); border-radius:12px; padding:10px 14px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between;">
       <span style="color:var(--color-accent); font-weight:700; font-size:13px;">עריכת סט קיים</span>
@@ -5534,7 +5598,7 @@ function renderLogTab() {
     </div>
 
     <div class="flex items-center gap-8" style="margin-bottom:12px;">
-      <input type="date" id="logDateInput" value="${esc(logDate)}" max="${todayISO()}" aria-label="תאריך רישום הסט" style="flex:1; min-width:0; background:var(--color-surface); border:1px solid var(--color-border); border-radius:14px; padding:12px 14px; color:var(--color-text); font-size:14px; font-weight:700; font-family:inherit;" />
+      ${dateFieldHtml({ id: "logDateInput", value: logDate, label: "תאריך רישום הסט", dots: true })}
       ${logDate !== todayISO() ? `<button data-action="reset-log-date" class="reset-date-btn">היום</button>` : ""}
     </div>
 
@@ -7103,7 +7167,7 @@ function renderHistoryTab() {
       ${renderJournalHeader("pageTitle-history")}
       <div class="scene-sheet">
 
-    ${!storageOK ? `<div class="footer-note" style="color:var(--color-danger); background:color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); border:1px solid var(--color-danger); border-radius:12px; padding:10px 14px; margin-bottom:12px;" role="alert">${esc(storageErrMsg)}</div>` : ""}
+    ${storageBannerHtml()}
 
     ${activeExercises().length > 0 ? `<h2 class="section-label sr-only">שיאים כלל-זמנים</h2>` : ""}
     ${activeExercises().length > 6 ? `
@@ -7673,7 +7737,9 @@ function render() {
     // field out from under the member's own cursor.
     try { typed = document.activeElement.value; } catch (e) { typed = null; }
   }
-  document.getElementById("content").innerHTML = content + cloudOverlay + renderEditSheet() + renderAppConfirmSheet();
+  // BL-27: a failed device read shows on every screen; Log, History and WODs draw it in place already.
+  const loadBanner = storageLoadFailed && !["add", "history", "wod"].includes(tab) ? `<div class="load-failed-dock">${storageBannerHtml()}</div>` : "";
+  document.getElementById("content").innerHTML = loadBanner + content + cloudOverlay + renderEditSheet() + renderAppConfirmSheet();
   // The toast is NOT part of #content any more - it is painted into its own
   // dock inside #bottomNavWrap so that it can be positioned against the
   // bottom nav instead of against the viewport (finding 1; see
@@ -7924,7 +7990,7 @@ function renderWodLogSection() {
     </button>
 
     <div class="flex items-center gap-8" style="margin-bottom:12px;">
-      <input type="date" id="wodLogDateInput" value="${esc(wodLogDate)}" max="${todayISO()}" aria-label="תאריך רישום האימון" style="flex:1; min-width:0; background:var(--color-surface); border:1px solid var(--color-border); border-radius:14px; padding:12px 14px; color:var(--color-text); font-size:14px; font-weight:700; font-family:inherit;" />
+      ${dateFieldHtml({ id: "wodLogDateInput", value: wodLogDate, label: "תאריך רישום האימון", dots: true })}
       ${wodLogDate !== todayISO() ? `<button data-action="reset-wod-log-date" class="reset-date-btn">היום</button>` : ""}
     </div>
 
@@ -8217,7 +8283,7 @@ function renderWodTab() {
       ${renderJournalHeader("pageTitle-wod")}
       <div class="scene-sheet">
 
-    ${!storageOK ? `<div class="footer-note" style="color:var(--color-danger); background:color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); border:1px solid var(--color-danger); border-radius:12px; padding:10px 14px; margin-bottom:12px;" role="alert">${esc(storageErrMsg)}</div>` : ""}
+    ${storageBannerHtml()}
     <!-- BL-115 (S4 יומן › WOD): no second row of tabs. The library first, "+ WOD חדש" above it and
          "התוצאות שלי" beside it; a picked WOD (or my results) has one way back to the library. -->
     <div class="wod-top">${wodSubTab === "log" && !wodById(selectedWodId)
@@ -9150,6 +9216,7 @@ document.addEventListener("click", (e) => {
     calSelectedDate = logDate;
     render();
   }
+  else if (action === "retry-device-load") { retryDeviceLoad(); }
   else if (action === "reset-log-date") { logDate = todayISO(); logDateExplicitlyChosen = false; endLadder(); render(); }
   else if (action === "toggle-ladder-mode") { toggleLadderMode(); }
   else if (action === "set-log-entry-type") { setLogEntryType(el.dataset.type); }

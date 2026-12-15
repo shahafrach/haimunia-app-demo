@@ -98,8 +98,8 @@ check("a shorter hold than the existing best does not celebrate a PR", !celebrat
 for (const [daysBack, seconds] of [[2, 30], [4, 20]]) {
   const d = new Date();
   d.setDate(d.getDate() - daysBack);
-  await page.fill("#logDateInput", d.toISOString().slice(0, 10));
-  await page.dispatchEvent("#logDateInput", "change");
+  // BL-22: the date field is a button carrying its value; this is what the sheet does on a pick.
+  await page.evaluate((v) => { const el = document.getElementById("logDateInput"); el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); }, d.toISOString().slice(0, 10));
   await page.fill("[data-field='durationSeconds'].stepper-val", String(seconds));
   await page.dispatchEvent("[data-field='durationSeconds'].stepper-val", "change");
   await page.click("[data-action='save-set']");

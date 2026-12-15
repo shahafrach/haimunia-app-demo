@@ -137,7 +137,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       return gateCard(`<div style="font-weight:800;font-size:18px;margin-bottom:6px;">מתחברים…</div><div style="color:var(--color-text-muted);font-size:13px;">שנייה אחת.</div>${uiMessageHtml()}`);
     }
     if ((state.profileLoadError && !state.profile) || (state.redemptionLoadError && !state.redemption) || (state.circles.loadError && !state.circles.loaded)) {
-      return gateCard(`<div style="font-weight:800;font-size:18px;margin-bottom:6px;">בעיה בטעינת החשבון</div><div style="color:var(--color-text-muted);font-size:13px;margin-bottom:14px;">לא הצלחנו לטעון את פרטי החשבון והמעגלים. ייתכן שזו בעיית רשת זמנית.</div><button class="save-btn" data-community-action="retry-join-load">ניסיון חוזר</button>`);
+      return gateCard(`<div style="font-weight:800;font-size:18px;margin-bottom:6px;">בעיה בטעינת החשבון</div><div style="color:var(--color-text-muted);font-size:13px;margin-bottom:14px;">לא הצלחנו לטעון את פרטי החשבון והמעגלים. ייתכן שזו בעיית רשת זמנית.</div><button class="save-btn" data-community-action="retry-join-load">נסו שוב</button>`);
     }
     if (!state.circles.loaded && (state.circles.loading || !state.redemption)) {
       return gateCard(`<div style="font-weight:800;font-size:18px;margin-bottom:6px;">טוענים את המעגלים…</div><div style="color:var(--color-text-muted);font-size:13px;">שנייה אחת.</div>`);
@@ -738,7 +738,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const f = state.circles.feed[c.id];
     const loading = !f || (!f.loaded && f.loading);
     return `<section class="c4-ours" data-circle-week="ours"${loading ? ' aria-busy="true"' : ""} aria-labelledby="c4WeekTitle"><p class="c4-eyebrow">השבוע שלנו · <bdi>${esc(range)}</bdi></p>
-      <h2 id="c4WeekTitle"><span class="num">${total}</span> ${total === 1 ? "אימון" : "אימונים"} במעגל השבוע</h2>${c4StripHtml(week, people)}${legend}${c4StatsHtml(c, week, people)}</section>`;
+      <h2 id="c4WeekTitle">${f && f.error && !f.loaded ? "השבוע של המעגל לא נטען" : `<span class="num">${total}</span> ${total === 1 ? "אימון" : "אימונים"} במעגל השבוע`}</h2>${c4StripHtml(week, people)}${legend}${c4StatsHtml(c, week, people)}</section>`;
   }
   // The title row: the circle's name opens the switcher, the gear opens the circle's sheet.
   function c4HeadHtml(c) {
@@ -800,10 +800,10 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const held = Array.isArray(state.posts.held) ? state.posts.held : [];
     if (held.length) {
       const cards = held.map((p) => renderPostCard(p)).join("");
-      return `<div class="log-list" id="communityHeldPosts">${cards}</div>${f.done ? "" : `<button class="chip-btn" data-community-action="c-feed-more" style="margin:10px auto;display:block;"${f.loading ? " disabled" : ""}>${f.loading ? "טוען…" : "עוד"}</button>`}`;
+      return `<div class="log-list" id="communityHeldPosts">${cards}</div>${f.done ? "" : `${f.error ? `<p class="field-error" role="alert" data-load-failed="feed-more" style="text-align:center;margin-top:10px;">טעינת הפוסטים הקודמים נכשלה.</p>` : ""}<button class="chip-btn" data-community-action="c-feed-more" style="margin:10px auto;display:block;"${f.loading ? " disabled" : ""}>${f.loading ? "טוען…" : f.error ? "נסו שוב" : "עוד"}</button>`}`;
     }
     if (!state.circles.feed[c.id] || (!f.loaded && f.loading)) return `<div class="empty" aria-busy="true">טוען…</div>`;
-    if (f.error && !f.loaded) return `<div class="card c4-error"><p>לא הצלחנו לטעון את מה שקורה במעגל.</p><button class="chip-btn" data-community-action="c-feed-retry">ניסיון חוזר</button></div>`;
+    if (f.error && !f.loaded) return `<div class="card c4-error" role="alert" data-load-failed="feed"><p>לא הצלחנו לטעון את מה שקורה במעגל.</p><button class="chip-btn" data-community-action="c-feed-retry">נסו שוב</button></div>`;
     return `<div class="empty" data-empty="feed">${esc(c.type === "couple" ? "עוד אין כלום כאן. אימון שתשמרו יופיע אצל שניכם." : "עוד אין כלום במעגל. שיא שתשתפו, או אימון בהגדרת שיתוף מלאה, יופיעו כאן.")}</div>`;
   }
 
@@ -818,6 +818,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     }
     const b = state.circles.benchmark[c.id];
     if (!b || (!b.loaded && b.loading)) return ownerPick + `<div class="empty" aria-busy="true">טוען…</div>`;
+    // BL-27: a failed load says so and offers נסו שוב; it never falls through to the empty form.
+    if (b.error && !b.loaded) return ownerPick + `<div class="card c4-error" role="alert" data-load-failed="benchmark"><p>לא הצלחנו לטעון את תוצאות הבנצ'מרק.</p><button class="chip-btn" data-community-action="c-bench-retry">נסו שוב</button></div>`;
     const mineRow = b.rows.find((r) => r.user_id === state.user.id);
     const level = uiDraft("circleBenchmark.level", mineRow ? mineRow.rx_or_scaled : "rx");
     const form = `<form id="circleBenchmark" class="chart-card" style="margin-bottom:12px;">
