@@ -1,3 +1,10 @@
+## 5.3.1: iPhone bottom bar like Home — 2026-12-15
+
+App version **5.3.0 → 5.3.1**. Branches: #278, #279, and this release.
+
+- **iPhone bottom bar (BL-129, #279):** installed on an iPhone, the tab bar sits on the screen's true bottom with the home-indicator inset inside it; the empty band under it is gone. The layout follows the Home app: the page scrolls itself and the bars are fixed to the bottom.
+- **Deploys again (#278):** a stray node_modules symlink from #273 broke every Cloudflare build after it; it is removed and a test guards it.
+
 ## 5.3.0: waves D and E, desktop, iPhone bar — 2026-12-15
 
 Waves D and E of the BOX-LOG plan (`QUEUE.md` on branch `coord-boxlog`). App version **5.2.0 → 5.3.0**. Branches: #267, #266, #268, #269, #263, #264, #265, #270, #271, #272, #275, #274, #273, #276, and this release. Migrations: 202612150001 (BL-121), 202612150002 (BL-109).
