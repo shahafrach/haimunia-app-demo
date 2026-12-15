@@ -1515,10 +1515,39 @@ function closeCelebration() {
 const DEFAULT_WEEKLY_TARGET = 3;
 const MOMENT_WEEK_KEY = "haimunia-demo:momentWeekMet";
 let momentState = null;
-/** The member's weekly target in the shown circle, or 0 when none is set (then nothing is measured against one). */
+// BL-123: a personal weekly target, for a member with no circle target (no circle, no account, or a
+// circle where none was chosen). Set from Home's week strip and kept on this device only: it is never
+// sent, so the circle never sees it. 1 to 7 workouts, since a workout is a training day.
+const PERSONAL_TARGET_KEY = "haimunia-demo:personalWeeklyTarget";
+const PERSONAL_TARGET_MAX = 7;
+function personalWeeklyTarget() {
+  try {
+    const n = Math.floor(Number(localStorage.getItem(PERSONAL_TARGET_KEY)));
+    return n >= 1 && n <= PERSONAL_TARGET_MAX ? n : 0;
+  } catch (e) { return 0; }
+}
+function setPersonalWeeklyTarget(n) {
+  const v = Math.floor(Number(n)) || 0;
+  try {
+    if (v >= 1 && v <= PERSONAL_TARGET_MAX) localStorage.setItem(PERSONAL_TARGET_KEY, String(v));
+    else localStorage.removeItem(PERSONAL_TARGET_KEY);
+  } catch (e) { /* private mode: the target lasts until reload */ }
+}
+/**
+ * The one weekly target (BL-123): the circle's when the member chose one there, else the personal one,
+ * else 0 (nothing is measured against a target). Every place a target shows reads it through here:
+ * the ring and the done screen (weeklyTargetForRing), Home's week strip (homeSummary().target) and
+ * the circle hero (c4StatsHtml in src/community/circles-ui.js).
+ */
+function effectiveWeeklyTarget(circleTarget) {
+  const t = Number(circleTarget);
+  return t > 0 ? t : personalWeeklyTarget();
+}
+window.effectiveWeeklyTarget = effectiveWeeklyTarget;
+window.personalWeeklyTarget = personalWeeklyTarget;
+/** The member's weekly target: the shown circle's, else the personal one, or 0 when none is set. */
 function weeklyTargetForRing() {
-  const t = typeof window.communityWeeklyTarget === "function" ? window.communityWeeklyTarget() : 0;
-  return t > 0 ? t : 0;
+  return effectiveWeeklyTarget(typeof window.communityWeeklyTarget === "function" ? window.communityWeeklyTarget() : 0);
 }
 function hapticsAllowed() {
   try {
@@ -2573,6 +2602,8 @@ async function saveSet(sanityConfirmed) {
   entries.unshift(entry);
   entries.sort((a, b) => (b.ts || 0) - (a.ts || 0));
   editingEntryId = null;
+  // BL-122: a new set starts the rest timer, when the member turned it on. An edit does not.
+  if (!existing) startRestTimer();
   // Mid-ladder, keep the date fixed so every rung lands on the same day —
   // otherwise this reset-to-today would silently misdate rungs 2+ of a
   // ladder logged for a past date.
@@ -5508,6 +5539,8 @@ function renderLogTab() {
       ? `<div class="est-line">‹ משך ההחזקה: <b id="durationLineValue">${formatDuration(durationSeconds)}</b></div>`
       : `<div class="est-line">‹ הסט הזה מעריך 1RM של <b id="estLineValue">${estimate1RM(weight, reps)} ק״ג</b></div>`}
 
+    ${!isDuration && !editingEntryId && !ladderMode ? renderLogSetTools() : ""}
+
     ${(() => {
       const rounds = ladderMode ? currentLadderRounds() : [];
       const nextNum = rounds.length + 1;
@@ -5915,6 +5948,11 @@ async function loadSessionNoteFor(date) {
   calNoteDate = date;
   calNoteLoading = false;
   if (tab === "calendar" && calSelectedDate === date) renderCalDetail();
+  // BL-122: the one-line note on the logging card reads the same day's note.
+  else {
+    const line = document.querySelector(`[data-session-note="${date}"]`);
+    if (line && document.activeElement !== line) render();
+  }
 }
 async function saveSessionNote(date, text) {
   // Live bug hunt (2026-09-11): this field is a genuinely multi-line
@@ -6473,6 +6511,7 @@ const HOME_ICONS = {
   minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
   cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>',
   moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
 };
 const HOME_DAY_LABELS = ["היום", "אתמול", "שלשום"];
@@ -6510,22 +6549,195 @@ function homeSetDateOffset(off) {
   logDateExplicitlyChosen = off > 0;
 }
 let homeSaveInFlight = false;
+// BL-122: per-set logging. A save keeps the card on the lift ("sets": the sets saved so far, "עוד סט",
+// the rest timer, the day's note). Every set is its own entry with its own weight and reps, the same
+// row the log always stored, so PR detection and the estimated 1RM run per set, old entries read as
+// before, and the sync carries nothing new. The first set ends on the done screen (BL-103); the next
+// ones are quiet unless they make a record or meet the week.
 async function homeSave() {
   const before = entries.length;
+  const lift = homeComposer.ex;
+  const prior = homeSetEntries(homeComposer);
   homeSetDateOffset(homeComposer.dateOff);
-  homeSaveInFlight = true;
+  homeSaveInFlight = prior.length === 0;
   try { await saveSet(); } finally { homeSaveInFlight = false; }
-  if (entries.length > before) homeComposer = { step: "pick", mode: "strength", ex: null, dateOff: 0 };
+  if (entries.length > before && entries[0] && entries[0].exerciseId === lift) {
+    homeComposer = { step: "sets", mode: "strength", ex: lift, dateOff: homeComposer.dateOff, setIds: prior.map((e) => e.id).concat(entries[0].id) };
+  }
+  render();
+}
+/** The sets saved in this card for its lift, oldest first; one deleted elsewhere (or undone) drops out. */
+function homeSetEntries(c) {
+  const ids = (c && Array.isArray(c.setIds)) ? c.setIds : [];
+  return ids.map((id) => entries.find((e) => e.id === id)).filter((e) => e && e.exerciseId === c.ex);
+}
+// "עוד סט": the next set, prefilled from the one before it (its weight and reps, one set).
+function homeAddSet() {
+  const c = homeComposer;
+  const list = homeSetEntries(c);
+  const prev = list[list.length - 1];
+  if (!prev || !movementById(c.ex)) { homeComposer = { step: "pick", mode: "strength", ex: null, dateOff: 0 }; render(); return; }
+  endEntryEditIfActive();
+  endLadder();
+  selectedId = c.ex;
+  movementExplicitlyChosen = true;
+  logEntryType = "reps";
+  weight = prev.weight; reps = prev.reps; sets = 1;
+  homeComposer = { ...c, step: "num" };
   render();
 }
 // "שוב כמו בפעם הקודמת" and the repeat icon on today's rows: one tap, the same set again.
 async function homeRepeat(entryId) {
   const src = entryId ? entries.find((e) => e.id === entryId) : homeLastLift();
   if (!src || !movementById(src.exerciseId)) return;
+  // On the same lift mid-session, "עוד אחד כזה" joins the sets already in the card.
+  const keep = homeComposer.ex === src.exerciseId && homeComposer.setIds ? homeComposer.setIds : null;
   homeStartLift(src.exerciseId);
+  if (keep) homeComposer.setIds = keep;
   weight = src.weight; reps = src.reps; sets = src.sets || 1;
   await homeSave();
 }
+// ---- BL-122: the rest timer -----------------------------------------------------------------
+// Optional and off until the member picks a length (the pill cycles בלי, 1:00, 1:30, 2:00, 3:00).
+// It starts when a new set is saved, on this device only. Quiet: a number counting down and one
+// status line at the end, no sound, no vibration, no animation (so reduced motion has nothing to
+// turn off). A notification at the end only after the member opts in on the pill beside it; the
+// permission prompt comes from that tap, never on its own.
+const REST_KEY = "haimunia-demo:restSeconds";
+const REST_NOTIFY_KEY = "haimunia-demo:restNotify";
+const REST_CHOICES = [0, 60, 90, 120, 180];
+let restEndsAt = 0;
+let restDoneAt = 0;
+let restTick = null;
+function restSeconds() {
+  try { const n = Number(localStorage.getItem(REST_KEY)); return REST_CHOICES.includes(n) ? n : 0; } catch (e) { return 0; }
+}
+function restClock(sec) { const v = Math.max(0, Math.ceil(sec)); return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}`; }
+function restLeft() { return Math.max(0, (restEndsAt - Date.now()) / 1000); }
+function restNotifyOn() {
+  try { return localStorage.getItem(REST_NOTIFY_KEY) === "1" && typeof Notification !== "undefined" && Notification.permission === "granted"; } catch (e) { return false; }
+}
+function cycleRestSeconds() {
+  const cur = restSeconds();
+  const next = REST_CHOICES[(REST_CHOICES.indexOf(cur) + 1) % REST_CHOICES.length];
+  try { if (next) localStorage.setItem(REST_KEY, String(next)); else localStorage.removeItem(REST_KEY); } catch (e) { /* lasts this visit */ }
+  if (!next) { restEndsAt = 0; restDoneAt = 0; clearInterval(restTick); restTick = null; }
+  render();
+}
+function startRestTimer() {
+  const sec = restSeconds();
+  if (!sec) return;
+  restEndsAt = Date.now() + sec * 1000;
+  restDoneAt = 0;
+  clearInterval(restTick);
+  restTick = setInterval(restUpdate, 1000);
+}
+function stopRestTimer() {
+  restEndsAt = 0; restDoneAt = 0;
+  clearInterval(restTick); restTick = null;
+  render();
+}
+// Each second only the numbers change; the screen is not drawn again, so typing is never interrupted.
+function restUpdate() {
+  const left = restLeft();
+  document.querySelectorAll("[data-rest-left]").forEach((el) => { el.textContent = restClock(left); });
+  if (left > 0) return;
+  clearInterval(restTick); restTick = null;
+  restEndsAt = 0; restDoneAt = Date.now();
+  document.querySelectorAll("[data-rest-timer]").forEach((el) => { el.dataset.restTimer = "done"; });
+  document.querySelectorAll("[data-rest-status]").forEach((el) => { el.textContent = "המנוחה נגמרה"; });
+  if (restNotifyOn() && document.visibilityState === "hidden") {
+    try {
+      const opts = { body: "אפשר לסט הבא", tag: "box-log-rest", silent: true, icon: "icon-192.png" };
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+        navigator.serviceWorker.getRegistration().then((reg) => { if (reg) reg.showNotification("המנוחה נגמרה", opts); else new Notification("המנוחה נגמרה", opts); }).catch(() => {});
+      } else new Notification("המנוחה נגמרה", opts);
+    } catch (e) { /* optional */ }
+  }
+}
+async function toggleRestNotify() {
+  if (restNotifyOn()) { try { localStorage.removeItem(REST_NOTIFY_KEY); } catch (e) {} render(); return; }
+  if (typeof Notification === "undefined") return;
+  let perm = Notification.permission;
+  if (perm === "default") { try { perm = await Notification.requestPermission(); } catch (e) { perm = "denied"; } }
+  if (perm === "granted") { try { localStorage.setItem(REST_NOTIFY_KEY, "1"); } catch (e) {} }
+  render();
+}
+function restPillHtml() {
+  const sec = restSeconds();
+  return `<button type="button" class="pill" data-action="rest-cycle" data-rest-choice="${sec}">${HOME_ICONS.clock}מנוחה: ${sec ? `<span class="num">${restClock(sec)}</span>` : "בלי"}</button>`;
+}
+// The timer line under the sets: the pill, the countdown while it runs, the end line, and the opt-in.
+function restTimerHtml() {
+  const sec = restSeconds();
+  const running = restEndsAt > Date.now();
+  const done = !running && restDoneAt > 0 && Date.now() - restDoneAt < 10 * 60000;
+  const canNotify = sec > 0 && typeof Notification !== "undefined" && Notification.permission !== "denied";
+  const on = restNotifyOn();
+  const mode = running ? "running" : done ? "done" : "idle";
+  const line = running
+    ? `<span class="rest__now">מנוחה <span class="num" role="timer" data-rest-left="1">${restClock(restLeft())}</span></span><button type="button" class="link-btn" data-action="rest-stop">דילוג</button>`
+    : done ? `<span class="rest__now">המנוחה נגמרה</span>` : "";
+  return `<div class="rest" data-rest-timer="${mode}">${running ? "" : restPillHtml()}${line ? `<span class="rest__line">${line}</span>` : ""}${canNotify ? `<button type="button" class="pill" data-action="rest-notify" aria-pressed="${on}">התראה בסוף המנוחה</button>` : ""}<span class="sr-only" role="status" data-rest-status="1"></span></div>`;
+}
+
+// ---- BL-122: the day's note, one line ---------------------------------------------------------
+// The same note as the calendar's "הערה ליום" (sessionNote:<date> on this device, in the backup file).
+// A note written with line breaks in the calendar stays there: the one-line field would flatten it.
+function sessionNoteLineHtml(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return "";
+  if (calNoteDate !== date) loadSessionNoteFor(date);
+  const note = calNoteDate === date ? calNoteText : "";
+  if (/\n/.test(note)) return `<button type="button" class="link-btn note-line__cal" data-action="open-day" data-date="${esc(date)}">הערה ליום: בלוח השנה</button>`;
+  return `<label class="note-line"><span class="note-line__l">הערה ליום</span><input class="text-input" type="text" dir="auto" maxlength="${LIMITS.notesLen}" data-session-note="${esc(date)}" value="${esc(note)}" placeholder="הרגשה, אנרגיה, מה עבד" autocomplete="off" /></label>`;
+}
+// Saved when the field is left, without drawing the screen again (a tap on "עוד סט" right after
+// typing must still land on its button).
+async function saveSessionNoteLine(date, text) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return;
+  const cleaned = cleanStr(text, LIMITS.notesLen);
+  calNoteText = cleaned;
+  calNoteDate = date;
+  try { await dbSetSetting(`sessionNote:${date}`, cleaned); showToast("ההערה נשמרה"); } catch (e) { noteStorageError(e); }
+}
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (t && t.dataset && t.dataset.sessionNote) saveSessionNoteLine(t.dataset.sessionNote, t.value);
+});
+
+// ---- BL-122: the full log's "עוד סט" -------------------------------------------------------------
+// The full log already saves set after set on the chosen lift; "עוד סט" puts the last saved set of
+// that lift on that day back in the steppers as one set, after the member changed the numbers.
+function logSetEntries() {
+  return entries.filter((e) => e.date === logDate && e.exerciseId === selectedId && e.type !== "duration");
+}
+function logAddSet() {
+  const prev = logSetEntries()[0];
+  if (!prev) return;
+  weight = prev.weight; reps = prev.reps; sets = 1;
+  render();
+}
+function renderLogSetTools() {
+  const list = logSetEntries();
+  return `<div class="set-tools" data-log-set-tools="1">${list.length ? `<button type="button" class="chip-btn" data-action="log-add-set">${HOME_ICONS.plus}עוד סט <span class="set-tools__from num">${bidiUnit(setText({ ...list[0], sets: 1 }))}</span></button>` : ""}${restTimerHtml()}${list.length ? sessionNoteLineHtml(logDate) : ""}</div>`;
+}
+
+// ---- BL-123: the personal weekly target on Home's week strip ----------------------------------
+let personalTargetOpen = false;
+window.renderPersonalTargetHtml = function () {
+  const circleT = typeof window.communityWeeklyTarget === "function" ? window.communityWeeklyTarget() : 0;
+  if (circleT > 0) return "";
+  const n = personalWeeklyTarget();
+  if (personalTargetOpen) {
+    return `<div class="ptarget is-open" data-personal-target="edit"><span class="ptarget__l" id="ptargetLabel">יעד שבועי</span>
+      <span class="s4-step" role="group" aria-labelledby="ptargetLabel"><button type="button" data-action="ptarget-step" data-d="-1" aria-label="פחות אימונים בשבוע"${n <= 1 ? " disabled" : ""}>${HOME_ICONS.minus}</button><span class="num" data-ptarget-value="1" aria-live="polite">${n}</span><button type="button" data-action="ptarget-step" data-d="1" aria-label="יותר אימונים בשבוע"${n >= PERSONAL_TARGET_MAX ? " disabled" : ""}>${HOME_ICONS.plus}</button></span>
+      <button type="button" class="link-btn" data-action="ptarget-clear">בלי יעד</button><button type="button" class="chip-btn primary" data-action="ptarget-close">סיום</button>
+      <p class="ptarget__note">נשמר במכשיר הזה בלבד. יעד שנקבע במעגל קודם לו.</p></div>`;
+  }
+  return n
+    ? `<div class="ptarget" data-personal-target="set"><span>יעד שבועי: <span class="num">${n}</span> ${n === 1 ? "אימון" : "אימונים"}</span><button type="button" class="link-btn" data-action="ptarget-open">שינוי היעד</button></div>`
+    : `<div class="ptarget" data-personal-target="unset"><button type="button" class="link-btn" data-action="ptarget-open">קביעת יעד שבועי</button></div>`;
+};
 // The best estimated 1RM on file for a lift; a row saved without its estimate is estimated here.
 function homeBestEst(id) {
   return entriesFor(id).filter((e) => e.type !== "duration").reduce((m, e) => Math.max(m, Number(e.est1RM) || estimate1RM(e.weight, e.reps) || 0), 0);
@@ -6538,23 +6750,47 @@ function homeStepper(k, label, value, up) {
 }
 // BL-120: the lifts an empty log offers first, the ones most boxes start with.
 const HOME_FIRST_LIFTS = ["back-squat", "deadlift", "bench-press", "strict-press"];
+// The sets saved so far, numbered, each with its own numbers, its estimate (10 reps or fewer, decisions.md)
+// and the record tag.
+function homeSetListHtml(list) {
+  if (!list.length) return "";
+  const ids = celebratablePrEntryIds();
+  return `<ol class="setlist" aria-label="הסטים שנשמרו">${list.map((e, i) => {
+    const est = e.reps <= 10 ? (Number(e.est1RM) || estimate1RM(e.weight, e.reps)) : 0;
+    return `<li class="setlist__row" data-home-set-row="1"><span class="setlist__n">סט <span class="num">${i + 1}</span></span><span class="setlist__set num">${bidiUnit(setText(e))}</span>${est ? `<span class="setlist__est">${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג</span>` : ""}${isFlameworthyEntry(e, ids) ? '<span class="tag">שיא</span>' : ""}</li>`;
+  }).join("")}</ol>`;
+}
 function renderHomeComposer() {
   const c = homeComposer;
+  if (c.step === "sets" && movementById(c.ex)) {
+    const list = homeSetEntries(c);
+    if (list.length) {
+      const m = movementById(c.ex);
+      return `<section class="composer" data-home-composer="sets" aria-labelledby="composerTitle">
+      <div class="composer__head"><button type="button" class="icon-round" data-action="home-done" aria-label="סיום התרגיל">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(m.name)}</bdi></h2></div>
+      ${homeSetListHtml(list)}${restTimerHtml()}
+      <button type="button" class="primary-btn" data-action="home-add-set">${HOME_ICONS.plus}עוד סט</button>
+      ${sessionNoteLineHtml(list[0].date)}
+      <button type="button" class="secondary-btn composer__done" data-action="home-done">סיום התרגיל</button></section>`;
+    }
+    c.step = "pick";
+  }
   if (c.step === "num" && movementById(c.ex)) {
     const m = movementById(c.ex);
+    const done = homeSetEntries(c);
     const last = lastSetFor(c.ex, false);
     const best = homeBestEst(c.ex);
     const est = estimate1RM(weight, reps);
     const hit = best > 0 && est > best + 0.01;
     const estText = `${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג`;
     return `<section class="composer" data-home-composer="num" aria-labelledby="composerTitle">
-      <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="חזרה לבחירה">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(m.name)}</bdi></h2></div>
-      <p class="composer__last">${last ? `בפעם הקודמת: <span class="num">${bidiUnit(setText(last))}</span> · ${esc(fmtDate(last.date))}` : "תרגיל חדש ביומן"}</p>
+      <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="${done.length ? "חזרה לסטים" : "חזרה לבחירה"}">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(m.name)}</bdi></h2></div>
+      ${done.length ? homeSetListHtml(done) : `<p class="composer__last">${last ? `בפעם הקודמת: <span class="num">${bidiUnit(setText(last))}</span> · ${esc(fmtDate(last.date))}` : "תרגיל חדש ביומן"}</p>`}
       <div class="steppers">${homeStepper("w", "משקל · ק״ג", kgText(weight), !!last && weight > last.weight)}
         <div class="steppers__pair">${homeStepper("r", "חזרות", reps)}${homeStepper("s", "סטים", sets)}</div></div>
       <p class="composer__e1rm${hit ? " is-hit" : ""}" aria-live="polite" data-home-e1rm="${hit ? "above" : "below"}">${estText}${hit ? " · מעל השיא" : ""}</p>
-      <div class="composer__meta"><button type="button" class="pill" data-action="home-date">${HOME_ICONS.cal}${HOME_DAY_LABELS[c.dateOff] || "היום"}</button></div>
-      <button type="button" class="primary-btn" data-action="home-save">שמירה</button></section>`;
+      <div class="composer__meta">${done.length ? "" : `<button type="button" class="pill" data-action="home-date">${HOME_ICONS.cal}${HOME_DAY_LABELS[c.dateOff] || "היום"}</button>`}${restPillHtml()}</div>
+      <button type="button" class="primary-btn" data-action="home-save">${done.length ? `שמירת סט <span class="num">${done.length + 1}</span>` : "שמירה"}</button></section>`;
   }
   const seg = `<div class="seg" role="group" aria-label="סוג אימון">${[["strength", "כוח"], ["wod", "WOD"]].map(([k, l]) => `<button type="button" data-action="home-mode" data-v="${k}" aria-pressed="${c.mode === k}">${l}</button>`).join("")}</div>`;
   let body;
@@ -8596,7 +8832,18 @@ document.addEventListener("click", (e) => {
   // BL-102: Home's logging card.
   else if (action === "home-mode") { homeComposer = { step: "pick", mode: el.dataset.v === "wod" ? "wod" : "strength", ex: null, dateOff: 0 }; render(); }
   else if (action === "home-ex") { homeStartLift(el.dataset.id); if (tab !== "home") { tab = "home"; pageScrollTo(0); } render(); }
-  else if (action === "home-back") { homeComposer = { step: "pick", mode: "strength", ex: null, dateOff: 0 }; render(); }
+  else if (action === "home-back") { homeComposer = homeSetEntries(homeComposer).length ? { ...homeComposer, step: "sets" } : { step: "pick", mode: "strength", ex: null, dateOff: 0 }; render(); }
+  // BL-122: per-set logging, the rest timer and the personal weekly target.
+  else if (action === "home-add-set") { homeAddSet(); }
+  else if (action === "home-done") { homeComposer = { step: "pick", mode: "strength", ex: null, dateOff: 0 }; render(); }
+  else if (action === "log-add-set") { logAddSet(); }
+  else if (action === "rest-cycle") { cycleRestSeconds(); }
+  else if (action === "rest-stop") { stopRestTimer(); }
+  else if (action === "rest-notify") { toggleRestNotify(); }
+  else if (action === "ptarget-open") { if (!personalWeeklyTarget()) setPersonalWeeklyTarget(DEFAULT_WEEKLY_TARGET); personalTargetOpen = true; render(); }
+  else if (action === "ptarget-step") { setPersonalWeeklyTarget(Math.max(1, Math.min(PERSONAL_TARGET_MAX, (personalWeeklyTarget() || DEFAULT_WEEKLY_TARGET) + (Number(el.dataset.d) || 0)))); render(); }
+  else if (action === "ptarget-clear") { setPersonalWeeklyTarget(0); personalTargetOpen = false; render(); }
+  else if (action === "ptarget-close") { personalTargetOpen = false; render(); }
   else if (action === "home-other") { openPicker("primary"); }
   else if (action === "home-wod") { choosePickedWod(el.dataset.id); wodSubTab = "log"; tab = "wod"; render(); pageScrollTo(0); }
   else if (action === "home-inc") {

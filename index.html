@@ -243,6 +243,33 @@
   .icon-round{ display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:var(--radius-pill); color:var(--color-text); }
   .icon-round svg{ width:22px; height:22px; }
   .home-log-cta{ display:flex; margin-inline:auto; font-size:0.875rem; }
+  /* BL-122: per-set logging on the card and in the full log. */
+  .setlist{ list-style:none; margin:4px 0 12px; padding:0; display:grid; gap:6px; }
+  .setlist__row{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; padding:10px 12px; border-radius:14px; background:var(--color-surface-2); }
+  .setlist__n{ font-weight:700; color:var(--color-text-muted); }
+  .setlist__set{ font-family:var(--font-display); font-weight:600; font-size:1.0625rem; }
+  .setlist__est{ font-size:0.875rem; font-weight:600; color:var(--color-text-muted); }
+  .setlist .tag{ font-size:0.8125rem; letter-spacing:0; padding:2px 10px; background:var(--color-accent-soft); color:var(--color-accent-soft-ink); border:0; }
+  .rest{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:12px; }
+  .rest__line{ display:inline-flex; align-items:center; gap:6px; font-weight:700; }
+  .rest__now .num{ font-family:var(--font-display); font-size:1.25rem; }
+  .rest__line .link-btn{ min-width:44px; justify-content:center; }
+  .rest[data-rest-timer="done"] .rest__now{ color:var(--color-accent); }
+  .rest .pill[aria-pressed="true"]{ border-color:var(--color-accent); color:var(--color-accent); }
+  .note-line{ display:grid; gap:4px; margin-top:12px; }
+  .note-line__l{ font-size:0.875rem; font-weight:700; color:var(--color-text-muted); }
+  .composer__done{ width:100%; margin-top:12px; }
+  .set-tools{ display:grid; gap:4px; margin:4px 0 12px; }
+  .set-tools > .chip-btn{ justify-self:start; white-space:normal; }
+  .set-tools .chip-btn svg{ width:16px; height:16px; }
+  .set-tools__from{ color:var(--color-text-muted); }
+  /* BL-123: the personal weekly target under Home's week strip. */
+  .ptarget{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin-top:6px; padding-inline:4px; font-weight:600; color:var(--color-text-muted); }
+  .ptarget.is-open{ padding:10px 12px; border-radius:var(--radius-card); background:var(--color-surface); color:var(--color-text); }
+  .ptarget__l{ font-weight:700; }
+  .ptarget .s4-step .num{ min-width:2ch; text-align:center; font-family:var(--font-display); font-size:1.25rem; }
+  .ptarget .s4-step svg{ width:18px; height:18px; }
+  .ptarget__note{ flex-basis:100%; margin:0; font-size:0.875rem; color:var(--color-text-muted); }
   /* Today's entries, the rest day and the one "next" card. */
   .home-sec{ margin-top:22px; }
   .sec-h{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:12px; }
@@ -888,6 +915,16 @@
   .moon svg{ width:16px; height:16px; }
   .c4-legend{ display:flex; flex-wrap:wrap; gap:6px 14px; margin:12px 0 2px; color:var(--color-text-muted); font-size:0.9375rem; font-weight:600; }
   .c4-legend > span{ display:inline-flex; align-items:center; gap:6px; }
+  /* BL-123: a tap on a day says who trained; paused and back marks beside a name, quiet. */
+  .c4-day{ cursor:pointer; }
+  .c4-days{ margin-top:6px; }
+  .c4-days > summary{ display:flex; align-items:center; min-height:44px; font-weight:700; font-size:0.9375rem; color:var(--color-text-muted); }
+  .c4-days ul{ list-style:none; margin:0; padding:0; display:grid; gap:4px; }
+  .c4-days li{ min-height:44px; display:flex; align-items:center; padding:6px 12px; border-radius:12px; background:var(--color-surface-2); font-size:0.9375rem; font-weight:600; }
+  .c4-day.is-open .col{ box-shadow:inset 0 0 0 2px var(--color-text); }
+  .c4-daysay{ margin:8px 0 0; padding:10px 12px; border-radius:14px; background:var(--color-surface-2); color:var(--color-text); font-size:0.9375rem; font-weight:600; line-height:1.4; }
+  .c4-mark{ font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); }
+  .c4-mark--back{ color:var(--color-accent); }
   .c4-legend .av{ width:24px; height:24px; font-size:0.8125rem; }
   .c4-legend svg{ width:18px; height:18px; }
   .c4-stats{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(5.5rem, 100%), 1fr)); gap:10px; margin-top:14px; padding-top:14px; border-top:1px solid var(--color-hair); }
