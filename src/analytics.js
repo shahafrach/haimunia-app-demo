@@ -8,6 +8,7 @@
 // The table takes a direct RLS insert, not an RPC: any signed-in session
 // may insert, and no client role can read the table back. Since BL-15
 // (202612080002) a row carries no user_id: usage events are counts only.
+// BL-15b (202612150003) dropped the column itself.
 //
 // Phase 0 ships the helper, the constants, and the bus bridge. COMM-170
 // in Phase 1 calls configure() from cloud.js and wires the surfaces.

@@ -23,9 +23,8 @@ function check(label, ok, detail = "") {
 const GUEST = { id: "99999999-9999-4999-8999-999999999999", is_anonymous: true };
 const seed = () => ({ profiles: [], invite_redemptions: [], analytics_events: [], circle_members: [], notifications: [], notification_preferences: [] });
 
-// BL-15 (202612080002): the app sends no user_id. The table keeps the column one
-// release (always null) for apps before BL-15, and BL-15b drops it, after which
-// PostgREST refuses any body that names it (PGRST204, 400). This mock refuses it now,
+// BL-15 (202612080002): the app sends no user_id. BL-15b (202612150003) dropped
+// the column, so PostgREST refuses any body that names it (PGRST204, 400). This mock refuses it too,
 // so a user_id coming back into the app's rows fails here first.
 // Before BL-15, a row stamped with an id that had no profile row met 23503 (409).
 const FOREIGN_KEY = `(() => {

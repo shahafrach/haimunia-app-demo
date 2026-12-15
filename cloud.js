@@ -415,12 +415,13 @@
   // configure covers every later sign-out and sign-in without a second
   // call - and a second call would only replace the bus bridge anyway,
   // never stack it.
-  // BL-16. analytics_events.user_id references profiles(id). A guest's first
+  // BL-16. analytics_events.user_id referenced profiles(id). A guest's first
   // saved set creates an ANONYMOUS session with no profile row, so stamping
   // its id is a foreign-key refusal (PostgREST: 409 Conflict), and the old
   // code then queued the refused row, so every tab's outbox flush asked
   // again. The id is stamped only once loadProfile() has found the row.
-  // BL-15 (202612080002): nothing is stamped any more; the answer below only
+  // BL-15 (202612080002): nothing is stamped any more, and BL-15b
+  // (202612150003) dropped the column; the answer below only
   // gates when a row is sent (no session: drop; profile unknown: hold).
   // Keyed on the user id, so a later sign-in never inherits the answer.
   let analyticsProfileCheckedFor = null;
