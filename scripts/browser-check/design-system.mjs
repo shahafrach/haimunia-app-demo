@@ -148,7 +148,10 @@ async function logSets(page, query, kgs) {
   await selectMovement(page, query);
   await page.fill("input.stepper-val[data-field='reps']", "5");
   await page.dispatchEvent("input.stepper-val[data-field='reps']", "change");
-  for (const kg of kgs) {
+  for (const [i, kg] of kgs.entries()) {
+    // BL-122: a record needs entries on earlier days, so the baseline sets go one a day before today.
+    const ago = kgs.length - 1 - i;
+    await page.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() - n); const el = document.getElementById("logDateInput"); el.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; el.dispatchEvent(new Event("change", { bubbles: true })); }, ago);
     await page.fill("input.stepper-val[data-field='weight']", String(kg));
     await page.dispatchEvent("input.stepper-val[data-field='weight']", "change");
     await page.click("#bottomBarBtn");

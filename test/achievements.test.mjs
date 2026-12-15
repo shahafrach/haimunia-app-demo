@@ -6,7 +6,7 @@
 // or session-count bookkeeping, unlike the streak/session-count badges.
 import { test } from "node:test";
 import assert from "node:assert";
-import { bootApp } from "./helpers/boot.mjs";
+import { setLogDaysAgo, bootApp } from "./helpers/boot.mjs";
 
 test("logging a set in every PR category earns the well-rounded badge, said in one line, with no second overlay (BL-107)", async () => {
   const window = await bootApp();
@@ -82,7 +82,8 @@ test("a plain PR with no new badge still celebrates, without a badge grid", asyn
   // now; what it asserts about the popup itself is unchanged.
   window.applyFieldValue("step", "reps", 5);
   window.applyFieldValue("step", "sets", 1);
-  for (const kg of [50, 55, 60]) {
+  for (const [k, kg] of [50, 55, 60].entries()) {
+    setLogDaysAgo(window, 21 - 7 * k); /* BL-122: priors are on earlier days */
     window.applyFieldValue("step", "weight", kg);
     await window.saveSet();
     window.closeCelebration();
@@ -128,7 +129,8 @@ test("fresh-eyes audit: categoryPRCounts and the first_pr milestone don't count 
   // should register in categoryPRCounts() or communityMilestoneCodes()'s
   // prTotal — this used to unlock "first_pr" and show "שיאים החודש: 3" for
   // a member's very first-ever session (three sets, one movement).
-  for (const kg of [40, 45, 50]) {
+  for (const [k, kg] of [40, 45, 50].entries()) {
+    setLogDaysAgo(window, 21 - 7 * k); /* BL-122: priors are on earlier days */
     window.applyFieldValue("step", "weight", kg);
     await window.saveSet();
     window.closeCelebration();

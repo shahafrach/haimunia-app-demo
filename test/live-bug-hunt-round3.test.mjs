@@ -8,10 +8,12 @@
 // it mirrors.
 import { test } from "node:test";
 import assert from "node:assert";
-import { bootApp, waitFor, answerWodRx } from "./helpers/boot.mjs";
+import { bootApp, waitFor, answerWodRx, setLogDaysAgo } from "./helpers/boot.mjs";
 
-async function saveSquatEntry(window, movementId, kg) {
+// BL-122: `ago` puts the set on an earlier day; a record needs entries on earlier days.
+async function saveSquatEntry(window, movementId, kg, ago) {
   window.choosePickedMovement(movementId);
+  if (ago != null) setLogDaysAgo(window, ago);
   window.applyFieldValue("step", "weight", kg);
   await window.saveSet();
   window.closeCelebration();
@@ -60,8 +62,8 @@ test("editing an unrelated older entry does not silently re-lock an already-earn
   const movement = window.allMovements().find((m) => m.name === "Test Bronze Squat");
 
   const ids = [];
-  for (const kg of [40, 45, 50, 55, 60, 65]) {
-    await saveSquatEntry(window, movement.id, kg);
+  for (const [k, kg] of [40, 45, 50, 55, 60, 65].entries()) {
+    await saveSquatEntry(window, movement.id, kg, 6 - k); /* one day each */
     const dbEntries = await window.dbLoadAll();
     ids.push(dbEntries.filter((e) => e.exerciseId === movement.id).sort((a, b) => b.ts - a.ts)[0].id);
   }
@@ -98,7 +100,7 @@ test("a celebration deferred behind an open dialog is flushed by Escape, not str
   const movement = window.allMovements().find((m) => m.name === "Test Escape Flush");
   // Baseline past MIN_ENTRIES_BEFORE_PR so the next save is a genuine,
   // celebratable PR.
-  for (const kg of [40, 45, 50]) await saveSquatEntry(window, movement.id, kg);
+  for (const [k, kg] of [40, 45, 50].entries()) await saveSquatEntry(window, movement.id, kg, 21 - 7 * k);
 
   // BL-106: medals are a page now; BL-107b: Settings is part of Me. The support sheet is the blocking dialog here.
   window.openSupport();
@@ -127,8 +129,8 @@ test("the flame/record marker is gated the same way categoryPRCounts() already i
   const movement = window.allMovements().find((m) => m.name === "Test Flame Gate");
 
   const ids = [];
-  for (const kg of [40, 45, 50, 55, 60, 65]) {
-    await saveSquatEntry(window, movement.id, kg);
+  for (const [k, kg] of [40, 45, 50, 55, 60, 65].entries()) {
+    await saveSquatEntry(window, movement.id, kg, 6 - k); /* one day each */
     const dbEntries = await window.dbLoadAll();
     ids.push(dbEntries.filter((e) => e.exerciseId === movement.id).sort((a, b) => b.ts - a.ts)[0].id);
   }
