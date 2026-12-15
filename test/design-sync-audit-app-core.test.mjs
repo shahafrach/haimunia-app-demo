@@ -42,19 +42,23 @@ test("COMM-339: an explicit cancel still resets confirmClear the same way (uncha
 // ===== COMM-340, reversed by BL-01 ==========================================
 // COMM-340 added interactive-widget=resizes-content so the keyboard shrank the
 // layout viewport. BL-01 (club Q-77) drops it: on an installed iPhone a layout
-// viewport left short after the keyboard or a resume lifted the tab bar. The
-// installed layout is now placed from the top of the screen instead
-// (scripts/browser-check/tabbar-bottom.mjs measures it).
+// viewport left short after the keyboard or a resume lifted the tab bar. BL-129
+// fixes the stack to bottom:0 again on a document that scrolls, as the Home app
+// does (scripts/browser-check/tabbar-bottom.mjs measures it).
 
-test("BL-01: the viewport meta has no interactive-widget, and installed the shell scrolls and the bottom stack is placed from the top", () => {
+test("BL-01/BL-129: the viewport meta has no interactive-widget, and installed the document scrolls and the stack is fixed to bottom:0", () => {
   const viewportTag = indexHtml.match(/<meta name="viewport"[^>]*>/);
   assert.ok(viewportTag, "index.html should have a viewport meta tag");
   assert.doesNotMatch(viewportTag[0], /interactive-widget/);
   assert.match(viewportTag[0], /viewport-fit=cover/);
-  const standalone = indexHtml.match(/@media \(display-mode: standalone\)\{\n\s+html, body\{[^}]*overflow:hidden[\s\S]*?#appShell\{([^}]*)\}[\s\S]*?#bottomNavWrap\{([^}]*)\}/);
-  assert.ok(standalone, "the installed-phone block of index.html");
-  assert.match(standalone[1], /position:fixed; top:0;[^}]*height:100lvh;[^}]*overflow-y:auto/);
-  assert.match(standalone[2], /top:0; bottom:auto; [^}]*translateY\(calc\(100lvh - 100%\)\)/);
+  assert.match(indexHtml, /<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" \/>/);
+  assert.match(indexHtml, /#bottomNavWrap\{ position:fixed; left:0; right:0; bottom:0;/);
+  const standalone = indexHtml.match(/@media \(display-mode: standalone\)\{\n\s+body\{ min-height:100vh; min-height:100lvh; \}\n\s+\}/);
+  assert.ok(standalone, "installed, the document is at least the screen's height");
+  // The BL-01 lock is what left the 59 pt band on iOS 26 (BL-129): no rule may lock the document or fix the shell.
+  assert.doesNotMatch(indexHtml, /html, body\{[^}]*overflow:hidden/);
+  assert.doesNotMatch(indexHtml, /#appShell\{[^}]*position:fixed/);
+  assert.doesNotMatch(indexHtml, /translateY\(calc\((100lvh|var\(--vv-bottom)/);
 });
 
 // ===== COMM-349 =============================================================
