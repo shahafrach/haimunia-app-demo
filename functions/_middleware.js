@@ -56,13 +56,18 @@ const BLOCKED_PREFIXES = [
   // The app loads no photos since BL-100 (the Iron Ledger photos left);
   // nothing references /photos/.
   "/photos/",
+  // BL-120: the Pages Functions source itself. Nothing in index.html loads it.
+  "/functions/",
 ];
 
 // Exact top-level files. The npm manifest and its lockfile are tooling for
 // the test suites - the app never fetches them, and they publish the dev
 // dependency tree and script names. Exact paths, not a suffix rule: a .json
 // suffix rule would take /manifest.json with it.
-const BLOCKED_PATHS = new Set(["/package.json", "/package-lock.json"]);
+// BL-120: /.gitignore lists the repo's tooling, and /src/shared/package.json is
+// the shared helpers' npm manifest. Neither is an app asset.
+const BLOCKED_PATHS = new Set(["/package.json", "/package-lock.json", "/.gitignore",
+  "/src/shared/package.json"]);
 
 // Top-level notes and runbooks. Matched by extension rather than by name so a
 // new one does not have to be remembered - which is how join-qr.png got
@@ -88,6 +93,8 @@ function isBlocked(pathname) {
   if (p === null) return true;
   if (BLOCKED_PREFIXES.some((prefix) => p.startsWith(prefix))) return true;
   if (BLOCKED_PATHS.has(p)) return true;
+  // BL-120: a Markdown file is never an app asset, at any depth (src/shared/README.md).
+  if (p.endsWith(".md")) return true;
   // Only at the top level: /src/*.mjs is app code and must keep serving.
   if (p.lastIndexOf("/") === 0 && BLOCKED_SUFFIXES.some((s) => p.endsWith(s))) return true;
   return false;

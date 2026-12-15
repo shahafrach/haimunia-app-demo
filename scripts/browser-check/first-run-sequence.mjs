@@ -103,15 +103,16 @@ check("S2: nothing opens after the welcome sheet", (await openOverlays(page)).le
   (await openOverlays(page)).join(", "));
 const s2 = await page.evaluate(() => {
   const tour = document.querySelector("#content [data-action='open-onboarding']");
-  const picker = document.querySelector("[data-action='open-picker']");
+  // BL-120: the first screen is Home's card ("רשמו את הסט הראשון"), so the tour sits under it.
+  const picker = document.querySelector("#content [data-home-composer]");
   if (!tour || !picker) return null;
   const t = tour.getBoundingClientRect(), p = picker.getBoundingClientRect();
   return { text: tour.innerText.replace(/\s+/g, " ").trim(), top: t.top, height: t.height, pickerTop: p.top };
 });
-check("S2: the logging screen offers the tour", !!s2, s2 ? s2.text : "no tour card");
+check("S2: the first screen (Home) offers the tour", !!s2, s2 ? s2.text : "no tour card");
 check("S2: the tour card is above the fold on a 390x844 screen", !!s2 && s2.top + s2.height <= 844,
   s2 ? `${Math.round(s2.top)}–${Math.round(s2.top + s2.height)}px` : "");
-check("S2: it does NOT push the exercise picker down", !!s2 && s2.top > s2.pickerTop,
+check("S2: it does NOT push the logging card down", !!s2 && s2.top > s2.pickerTop,
   s2 ? `picker@${Math.round(s2.pickerTop)} tour@${Math.round(s2.top)}` : "");
 check("S2: it is a real 64px target", !!s2 && s2.height >= 64, s2 ? `${Math.round(s2.height)}px` : "");
 check("S6: the install dock is not on the first screen", (await installShown(page)) === false,
@@ -126,9 +127,9 @@ const s3 = await page.evaluate(() => ({
   rows: document.querySelectorAll("#onboardingOverlay .flex.items-center.gap-10").length,
   alone: [...document.querySelectorAll(".modal-overlay.open")].length,
 }));
-// Also what makes the tour card's own "חמשת המסכים" true rather than
-// hopeful: the card promises a count, so the count is asserted.
-check("S3: content is untouched — still the five screens two personas praised", s3.rows === 5, String(s3.rows));
+// Also what makes the tour card's own "שלוש הלשוניות" true rather than
+// hopeful: the card promises a count, so the count is asserted (BL-120: one row per tab).
+check("S3: one row per tab, the three the card promises", s3.rows === 3, String(s3.rows));
 check("S3: its primary no longer duplicates S1's", s3.primary === "הבנתי, קדימה" && s3.primary !== s1.primary,
   `${s1.primary} then ${s3.primary}`);
 check("S3: it says it can be reopened, which is what makes skipping it free", !!s3.note, s3.note || "missing");
@@ -140,11 +141,10 @@ check("S2: the tour card retires once the tour has been taken",
   await page.evaluate(() => !document.querySelector("#content [data-action='open-onboarding']")));
 
 // ---- the actual job: log a set ----------------------------------------
-await tap("[data-action='open-picker']");
-await page.waitForFunction(() => document.getElementById("pickerOverlay")?.classList.contains("open"), { timeout: 5000 });
-await tap(".modal-list .movement-btn[data-id] >> nth=0");
-await page.waitForFunction(() => !document.getElementById("pickerOverlay").classList.contains("open"), { timeout: 5000 });
-await tap("#bottomBarBtn");
+// BL-120: from Home's card: a common-lift chip, then save.
+await tap("[data-home-first-lift='1'] >> nth=0");
+await page.waitForSelector("[data-home-composer='num']", { timeout: 5000 });
+await tap("[data-action='home-save']");
 await page.waitForFunction(() => document.getElementById("celebrationOverlay")?.classList.contains("open"), { timeout: 10000 });
 const tapsToFirstSet = taps;
 
@@ -163,7 +163,7 @@ check("S4: the first entry is answered at all", s4.text.includes("הרישום �
 // is trivially a personal best; saying so on day one is how a member learns
 // the app's praise is noise, which is what the beginner persona concluded.
 check("S4: it never claims a personal record", !s4.text.includes("שיא אישי"));
-check("S4: no medal on entry one", s4.medals === 0, String(s4.medals));
+check("S4: one medal on entry one, the first workout (BL-120)", s4.medals === 1, String(s4.medals));
 check("S4: alone on screen", s4.open.length === 1, s4.open.join(", "));
 check("S5: the consent card waits its turn behind it", s4.consentVisible === false);
 await tap("#celebrationOverlay button[data-action='close-celebration']");
@@ -234,12 +234,12 @@ await page.click("[data-action='close-onboarding']");
 await page.waitForTimeout(300);
 
 // ---- the headline number ------------------------------------------------
-// 4: welcome primary, open picker, choose exercise, save. It was 5, because
-// the explainer sat between the first two as a gate. This is the audit's own
+// 3 since BL-120: welcome primary, a lift chip on Home, save (it was 4 through the picker, and 5 when
+// the explainer sat between the first two as a gate). This is the audit's own
 // metric — the time-poor persona was told to imagine 90 seconds before his
 // kid needed him — and it is asserted rather than reported because a number
 // nobody checks is a number that creeps back.
-check("cold open to a saved first set costs 4 taps", tapsToFirstSet === 4, `${tapsToFirstSet} taps`);
+check("cold open to a saved first set costs 3 taps (BL-120: Home's chip, then save)", tapsToFirstSet === 3, `${tapsToFirstSet} taps`);
 
 check("no console errors across the whole first run", errors.length === 0, errors.join(" | "));
 

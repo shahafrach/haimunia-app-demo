@@ -46,7 +46,8 @@ test("the sign-up screen explains what sign-up involves before it starts", async
   assert.ok(box, "the explainer is on the first screen");
   assert.match(box.textContent, /בלי אימייל/);
   assert.match(box.textContent, /קוד שחזור/);
-  assert.match(box.textContent, /אימות דו-שלבי/);
+  // BL-120: two-step login is offered in Me, not promised before sign-up.
+  assert.doesNotMatch(box.textContent, /אימות דו-שלבי/);
 });
 
 test("a password-only session of a member with two-step login sees only the code gate, then gets in", async () => {

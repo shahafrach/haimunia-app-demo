@@ -19,6 +19,9 @@ async function boot(sets) {
     await window.dbPut({ id: "seed-" + i, ts: Date.now() - (ago + 1) * 86400000 - i, updatedAt: Date.now(), exerciseId: "back-squat", type: "reps", weight: w, reps: 5, sets: 3, isPR: false, est1RM: Math.round(w * (1 + 5 / 30) * 10) / 10, durationSeconds: 0, groupId: null, blockLabel: "", date: daysAgo(ago) });
     i++;
   }
+  // BL-120: Home drops the chip equal to its repeat card, so the last lift on file is another one
+  // and Back Squat stays a chip.
+  await window.dbPut({ id: "seed-dl", ts: Date.now() - 43200000, updatedAt: Date.now(), exerciseId: "deadlift", type: "reps", weight: 120, reps: 5, sets: 1, isPR: false, est1RM: 140, durationSeconds: 0, groupId: null, blockLabel: "", date: daysAgo(1) });
   await window.reloadFromDb();
   window.document.getElementById("tabHomeBtn").click();
   await waitFor(() => !!$(window, "[data-home-composer]"), 4000);

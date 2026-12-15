@@ -131,7 +131,7 @@ async function toRecoveryCode(window) {
   submit("communityInviteCode");
   await waitFor(() => !!d.getElementById("communityCredentials"), 3000);
   set('#communityCredentials input[name="username"]', "dana");
-  for (const n of ["password", "passwordConfirm"]) set(`#communityCredentials input[name="${n}"]`, "CorrectHorse9");
+  for (const n of ["password"]) set(`#communityCredentials input[name="${n}"]`, "CorrectHorse9");
   submit("communityCredentials");
 }
 

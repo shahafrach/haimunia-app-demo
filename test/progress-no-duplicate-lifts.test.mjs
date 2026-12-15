@@ -61,7 +61,8 @@ test("the estimated 1RM stays on the exercise card, and the order is exercises, 
     const m = window.allMovements().find((x) => x.name === name);
     const card = list.querySelector(`[data-action="select-history"][data-id="${m.id}"]`);
     assert.ok(card, `"${name}" has its exercise card`);
-    assert.match(card.textContent, new RegExp(`1RM משוער ${window.bestEst1RM(m.id)}`), "with its estimated 1RM on it");
+    // BL-120: in plain Hebrew, rounded the same way as the number on screen (to the half kilo).
+    assert.match(card.textContent, new RegExp(`מקסימום משוער ${Math.round(window.bestEst1RM(m.id) * 2) / 2} ק״ג`), "with its estimated 1RM on it");
   }
   const bench = doc.getElementById("benchmarkArea");
   const FOLLOWING = window.Node.DOCUMENT_POSITION_FOLLOWING;

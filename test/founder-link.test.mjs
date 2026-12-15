@@ -120,7 +120,6 @@ test("a friend opens the link, signs up, and lands on the create-circle sheet", 
   const form = window.document.getElementById("communityCredentials");
   form.elements.username.value = "noa_levi";
   form.elements.password.value = "Abcdefgh12";
-  form.elements.passwordConfirm.value = "Abcdefgh12";
   submit(window, form);
   await passRecoveryCode(window);
   await waitFor(() => !!window.document.querySelector("#communityProfile"), 4000);
@@ -152,7 +151,6 @@ test("closing the sheet leaves the button; it does not open again by itself", as
   let form = window.document.getElementById("communityCredentials");
   form.elements.username.value = "noa_levi";
   form.elements.password.value = "Abcdefgh12";
-  form.elements.passwordConfirm.value = "Abcdefgh12";
   submit(window, form);
   await passRecoveryCode(window);
   await waitFor(() => !!window.document.querySelector("#communityProfile"), 4000);

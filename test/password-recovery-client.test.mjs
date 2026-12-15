@@ -22,7 +22,7 @@ test("after the sign-up upgrade the code is shown once and Continue stays locked
   submit(window, "communityInviteCode");
   await waitFor(() => !!window.document.getElementById("communityCredentials"), 3000);
   set(window, '#communityCredentials input[name="username"]', "dana");
-  for (const n of ["password", "passwordConfirm"]) set(window, `#communityCredentials input[name="${n}"]`, "CorrectHorse9");
+  for (const n of ["password"]) set(window, `#communityCredentials input[name="${n}"]`, "CorrectHorse9");
   submit(window, "communityCredentials");
   await waitFor(() => !!window.document.querySelector("[data-recovery-code]"), 3000);
   const code = window.document.querySelector("[data-recovery-code]").textContent.trim();
@@ -50,7 +50,7 @@ test("a failed code request does not trap the member: retry, or continue and mak
   submit(window, "communityInviteCode");
   await waitFor(() => !!window.document.getElementById("communityCredentials"), 3000);
   set(window, '#communityCredentials input[name="username"]', "dana");
-  for (const n of ["password", "passwordConfirm"]) set(window, `#communityCredentials input[name="${n}"]`, "CorrectHorse9");
+  for (const n of ["password"]) set(window, `#communityCredentials input[name="${n}"]`, "CorrectHorse9");
   submit(window, "communityCredentials");
   await waitFor(() => !!window.document.querySelector("[data-recovery-error]"), 3000);
   click(window, '[data-community-action="recovery-skip"]');
@@ -71,24 +71,24 @@ test("forgot password: username, code and new password twice, then a NEW code on
   // A wrong code is the generic message, in plain Hebrew.
   set(window, '#communityRecover [name="username"]', "dana");
   set(window, '#communityRecover [name="code"]', "ZZZZ-ZZZZ-ZZZZ-ZZZZ");
-  for (const n of ["password", "passwordConfirm"]) set(window, `#communityRecover [name="${n}"]`, "BrandNewPass1");
+  for (const n of ["password"]) set(window, `#communityRecover [name="${n}"]`, "BrandNewPass1");
   submit(window, "communityRecover");
   await waitFor(() => !!window.document.querySelector("[data-recovery-error]"), 3000);
   assert.match(text(window), /הפרטים לא תואמים/);
 
-  // Local validation: mismatched passwords never reach the server.
+  // Local validation: a too-short password never reaches the server (BL-120: one field, no second copy).
   const calls = mock.functionCalls.length;
   set(window, '#communityRecover [name="username"]', "dana");
   set(window, '#communityRecover [name="code"]', "abcd-efgh-jklm-npqr");
-  set(window, '#communityRecover [name="password"]', "BrandNewPass1");
-  set(window, '#communityRecover [name="passwordConfirm"]', "Different1Pass");
+  set(window, '#communityRecover [name="password"]', "short");
+  assert.equal(window.document.querySelector('#communityRecover [name="passwordConfirm"]'), null);
   submit(window, "communityRecover");
-  await waitFor(() => /הסיסמאות לא תואמות/.test(text(window)), 3000);
+  await waitFor(() => /הסיסמה קצרה מדי/.test(text(window)), 3000);
   assert.equal(mock.functionCalls.length, calls);
 
   set(window, '#communityRecover [name="username"]', "dana");
   set(window, '#communityRecover [name="code"]', "abcd-efgh-jklm-npqr");
-  for (const n of ["password", "passwordConfirm"]) set(window, `#communityRecover [name="${n}"]`, "BrandNewPass1");
+  for (const n of ["password"]) set(window, `#communityRecover [name="${n}"]`, "BrandNewPass1");
   submit(window, "communityRecover");
   await waitFor(() => !!window.document.querySelector("[data-recovery-code]"), 3000);
   const fresh = window.document.querySelector("[data-recovery-code]").textContent.trim().replace(/-/g, "");

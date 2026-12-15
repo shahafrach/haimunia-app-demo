@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// S16, end to end in a real browser: "הורדת הנתונים שלי מהשרת (JSON)".
+// S16, end to end in a real browser: "הורדת הנתונים שלי מהשרת".
 //
 // test/self-export.test.mjs proves the payload in jsdom by calling
 // communityBuildSelfExport() directly and faking the anchor click. What only a
