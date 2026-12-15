@@ -74,7 +74,10 @@ test("the invite-code screen's own reassurance moves UP to the gate verbatim, be
   // stops a nervous member concluding she has done something wrong. They
   // existed already - one screen further in, where the panic had already
   // happened.
-  assert.match(text, /הכניסה בקישור הזמנה שמקבלים מחבר\/ה במעגל/);
+  assert.match(text, /בקישור הזמנה שמקבלים מחבר\/ה במעגל/);
+  // BL-121: anyone may open a circle of their own; the gate says so and offers it.
+  assert.match(text, /או יוצרים מעגל משלכם/);
+  assert.ok(content.querySelector('[data-community-action="c-create-open"]'), "the gate offers to create a circle");
   assert.match(text, /הקישור לא נוגע ליומן האימונים הפרטי שלכם/,
     "the sentence that bounds the invite code - it does not touch your workout log - must be on the FIRST screen");
   // And a plain statement of what the tab even is, which the old gate never

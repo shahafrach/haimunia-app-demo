@@ -15,7 +15,7 @@ private circles for friends. It is not a gym app and not a product.
 
 - The app is named **BOX-LOG** (with the letter O). The rename happens in the Rebrand session.
 
-- Free, for friends. No payments, no public sign-up, no paid services. Chat stays in WhatsApp.
+- Free, for friends. No payments, no paid services. Chat stays in WhatsApp. Anyone signed up may create a circle; joining one is invite-only (2026-12-15, below).
 - Own repository (personal account) and a new Supabase project. `training_log_usage` is not needed and is dropped.
 - A circle is a `clubs` row. Membership is `circle_members(club_id, user_id, role, joined_at, share_defaults)`. Up to 10 circles per user.
 - Types, chosen at creation, defaults editable:
@@ -196,6 +196,31 @@ Decided by the coordinator for the owner (BOX-LOG plan, row BL-10).
   recovery code stay as the fallback.
 - What would reverse it: the club app is unfrozen and needs Face ID again, which
   would take a second Supabase project, or one host for both apps.
+
+## Anyone signed up may create a circle (2026-12-15)
+
+Owner decision (Shahaf, 2026-12-15), BL-121, migration `202612150001_bl121_open_circles.sql`.
+
+- **Creating a circle needs a signed-up account, not a founder code.** `create_circle()` accepts
+  anyone whose `auth.users.is_anonymous` is false and who has a profile (`caller_is_signed_up()`),
+  and `profiles_insert_self` lets such a person create their own profile without an invite. This
+  reverses "no public sign-up" for creating; it replaces the founder link as the way in for someone
+  with no circle. Existing founder links and the owner's bootstrap code keep working (a redeemer can
+  still create), but nobody needs one any more.
+- **Joining an existing circle stays invite-only:** `join_circle` with an invite link or code,
+  unchanged. A new owner sees nothing of any other circle.
+- **Abuse control is what already existed, plus one cap:** Turnstile on every sign-up and sign-in
+  (Supabase Auth), 10 circles per person, 10 creations an hour, and now **5 a day per user**
+  (`rate_limits`, action `create_circle_day`).
+- **Anon gets its own pool for the error report and the feedback box:** callers with no session
+  or an anonymous one share 500 error reports and 100 feedback messages a day
+  (`transfer_attempts`, all-zero key), inside the global 2,000 and 500. IP rotation by anon can no
+  longer use up the day for signed-in members.
+- Client: "יצירת מעגל" on Home and Circles works for any signed-up member; signed out, it starts
+  sign-up with no invite step and ends on the create sheet. The gate and the terms page say both
+  doors: open a circle, or join one by invite.
+- What would reverse it: spam circles or sign-up abuse seen in the counts; then a lower daily cap,
+  or creation behind a founder link again.
 
 ## One brand: S4, cobalt (2026-12-09)
 

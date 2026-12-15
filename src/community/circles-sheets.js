@@ -284,7 +284,20 @@
         return true;
       }
       case "c-section": setSection(el.dataset.section); return true;
-      case "c-create-open": openCircleSheetFor("create"); return true;
+      case "c-create-open":
+        // BL-121: anyone signed up may create a circle. Not signed up yet: sign up first (no invite
+        // step), then straight to the create sheet (renderFirstCircle opens it once).
+        {
+          const signedUp = !!(state.user && !state.user.is_anonymous);
+          const ready = (state.user && inCircles()) || (signedUp && state.profile && String(state.profile.display_name || "").trim() && state.profile.recovery_verified_at);
+          if (!ready) {
+            state.circles.createIntent = true;
+            if (!signedUp) startSignup();
+            goToTab("community");
+            return true;
+          }
+        }
+        openCircleSheetFor("create"); return true;
       case "c-join-open": state.circles.join.error = ""; state.circles.sheet = { kind: "join" }; rerender(); return true;
       case "c-settings-open": openCircleSheetFor("settings", id); return true;
       case "c-invite-open": openCircleSheetFor("gear", id); return true;
