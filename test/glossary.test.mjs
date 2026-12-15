@@ -176,3 +176,24 @@ test("the estimate is named in plain Hebrew on the lift page and the records lis
   assert.doesNotMatch(page, /1RM משוער|\}RM</, "the lift page says it in Hebrew");
   assert.doesNotMatch(app, /const said = `\. /, "the screen-reader line has no leading '. '");
 });
+
+// BL-122/123 wording rules.
+//   the next set      -> "עוד סט"   (never "סט נוסף" or "הוספת סט" outside the ladder's own round label)
+//   rest between sets -> "מנוחה"    (never "טיימר"; "הפסקה" is the circle pause, a different thing)
+//   the weekly target -> "יעד שבועי", the personal one too (never "מטרה")
+test("one name for the next set, the rest and the target (BL-122/123)", () => {
+  const hits = ALL.filter(({ s }) => /סט נוסף|טיימר|מטרה שבועית|מטרת אימונים/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`);
+  assert.deepEqual(hits, []);
+  const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+  const rest = app.slice(app.indexOf("// ---- BL-122: the rest timer"), app.indexOf("// ---- BL-122: the day's note"));
+  assert.ok(rest.length > 500, "the rest timer block is found");
+  assert.doesNotMatch(rest.replace(/^\s*\/\/.*$/gm, ""), /הפסקה/, "rest is מנוחה, not the circle's הפסקה");
+  assert.ok(ALL.some(({ s }) => s.includes("עוד סט")), "the next-set action is named");
+  assert.ok(ALL.some(({ s }) => s.includes("קביעת יעד שבועי")), "the personal target is a יעד שבועי");
+});
+
+test("a return after a week without is a quiet 'חזרה טובה', never a count of weeks missed (BL-123)", () => {
+  const hits = ALL.filter(({ s }) => /חזרה טובה[^<`]{0,20}(\d|\$\{)|(\d|\})[^>`]{0,20}חזרה טובה/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`);
+  assert.deepEqual(hits, []);
+  assert.deepEqual(ALL.filter(({ s }) => /שבועות בלי אימון|שבוע בלי אימון/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`), []);
+});

@@ -678,6 +678,8 @@
    * Called by app.js after a save. opts.refreshOnly: an edit, which only
    * updates the circles that already hold this day.
    */
+  /** Day and circle pairs this device already shared ("YYYY-MM-DD|club"), so a later set is not a new share. */
+  const sharedDays = new Set();
   async function postWorkoutToCircles(type, id, opts) {
     if (!client || !state.user || !state.profile || !inCircles()) return;
     const item = typeof window.communityDayItemFor === "function" ? window.communityDayItemFor(type, id) : null;
@@ -694,14 +696,21 @@
     }
     const rows = targets.map((c) => CIRCLES.workoutPostRow(item, c, CIRCLES.effectiveDefaults(c), state.user.id)).filter(Boolean);
     if (!rows.length) return;
+    // BL-122: a day is logged set by set. The circles that already hold this day get the update, but
+    // only a circle this device has not shared the day to yet counts as a share (event and bar). Kept
+    // in memory, not read from the server: an extra round trip before the write would widen the race
+    // with the done screen's chips, which remove the day from a circle.
+    const fresh = rows.filter((r) => !sharedDays.has(item.day + "|" + r.club_id));
     const result = await writeDayRows(rows);
     if (result.error) {
       setMessage(failText("שיתוף האימון נכשל", result.error));
       return;
     }
     if (refreshOnly) return;
-    const sent = rows.map((r) => circleName(r.club_id)).filter(Boolean);
-    track(A.WORKOUT_SHARED, { source_type: type, circles: rows.length });
+    for (const r of rows) sharedDays.add(item.day + "|" + r.club_id);
+    if (!fresh.length) return;
+    const sent = fresh.map((r) => circleName(r.club_id)).filter(Boolean);
+    track(A.WORKOUT_SHARED, { source_type: type, circles: fresh.length });
     // BL-103: the done screen is up for this save and already says where it goes.
     if (opts && opts.quiet) return;
     showShareBar({ day: item.day, title: item.lines.length === 1 ? item.lines[0].title : "האימון", names: sent, queued: result.queued });

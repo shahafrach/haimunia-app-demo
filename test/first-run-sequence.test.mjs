@@ -14,7 +14,7 @@
 // whether an answer they gave is remembered.
 import { test } from "node:test";
 import assert from "node:assert";
-import { bootApp, bootCommunity } from "./helpers/boot.mjs";
+import { setLogDaysAgo, bootApp, bootCommunity } from "./helpers/boot.mjs";
 import { createMockSupabase } from "./helpers/mockSupabase.mjs";
 
 function openOverlayIds(window) {
@@ -128,12 +128,17 @@ test("the tour card also retires for a member who clearly does not need it", asy
   window.saveWelcomeForm("רונית");
   await window.addMovement("Tour Card Squat", "Squat");
 
+  // BL-122: sessions (training days), not entries: a session is one entry per set.
+  setLogDaysAgo(window, 14);
   await logASet(window, 60);
-  assert.equal(window.shouldShowTourCard(), true, "one entry is not evidence of anything");
+  assert.equal(window.shouldShowTourCard(), true, "one session is not evidence of anything");
+  await logASet(window, 61);
+  assert.equal(window.shouldShowTourCard(), true, "two sets of the same session are still one session");
+  setLogDaysAgo(window, 7);
   await logASet(window, 62.5);
   await logASet(window, 65);
   assert.equal(window.shouldShowTourCard(), false,
-    "three logged entries is a member who has found their way around; stop offering the tour");
+    "three sessions is a member who has found their way around; stop offering the tour");
 });
 
 // ---- S4: the first entry gets an arrival, not an award -----------------
@@ -163,6 +168,7 @@ test("fresh-eyes audit: the arrival card gets an opaque backdrop, unlike every r
   const window = await bootApp();
   window.saveWelcomeForm("רונית");
   await window.addMovement("Backdrop Squat", "Squat");
+  setLogDaysAgo(window, 21); /* BL-122: priors are on earlier days */
   await logASet(window, 40);
 
   const overlay = window.document.getElementById("celebrationOverlay");
@@ -174,7 +180,7 @@ test("fresh-eyes audit: the arrival card gets an opaque backdrop, unlike every r
   // A real, later PR (needs 3 real priors past the trivial window - see
   // saveSet()'s own MIN_ENTRIES_BEFORE_PR) must NOT get the opaque
   // backdrop - only the once-ever arrival moment does.
-  for (const kg of [45, 50]) { await logASet(window, kg); window.closeCelebration(); window.closeMoment(); }
+  for (const [k, kg] of [45, 50].entries()) { setLogDaysAgo(window, 14 - 7 * k); await logASet(window, kg); window.closeCelebration(); window.closeMoment(); }
   await logASet(window, 55);
   assert.equal(window.document.getElementById("momentOverlay").classList.contains("open"), true, "a real PR still opens the moment");
   assert.equal(window.document.getElementById("celebrationOverlay").classList.contains("arrival-card"), false,

@@ -54,7 +54,7 @@ test("a record from Home's card: the done screen with the new estimated 1RM and 
 
 test("a plain set from Home's card still ends on the done screen, and its undo removes the set", async () => {
   const window = await boot([[100, 21], [100, 14], [100, 7]]);
-  const todayRows = () => window.document.querySelectorAll('[data-home-today-row="set"]').length;
+  const todayRows = () => [...window.document.querySelectorAll('[data-home-today-row="set"]')].reduce((n, r) => n + Number(r.dataset.homeTodaySets || 1), 0);
   const before = todayRows();
   await saveFromCard(window, 0);
   assert.match($(window, "#momentTitle").textContent, /האימון נשמר/);

@@ -127,6 +127,11 @@ export async function installMockCloud(page, seedTables = {}, opts = {}) {
   const glue = `${mockSupabaseSource()}
 localStorage.setItem("haimunia-demo:seenIntroCarousel", ${opts.seenIntroCarousel === false ? '"0"' : '"1"'});
 window.__mock = createMockSupabase(${JSON.stringify(seedTables)});
+// The record and medal shares answer with the new post's id, as the real pr_share / ach_share do.
+// Without them the shared fallback answers { data: null }, which the app rightly reads as a failed
+// share ("שיתוף השיא נכשל"). A scenario's own onRpc still wins (registered later).
+window.__mock.onRpc("pr_share", (args) => ({ data: "post-pr-" + String(args && args.p_club_id || "") + "-" + String(args && args.record_id || ""), error: null }));
+window.__mock.onRpc("ach_share", (args) => ({ data: "post-ach-" + String(args && args.p_club_id || ""), error: null }));
 // FIRST call gets the member client; every later one gets an independent
 // secondary. cloud.js creates exactly one extra client, lazily, when a
 // management panel is unlocked (makeMgmtClient()) - it holds the separate

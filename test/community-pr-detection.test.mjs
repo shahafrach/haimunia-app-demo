@@ -5,6 +5,7 @@
 // auto-posted. This file boots the real app.js (and, for the end-to-end
 // check, the real cloud.js) rather than re-implementing any of it.
 import { test } from "node:test";
+import { setLogDaysAgo } from "./helpers/boot.mjs";
 import assert from "node:assert";
 import { bootApp, bootCommunity, waitFor } from "./helpers/boot.mjs";
 import { createMockSupabase } from "./helpers/mockSupabase.mjs";
@@ -42,6 +43,7 @@ test("a heavier set at the same reps emits a second event carrying previous_resu
   window.HaimuniaEvents.on(window.PRODUCT_EVENTS.PR_CREATED, (p) => seen.push(p));
 
   await window.addMovement("PR Hook Squat", "Squat");
+  setLogDaysAgo(window, 7); // BL-122: one record a lift a day, so the earlier record is on an earlier day
   await logReps(window, 80);
   await logReps(window, 90);
 
@@ -77,7 +79,8 @@ test("no PR_CREATED and no behaviour change when the community is not signed in"
   // deliberately NOT subject to that gate (it also feeds challenge progress
   // and only ever offers a share) - which is why the "nothing is announced
   // offline" assertion below still covers every one of these saves.
-  for (const kg of [100, 105, 110]) {
+  for (const [k, kg] of [100, 105, 110].entries()) {
+    setLogDaysAgo(window, 21 - 7 * k); /* BL-122: the baseline is on earlier days */
     await logReps(window, kg);
     window.closeCelebration();
     window.closeMoment();
@@ -107,7 +110,8 @@ test("end to end: a logged lift drives the done screen's share question, posts n
   // in app.js) — a baseline is logged first, same pattern as the
   // "not signed in" test above. See the new test below this one for the
   // trivial-record case the fix actually closes.
-  for (const kg of [100, 105, 110]) {
+  for (const [k, kg] of [100, 105, 110].entries()) {
+    setLogDaysAgo(window, 21 - 7 * k); /* BL-122: the baseline is on earlier days */
     await logReps(window, kg);
     window.closeCelebration();
     // The share-prompt coordinator (src/community/share-prompt.js) shows ONE

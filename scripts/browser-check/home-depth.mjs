@@ -62,7 +62,7 @@ for (const [width, theme, scale] of RUNS) {
       .flatMap((s) => Array.from(document.querySelectorAll(s)).map((el) => ({ s, ...box(el) })));
     return {
       days: document.querySelectorAll("[data-week-ring] .d").length,
-      today: document.querySelectorAll('[data-home-today-row="set"]').length,
+      today: [...document.querySelectorAll('[data-home-today-row="set"]')].reduce((n, r) => n + Number(r.dataset.homeTodaySets || 1), 0),
       font: getComputedStyle(document.querySelector("#composerTitle")).fontFamily,
       small: ctrls.filter((c) => c.w && (c.w < 44 || c.h < 44)).map((c) => `${c.s} ${c.w}x${c.h}`),
       outside: ctrls.filter((c) => c.w && (c.l < -1 || c.r > innerWidth + 1)).map((c) => c.s),
@@ -89,7 +89,7 @@ for (const [width, theme, scale] of RUNS) {
   const sw2 = await page.evaluate(() => document.documentElement.scrollWidth);
   check(`${label}: the number step does not scroll sideways`, sw2 <= width + 1, String(sw2));
   await page.click('[data-action="home-save"]');
-  await page.waitForFunction(() => document.querySelectorAll('[data-home-today-row="set"]').length >= 2 || document.getElementById("momentOverlay")?.classList.contains("open"), null, { timeout: 5000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-home-today-row="set"]')].reduce((n, r) => n + Number(r.dataset.homeTodaySets || 1), 0) >= 2 || document.getElementById("momentOverlay")?.classList.contains("open"), null, { timeout: 5000 });
   check(`${label}: save logs the set`, true);
   check(`${label}: no console errors`, errors.length === 0, errors.join(" | ").slice(0, 200));
   await ctx.close();

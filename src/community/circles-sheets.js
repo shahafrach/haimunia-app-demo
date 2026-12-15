@@ -378,6 +378,7 @@
         return true;
       case "c-feed-more": loadFeed(state.circles.currentId, true); return true;
       case "c-feed-retry": loadFeed(state.circles.currentId, false); return true;
+      case "c-week-day": c4ToggleDay(Number(el.dataset.i)); return true;
       case "c-week-retry": { const c = currentCircle(); if (c) { delete state.circles.week[c.id]; loadWeek(c.id); } return true; }
       case "c-bench-pick": pickBenchmark(state.circles.currentId, id || null); return true;
       case "c-tag-confirm": confirmTag(id); return true;

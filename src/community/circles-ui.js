@@ -484,7 +484,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const composer = typeof window.renderHomeComposer === "function" ? window.renderHomeComposer() : "";
     const fullLog = `<button class="link-btn home-log-cta" data-action="switch-tab" data-tab="add">הרישום המלא: סולם, סופרסט, החזקה בזמן</button>`;
     const own = !sum ? `<div class="empty">טוען…</div>`
-      : homeWeekStripHtml(sum) + composer + fullLog + (sum.hasData ? homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum) : homeTourHtml() + homeFirstRunHtml() + homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum));
+      : homeWeekStripHtml(sum) + (typeof window.renderPersonalTargetHtml === "function" ? window.renderPersonalTargetHtml() : "") + composer + fullLog + (sum.hasData ? homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum) : homeTourHtml() + homeFirstRunHtml() + homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum));
     return circleScene("home", "היום", (signedIn ? pendingTagsHtml() : "") + own, homeIntroHtml());
   }
   function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }
@@ -616,7 +616,13 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
   // The seven columns. A column shows up to four avatars and "+N" past that.
   const C4_COL_MAX = 4;
+  // BL-123: a tap on a day says who trained that day under the strip; a second tap closes it.
+  let c4OpenDay = -1;
+  function c4ToggleDay(i) { c4OpenDay = c4OpenDay === i || !(i >= 0 && i < 7) ? -1 : i; rerender(); }
+  window.c4ToggleDay = c4ToggleDay;
   function c4StripHtml(week, people) {
+    let detail = "";
+    const lines = [];
     const cols = week.map((d, i) => {
       const day = people[i];
       let shown = 0, more = 0;
@@ -635,9 +641,15 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       const names = day.groups.flatMap((g) => g.people.map((p) => p.name));
       const together = day.groups.filter((g) => g.together).map((g) => "יחד: " + g.people.map((p) => p.name).join(" ו"));
       const said = `${WEEKDAYS[i]}${d.today ? ", היום" : ""}: ${names.length ? names.join(", ") : day.rest ? "" : "אין רישום"}${day.rest ? (names.length ? ", " : "") + "אני (מנוחה)" : ""}${together.length ? ". " + together.join(". ") : ""}`;
-      return `<div class="c4-day${d.today ? " is-today" : d.future ? " is-future" : ""}" role="listitem" aria-label="${esc(said)}"><span class="dl" aria-hidden="true">${d.today ? "היום" : WEEK_LETTERS[i]}</span><div class="col">${parts.join("")}</div></div>`;
+      const open = c4OpenDay === i;
+      if (open) detail = `<p class="c4-daysay" role="status" data-week-day-detail="${i}">${bidiText(said)}</p>`;
+      lines.push(`<li>${bidiText(said)}</li>`);
+      // A pointer tap on the column opens the day. At 320px a column is narrower than 44px, so the
+      // keyboard and screen-reader way in is the list below the strip, rows of 44px (WCAG 2.5.5,
+      // the equivalent-control exception); the column itself stays a list item with its sentence.
+      return `<div class="c4-day${d.today ? " is-today" : d.future ? " is-future" : ""}${open ? " is-open" : ""}" role="listitem" data-community-action="c-week-day" data-i="${i}" aria-label="${esc(said)}"><span class="dl" aria-hidden="true">${d.today ? "היום" : WEEK_LETTERS[i]}</span><div class="col">${parts.join("")}</div></div>`;
     }).join("");
-    return `<div class="c4-wk" role="list" aria-label="השבוע, יום אחר יום">${cols}</div>`;
+    return `<div class="c4-wk" role="list" aria-label="השבוע, יום אחר יום">${cols}</div>${detail}<details class="c4-days"><summary>מי התאמן, יום אחר יום</summary><ul>${lines.join("")}</ul></details>`;
   }
   // The weeks I met my target, ever: every week from my first logged day to this one, against
   // today's target. A missed week resets nothing (decisions.md, "Targets and metrics").
@@ -668,13 +680,45 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // BL-117: with no target chosen, nothing is measured against the default (no x/3, no weeks met).
     // Alone in a circle the week card is "mine" (c null), and the target is still the shown circle's.
     const tc = c || currentCircle();
-    const target = c4TargetIsSet(tc) ? c4MyTarget(tc) : 0;
+    // BL-123: with no circle target, the personal one from Home (app.js effectiveWeeklyTarget, the one helper).
+    const circleT = c4TargetIsSet(tc) ? c4MyTarget(tc) : 0;
+    const target = typeof window.effectiveWeeklyTarget === "function" ? window.effectiveWeeklyTarget(circleT) : circleT;
     const paused = homeSignedIn() && isPausedNow();
     const met = target ? c4WeeksMetEver(target) : 0;
     const stat = (big, label, attr) => `<div class="c4-stat"${attr || ""}><b><span class="num">${big}</span></b><span>${esc(label)}</span></div>`;
     // A count of nothing is a quiet dash, never a "0" headline (BL-73; app.js kindStat is the twin).
     const kind = (n) => (n > 0 ? String(n) : `<span aria-hidden="true">—</span><span class="sr-only">עוד אין</span>`);
     return `<div class="c4-stats">${paused ? stat("—", "בהפסקה השבוע", ' data-stat="target"') : target ? stat(`<bdi>${done}/${target}</bdi>`, "היעד השבועי שלי", ' data-stat="target"') : stat(`<span aria-hidden="true">—</span>`, "יעד שבועי: עוד לא נקבע", ' data-stat="target" data-target-unset="1"')}${stat(kind(met), "שבועות ביעד, סך הכול", ' data-stat="weeks-met"')}${c ? stat(kind(c4TogetherCount(people)), "אימונים יחד השבוע", ' data-stat="together"') : ""}</div>`;
+  }
+  // Per member of circle c: "paused" (circle_week says so, or my own pause), or "back" when they trained
+  // this week, not last week, and were in the circle before last week. From the feed this phone read;
+  // when it does not reach back to last week, nobody is "back" (unknown is not a return).
+  function c4MemberMarks(c, week) {
+    const out = {};
+    if (!c || !week || !week.length) return out;
+    const me = state.user ? state.user.id : "";
+    const w = state.circles.week[c.id];
+    for (const r of (w && w.rows) || []) if (r && r.paused) out[r.user_id] = "paused";
+    if (me && homeSignedIn() && isPausedNow()) out[me] = "paused";
+    const thisStart = week[0].date;
+    const d0 = new Date(thisStart + "T12:00:00");
+    const p = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - 7, 12);
+    const lastStart = `${p.getFullYear()}-${String(p.getMonth() + 1).padStart(2, "0")}-${String(p.getDate()).padStart(2, "0")}`;
+    const f = state.circles.feed[c.id];
+    const rows = ((f && f.rows) || []).filter((r) => r.post_type === "POST_WORKOUT" || r.post_type === "POST_PR");
+    const dayOf = (r) => String(r.occurred_on || r.published_at || "").slice(0, 10);
+    if (!(f && f.done) && !rows.some((r) => dayOf(r) && dayOf(r) < lastStart)) return out;
+    const days = {};
+    for (const r of rows) {
+      const ids = [r.author_id].concat((state.posts.partners[r.post_id] || []).map((x) => x.user_id));
+      for (const id of ids) (days[id] || (days[id] = [])).push(dayOf(r));
+    }
+    for (const m of state.circles.members[c.id] || []) {
+      if (m.user_id === me || out[m.user_id] || String(m.joined_at || "").slice(0, 10) >= lastStart) continue;
+      const list = days[m.user_id] || [];
+      if (list.some((d) => d >= thisStart) && !list.some((d) => d >= lastStart && d < thisStart)) out[m.user_id] = "back";
+    }
+    return out;
   }
   function c4OursHtml(c) {
     const week = c4Week();
@@ -687,7 +731,10 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     }
     const total = people.reduce((n, d) => n + d.groups.reduce((k, g) => k + g.people.length, 0), 0);
     const roster = state.circles.members[c.id] || [];
-    const legend = roster.length ? `<div class="c4-legend">${roster.map((m) => `<span>${c4Av(m.emoji, circleTintFor(m.user_id))}${state.user && m.user_id === state.user.id ? "אני" : bidiText(m.display_name || "חבר/ה")}</span>`).join("")}<span>${C4_ICONS.link}מחוברים: התאמנו יחד</span></div>` : "";
+    // BL-123: a paused member is "בהפסקה"; one who trains again after a week without, a quiet "חזרה טובה".
+    // A word beside the name, never a count or an order.
+    const marks = c4MemberMarks(c, week);
+    const legend = roster.length ? `<div class="c4-legend">${roster.map((m) => `<span data-member-mark="${marks[m.user_id] || ""}">${c4Av(m.emoji, circleTintFor(m.user_id))}${state.user && m.user_id === state.user.id ? "אני" : bidiText(m.display_name || "חבר/ה")}${marks[m.user_id] === "paused" ? '<small class="c4-mark">בהפסקה</small>' : marks[m.user_id] === "back" ? '<small class="c4-mark c4-mark--back">חזרה טובה</small>' : ""}</span>`).join("")}<span>${C4_ICONS.link}מחוברים: התאמנו יחד</span></div>` : "";
     const f = state.circles.feed[c.id];
     const loading = !f || (!f.loaded && f.loading);
     return `<section class="c4-ours" data-circle-week="ours"${loading ? ' aria-busy="true"' : ""} aria-labelledby="c4WeekTitle"><p class="c4-eyebrow">השבוע שלנו · <bdi>${esc(range)}</bdi></p>
