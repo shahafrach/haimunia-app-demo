@@ -75,6 +75,14 @@ export function createCirclesMock(opts = {}) {
       if (row) { row.deleted_at = "2026-12-10T00:00:00Z"; row.status = "removed"; }
       return { data: null, error: null };
     },
+    // BL-109 (202612150002): the member's own removed day post in one circle goes live again.
+    day_post_restore: (args) => {
+      const row = (mock.db.workout_posts || []).find((r) => r.author_id === ME && r.club_id === args.p_club_id
+        && r.source_type === "strength_entry" && r.source_record_id === "day:" + args.p_day);
+      if (!row || !row.deleted_at) return { data: null, error: null };
+      row.deleted_at = null; row.status = "active";
+      return { data: row.id, error: null };
+    },
     pr_share: () => ({ data: "post-1", error: null }),
     ach_share: () => ({ data: "post-2", error: null }),
     post_create: () => ({ data: "post-3", error: null }),

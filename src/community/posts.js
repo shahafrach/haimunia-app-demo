@@ -17,13 +17,30 @@
   // ON CONFLICT turns it into an update), the same 20-per-10-minutes bucket pr_share draws on, so
   // re-upserting the day after every set used up the bucket and the day's PR share came back
   // rate_limited (03-privacy, noa-deadlift-pr). An UPDATE spends nothing.
-  async function upsertWorkoutSharePost(row) {
-    const { data, error } = await client.from("workout_posts").update(row)
+  //
+  // BL-109: opts.restore, set only by the share sheet's save (an explicit share of the whole day).
+  // The done screen's chip never sets it: there a tick means "show this record" (decision (b)). A day post the member removed earlier stays on the server, removed, and RLS
+  // refuses the upsert's update half (42501). day_post_restore (202612150002) brings that one
+  // row back, an UPDATE that spends no 'post_create' token, and the day's content follows with
+  // the usual update. The automatic post after a save never restores: a day taken out of a
+  // circle is not put back by the next set.
+  function liveUpdate(row) {
+    return client.from("workout_posts").update(row)
       .eq("author_id", row.author_id).eq("club_id", row.club_id)
       .eq("source_type", row.source_type).eq("source_record_id", row.source_record_id)
       .is("deleted_at", null).select("id");
+  }
+  async function upsertWorkoutSharePost(row, opts) {
+    const { data, error } = await liveUpdate(row);
     if (!error && Array.isArray(data) && data.length) return { error: null };
-    return client.from("workout_posts").upsert(row, { onConflict: WORKOUT_POST_CONFLICT });
+    const res = await client.from("workout_posts").upsert(row, { onConflict: WORKOUT_POST_CONFLICT });
+    const day = typeof row.source_record_id === "string" && row.source_record_id.indexOf("day:") === 0 ? row.source_record_id.slice(4) : "";
+    if (!res.error || !(opts && opts.restore) || String(res.error.code || "") !== "42501" || !day) return res;
+    const restored = await client.rpc("day_post_restore", { p_club_id: row.club_id, p_day: day });
+    if (restored.error) return { error: restored.error };
+    if (!restored.data) return res;
+    const again = await liveUpdate(row);
+    return { error: again.error || null };
   }
   // The queued action name. NOT in OUTBOX_ACTIONS, and for exactly the reason
   // ANALYTICS_OUTBOX_ACTION is not: that list is what communityRpc() consults,
@@ -37,16 +54,17 @@
   // Returns { queued, error }. A row is queued, not lost, when the device is
   // offline or the server says slow down; it is the posted day, so replaying it
   // later is the same write.
-  async function writeWorkoutSharePost(row) {
+  async function writeWorkoutSharePost(row, opts) {
+    const restore = !!(opts && opts.restore);
     const canQueue = !!(window.HaimuniaOutbox && typeof window.dbPutCommunityOutboxRow === "function");
     const enqueueOpts = { userId: state.user && state.user.id };
     if (canQueue && typeof navigator !== "undefined" && navigator.onLine === false) {
-      await window.HaimuniaOutbox.enqueue(WORKOUT_SHARE_OUTBOX_ACTION, { row: row }, enqueueOpts);
+      await window.HaimuniaOutbox.enqueue(WORKOUT_SHARE_OUTBOX_ACTION, restore ? { row: row, restore: true } : { row: row }, enqueueOpts);
       return { queued: true, error: null };
     }
-    const { error } = await upsertWorkoutSharePost(row);
+    const { error } = await upsertWorkoutSharePost(row, { restore: restore });
     if (error && canQueue && (isOfflineError(error) || /rate_limited/.test(String(error.message || "")))) {
-      await window.HaimuniaOutbox.enqueue(WORKOUT_SHARE_OUTBOX_ACTION, { row: row }, enqueueOpts);
+      await window.HaimuniaOutbox.enqueue(WORKOUT_SHARE_OUTBOX_ACTION, restore ? { row: row, restore: true } : { row: row }, enqueueOpts);
       return { queued: true, error: null };
     }
     if (error) trackWriteFailure(WORKOUT_SHARE_OUTBOX_ACTION, error);
@@ -67,7 +85,7 @@
     // A row queued by an older build has no circle. It cannot be sent anywhere
     // honest, so it fails visibly instead of guessing one.
     if (!payload.club_id) throw new Error("not found: no circle on this queued post");
-    const { error } = await upsertWorkoutSharePost(payload);
+    const { error } = await upsertWorkoutSharePost(payload, { restore: !!(args && args.restore) });
     if (error) throw new Error(error.message || "workout share failed");
   }
 

@@ -315,7 +315,7 @@ test("two records on one day, each to one circle: the chips decide, one pr_share
   assert.deepEqual(mock.callsTo("pr_share").map((c) => c.p_club_id), [CIRCLE_B], "the first record: the couple only");
   await tick(150);
   // As on the server: the day's post in the friends circle was removed when it was unticked, and it
-  // stays there, removed, so ticking the friends again cannot write the day back (RLS, 42501).
+  // stays there, removed; the chip does not bring it back (BL-109 decision (b)): the record goes alone.
   assert.ok(mock.db.workout_posts.some((r) => r.club_id === CIRCLE_A && r.deleted_at), "the friends' day post was removed");
   await clearDecks(window, 300);
   await prPrompt(window, mock, "Seq Deadlift");
@@ -327,6 +327,88 @@ test("two records on one day, each to one circle: the chips decide, one pr_share
   const second = mock.callsTo("pr_share").slice(1);
   assert.deepEqual(second.map((c) => c.p_club_id), [CIRCLE_A], "the second record: the friends only");
   assert.ok(second[0].record_id && second[0].record_id !== mock.callsTo("pr_share")[0].record_id, "its own record");
+});
+
+// BL-109, decision (b): on the done screen a re-tick means "show this record". Untick a circle (its day
+// post removed), tick it again: the day stays out, no day_post_restore, the chip says the record only goes
+// there, and סיום sends the record to it.
+test("re-ticking a done-screen chip whose day was removed sends the record only and never restores the day", async () => {
+  const mock = createCirclesMock({ circles: [FRIENDS(), membership({ id: CIRCLE_B, name: "הזוג", type: "couple" })] });
+  spyOnPosts(mock);
+  const window = await ready(mock);
+  const chip = (id) => window.document.querySelector(`.cchip[data-id="${id}"]`);
+  const setChip = async (id, on) => {
+    await waitFor(() => !!chip(id), 4000);
+    if ((chip(id).getAttribute("aria-pressed") === "true") === on) return;
+    click(window, `.cchip[data-id="${id}"]`);
+    await waitFor(() => chip(id) && (chip(id).getAttribute("aria-pressed") === "true") === on, 4000);
+    await tick(80);
+  };
+  await prPrompt(window, mock, "Chip Squat");
+  const todayDay = "day:" + window.todayISO();
+  const friendsDay = () => mock.db.workout_posts.find((r) => r.club_id === CIRCLE_A && r.source_record_id === todayDay);
+  await waitFor(() => !!friendsDay(), 4000);
+  await setChip(CIRCLE_A, false);
+  await waitFor(() => !!friendsDay().deleted_at, 4000);
+  await setChip(CIRCLE_A, true);
+  await waitFor(() => !!window.document.querySelector("[data-done-record-only]"), 4000);
+  assert.equal(mock.callsTo("day_post_restore").length, 0, "the chip never restores the day");
+  assert.ok(friendsDay().deleted_at, "the day stays out of that circle");
+  assert.match(window.document.querySelector("[data-done-record-only]").textContent, /יופיע רק השיא/);
+  assert.ok(!/לא הושלם/.test(window.document.body.textContent), "no failure message");
+  finish(window);
+  await waitFor(() => mock.callsTo("pr_share").some((c) => c.p_club_id === CIRCLE_A), 4000);
+});
+
+// BL-109: the share sheet is an explicit share of the day. Untick a circle there (post removed), open the
+// sheet again and tick it: the day shows in that circle again, through one day_post_restore, as an update.
+test("the share sheet brings a removed day back with one day_post_restore", async () => {
+  const mock = createCirclesMock({ circles: [FRIENDS(), COUPLE()] });
+  const upserts = spyOnPosts(mock);
+  const window = await ready(mock);
+  await window.addMovement("Sheet Deadlift", "Deadlift");
+  await logSet(window, 100);
+  await waitFor(() => upserts.length === 2, 4000);
+  await clearDecks(window);
+  const day = window.todayISO();
+  const friendsDay = () => mock.db.workout_posts.find((r) => r.club_id === CIRCLE_A && r.source_record_id === "day:" + day);
+  const pick = async (on) => {
+    await window.openCircleShareSheet(day);
+    await waitFor(() => !!window.document.querySelector(`[data-share-pick="${CIRCLE_A}"]`), 4000);
+    assert.match(window.document.body.textContent, /מקבל את כל האימון של היום, גם אם הוסר ממנו קודם/);
+    const box = window.document.querySelector(`[data-share-pick="${CIRCLE_A}"]`);
+    if (box.checked !== on) { box.checked = on; box.dispatchEvent(new window.Event("change", { bubbles: true })); }
+    await tick(20);
+    click(window, '[data-community-action="c-share-apply"]');
+  };
+  await pick(false);
+  await waitFor(() => !!friendsDay().deleted_at, 4000);
+  const before = upserts.length;
+  await pick(true);
+  await waitFor(() => !friendsDay().deleted_at, 4000);
+  await tick(100);
+  assert.equal(friendsDay().status, "active", "the day shows in that circle again");
+  assert.equal(mock.db.workout_posts.filter((r) => r.club_id === CIRCLE_A && r.source_record_id === "day:" + day).length, 1, "the same row, not a second post");
+  assert.deepEqual(mock.callsTo("day_post_restore"), [{ p_club_id: CIRCLE_A, p_day: day }], "one call, for that circle and day");
+  assert.ok(upserts.slice(before).some((u) => u.via === "update" && u.payload.club_id === CIRCLE_A), "the day's content follows as an update");
+});
+
+// BL-109: the automatic post after a save never restores. A day taken out of a circle by deleting
+// its post stays out when the next set is saved.
+test("a later set does not restore a removed day post on its own", async () => {
+  const mock = createCirclesMock({ circles: [membership({ id: CIRCLE_B, name: "הזוג", type: "couple" })] });
+  spyOnPosts(mock);
+  const window = await ready(mock);
+  await window.addMovement("Auto Deadlift", "Deadlift");
+  await logSet(window, 100);
+  await waitFor(() => mock.db.workout_posts.length === 1, 4000);
+  await clearDecks(window);
+  mock.db.workout_posts[0].deleted_at = "2026-12-10T00:00:00Z";
+  mock.db.workout_posts[0].status = "removed";
+  await logSet(window, 105);
+  await clearDecks(window, 400);
+  assert.equal(mock.callsTo("day_post_restore").length, 0);
+  assert.ok(mock.db.workout_posts[0].deleted_at, "still removed");
 });
 
 test("a PR share made offline is queued once per circle and drains with p_club_id intact", async () => {

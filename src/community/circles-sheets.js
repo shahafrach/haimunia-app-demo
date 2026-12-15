@@ -213,7 +213,7 @@
         const d = CirclesCore.effectiveDefaults(c);
         return d.show_weights ? "עם משקלים" : "בלי משקלים מוחלטים";
       });
-    return sheetFrame("circleShareTitle", "לאילו מעגלים האימון הזה?", `<div style="color:var(--color-text-muted);font-size:13px;line-height:1.6;">${bidiText("האימון של " + shortHebDate(day) + ". מעגל שמבטלים בו נמחק ממנו הפוסט של האימון הזה, ושום דבר אחר לא משתנה.")}</div>
+    return sheetFrame("circleShareTitle", "לאילו מעגלים האימון הזה?", `<div style="color:var(--color-text-muted);font-size:13px;line-height:1.6;">${bidiText("האימון של " + shortHebDate(day) + ". מעגל שמבטלים בו נמחק ממנו הפוסט של האימון הזה, ושום דבר אחר לא משתנה. מעגל שמסמנים מקבל את כל האימון של היום, גם אם הוסר ממנו קודם.")}</div>
       ${list}
       ${sheet.error ? `<div class="field-error" role="alert" style="margin-top:8px;">${esc(sheet.error)}</div>` : ""}
       <button class="save-btn" data-community-action="c-share-apply"${sheet.saving || sheet.loading ? " disabled" : ""} style="margin-top:14px;">${sheet.saving ? "שומרים…" : "שמירה"}</button>`);
