@@ -76,19 +76,65 @@
   // Invite code and QR, my weekly target, the members, the owner's settings, leave. The invite
   // is made on a tap: a code and a short link (#j=CODE, 202612080001), shown once, as large type
   // and as a QR of the link. Closing the sheet forgets them.
+  // BL-124: vendor/qrcode.js (57 KB) is not loaded at boot. It comes on demand, the first time an
+  // invite section is drawn, and stays in sw.js OPTIONAL_ASSETS so it works offline. A QR asked for
+  // before it arrives is a hidden placeholder, swapped for the SVG once the script loads.
+  let qrLibPromise = null;
+  function loadQrLib() {
+    if (typeof (/** @type {any} */ (window).qrcode) === "function") return Promise.resolve();
+    if (qrLibPromise) return qrLibPromise;
+    qrLibPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "./vendor/qrcode.js";
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => { qrLibPromise = null; s.remove(); reject(new Error("qrcode.js failed to load")); };
+      document.head.appendChild(s);
+    });
+    qrLibPromise.then(() => {
+      // Built with DOM calls, not markup: the community layer keeps no innerHTML/outerHTML sink.
+      for (const el of document.querySelectorAll("[data-qr-pending]")) {
+        const qr = c4QrParts(el.getAttribute("data-qr-text") || "");
+        if (!qr) { el.remove(); continue; }
+        const NS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(NS, "svg");
+        for (const [k, v] of Object.entries({ class: "c4-qr", viewBox: `0 0 ${qr.size} ${qr.size}`, role: "img", "aria-label": "קוד QR להצטרפות למעגל", "shape-rendering": "crispEdges", "data-invite-qr": "1" })) svg.setAttribute(k, v);
+        const bg = document.createElementNS(NS, "rect");
+        bg.setAttribute("class", "c4-qr__bg"); bg.setAttribute("width", String(qr.size)); bg.setAttribute("height", String(qr.size));
+        const ink = document.createElementNS(NS, "path");
+        ink.setAttribute("class", "c4-qr__ink"); ink.setAttribute("d", qr.d);
+        svg.append(bg, ink);
+        el.replaceWith(svg);
+      }
+    }, () => {});
+    return qrLibPromise;
+  }
   function c4QrSvg(text) {
     // vendor/qrcode.js's top-level `var qrcode` is window.qrcode; without it, no QR (the code and link stay).
     const make = /** @type {any} */ (window).qrcode;
-    if (typeof make !== "function" || !text) return "";
+    if (!text) return "";
+    if (typeof make !== "function") {
+      loadQrLib().catch(() => {});
+      return `<span data-qr-pending="1" data-qr-text="${esc(text)}" hidden></span>`;
+    }
+    const qr = c4QrParts(text);
+    if (!qr) return "";
+    return `<svg class="c4-qr" viewBox="0 0 ${qr.size} ${qr.size}" role="img" aria-label="קוד QR להצטרפות למעגל" shape-rendering="crispEdges" data-invite-qr="1"><rect class="c4-qr__bg" width="${qr.size}" height="${qr.size}"/><path class="c4-qr__ink" d="${qr.d}"/></svg>`;
+  }
+  // The QR's size (modules plus a 3-module quiet zone on each side) and its path, or null.
+  function c4QrParts(text) {
+    const make = /** @type {any} */ (window).qrcode;
+    if (typeof make !== "function" || !text) return null;
     let qr;
-    try { qr = make(0, "M"); qr.addData(text); qr.make(); } catch (e) { return ""; }
+    try { qr = make(0, "M"); qr.addData(text); qr.make(); } catch (e) { return null; }
     const n = qr.getModuleCount(), q = 3;
     let d = "";
     for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (qr.isDark(r, col)) d += `M${col + q} ${r + q}h1v1h-1z`;
-    return `<svg class="c4-qr" viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" role="img" aria-label="קוד QR להצטרפות למעגל" shape-rendering="crispEdges" data-invite-qr="1"><rect class="c4-qr__bg" width="${n + 2 * q}" height="${n + 2 * q}"/><path class="c4-qr__ink" d="${d}"/></svg>`;
+    return { size: n + 2 * q, d };
   }
   function inviteSectionHtml(c, sheet) {
     if (!canInvite(c)) return "";
+    loadQrLib().catch(() => {});
     const err = sheet.error ? `<div class="field-error" role="alert" style="margin:0 0 10px;">${esc(sheet.error)}</div>` : "";
     if (!sheet.link && state.circles.busy.invite) {
       return `<div class="card c4-invite-card" data-invite-ready="0" aria-busy="true"><p class="c4-eyebrow">קוד הזמנה</p><p class="c4-code c4-code--wait" aria-hidden="true">····-····</p><p class="c4-note">מכינים קוד…</p></div>`;

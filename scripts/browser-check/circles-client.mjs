@@ -6,7 +6,7 @@
 // every control is a real tap target, that the two weeks of a couple sit side
 // by side in the right reading order, and that the page never scrolls sideways.
 //
-// ONE SCRIPT, NINE SECTIONS (the last four are the sharing pipeline), and deliberately not nine scripts:
+// ONE SCRIPT, TEN SECTIONS (six to nine are the sharing pipeline, ten the late and offline invite QR), and deliberately not nine scripts:
 // scripts/browser-check/ is enumerated from disk by run-all.mjs (CLAUDE.md,
 // "Parallel work"), so every file added here is a merge hazard for every other
 // open branch.
@@ -457,6 +457,93 @@ const MEMBER = { id: ME, is_anonymous: false, email: "me@members.haimuniya.inval
   check("install: it does not come back", (await page.$('[data-install-steps]')) === null);
   check("install: no console errors", errors.length === 0, errors.join(" | "));
   await page.context().close();
+}
+
+// ===========================================================================
+// 10. The invite QR when vendor/qrcode.js arrives late, and offline (BL-124)
+// ===========================================================================
+// qrcode.js is no longer loaded at boot: the first invite drawn on a fresh load asks for it, shows
+// a hidden placeholder, and the SVG replaces it once the script lands. Then the same from the
+// service worker's cache with the network gone.
+{
+  const ALONE = '#content [data-circle-alone="1"] ';
+  const qrFacts = (page, scope) => page.evaluate((sel) => {
+    const q = document.querySelector(sel + "[data-invite-qr]");
+    if (!q) return null;
+    const r = q.getBoundingClientRect();
+    return { w: Math.round(r.width), h: Math.round(r.height), modules: (q.querySelector("path").getAttribute("d") || "").split("M").length - 1, pending: document.querySelectorAll("[data-qr-pending]").length };
+  }, scope);
+  const alone = () => seed({ circle_members: [membership()] });
+  const ME_USER = { id: ME, is_anonymous: false, email: "me@members.haimuniya.invalid" };
+
+  // Late: the worker is blocked so page.route sees the script request; it is held until released.
+  {
+    const ctx = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: "block" });
+    const page = await ctx.newPage();
+    const errors = await consoleErrorCollector(page);
+    await installMockCloud(page, alone(), { user: ME_USER });
+    await page.addInitScript({ content: `(${circleRpcs().toString()})();` });
+    let release, asked = 0;
+    const gate = new Promise((r) => { release = r; });
+    await page.route("**/vendor/qrcode.js", async (route) => { asked++; await gate; await route.continue(); });
+    await page.goto(target.url, { waitUntil: "load" });
+    await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
+    await dismissWelcomeModal(page);
+    await switchTab(page, "tabCommunityBtn");
+    await page.waitForSelector('#content [data-circle-alone="1"][data-invite-ready="1"]', { timeout: 10000 });
+    const before = await page.evaluate(() => ({ qr: !!document.querySelector("[data-invite-qr]"), pending: document.querySelectorAll("[data-qr-pending]").length, lib: typeof window.qrcode }));
+    check("late QR: the invite shows before qrcode.js arrives, with a hidden placeholder", asked >= 1 && !before.qr && before.pending >= 1 && before.lib !== "function", JSON.stringify({ asked, ...before }));
+    release();
+    await page.waitForSelector(ALONE + "[data-invite-qr]", { timeout: 10000 });
+    const qr = await qrFacts(page, ALONE);
+    check("late QR: drawn in place once the script lands, square, non-empty, no placeholder left", qr && qr.w >= 120 && qr.w === qr.h && qr.modules > 100 && qr.pending === 0, JSON.stringify(qr));
+    await page.click('[data-community-action="c-gear-open"]');
+    await page.waitForSelector('[data-cloud-dialog="circleSheet"] [data-invite-qr]', { timeout: 5000 });
+    const gear = await qrFacts(page, '[data-cloud-dialog="circleSheet"] ');
+    check("late QR: the gear sheet's QR is 180px", gear && gear.w === 180 && gear.h === 180, JSON.stringify(gear));
+    check("late QR: qrcode.js was asked for once", asked === 1, String(asked));
+    check("late QR: no console errors", errors.length === 0, errors.join(" | "));
+    await ctx.close();
+  }
+
+  // Offline: the worker installs online, then the network goes and the page reloads from the worker. The invite card itself cannot be
+  // shown here: under an active worker the page's vendor/supabase.js stub is bypassed (see
+  // lib/mockCloud.mjs), so there is no mocked circle to invite to. What is checked is the request
+  // loadQrLib() makes, the same <script src="./vendor/qrcode.js"> element, answered by the worker.
+  {
+    const ctx = await browser.newContext({ viewport: VIEWPORT });
+    const page = await ctx.newPage();
+    const errors = await consoleErrorCollector(page);
+    await installMockCloud(page, alone(), { user: ME_USER });
+    await page.goto(target.url, { waitUntil: "load" });
+    await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
+    await page.waitForFunction(() => navigator.serviceWorker.controller && navigator.serviceWorker.controller.state === "activated", null, { timeout: 20000 });
+    const precached = await page.evaluate(async () => {
+      for (const k of await caches.keys()) if (await (await caches.open(k)).match("./vendor/qrcode.js")) return true;
+      return false;
+    });
+    check("offline QR: the worker precached qrcode.js", precached);
+    // One load under the active worker first, as circles-offline-config.mjs does.
+    await page.reload({ waitUntil: "load" });
+    await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
+    const scriptFrom = [];
+    page.on("response", (r) => { if (r.url().endsWith("/vendor/qrcode.js")) scriptFrom.push({ status: r.status(), sw: r.fromServiceWorker() }); });
+    await ctx.setOffline(true);
+    await page.reload({ waitUntil: "load" });
+    await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
+    check("offline QR: the app boots from the worker offline, and qrcode.js is not loaded at boot", (await page.evaluate(() => typeof window.qrcode)) === "undefined" && scriptFrom.length === 0, JSON.stringify(scriptFrom));
+    const drawn = await page.evaluate(() => new Promise((resolve) => {
+      const s = document.createElement("script");
+      s.src = "./vendor/qrcode.js";
+      s.async = true;
+      s.onload = () => { const q = window.qrcode(0, "M"); q.addData(location.origin + "/#j=BX4M9TQ2"); q.make(); resolve(q.getModuleCount()); };
+      s.onerror = () => resolve(0);
+      document.head.appendChild(s);
+    }));
+    check("offline QR: the loader's request is answered by the worker, and the generator draws", drawn >= 21 && scriptFrom.length === 1 && scriptFrom[0].status === 200 && scriptFrom[0].sw, JSON.stringify({ drawn, scriptFrom }));
+    check("offline QR: no console errors", errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(e)).length === 0, errors.join(" | "));
+    await ctx.close();
+  }
 }
 
 await browser.close();
