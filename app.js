@@ -5978,6 +5978,13 @@ function renderCalendarGrid() {
     const n = computeCalendarMonthStats(calYear, calMonth).trainingDays;
     countEl.textContent = n ? (n === 1 ? "יום אימון אחד" : `${n} ימי אימון`) : "";
   }
+  // BL-75: a month that is over and has a workout opens its recap from here.
+  const recapEl = document.getElementById("calRecapLink");
+  if (recapEl) {
+    const shown = `${calYear}-${String(calMonth + 1).padStart(2, "0")}`;
+    const over = shown < todayISO().slice(0, 7) && computeCalendarMonthStats(calYear, calMonth).trainingDays > 0;
+    recapEl.innerHTML = over ? `<button type="button" class="link-btn" data-action="open-recap" data-month="${esc(shown)}">${esc("הסיכום של " + MONTH_NAMES[calMonth])}</button>` : "";
+  }
   renderCalDetail();
 }
 
@@ -6129,6 +6136,7 @@ function renderCalendarTab() {
         <span class="cal-legend-item"><span class="cal-key cal-key--on" aria-hidden="true"></span>אימון</span>
         <span class="cal-legend-item"><span class="cal-key cal-key--rest" aria-hidden="true"></span>מנוחה</span>
       </div>
+      <div id="calRecapLink" class="cal-recap-link"></div>
     </div>
     </div><div class="dk-col dk-col--b"><div id="calDetail" role="region" aria-label="הימים בחודש"></div></div></div>
       </div>
@@ -6945,7 +6953,141 @@ window.renderHomeComposer = renderHomeComposer;
 window.renderHomeToday = renderHomeToday;
 // Real rep-max PRs dated in one month ("YYYY-MM"). One implementation for Home's PR number (BL-82).
 function prCountInMonth(monthPrefix) {
-  return prItems().reduce((n, it) => n + BoxLogProgress.repMaxPrs(entriesFor(it.id), { minPrior: MIN_ENTRIES_BEFORE_PR }).filter((p) => p.date.startsWith(monthPrefix)).length, 0);
+  return monthPrEvents(monthPrefix).length;
+}
+// The real rep-max PRs dated in one month, one per lift per day (repMaxPrs keeps the day's best gain).
+// The one list behind Home's PR number and the monthly recap (BL-75), so the two never disagree.
+function monthPrEvents(monthPrefix) {
+  const out = [];
+  for (const it of prItems()) {
+    for (const p of BoxLogProgress.repMaxPrs(entriesFor(it.id), { minPrior: MIN_ENTRIES_BEFORE_PR })) {
+      if (p.date.startsWith(monthPrefix)) out.push({ id: it.id, date: p.date });
+    }
+  }
+  return out;
+}
+
+// ---------- Monthly recap (BL-75) ----------
+// From the 1st of a month until the member dismisses it, Home shows one calm card about the month
+// before; it opens the recap page (a view of יומן > ימים), which also walks back through past months
+// and shares the month as an image. Everything is counted here from this device's log (and, for the
+// days trained together, the circle feeds already loaded); nothing new is sent anywhere. No
+// comparison with anyone, no ranking, no streak.
+const RECAP_DISMISS_KEY = "haimunia-demo:recapDismissed";
+let recapMonth = null;   // "YYYY-MM" while the recap page is open on the calendar route
+let recapShare = null;   // { month, status: "preparing"|"ready"|"failed", file, note }
+function recapDismissedMonth() {
+  try { const v = localStorage.getItem(RECAP_DISMISS_KEY) || ""; return /^\d{4}-\d{2}$/.test(v) ? v : ""; } catch (e) { return ""; }
+}
+function dismissRecap(month) {
+  try { localStorage.setItem(RECAP_DISMISS_KEY, month); } catch (e) { /* private mode: hidden until reload */ }
+  recapDismissedInMemory = month;
+}
+let recapDismissedInMemory = "";
+function recapMonthLabel(month) {
+  const [y, m] = String(month).split("-").map(Number);
+  return `${MONTH_NAMES[m - 1]} ${y}`;
+}
+function monthRecapFor(month) {
+  const sets = entries.filter((e) => e.date && e.date.startsWith(month) && movementById(e.exerciseId))
+    .map((e) => ({ date: e.date, id: e.exerciseId, name: movementById(e.exerciseId).name, sets: e.sets }));
+  const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
+  const together = typeof window.communityTogetherDays === "function" ? window.communityTogetherDays(month) : null;
+  return BoxLogProgress.monthRecap({ month, sets, days, prs: monthPrEvents(month), target: weeklyTargetForRing(), together });
+}
+const countWord = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
+// Home's card: the month before, in one line, with the way in and a quiet way out.
+function renderRecapCardHtml() {
+  const month = BoxLogProgress.previousMonth(todayISO());
+  const dismissed = recapDismissedInMemory === month ? month : recapDismissedMonth();
+  const workouts = dismissed === month ? 0 : new Set(loggedDates().filter((d) => d.startsWith(month))).size;
+  if (!BoxLogProgress.recapCardMonth(todayISO(), dismissed, workouts)) return "";
+  const r = monthRecapFor(month);
+  const name = MONTH_NAMES[Number(month.slice(5, 7)) - 1];
+  const line = [countWord(r.workouts, "אימון אחד", "אימונים"), r.prs ? countWord(r.prs, "שיא חדש אחד", "שיאים חדשים") : ""].filter(Boolean).join(" · ");
+  return `<section class="card next-card recap-card" data-recap-card="${esc(month)}" aria-labelledby="recapCardTitle"><span class="next-card__glyph">${HOME_ICONS.cal}</span>
+    <div class="next-card__body"><h2 class="next-card__eyebrow" id="recapCardTitle">החודש שלכם: ${esc(name)}</h2><p class="next-card__text">${bidiText(line)}</p>
+    <div class="next-card__actions"><button type="button" class="link-btn" data-action="open-recap" data-month="${esc(month)}">לסיכום החודש</button></div></div>
+    <button type="button" class="icon-round recap-card__close" data-action="recap-dismiss" data-month="${esc(month)}" aria-label="${esc("הסתרת הסיכום של " + name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></section>`;
+}
+window.renderRecapCardHtml = renderRecapCardHtml;
+function openRecap(month) {
+  if (!/^\d{4}-\d{2}$/.test(String(month))) return;
+  recapMonth = month;
+  recapShare = null; // drawn again from the log as it is now
+  tab = "calendar";
+  closeNavMenu();
+  render();
+  pageScrollTo(0);
+}
+// The months before this one that have a workout, newest first: the way back through past recaps.
+function recapPastMonths() {
+  const now = todayISO().slice(0, 7);
+  return [...new Set(loggedDates().map((d) => d.slice(0, 7)))].filter((m) => m < now).sort().reverse();
+}
+function renderRecapPage() {
+  const month = recapMonth;
+  const r = monthRecapFor(month);
+  const label = recapMonthLabel(month);
+  const now = todayISO().slice(0, 7);
+  const next = BoxLogProgress.shiftMonth(month, 1);
+  const stat = (big, text, key) => `<div class="recap-stat" data-recap-stat="${key}"><b class="num">${big}</b><span>${esc(text)}</span></div>`;
+  const stats = r.workouts ? `<div class="recap-stats">
+      ${stat(kindStat(r.workouts), r.workouts === 1 ? "אימון" : "אימונים", "workouts")}
+      ${stat(kindStat(r.prs), r.prs === 1 ? "שיא חדש" : "שיאים חדשים", "prs")}
+      ${r.together !== null ? stat(kindStat(r.together), r.together === 1 ? "יום יחד במעגל" : "ימים יחד במעגל", "together") : ""}
+      ${r.target > 0 ? stat(kindStat(r.weeksMet), r.weeksMet === 1 ? "שבוע ביעד" : "שבועות ביעד", "weeks-met") : ""}
+    </div>
+    ${r.topLift ? `<p class="recap-top" data-recap-stat="top-lift"><span>התרגיל של החודש</span><b><bdi>${esc(r.topLift.name)}</bdi></b><span>${esc(countWord(r.topLift.days, "יום אחד", "ימים"))}</span></p>` : ""}`
+    : `<p class="empty" data-recap-empty="1">בחודש הזה היומן נח. כל אימון שתרשמו ייכנס לחודש שלו.</p>`;
+  const sh = recapShare && recapShare.month === month ? recapShare : null;
+  const share = !r.workouts ? "" : sh && sh.status === "failed" ? "" : sh && sh.status === "ready"
+    ? `<button type="button" class="secondary-btn recap-share" data-action="recap-share" data-recap-share="ready">${HOME_ICONS.share}שיתוף כתמונה</button>`
+    : `<button type="button" class="secondary-btn recap-share" disabled aria-busy="true" data-recap-share="preparing">${HOME_ICONS.share}מכינים תמונה…</button>`;
+  const note = sh && sh.note ? `<p class="recap-note" role="status">${esc(sh.note)}</p>` : `<p class="recap-note" role="status"></p>`;
+  const past = recapPastMonths().filter((m) => m !== month).slice(0, 12);
+  const list = past.length ? `<section class="recap-past" aria-labelledby="recapPastTitle"><h2 class="section-label" id="recapPastTitle">חודשים קודמים</h2>
+      <div class="rows">${past.map((m) => `<button type="button" class="row" data-action="open-recap" data-month="${esc(m)}"><span class="row__main"><b>${esc(recapMonthLabel(m))}</b></span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("")}</div></section>` : "";
+  const nav = (dir, m, text, on) => `<button type="button" class="cal-nav-btn" data-action="open-recap" data-month="${esc(m)}" aria-label="${esc(text)}"${on ? "" : " disabled"}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="${dir === "prev" ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"}"/></svg></button>`;
+  const head = `<div class="recap-head"><button type="button" class="link-btn recap-back" data-action="switch-tab" data-tab="calendar">${HOME_ICONS.back}חזרה לימים</button></div>
+    <div class="card recap-panel" data-recap-page="${esc(month)}">
+      <div class="cal-header">${nav("prev", BoxLogProgress.shiftMonth(month, -1), "החודש הקודם", true)}<h2 class="cal-month recap-title" id="recapTitle">${esc(label)}</h2>${nav("next", next, "החודש הבא", next < now)}</div>
+      ${stats}${share}${note}</div>`;
+  return `
+    <section class="scene-page ${PAGE_SCENES.calendar.className}" aria-labelledby="pageTitle-calendar">
+      ${renderJournalHeader("pageTitle-calendar")}
+      <div class="scene-sheet">${dkSplit(head, list, "recap")}</div>
+    </section>`;
+}
+// The image is drawn before the tap (iOS drops the tap's permission across an await), once a month is shown.
+async function prepareRecapShare(month) {
+  const cards = window.boxlogShareCards;
+  if (!cards || (recapShare && recapShare.month === month)) return;
+  const slot = { month, status: "preparing", file: null, note: "" };
+  recapShare = slot;
+  try {
+    const r = monthRecapFor(month);
+    await cards.ensureFonts();
+    const name = shownMemberName();
+    const emoji = typeof window.communityProfileEmoji === "function" ? window.communityProfileEmoji() : "";
+    slot.file = await cards.canvasToFile(cards.renderMonthCard({
+      monthLabel: recapMonthLabel(month), memberName: name, memberEmoji: emoji, workouts: r.workouts, prs: r.prs,
+      topLift: r.topLift ? r.topLift.name : "", topLiftDays: r.topLift ? r.topLift.days : 0,
+      together: r.together, weeksMet: r.target > 0 ? r.weeksMet : null,
+    }));
+    slot.status = "ready";
+  } catch (e) { slot.status = "failed"; }
+  if (recapShare === slot && tab === "calendar" && recapMonth === month) render();
+}
+async function sendRecapShare() {
+  const sh = recapShare;
+  if (!sh || sh.status !== "ready" || !sh.file || !window.boxlogShareCards) return;
+  const result = await window.boxlogShareCards.shareCard(sh.file);
+  sh.note = result === "shared" ? "התמונה נשלחה לאפליקציה שבחרתם."
+    : result === "downloaded" ? "התמונה נשמרה במכשיר, אפשר לצרף אותה ידנית."
+    : result === "failed" ? "לא הצלחנו לשתף את התמונה במכשיר הזה." : "";
+  const el = document.querySelector(".recap-note");
+  if (el) el.textContent = sh.note;
 }
 
 // Kind numbers (BL-73): a count of nothing is a quiet dash, never "0 X" as a headline.
@@ -7395,7 +7537,7 @@ function render() {
     } else if (tab === "history") {
       content = renderHistoryTab();
     } else if (tab === "calendar") {
-      content = renderCalendarTab();
+      content = recapMonth ? renderRecapPage() : renderCalendarTab();
     } else if (tab === "medals") {
       content = renderAchievementsContent();
     } else if (tab === "wod") {
@@ -7583,7 +7725,7 @@ function render() {
       const search = document.getElementById("historySearch");
       if (search) search.addEventListener("input", (e) => { historySearch = cleanStr(e.target.value, LIMITS.nameLen); renderHistoryListArea(); });
     }
-    if (tab === "calendar") renderCalendarGrid();
+    if (tab === "calendar") { if (recapMonth) prepareRecapShare(recapMonth); else renderCalendarGrid(); }
     if (tab === "wod") renderWodContent();
     if (tab === "medals" && typeof window.communityEnsureDataLoaded === "function") window.communityEnsureDataLoaded();
     if ((tab === "community" || tab === "home" || tab === "me") && typeof afterRenderCommunity === "function") afterRenderCommunity();
@@ -8978,7 +9120,7 @@ document.addEventListener("click", (e) => {
   else if (action === "install-app") { installApp(); }
   else if (action === "dismiss-install-hint") { dismissInstallBanner(); }
   else if (action === "dismiss-ios-install-hint") { dismissIOSInstallBanner(); }
-  else if (action === "switch-tab") { tab = el.dataset.tab; if (tab === "me") meOpenPage = ""; closeNavMenu(); render(); pageScrollTo(0); }
+  else if (action === "switch-tab") { tab = el.dataset.tab; recapMonth = null; if (tab === "me") meOpenPage = ""; closeNavMenu(); render(); pageScrollTo(0); }
   else if (action === "me-open-page") { openMePage(el.dataset.page); }
   else if (action === "me-close-page") { openMePage(""); }
   else if (action === "open-day") { openCalendarDay(el.dataset.date); }
@@ -9119,6 +9261,9 @@ document.addEventListener("click", (e) => {
     closeAppConfirm();
   }
   else if (action === "toast-action") { runToastAction(); }
+  else if (action === "open-recap") { openRecap(el.dataset.month); }
+  else if (action === "recap-dismiss") { dismissRecap(el.dataset.month); render(); const h = document.getElementById("pageTitle-home"); if (h && h.querySelector("button")) h.querySelector("button").focus(); }
+  else if (action === "recap-share") { sendRecapShare(); }
   else if (action === "cal-prev") { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendarGrid(); }
   else if (action === "cal-next") { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendarGrid(); }
   else if (action === "cal-select-day") { calSelectedDate = el.dataset.date; renderCalendarGrid(); }

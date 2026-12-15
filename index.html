@@ -1292,6 +1292,30 @@
   .wod-new-top svg{ width:22px; height:22px; }
   .wod-view-link, .wod-back{ min-height:44px; display:inline-flex; align-items:center; gap:4px; color:var(--color-accent); font-weight:700; text-decoration:none; }
   .home-share-day{ width:100%; margin-top:10px; }
+  /* BL-75: the monthly recap. Home's card is a next-card with a quiet close; the page is a calendar-like panel. */
+  .recap-card{ align-items:flex-start; }
+  .recap-card h2.next-card__eyebrow{ font-size:0.9375rem; }
+  .recap-card__close{ margin:-8px; color:var(--color-text-muted); }
+  .recap-card__close svg{ width:20px; height:20px; }
+  .recap-head{ margin:0 0 10px; }
+  .recap-back{ display:inline-flex; align-items:center; gap:6px; min-height:44px; padding-inline:0; font-weight:700; color:var(--color-accent); text-decoration:none; }
+  .recap-back svg{ width:18px; height:18px; }
+  .recap-panel{ padding:16px; }
+  .recap-title{ margin:0; font-size:1.125rem; font-weight:700; text-align:center; overflow-wrap:anywhere; }
+  .recap-stats{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, max(8rem, calc(50% - 5px))), 1fr)); gap:10px; }
+  .recap-stat{ padding:12px; border-radius:16px; background:var(--color-surface-2); min-width:0; }
+  .recap-stat b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1.75rem; line-height:1.2; color:var(--color-text); }
+  .recap-stat > span{ display:block; font-size:0.875rem; font-weight:600; line-height:1.3; color:var(--color-text-muted); }
+  .recap-top{ display:flex; flex-direction:column; gap:2px; margin:14px 0 0; padding:12px; border-radius:16px; background:var(--color-surface-2); overflow-wrap:anywhere; }
+  .recap-top > span{ font-size:0.875rem; font-weight:600; color:var(--color-text-muted); }
+  .recap-top b{ font-size:1.125rem; }
+  .recap-share{ width:100%; margin-top:14px; }
+  .recap-share svg{ width:22px; height:22px; }
+  .recap-note{ margin:8px 0 0; font-size:0.875rem; color:var(--color-text-muted); }
+  .recap-note:empty{ display:none; }
+  .recap-past{ margin-top:22px; }
+  .cal-recap-link:not(:empty){ margin-top:8px; padding-inline:4px; }
+  .cal-recap-link .link-btn{ min-height:44px; padding-inline:0; font-weight:700; color:var(--color-accent); text-decoration:none; }
   .home-share-day svg, .rows .icon-round svg{ width:22px; height:22px; }
   .composer .repeat{ flex-wrap:wrap; }
   .repeat__text{ flex:1 1 9rem; min-width:0; }

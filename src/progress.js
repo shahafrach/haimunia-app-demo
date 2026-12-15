@@ -406,7 +406,72 @@
     return { plates, slots: t, left, full: d >= t, line, label };
   }
 
+  // ---- Monthly recap (BL-75) ------------------------------------------------------
+  /** "2026-12-15" -> "2026-11". The month before the one `today` is in. @param {string} today */
+  function previousMonth(today) {
+    const [y, m] = String(today).split("-").map(Number);
+    return m > 1 ? `${y}-${String(m - 1).padStart(2, "0")}` : `${y - 1}-12`;
+  }
+  /** "2026-11" -> "2026-10" (n = -1) or "2026-12" (n = 1). @param {string} month @param {number} n */
+  function shiftMonth(month, n) {
+    const [y, m] = String(month).split("-").map(Number);
+    const k = y * 12 + (m - 1) + n;
+    return `${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, "0")}`;
+  }
+  /**
+   * Which month Home's recap card is about, or "" for none: from the 1st of a month the previous one,
+   * until the member dismisses it (dismissed holds that month). No workouts that month: no card.
+   * @param {string} today ISO @param {string} dismissed "YYYY-MM" or "" @param {number} workouts in that month
+   */
+  function recapCardMonth(today, dismissed, workouts) {
+    const month = previousMonth(today);
+    return dismissed === month || !(num(workouts) > 0) ? "" : month;
+  }
+  /**
+   * The month in numbers, from the log on this device. Nothing here compares the member with anyone.
+   *   workouts:  training days (sets and WODs), so three sets on one day are one workout;
+   *   prs:       real rep-max PRs, once per lift per day (repMaxPrs already keeps one a day);
+   *   topLift:   the lift trained on the most days; a tie goes to more sets, then to the name;
+   *   together:  days trained together with a circle member, or null outside a circle;
+   *   weeksMet:  weeks (Sunday to Saturday) that END in this month with the target met, so each week
+   *              belongs to one month and is complete once the month is over; 0 with no target.
+   * @param {{month: string, sets: {date: string, id: string, name: string, sets?: number}[], days: string[],
+   *   prs: {date: string, id: string}[], target: number, together?: string[]|null}} input
+   */
+  function monthRecap(input) {
+    const month = String(input.month);
+    const inMonth = (/** @type {string} */ d) => String(d || "").slice(0, 7) === month;
+    const days = [...new Set((input.days || []).filter(inMonth))].sort();
+    const prs = new Set((input.prs || []).filter((p) => inMonth(p.date)).map((p) => p.id + "|" + p.date)).size;
+    /** @type {Map<string, {id: string, name: string, days: Set<string>, sets: number}>} */
+    const lifts = new Map();
+    for (const s of input.sets || []) {
+      if (!inMonth(s.date) || !s.id) continue;
+      let l = lifts.get(s.id);
+      if (!l) lifts.set(s.id, (l = { id: s.id, name: String(s.name || s.id), days: new Set(), sets: 0 }));
+      l.days.add(s.date);
+      l.sets += Math.max(1, num(s.sets) || 1);
+    }
+    const top = [...lifts.values()].sort((a, b) => b.days.size - a.days.size || b.sets - a.sets || a.name.localeCompare(b.name))[0];
+    const target = num(input.target);
+    let weeksMet = 0;
+    if (target > 0) {
+      const all = [...new Set(input.days || [])];
+      // The Saturdays of this month, each closing one week.
+      for (let d = `${month}-01`; inMonth(d); d = addDays(d, 1)) {
+        if (parseDay(d).getUTCDay() === 6 && daysInWeek(all, addDays(d, -6)) >= target) weeksMet++;
+      }
+    }
+    const together = Array.isArray(input.together) ? new Set(input.together.filter((d) => days.includes(d))).size : null;
+    return {
+      month, workouts: days.length, prs,
+      topLift: top ? { id: top.id, name: top.name, days: top.days.size } : null,
+      together, weeksMet, target,
+    };
+  }
+
   const api = {
+    previousMonth, shiftMonth, recapCardMonth, monthRecap,
     weekDigest, digestLines,
     E1RM_MAX_REPS, epley, e1rmEligible, e1rmSeries, percentImprovement, repMaxPrs,
     weekStartOf, addDays, daysInWeek, weeksYear, weeksMetEver, ringCopy, topSet, compareToLast, workoutMoment, splitBenchmarkAttempts,

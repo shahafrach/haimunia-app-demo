@@ -484,7 +484,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const composer = typeof window.renderHomeComposer === "function" ? window.renderHomeComposer() : "";
     const fullLog = `<button class="link-btn home-log-cta" data-action="switch-tab" data-tab="add">הרישום המלא: סולם, סופרסט, החזקה בזמן</button>`;
     const own = !sum ? `<div class="empty">טוען…</div>`
-      : dkSplit(homeWeekStripHtml(sum) + (typeof window.renderPersonalTargetHtml === "function" ? window.renderPersonalTargetHtml() : "") + composer + fullLog, sum.hasData ? homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum) : homeTourHtml() + homeFirstRunHtml() + homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum), "home");
+      : dkSplit(homeWeekStripHtml(sum) + (typeof window.renderPersonalTargetHtml === "function" ? window.renderPersonalTargetHtml() : "") + composer + fullLog, sum.hasData ? (typeof window.renderRecapCardHtml === "function" ? window.renderRecapCardHtml() : "") + homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum) : homeTourHtml() + homeFirstRunHtml() + homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum), "home");
     return circleScene("home", "היום", (signedIn ? pendingTagsHtml() : "") + own, homeIntroHtml());
   }
   function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }
@@ -1021,6 +1021,29 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   };
   window.communityProfileName = function () {
     return state.user && !state.user.is_anonymous && state.profile && state.profile.display_name ? String(state.profile.display_name) : "";
+  };
+  /**
+   * BL-75: the days of one month ("YYYY-MM") I trained together with a circle member, from what this
+   * device already holds (the loaded feeds and their confirmed partners; nothing is asked for). The
+   * same "together" as c4WeekPeople: a workout post whose author and partners are two or more people,
+   * me among them. null outside a circle, so the recap says nothing about it there.
+   */
+  window.communityTogetherDays = function (month) {
+    if (!state.user || !state.circles || !state.circles.list.length) return null;
+    const me = state.user.id;
+    const out = new Set();
+    for (const c of state.circles.list) {
+      const f = state.circles.feed[c.id];
+      for (const r of (f && f.rows) || []) {
+        if (r.post_type !== "POST_WORKOUT") continue;
+        const day = String(r.occurred_on || r.published_at || "").slice(0, 10);
+        if (day.slice(0, 7) !== String(month)) continue;
+        const partners = (state.posts.partners[r.post_id] || []).map((p) => p.user_id);
+        const ids = [r.author_id].concat(partners).filter((x, k, all) => x && all.indexOf(x) === k);
+        if (ids.length > 1 && ids.includes(me)) out.add(day);
+      }
+    }
+    return Array.from(out);
   };
   /** The member's weekly target in a circle, or 0 when none is set. The ring on Home and after a workout reads it. */
   window.communityWeeklyTarget = function () {
