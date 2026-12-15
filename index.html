@@ -463,11 +463,19 @@
      the bottom stack is placed from the top of the screen and moved down by the screen's height less its own
      (translate's 100% is its own height), so its box, --bottom-wrap-h and #appToastDock are unchanged.
      app.js puts the document back at offset 0 after a field loses focus, a sheet closes, pageshow and a
-     return to the foreground (resetLayoutViewport). Browser tabs keep the document scrolling. */
+     return to the foreground (resetLayoutViewport). Browser tabs keep the document scrolling.
+     100lvh is only the first-paint guess: see BL-126 below and syncVisibleViewport in app.js. */
   @media (display-mode: standalone){
     html, body{ height:100%; overflow:hidden; overscroll-behavior:none; }
     #appShell{ position:fixed; top:0; left:0; right:0; height:100vh; height:100lvh; overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch; scroll-padding-bottom:var(--bottom-nav-reserve); }
     #bottomNavWrap{ top:0; bottom:auto; transform:translateY(calc(100vh - 100%)); transform:translateY(calc(100lvh - 100%)); }
+    /* BL-126: once app.js has measured the visual viewport (:root[data-vv]), the shell and the stack follow what
+       is visible, not 100lvh. On an iPhone whose installed web view is shorter than the screen (iOS 26: 59 pt, the
+       status-bar inset) 100lvh put the bar 59 pt below the visible bottom, labels clipped. --vv-lift moves what is
+       placed with bottom: ([data-dock]) by the same amount. */
+    :root[data-vv] #appShell{ top:var(--vv-top, 0px); height:calc(var(--vv-bottom, 100lvh) - var(--vv-top, 0px)); }
+    :root[data-vv] #bottomNavWrap{ transform:translateY(calc(var(--vv-bottom, 100lvh) - 100%)); }
+    :root[data-vv] [data-dock]{ bottom:calc(var(--bottom-wrap-h, 92px) + 8px + var(--vv-lift, 0px)) !important; }
   }
   /* Whatever floats above the bottom bars (the circles' share bar and status toast) sits on top of
      them, whatever they hold: the tab bar alone, plus the save bar, plus the install dock. app.js

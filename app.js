@@ -8684,6 +8684,67 @@ document.addEventListener("focusout", (e) => {
   const t = e.target;
   if (t && t.matches && t.matches("input, textarea, select, [contenteditable=true]")) resetLayoutViewport();
 });
+// ---- BL-126: installed, the bottom stack sits at the bottom of what is VISIBLE, measured, not guessed ----
+// BL-01 placed the stack at 100lvh (the screen's height) from the top. On the owner's iPhone (installed, iOS 26,
+// 393x852 pt) the web view was 59 pt shorter than the screen (852 - 59 = 793, 59 being the status-bar inset):
+// 100lvh still said 852, so the bar was drawn 59 pt below the visible bottom, its labels clipped and an empty band
+// under it. What the screen shows is the visual viewport, so its numbers place the stack: --vv-bottom is the
+// visible bottom and --vv-top the visible top, both measured from the top of the layout viewport (what
+// position:fixed is laid out against), and --vv-lift is how far the visible bottom sits above the layout
+// viewport's bottom (for [data-dock], which is placed with bottom:). Written through CSSOM (the CSP allows it) with
+// :root[data-vv], so the 100lvh rules stay in force until the first measure and wherever nothing is measured.
+// Never while a field has focus (the keyboard is up: the stack stays at the screen's bottom behind it, as before)
+// and never under pinch zoom (the member moved the view on purpose). A browser tab is left to the browser.
+const VV_SLACK = 2;
+function visibleViewportEdges(innerHeight, vv) {
+  if (vv && (vv.scale || 1) > 1.01) return null;
+  const top = vv ? (vv.offsetTop || 0) : 0;
+  const height = vv ? vv.height : innerHeight;
+  if (!(height > 0) || !(innerHeight > 0)) return null;
+  const bottom = Math.round(top + height);
+  return { top: Math.round(top), bottom, lift: Math.round(innerHeight) - bottom };
+}
+function pinVisibleViewport(root, edges) {
+  if (!edges) {
+    if (!root.hasAttribute("data-vv")) return;
+    root.removeAttribute("data-vv");
+    for (const p of ["--vv-top", "--vv-bottom", "--vv-lift"]) root.style.removeProperty(p);
+    return;
+  }
+  root.style.setProperty("--vv-top", edges.top + "px");
+  root.style.setProperty("--vv-bottom", edges.bottom + "px");
+  root.style.setProperty("--vv-lift", edges.lift + "px");
+  if (!root.hasAttribute("data-vv")) root.setAttribute("data-vv", "");
+}
+let vvQueued = false, vvNudgedAt = null;
+function syncVisibleViewport() {
+  vvQueued = false;
+  const root = document.documentElement;
+  if (!isStandalone()) { pinVisibleViewport(root, null); return; }
+  if (keyboardLikelyOpen()) return;
+  const edges = visibleViewportEdges(window.innerHeight, window.visualViewport);
+  if (!edges) return;
+  // A stuck offset (the document left shifted after the keyboard): put the document back once per new offset,
+  // then measure again on the next frame. The pin below holds the stack in place meanwhile and if it stays stuck.
+  if (Math.abs(edges.top) >= VV_SLACK && vvNudgedAt !== edges.top) { vvNudgedAt = edges.top; resetLayoutViewport(); queueVisibleViewport(); }
+  else if (Math.abs(edges.top) < VV_SLACK) vvNudgedAt = null;
+  pinVisibleViewport(root, edges);
+}
+function queueVisibleViewport() {
+  if (vvQueued) return;
+  vvQueued = true;
+  requestAnimationFrame(syncVisibleViewport);
+}
+if (isStandalone()) {
+  syncVisibleViewport();
+  const vvEl = window.visualViewport;
+  if (vvEl) { vvEl.addEventListener("resize", queueVisibleViewport); vvEl.addEventListener("scroll", queueVisibleViewport); }
+  window.addEventListener("resize", queueVisibleViewport);
+  window.addEventListener("orientationchange", queueVisibleViewport);
+  window.addEventListener("pageshow", queueVisibleViewport);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") queueVisibleViewport(); });
+  document.addEventListener("focusout", queueVisibleViewport);
+}
 // The last open sheet closing (installed only) is watched by the one layer observer
 // at the end of this file, beside BL-02's inert marks: see onLayersChanged().
 

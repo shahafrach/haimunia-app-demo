@@ -33,8 +33,13 @@ console.log(`Target: ${target.url} (local, installed-iPhone emulation, ${process
 const browser = await engine.launch();
 const errors = [];
 
-async function open(standalone) {
-  const context = await browser.newContext({ viewport: { width: W, height: H }, screen: { width: W, height: H }, isMobile: engine === chromium, hasTouch: true, userAgent: UA, locale: "he-IL" });
+// short: the iOS 26 installed web view (BL-126, owner's iPhone 393x852 pt): the web view is 59 pt (the status-bar
+// inset) shorter than the screen, while 100lvh/100vh still say the screen's 852. Chromium's lvh is its own viewport,
+// so the served page has 100lvh/100vh rewritten to the screen's height: that is the state the iPhone was in.
+const SW = 393, SH = 852, SHORT = 59;
+async function open(standalone, short = false) {
+  const vw = short ? SW : W, vh = short ? SH - SHORT : H;
+  const context = await browser.newContext({ viewport: { width: vw, height: vh }, screen: { width: vw, height: short ? SH : H }, isMobile: engine === chromium, hasTouch: true, userAgent: UA, locale: "he-IL" });
   const page = await context.newPage();
   page.on("console", (m) => { if (m.type() === "error" && !/frame-ancestors/.test(m.text())) errors.push(m.text()); });
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -43,6 +48,7 @@ async function open(standalone) {
     const res = await route.fetch();
     let body = SAFE(await res.text());
     if (standalone) body = body.replace(/\(display-mode:\s*standalone\)/g, "(min-width: 1px)");
+    if (short) body = body.replace(/100lvh|100vh/g, SH + "px");
     await route.fulfill({ response: res, body, headers: { ...res.headers(), "content-type": "text/html; charset=utf-8" } });
   });
   if (standalone) await page.addInitScript(() => { Object.defineProperty(navigator, "standalone", { get: () => true }); });
@@ -142,6 +148,57 @@ async function barOnEveryTab(page) {
   check("browser tab: the document still scrolls the content, and nothing resets it", r.placeBefore > 0 && r.doc > 0, JSON.stringify(r));
   const bars = await barOnEveryTab(page);
   check("browser tab: on every tab the bar's bottom is the viewport's bottom", Object.values(bars).every((d) => d === 0), JSON.stringify(bars));
+  await context.close();
+}
+// BL-126: the iOS 26 short web view. Before BL-126 the stack was moved down by 100lvh (852) in a 793-high view:
+// its bottom 59 px below the visible bottom, labels clipped. The old checks above ran with lvh == the viewport,
+// which Chromium always has, so they could not see it.
+{
+  const { context, page } = await open(true, true);
+  const seen = async (label) => {
+    const r = await page.evaluate(() => {
+      const vis = window.visualViewport ? visualViewport.offsetTop + visualViewport.height : innerHeight;
+      const bar = document.getElementById("bottomTabBar").getBoundingClientRect();
+      let labels = 0, clipped = 0;
+      for (const b of document.querySelectorAll("#bottomTabBar .tabbtn")) {
+        const range = document.createRange(); range.selectNodeContents(b);
+        const rects = [...range.getClientRects()].filter((x) => x.height > 0);
+        labels++; if (!rects.length || rects.some((x) => x.bottom > vis + 0.5)) clipped++;
+      }
+      const shell = document.getElementById("appShell").getBoundingClientRect();
+      return { vis: Math.round(vis), barBottom: Math.round(bar.bottom), shellBottom: Math.round(shell.bottom), labels, clipped, pinned: document.documentElement.hasAttribute("data-vv") };
+    });
+    check(`installed, web view ${SHORT}px short of the screen (${label}): the bar's bottom is the visible bottom, every label whole, the shell ends there too`,
+      r.pinned && r.barBottom === r.vis && r.labels === 3 && r.clipped === 0 && r.shellBottom === r.vis, JSON.stringify(r));
+  };
+  await seen("first load");
+  const bars = await barOnEveryTab(page);
+  check("installed, short web view: on every tab the bar's bottom is the viewport's bottom", Object.values(bars).every((d) => d === 0), JSON.stringify(bars));
+  await keyboardAndResume(page);
+  await seen("after the keyboard and a resume");
+  await page.setViewportSize({ width: SH - SHORT, height: SW });
+  await page.evaluate(() => window.dispatchEvent(new Event("orientationchange")));
+  await page.setViewportSize({ width: SW, height: SH - SHORT });
+  await page.evaluate(() => window.dispatchEvent(new Event("orientationchange")));
+  await page.waitForTimeout(300);
+  await seen("after turning the phone and back");
+  // A keyboard-stuck offset: the visual viewport reports itself 120px down the layout viewport (iOS after the
+  // keyboard, the owner's Home app). The stack follows the visible bottom and the share/toast docks lift with it.
+  const stuck = await page.evaluate(async () => {
+    const real = window.visualViewport;
+    const fake = new EventTarget();
+    Object.defineProperties(fake, { offsetTop: { value: 120 }, height: { value: real.height }, scale: { value: 1 }, offsetLeft: { value: 0 }, width: { value: real.width } });
+    Object.defineProperty(window, "visualViewport", { configurable: true, get: () => fake });
+    window.dispatchEvent(new Event("resize"));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const bar = document.getElementById("bottomNavWrap").getBoundingClientRect();
+    const out = { want: Math.round(120 + real.height), got: Math.round(bar.bottom), lift: getComputedStyle(document.documentElement).getPropertyValue("--vv-lift").trim() };
+    delete window.visualViewport; window.dispatchEvent(new Event("resize"));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return out;
+  });
+  check("installed, stuck visual-viewport offset: the stack's bottom follows the visible bottom, docks lifted by the same", stuck.got === stuck.want && stuck.lift === "-120px", JSON.stringify(stuck));
+  await seen("after the offset clears");
   await context.close();
 }
 check("no console errors", errors.length === 0, errors.slice(0, 3).join(" | "));
