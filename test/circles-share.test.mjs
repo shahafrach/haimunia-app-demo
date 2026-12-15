@@ -315,7 +315,7 @@ test("two records on one day, each to one circle: the chips decide, one pr_share
   assert.deepEqual(mock.callsTo("pr_share").map((c) => c.p_club_id), [CIRCLE_B], "the first record: the couple only");
   await tick(150);
   // As on the server: the day's post in the friends circle was removed when it was unticked, and it
-  // stays there, removed, so ticking the friends again cannot write the day back (RLS, 42501).
+  // stays there, removed; ticking the friends again restores it (BL-109, day_post_restore).
   assert.ok(mock.db.workout_posts.some((r) => r.club_id === CIRCLE_A && r.deleted_at), "the friends' day post was removed");
   await clearDecks(window, 300);
   await prPrompt(window, mock, "Seq Deadlift");
@@ -327,6 +327,56 @@ test("two records on one day, each to one circle: the chips decide, one pr_share
   const second = mock.callsTo("pr_share").slice(1);
   assert.deepEqual(second.map((c) => c.p_club_id), [CIRCLE_A], "the second record: the friends only");
   assert.ok(second[0].record_id && second[0].record_id !== mock.callsTo("pr_share")[0].record_id, "its own record");
+});
+
+// BL-109: untick a circle (its day post removed), tick it again: the day shows in that circle again,
+// through one day_post_restore call, and the content follows with an update, not a new INSERT.
+test("re-ticking a circle whose day post was removed brings the day back, with one day_post_restore", async () => {
+  const mock = createCirclesMock({ circles: [FRIENDS(), membership({ id: CIRCLE_B, name: "הזוג", type: "couple" })] });
+  const upserts = spyOnPosts(mock);
+  const window = await ready(mock);
+  const chip = (id) => window.document.querySelector(`.cchip[data-id="${id}"]`);
+  const setChip = async (id, on) => {
+    await waitFor(() => !!chip(id), 4000);
+    if ((chip(id).getAttribute("aria-pressed") === "true") === on) return;
+    click(window, `.cchip[data-id="${id}"]`);
+    await waitFor(() => chip(id) && (chip(id).getAttribute("aria-pressed") === "true") === on, 4000);
+    await tick(80);
+  };
+  await prPrompt(window, mock, "Restore Squat");
+  const todayDay = "day:" + window.todayISO();
+  const friendsDay = () => mock.db.workout_posts.find((r) => r.club_id === CIRCLE_A && r.source_record_id === todayDay);
+  await waitFor(() => !!friendsDay(), 4000);
+  await setChip(CIRCLE_A, false);
+  await waitFor(() => !!friendsDay().deleted_at, 4000);
+  assert.equal(mock.callsTo("day_post_restore").length, 0, "unticking restores nothing");
+  const before = upserts.length;
+  await setChip(CIRCLE_A, true);
+  await waitFor(() => !friendsDay().deleted_at, 4000);
+  await tick(100);
+  assert.equal(friendsDay().status, "active", "the day shows in that circle again");
+  assert.equal(mock.db.workout_posts.filter((r) => r.club_id === CIRCLE_A && r.source_record_id === todayDay).length, 1, "the same row, not a second post");
+  assert.deepEqual(mock.callsTo("day_post_restore"), [{ p_club_id: CIRCLE_A, p_day: window.todayISO() }], "one call, for that circle and day");
+  assert.ok(upserts.slice(before).some((u) => u.via === "update" && u.payload.club_id === CIRCLE_A), "the day's content follows as an update");
+  assert.ok(!/לא הושלם/.test(window.document.body.textContent), "no failure message");
+});
+
+// BL-109: the automatic post after a save never restores. A day taken out of a circle by deleting
+// its post stays out when the next set is saved.
+test("a later set does not restore a removed day post on its own", async () => {
+  const mock = createCirclesMock({ circles: [membership({ id: CIRCLE_B, name: "הזוג", type: "couple" })] });
+  spyOnPosts(mock);
+  const window = await ready(mock);
+  await window.addMovement("Auto Deadlift", "Deadlift");
+  await logSet(window, 100);
+  await waitFor(() => mock.db.workout_posts.length === 1, 4000);
+  await clearDecks(window);
+  mock.db.workout_posts[0].deleted_at = "2026-12-10T00:00:00Z";
+  mock.db.workout_posts[0].status = "removed";
+  await logSet(window, 105);
+  await clearDecks(window, 400);
+  assert.equal(mock.callsTo("day_post_restore").length, 0);
+  assert.ok(mock.db.workout_posts[0].deleted_at, "still removed");
 });
 
 test("a PR share made offline is queued once per circle and drains with p_club_id intact", async () => {

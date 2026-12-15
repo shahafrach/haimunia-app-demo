@@ -663,11 +663,12 @@
     return (data || []).map((r) => ({ id: r.id, club_id: r.club_id }));
   }
 
-  async function writeDayRows(rows) {
+  // opts.restore: an explicit re-tick, which may bring back a day post the member removed (BL-109).
+  async function writeDayRows(rows, opts) {
     let queued = false;
     let failed = null;
     for (const row of rows) {
-      const res = await writeWorkoutSharePost(row);
+      const res = await writeWorkoutSharePost(row, opts);
       if (res.queued) queued = true;
       if (res.error) failed = res.error;
     }
@@ -792,7 +793,7 @@
     // show_weights, which is never overridden.
     const rows = adds.map((c) => CIRCLES.workoutPostRow(summary, c, Object.assign({}, CIRCLES.effectiveDefaults(c), { share_workouts: true }), state.user.id)).filter(Boolean);
     let problem = null;
-    const written = await writeDayRows(rows);
+    const written = await writeDayRows(rows, { restore: true });
     if (written.error) problem = written.error;
     for (const c of state.circles.list) {
       if (want.has(c.id)) { setSkip(s.day, c.id, false); continue; }
@@ -819,8 +820,8 @@
   // Circles the member ticked by hand on the done screen this session, per day: they stay ticked
   // even where the circle's own settings would not send the day (the share sheet's rule).
   const doneForced = {};
-  // Circles ticked by hand where the DAY could not be written (a day post the member deleted
-  // earlier the same day stays on the server, removed, and RLS refuses to bring it back): the
+  // Circles ticked by hand where the DAY could not be written (since BL-109 a removed day post
+  // is restored by day_post_restore, so this is now a failed write: offline, refused): the
   // record still goes there. A failed day write must not take the record's tick with it
   // (03-privacy: friends unticked for the squat, ticked again for the deadlift, nothing sent).
   const doneRecordOnly = {};
@@ -856,7 +857,7 @@
       setSkip(day, clubId, false);
       const summary = typeof window.communityDaySummary === "function" ? window.communityDaySummary(day) : null;
       const row = summary && summary.lines.length ? CIRCLES.workoutPostRow(summary, c, Object.assign({}, CIRCLES.effectiveDefaults(c), { share_workouts: true }), state.user.id) : null;
-      if (row) { const res = await writeDayRows([row]); if (res.error) { setSkip(day, clubId, true); recordOnly.add(clubId); setMessage(failText("השינוי לא הושלם", res.error)); } }
+      if (row) { const res = await writeDayRows([row], { restore: true }); if (res.error) { setSkip(day, clubId, true); recordOnly.add(clubId); setMessage(failText("השינוי לא הושלם", res.error)); } }
     }
     delete state.circles.feed[clubId];
   };
