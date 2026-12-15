@@ -335,21 +335,20 @@ test("THE NON-WORD: `להתגבות` is gone from every string the app can rende
   assert.ok(!window.document.body.textContent.includes("להתגבות"));
 });
 
-test("the cloud card names itself and disowns the download file, so the two stop colliding", async () => {
+test("the cloud card is one switch named for the feature, with no note about the other card (BL-118)", async () => {
   const window = await bootedPanel({ syncEnabled: true });
   const panel = window.renderBackupSettingsPanel();
-  assert.match(panel, /גיבוי אוטומטי לענן/, "the card leads with the feature's full name, not a bare 'גיבוי'");
-  assert.match(panel, /אין כאן קובץ להוריד/, "and says plainly that this one is not a file");
-  assert.match(panel, /קובץ גיבוי להורדה/,
-    "naming the OTHER card by its title - a member who reads both now knows they are two mechanisms, not one broken one");
-  // Referenced by title rather than by position, so re-ordering the settings
-  // pane cannot turn this sentence into a lie.
-  assert.ok(!/למטה|למעלה/.test(panel));
+  assert.match(panel, /גיבוי אוטומטי לענן/, "the switch leads with the feature's full name, not a bare 'גיבוי'");
+  assert.match(panel, /role="switch"/);
+  assert.equal((panel.match(/role="switch"/g) || []).length, 1, "one switch");
+  // BL-118: the page now has one file section first and one switch, so the explainer that told
+  // the two apart is gone, and with it the third export-like action (the server copy is under אודות).
+  assert.doesNotMatch(panel, /אין כאן קובץ להוריד|קובץ גיבוי להורדה|self-export|JSON/);
 });
 
 test("every state of the cloud card is unambiguous about being automatic and about being the cloud", async () => {
   const off = await bootedPanel({ localStorage: { "haimunia-demo:backupOptOut": "1" } });
-  assert.match(off.renderBackupSettingsPanel(), /גיבוי אוטומטי לענן/,
+  assert.match(off.renderBackupSettingsPanel(), /גיבוי אוטומטי/,
     "including the opted-out state, which is where a confused member most needs to know which backup this is");
   const on = await bootedPanel({ syncEnabled: true });
   assert.match(on.renderBackupSettingsPanel(), /ברקע/, "the sync is described as running by itself");

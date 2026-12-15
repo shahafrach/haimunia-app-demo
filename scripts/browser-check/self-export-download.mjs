@@ -152,18 +152,22 @@ async function clickAndDownload(selector) {
 }
 
 // ---------------------------------------------------------------------------
-// Surface 1: the backup card in Settings
+// Surface 1: the row under Me > אודות
 // ---------------------------------------------------------------------------
 await openSettings(page);
-// BL-107b: Settings is folded into Me; the backup card is Me's "גיבוי לענן" group, and it is the one
-// self-export button on Me (the account part no longer repeats it).
-const settingsBtn = '#content #meCloud [data-community-action="self-export"]';
-await waitMeVisible(page, settingsBtn, 5000); // BL-116: on Me's גיבוי page
-check("Settings: the button is on the backup card",
+// BL-118: the right of access is one quiet row under Me > אודות, beside פרטיות, in plain words
+// (no "JSON"); the backup page keeps only the file and the cloud switch.
+const settingsBtn = '#content #meAbout [data-community-action="self-export"]';
+await waitMeVisible(page, settingsBtn, 5000);
+check("Me > אודות: the row sits beside פרטיות, in plain words",
   await page.evaluate((sel) => {
-    const group = document.querySelector(sel)?.closest(".s4-group");
-    return !!group && /גיבוי לענן/.test(group.querySelector(".s4-group__h")?.textContent || "");
+    const row = document.querySelector(sel);
+    const page = row?.closest(".me-page");
+    return !!row && page?.dataset.mePage === "about" && !/JSON/.test(row.textContent)
+      && !!row.closest(".s4-rows")?.querySelector('a[href="./privacy.html"]');
   }, settingsBtn));
+check("the backup page has no server download",
+  await page.evaluate(() => !document.querySelector('#mePage-backup [data-community-action="self-export"]')));
 await verifyDownload(await clickAndDownload(settingsBtn), "Settings");
 
 // ---------------------------------------------------------------------------

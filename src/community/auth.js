@@ -442,7 +442,7 @@
   // at all, and a member who lost the recovery code uses the lost-code reset.
   const LOGIN_IDENTIFIER_LABEL = LOGIN_NAME_LABEL;
   const CLUB_NAME_LABEL = "השם שרואים במעגל";
-  const CREDENTIALS_INTRO_TEXT = "שם וסיסמה לכניסה — כדי שתוכלו להיכנס לחשבון שוב מכל מכשיר. שם הכניסה הוא רק בשבילכם ואף אחד במעגל לא רואה אותו; את השם שחברי המעגל כן יראו בוחרים בשלב הבא, והוא יכול להיות אחר לגמרי.";
+  const CREDENTIALS_INTRO_TEXT = "שם וסיסמה לכניסה, כדי שתוכלו להיכנס לחשבון שוב מכל מכשיר. שם הכניסה הוא רק בשבילכם ואף אחד במעגל לא רואה אותו; את השם שחברי המעגל כן יראו בוחרים בשלב הבא, והוא יכול להיות אחר לגמרי.";
   const CLUB_NAME_HINT_TEXT = "זה השם שחברי המעגל יראו לידכם. אפשר שם מלא עם רווחים, בעברית או באנגלית. זה לא שם הכניסה לחשבון.";
   // The value setCredentials() will actually save, not the raw keystrokes: it
   // trims and lower-cases before validating, so "Dana_K" is accepted and
@@ -460,7 +460,7 @@
     if (!username) return "יש להזין שם לכניסה";
     if (username.length < 3) return `שם הכניסה קצר מדי. צריך ${USERNAME_RULE_TEXT}.`;
     if (username.length > 24) return `שם הכניסה ארוך מדי. צריך ${USERNAME_RULE_TEXT}.`;
-    if (!USERNAME_RE.test(username)) return "בשם הכניסה אפשר להשתמש באותיות אנגליות, בספרות ובקו תחתון בלבד — בלי עברית, רווחים או סימנים.";
+    if (!USERNAME_RE.test(username)) return "בשם הכניסה אפשר להשתמש באותיות אנגליות, בספרות ובקו תחתון בלבד, בלי עברית, רווחים או סימנים.";
     return "";
   }
   function passwordRuleError(value) {

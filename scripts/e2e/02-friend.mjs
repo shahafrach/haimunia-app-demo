@@ -10,7 +10,7 @@ import { startWorld } from "./lib/harness.mjs";
 import {
   uname, until, bootstrapToken, passWelcome, landOnInvite, clearIncidentals, goHome, goCircle, openMe, section,
   fillCredentials, signOutToLogin, recoverWithCode, logInAs, fillProfile, createCircle, makeInvite, joinByPaste, leaveCircle, shareSetting, logSet,
-  seeInFeed, feedCards, one, q, userId, count, sleep, openGear, closeSheet,
+  seeInFeed, feedCards, one, q, userId, memberId, count, sleep, openGear, closeSheet,
 } from "./lib/flows.mjs";
 
 const world = await startWorld("02-friend", "Test 2: the friend (Yoav)");
@@ -35,7 +35,7 @@ await world.step(dana, "dana-circle", "Dana signs up and creates the circle", as
   await dana.waitText(/יחד זה קל יותר|יצירת מעגל/, 20000);
   await createCircle(s, dana, { type: "friends", name: CIRCLE, emoji: "🏃" });
   await clearIncidentals(s, dana);
-  danaId = userId(D);
+  danaId = await memberId(D);
   clubId = one(`select id from public.clubs where name = ${q(CIRCLE)}`);
   s.check(!!clubId, "the circle exists");
   s.check((await dana.text()).includes(CIRCLE), "and its name is on Dana's screen");
@@ -102,7 +102,7 @@ await world.step(yoav, "yoav-signup", "Yoav opens the link in his browser and si
   const inside = await yoav.waitVisible('[data-community-action="c-gear-open"]', 25000);
   s.check(inside, "Yoav lands inside Dana's circle");
   await clearIncidentals(s, yoav);
-  yoavId = userId(Y);
+  yoavId = await memberId(Y, { clubId }); // BL-125: the join may still be landing
   s.check((await yoav.text()).includes(CIRCLE), "the circle's name is on his screen");
   s.check(one(`select role from public.circle_members where user_id = ${q(yoavId)} and club_id = ${q(clubId)}`) === "member", "he is a member, not an owner");
   await openGear(s, yoav);

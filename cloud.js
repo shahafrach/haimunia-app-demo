@@ -789,23 +789,23 @@
   // type); `body` is the sheet's explanation. Keys are lowercased for lookup.
   const TERM_GLOSSARY = Object.freeze([
     { id: "wod", term: "WOD", gloss: "אימון היום", body: "האימון היומי המשותף. ראשי תיבות של Workout Of the Day." },
-    { id: "amrap", term: "AMRAP", gloss: "כמה סיבובים הספקתם", body: "עובדים בזמן קבוע — נניח 20 דקות — וסופרים כמה סיבובים שלמים הספקתם. אין \"לסיים\", יש \"כמה\"." },
+    { id: "amrap", term: "AMRAP", gloss: "כמה סיבובים הספקתם", body: "עובדים בזמן קבוע, נניח 20 דקות, וסופרים כמה סיבובים שלמים הספקתם. אין \"לסיים\", יש \"כמה\"." },
     { id: "emom", term: "EMOM", gloss: "תרגיל חדש כל דקה", body: "בתחילת כל דקה מתחילים את התרגיל הבא. מה שנשאר מהדקה הוא המנוחה שלכם." },
     { id: "fortime", term: "For Time", gloss: "כמה מהר סיימתם", body: "עושים את כל מה שכתוב, כמה שיותר מהר, ורושמים את הזמן." },
-    { id: "rx", term: "Rx", gloss: "במשקלים המלאים שנכתבו", body: "האימון בדיוק כפי שנכתב — אותם משקלים, אותן חזרות." },
+    { id: "rx", term: "Rx", gloss: "במשקלים המלאים שנכתבו", body: "האימון בדיוק כפי שנכתב: אותם משקלים, אותן חזרות." },
     { id: "scaled", term: "Scaled", gloss: "בהתאמה אישית", body: "אותו אימון, במשקלים או בתרגילים שמתאימים לכם. זו הבחירה של רוב המתאמנים, וזה נחשב בדיוק אותו אימון." },
-    { id: "1rm", term: "1RM", gloss: "הערכה של המשקל המרבי לחזרה אחת", body: "חישוב בלבד, לפי המשקל והחזרות שרשמתם — לא משקל שהרמתם בפועל." },
+    { id: "1rm", term: "1RM", gloss: "הערכה של המשקל המרבי לחזרה אחת", body: "חישוב בלבד, לפי המשקל והחזרות שרשמתם, לא משקל שהרמתם בפועל." },
     { id: "pr", term: "שיא אישי (PR)", gloss: "התוצאה הכי טובה שלכם עד היום", body: "בתרגיל הזה, מאז שהתחלתם לרשום כאן. לא השוואה לאף אחד אחר." },
     { id: "repscheme", term: "21-15-9", gloss: "מספר החזרות בכל סיבוב", body: "שלושה סיבובים: בראשון 21 חזרות מכל תרגיל, בשני 15, בשלישי 9." },
     { id: "thruster", term: "Thruster", gloss: "סקוואט קדמי ודחיפה מעל הראש", body: "תנועה אחת רציפה: עולים מהסקוואט ומיד דוחפים את המוט מעל הראש." },
     { id: "hspu", term: "HSPU", gloss: "שכיבת סמיכה בעמידת ידיים", body: "Handstand Push-Up. דחיפה כלפי מעלה מעמידת ידיים, בדרך כלל בעזרת הקיר." },
     { id: "ohs", term: "OHS", gloss: "סקוואט עם מוט מעל הראש", body: "Overhead Squat. סקוואט כשהמוט מוחזק ישר מעל הראש בידיים פשוטות." },
-    { id: "doubleunders", term: "Double-unders", gloss: "שני סיבובי חבל בכל קפיצה", body: "בדילגית — החבל מספיק להסתובב פעמיים לפני שהרגליים נוחתות." },
+    { id: "doubleunders", term: "Double-unders", gloss: "שני סיבובי חבל בכל קפיצה", body: "בדילגית, החבל מספיק להסתובב פעמיים לפני שהרגליים נוחתות." },
     { id: "kbswing", term: "KB swing", gloss: "נדנוד קטלבל", body: "מניפים משקולת כדור מבין הרגליים ולמעלה, בכוח שמגיע מהירכיים ולא מהידיים." },
     { id: "wallball", term: "Wall Ball", gloss: "סקוואט וזריקת כדור לקיר", body: "יורדים לסקוואט עם כדור כבד, ובעלייה זורקים אותו לסימן על הקיר." },
     { id: "muscleup", term: "Muscle-up", gloss: "עלייה מהמתח אל מעל המוט", body: "מתח, ואז דחיפה שמעבירה את הגוף מעל המוט או הטבעות בתנועה אחת." },
     { id: "pistol", term: "Pistol", gloss: "סקוואט על רגל אחת", body: "יורדים לסקוואט מלא על רגל אחת, כשהשנייה מושטת קדימה." },
-    { id: "superset", term: "סולם / סופרסט", gloss: "כמה סטים ברצף", body: "כמה סטים ברצף — אותו תרגיל במשקלים שונים, או שני תרגילים לסירוגין." },
+    { id: "superset", term: "סולם / סופרסט", gloss: "כמה סטים ברצף", body: "כמה סטים ברצף: אותו תרגיל במשקלים שונים, או שני תרגילים לסירוגין." },
     // Fresh-eyes audit: a trainee-persona review named these two, from the
     // WOD catalogue's own benchmark descriptions ("Isabel — 30 Snatches",
     // "Grace — 30 Clean & Jerks"), as unexplained jargon this glossary
@@ -1230,7 +1230,7 @@
     "not authorized": "אין הרשאה לפעולה הזו במעגל הזה. אולי עזבתם אותו או הוסרתם ממנו. ניסיון נוסף לא ישנה את התשובה.",
     // The only server refusal that clears on its own, so the only one that
     // earns a "try again".
-    rate_limited: "נשלחו יותר מדי פעולות בזמן קצר והשרת עצר את האחרונה. זו הגבלה זמנית — אפשר לנסות שוב בעוד כמה דקות.",
+    rate_limited: "נשלחו יותר מדי פעולות בזמן קצר והשרת עצר את האחרונה. זו הגבלה זמנית, אפשר לנסות שוב בעוד כמה דקות.",
     "captcha_failed": "אימות האבטחה לא עבר. אפשר לנסות שוב; אם זה חוזר, כדאי לרענן את הדף.",
     // The circle limits (rpcs.md). None of them clears on a retry.
     circle_full: "המעגל הזה מלא ואין בו מקום לעוד חברים.",
@@ -1240,7 +1240,7 @@
     "a post needs text": "פוסט חייב לכלול טקסט, והפוסט הזה יצא ריק. אפשר להסיר אותו מהתור ולכתוב אותו מחדש.",
     // The target of a queued write moved while the write was waiting. None of
     // these can succeed on a retry: the row is gone or closed.
-    "post not found": "הפוסט הזה כבר לא קיים — יכול להיות שהכותב/ת מחק/ה אותו בינתיים. אפשר להסיר את הפעולה מהתור.",
+    "post not found": "הפוסט הזה כבר לא קיים. יכול להיות שהכותב/ת מחק/ה אותו בינתיים. אפשר להסיר את הפעולה מהתור.",
     "post is not available": "הפוסט הזה כבר לא זמין לצפייה. אפשר להסיר את הפעולה מהתור.",
     "unknown reaction": "סוג התגובה הזה לא קיים. אפשר להסיר את הפעולה מהתור.",
     "record is required": "לא נבחר רישום לשיתוף. אפשר לרשום את האימון ביומן ולשתף שוב.",
@@ -1279,7 +1279,7 @@
     // wrong here, because a row that failed offline is being described later,
     // very possibly after the connection came back.
     if (/failed to fetch|networkerror|network request failed|load failed|fetch failed|timeout|timed out/i.test(msg)) {
-      return "הפעולה לא הגיעה לשרת, כנראה בגלל חיבור לא יציב. שום דבר לא אבד — אפשר לנסות לשלוח שוב כשהחיבור חוזר.";
+      return "הפעולה לא הגיעה לשרת, כנראה בגלל חיבור לא יציב. שום דבר לא אבד. אפשר לנסות לשלוח שוב כשהחיבור חוזר.";
     }
     // outbox.js writes "unsupported action: <action>" for an op queued by a
     // previous version of the app whose handler no longer exists. The raw
@@ -1666,13 +1666,15 @@
     return ok;
   }
   window.communityBuildSelfExport = buildSelfExport;
-  // Rendered on the backup card (for a backup-only member, who has no
-  // account tab) and in the account tab - the same two surfaces the
-  // deletion request lives on, and for the same reason.
-  function selfExportButtonHtml(style) {
-    if (!state.user) return "";
-    return `<button class="link-btn link-btn--tap" data-community-action="self-export" style="${style || "display:block;margin-top:10px;"}"${state.ui.selfExportBusy ? " disabled aria-busy=\"true\"" : ""}>${state.ui.selfExportBusy ? "מכינים את הקובץ…" : "הורדת הנתונים שלי מהשרת"}</button>`;
-  }
+  // BL-118: the right of access (privacy.html, "הורדת הנתונים שלכם") is one
+  // quiet row under Me > אודות, beside פרטיות, not a third export-like
+  // button on the backup page. Signed in only: with no account the server
+  // holds nothing about the member. app.js draws it with its own s4Row.
+  window.renderSelfExportRow = function () {
+    if (!state.user || typeof s4Row !== "function") return "";
+    const busy = state.ui.selfExportBusy;
+    return s4Row({ icon: "file", title: "המידע שלכם בשרת", sub: busy ? "מכינים את הקובץ…" : "הורדת עותק של כל מה שנשמר עליכם בשרת", end: "", attrs: `data-community-action="self-export"${busy ? ' disabled aria-busy="true"' : ""}` });
+  };
 
 
   // A single in-app confirm dialog, replacing three different patterns
@@ -2014,7 +2016,7 @@
     if (failed.length) {
       html += `<div class="chart-card" role="alert" style="margin-bottom:10px;border-color:var(--color-danger);">
         <div class="flex items-center gap-8" style="margin-bottom:2px;"><span class="icon-chip" style="background:color-mix(in srgb, var(--color-danger) 16%, transparent);color:var(--color-danger);" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></span><div style="font-weight:800;font-size:13.5px;color:var(--color-danger);">${failed.length} ${failed.length === 1 ? "פעולה נכשלה" : "פעולות נכשלו"}</div></div>
-        <div style="color:var(--color-text-muted);font-size:12.5px;margin:4px 0 8px;">${failed.some((r) => serverErrorIsRetryable(r.lastError)) ? "אפשר לנסות שוב או להסיר מהתור." : "אף אחת מהן לא תעבור בניסיון חוזר — הסבר לכל פעולה למטה."}</div>
+        <div style="color:var(--color-text-muted);font-size:12.5px;margin:4px 0 8px;">${failed.some((r) => serverErrorIsRetryable(r.lastError)) ? "אפשר לנסות שוב או להסיר מהתור." : "אף אחת מהן לא תעבור בניסיון חוזר. הסבר לכל פעולה למטה."}</div>
         ${failed.map((r) => `<div style="border-top:1px solid var(--color-border);padding-top:8px;margin-top:8px;">
           <div style="font-weight:700;font-size:12.5px;">${bidiText(outboxActionLabel(r.action))}</div>
           <div style="color:var(--color-text-muted);font-size:12px;margin-top:2px;">${bidiText(serverErrorText(r.lastError))}</div>
@@ -2070,7 +2072,7 @@
   window.cloudSignedIn = function () { return !!(state.user && !state.user.is_anonymous); };
   window.cloudStorageStatusText = function () {
     if (!configured) return "נשמר במכשיר הזה בלבד, ללא שרת";
-    if (backupOptedOut()) return "נשמר במכשיר הזה בלבד — גיבוי אוטומטי כבוי";
+    if (backupOptedOut()) return "נשמר במכשיר הזה בלבד. גיבוי אוטומטי כבוי";
     // S15. "will be backed up with the next save" is true only once consent is
     // settled. While the card is still pending (backupConsent === null,
     // app.js) the next save does NOT start a backup - it shows the card and
@@ -2124,7 +2126,14 @@
     } catch { return false; }
   }
 
-  const BACKUP_PANEL_TITLE = `<div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">גיבוי אוטומטי לענן</div>`;
+  // BL-118: cloud backup is one switch with its status under it. The switch
+  // is a real checkbox (role="switch"); its action is the one a tap does now.
+  function backupSwitchRow(on, status) {
+    return `<div class="s4-rows"><label class="s4-row s4-row--switch"><span class="s4-row__main"><b>${state.user ? "גיבוי אוטומטי לענן" : "גיבוי אוטומטי"}</b><span data-backup-status>${esc(status)}</span></span><input type="checkbox" role="switch" class="s4-switch" data-community-action="${on ? "backup-optout" : "backup-enable"}" aria-label="${state.user ? "גיבוי אוטומטי לענן" : "גיבוי אוטומטי"}"${on ? " checked" : ""}/></label></div>`;
+  }
+  function backupMessageHtml() {
+    return state.ui.message ? `<p class="s4-note" role="status">${esc(state.ui.message)}</p>` : "";
+  }
   // The two facts a member switching this off almost certainly believes it
   // does, and does not. Both are stated plainly in PRIVACY.md ("כיבוי לא
   // מוחק... מהענן מה שכבר הועלה", and the anonymous account keeps existing
@@ -2133,7 +2142,7 @@
   // card, which is where the member lands the instant they tap - a durable
   // surface they can re-read, rather than a toast that is gone in five
   // seconds.
-  const BACKUP_OPTOUT_TRUTHS = `<div class="footer-note" style="margin-bottom:8px;">הכיבוי עוצר העלאות מכאן והלאה בלבד: הוא לא מוחק מהענן את מה שכבר הועלה, ולא סוגר את החשבון שנפתח לגיבוי. למחיקת מה שכבר בענן צריך לבקש מחיקת חשבון.</div>`;
+  const BACKUP_OPTOUT_TRUTHS = `<p class="s4-note">הכיבוי עוצר העלאות מכאן והלאה בלבד: הוא לא מוחק מהענן את מה שכבר הועלה, ולא סוגר את החשבון שנפתח לגיבוי. למחיקת מה שכבר בענן צריך לבקש מחיקת חשבון.</p>`;
   // Launch-readiness audit B5. PRIVACY.md tells a backup-only member that
   // removing what was backed up means requesting account deletion, and the
   // only button for that lived in the Community account tab - which a member
@@ -2145,7 +2154,7 @@
   function backupDeleteHtml() {
     if (!state.user) return "";
     if (!state.ui.backupDeleteConfirm) {
-      return `<button class="s4-danger" data-community-action="backup-delete">מחיקת הגיבוי מהענן</button>`;
+      return `<button class="s4-danger danger" data-community-action="backup-delete">${typeof S4_ROW_ICONS === "object" ? S4_ROW_ICONS.trash : ""}מחיקת הגיבוי מהענן</button>`;
     }
     const alsoProfile = state.profile ? " גם הפרופיל והשיתופים במעגלים יוסרו מיד." : "";
     return `<div class="s4-card s4-card--pad footer-note" role="group" aria-labelledby="backupDeleteTitle" style="margin-top:12px;">
@@ -2160,11 +2169,11 @@
   window.renderBackupSettingsPanel = function () {
     if (!configured) return "";
     if (backupOptedOut()) {
-      return `${BACKUP_PANEL_TITLE}<div class="footer-note" style="margin-bottom:8px;">כבוי. מהשמירה הבאה האימונים נשמרים במכשיר הזה בלבד.</div>${BACKUP_OPTOUT_TRUTHS}<button class="link-btn" data-community-action="backup-enable">הפעלת גיבוי אוטומטי</button>${selfExportButtonHtml()}${backupDeleteHtml()}${state.ui.message ? `<div class="footer-note" role="status" style="margin-top:10px;color:var(--color-accent);">${esc(state.ui.message)}</div>` : ""}`;
+      return `${backupSwitchRow(false, "כבוי. מהשמירה הבאה האימונים נשמרים במכשיר הזה בלבד.")}${BACKUP_OPTOUT_TRUTHS}${backupMessageHtml()}`;
     }
     if (!state.user) {
       // BL-120: no account yet, so no cloud talk: what it does, in plain words.
-      return `<div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">גיבוי אוטומטי</div><div class="footer-note" style="margin-bottom:8px;">${backupConsentPending() ? "אחרי השמירה הבאה נשאל אתכם אם לגבות את האימונים. עד שתענו הכול נשאר במכשיר הזה בלבד." : "מהשמירה הראשונה האימונים שלכם מתחילים להיות מגובים ברקע, אוטומטית ופרטית — רק אתם רואים אותם."} הסנכרון קורה מעצמו ואין כאן קובץ להוריד; „קובץ גיבוי להורדה" הוא דבר נפרד במסך הזה. אפשר לכבות בכל שלב.</div><button class="link-btn" data-community-action="backup-optout">כיבוי גיבוי אוטומטי</button>`;
+      return backupSwitchRow(true, backupConsentPending() ? "אחרי השמירה הבאה נשאל אתכם אם לגבות. עד שתענו הכול נשאר במכשיר הזה בלבד." : "מהשמירה הראשונה האימונים מתחילים להיות מגובים ברקע, ורק אתם רואים אותם.");
     }
     // How much is actually at stake, and how loudly to say it. See
     // src/dormancy.js - the short version is that an anonymous account is
@@ -2188,13 +2197,16 @@
       });
     })();
     const unreachableWarning = backupRisk.level === "urgent"
-      ? `<div class="footer-note" role="status" style="margin:0 0 10px;padding:10px;border-radius:8px;border:1px solid var(--color-danger);color:var(--color-danger);">האימונים שלכם מגובים לחשבון אנונימי — אין אליו שם משתמש או סיסמה, והדרך היחידה אליו היא הדפדפן הזה. אם תנקו את נתוני האתר, תחליפו מכשיר או תאבדו את הטלפון, הגיבוי יישאר בשרת ולא תוכלו להגיע אליו. אף אחד לא ימחק אותו — פשוט לא תוכלו לפתוח אותו.<div style="margin-top:8px;"><button class="chip-btn" data-community-action="backup-download-copy">הורדת עותק עכשיו</button></div></div>`
+      ? `<div class="footer-note" role="status" style="margin:0 0 10px;padding:10px;border-radius:8px;border:1px solid var(--color-danger);color:var(--color-danger);">האימונים שלכם מגובים לחשבון אנונימי. אין אליו שם משתמש או סיסמה, והדרך היחידה אליו היא הדפדפן הזה. אם תנקו את נתוני האתר, תחליפו מכשיר או תאבדו את הטלפון, הגיבוי יישאר בשרת ולא תוכלו להגיע אליו. אף אחד לא ימחק אותו. פשוט לא תוכלו לפתוח אותו.<div style="margin-top:8px;"><button class="chip-btn" data-community-action="backup-download-copy">הורדת עותק עכשיו</button></div></div>`
       : "";
     const credentialsCta = state.user.is_anonymous
-      ? `<div style="margin-top:12px;">${unreachableWarning}<div class="footer-note" style="margin-bottom:6px;">${backupRisk.level === "urgent" ? "הפתרון הקבוע: שם לכניסה וסיסמה. אחריהם אפשר להיכנס לאותם נתונים מכל מכשיר." : "גישה לאותם נתונים ממכשיר אחר דורשת שם לכניסה וסיסמה."}</div><form id="backupCredentials">${field("backupCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" data-live-validate="username" data-live-validate-form="backupCredentials" required/>`)}${field("backupCredentials", "password", "סיסמה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT, ' data-live-validate="password" data-live-validate-form="backupCredentials"'))}<button class="chip-btn primary" type="submit" style="margin-top:6px;">שמירת גישה ממכשיר אחר</button></form></div>`
+      ? `<div class="s4-card s4-card--pad s4-rows--gap">${unreachableWarning}<div class="footer-note" style="margin-bottom:6px;">${backupRisk.level === "urgent" ? "הפתרון הקבוע: שם לכניסה וסיסמה. אחריהם אפשר להיכנס לאותם נתונים מכל מכשיר." : "גישה לאותם נתונים ממכשיר אחר דורשת שם לכניסה וסיסמה."}</div><form id="backupCredentials">${field("backupCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" data-live-validate="username" data-live-validate-form="backupCredentials" required/>`)}${field("backupCredentials", "password", "סיסמה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT, ' data-live-validate="password" data-live-validate-form="backupCredentials"'))}<button class="chip-btn primary" type="submit" style="margin-top:6px;">שמירת גישה ממכשיר אחר</button></form></div>`
       : "";
-    return `${BACKUP_PANEL_TITLE}<div class="footer-note" style="margin-bottom:8px;">${esc(state.syncEnabled ? "פעיל. האימונים שלכם מגובים לענן ברקע, אוטומטית ופרטית — רק אתם רואים אותם. הסנכרון קורה מעצמו ואין כאן קובץ להוריד; „קובץ גיבוי להורדה\" הוא דבר נפרד במסך הזה." : "מוגדר אך טרם הופעל.")}</div><button class="link-btn" data-community-action="backup-optout">כיבוי גיבוי אוטומטי</button>${credentialsCta}${selfExportButtonHtml()}${backupDeleteHtml()}${state.ui.message ? `<div class="footer-note" role="status" style="margin-top:10px;color:var(--color-accent);">${esc(state.ui.message)}</div>` : ""}`;
+    return `${backupSwitchRow(!!state.syncEnabled, state.syncEnabled ? "פעיל. כל שמירה מגובה לענן ברקע, ורק אתם רואים אותה." : "עוד לא פעיל.")}${credentialsCta}${backupMessageHtml()}`;
   };
+  // BL-118: deleting the cloud copy sits with the page's other delete, in the
+  // same destructive style (app.js, "מחיקת נתונים").
+  window.renderBackupDeleteHtml = function () { return configured ? backupDeleteHtml() : ""; };
   // ---- Shared Phase 1 dialog focus + keyboard management (COMM-190) -----
   // Every Phase 1 overlay dialog behaves the same way: focus moves in on
   // open, Tab / Shift+Tab cycle within it, Escape and a backdrop click both

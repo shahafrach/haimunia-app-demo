@@ -25,8 +25,10 @@ function backupOnlyMember(rpcResult) {
 
 async function bootedPanel(mock) {
   const window = await bootCommunity(mock, { syncEnabled: true });
-  await waitFor(() => typeof window.renderBackupSettingsPanel === "function"
-    && /מחיקת הגיבוי מהענן/.test(window.renderBackupSettingsPanel()), 3000);
+  // BL-118: the delete sits with the page's other delete (app.js "מחיקת נתונים"), drawn by
+  // renderBackupDeleteHtml, in the one destructive style; the switch panel no longer carries it.
+  await waitFor(() => typeof window.renderBackupDeleteHtml === "function"
+    && /מחיקת הגיבוי מהענן/.test(window.renderBackupDeleteHtml()), 3000);
   return window;
 }
 
@@ -34,21 +36,22 @@ const tap = (window, action) => window.handleCommunityClick({ dataset: { communi
 
 test("a backup-only member (anonymous, no profile) sees a delete action on the backup card", async () => {
   const window = await bootedPanel(backupOnlyMember());
-  const panel = window.renderBackupSettingsPanel();
-  assert.match(panel, /data-community-action="backup-delete"/);
+  const del = window.renderBackupDeleteHtml();
+  assert.match(del, /class="s4-danger danger" data-community-action="backup-delete"/, "the same destructive style as the device delete");
+  assert.doesNotMatch(window.renderBackupSettingsPanel(), /backup-delete/, "not on the switch panel");
 });
 
 test("the first tap only asks; it says what goes, what stays and when, and cancel backs out", async () => {
   const mock = backupOnlyMember();
   const window = await bootedPanel(mock);
   tap(window, "backup-delete");
-  const asking = window.renderBackupSettingsPanel();
+  const asking = window.renderBackupDeleteHtml();
   assert.match(asking, /data-community-action="backup-delete-confirm"/);
   assert.match(asking, /30 יום/, "says when");
   assert.match(asking, /האימונים שבמכשיר הזה נשארים/, "says the local log is not touched");
   assert.equal(mock.callsTo("request_account_deletion").length, 0, "nothing is requested before the confirm");
   tap(window, "backup-delete-cancel");
-  assert.doesNotMatch(window.renderBackupSettingsPanel(), /backup-delete-confirm/);
+  assert.doesNotMatch(window.renderBackupDeleteHtml(), /backup-delete-confirm/);
 });
 
 test("confirming calls the existing request_account_deletion(), switches backup off, and signs out", async () => {

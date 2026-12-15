@@ -799,7 +799,7 @@
         const sel = '[data-post-id="' + cssSel(target.post) + '"]';
         const node = document.querySelector(sel);
         if (node && node.scrollIntoView) node.scrollIntoView({ block: "center" });
-        else { setMessage("התוכן הזה לא נטען כרגע — אפשר לגלול או לרענן ולנסות שוב"); rerender(); }
+        else { setMessage("התוכן הזה לא נטען כרגע. אפשר לגלול או לרענן ולנסות שוב"); rerender(); }
       }, 60);
     } else {
       setSection(state.circles.section);
@@ -1034,7 +1034,7 @@
     }
     return `<div class="chart-card" style="margin-top:10px;" data-push-self-test="${esc(st.status)}">
       <div style="font-weight:800;font-size:13px;">בדיקת התראות במכשיר הזה</div>
-      <div style="color:var(--color-text-muted);font-size:12px;line-height:1.6;margin-top:4px;">שליחת התראת בדיקה למכשיר הזה בלבד. הבדיקה מוודאת שההרשאה ניתנה ושהאפליקציה יכולה להציג התראה — היא לא בודקת התראות שנשלחות מהשרת.</div>
+      <div style="color:var(--color-text-muted);font-size:12px;line-height:1.6;margin-top:4px;">שליחת התראת בדיקה למכשיר הזה בלבד. הבדיקה מוודאת שההרשאה ניתנה ושהאפליקציה יכולה להציג התראה. היא לא בודקת התראות שנשלחות מהשרת.</div>
       <div class="chip-row" style="margin-top:8px;">
         <button type="button" class="chip-btn primary" data-community-action="notif-push-self-test"${busy ? " disabled" : ""}>${busy ? "שולח…" : "שליחת התראת בדיקה"}</button>
       </div>

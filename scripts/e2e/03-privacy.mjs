@@ -11,7 +11,7 @@ import { sql } from "./lib/db.mjs";
 import {
   uname, until, bootstrapToken, passWelcome, landOnInvite, clearIncidentals, goHome, goCircle, goProgress, openMe, section,
   fillCredentials, fillProfile, createCircle, makeInvite, shareSetting, logSet, acceptBackup, waitSynced,
-  seeInFeed, feedCards, weekHero, openGear, closeSheet, pickCircle, circleNames, one, q, userId, count, sleep,
+  seeInFeed, feedCards, weekHero, openGear, closeSheet, pickCircle, circleNames, one, q, userId, memberId, count, sleep,
 } from "./lib/flows.mjs";
 
 /** A local ISO day n days before today (the log's date field takes it). */
@@ -38,7 +38,7 @@ await world.step(noa, "noa-couple", "Noa creates a Couple circle", async (s) => 
   await noa.waitText(/יחד זה קל יותר|יצירת מעגל/, 20000);
   await createCircle(s, noa, { type: "couple", name: COUPLE, emoji: "🌟" });
   await clearIncidentals(s, noa);
-  noaId = userId(N);
+  noaId = await memberId(N);
   coupleId = one(`select id from public.clubs where name = ${q(COUPLE)}`);
   const text = await noa.text();
   s.check(text.includes("מעגל זוגי"), "the circle is labelled as a couple's", text.slice(0, 120));
@@ -65,7 +65,7 @@ await world.step(avi, "avi-joins", "Avi joins with the first invite", async (s) 
   await fillProfile(s, avi, { displayName: "אבי", emoji: "🌿" });
   s.check(await avi.waitVisible('[data-community-action="c-gear-open"]', 25000), "Avi lands in the couple's circle");
   await clearIncidentals(s, avi);
-  aviId = userId(A);
+  aviId = await memberId(A, { clubId: coupleId }); // BL-125: the join may still be landing
   s.check(count(`select count(*) from public.circle_members where club_id = ${q(coupleId)}`) === 2, "the circle now has two members");
   s.check(one(`select role from public.circle_members where user_id = ${q(aviId)}`) === "owner", "both are owners");
   await openGear(s, avi);
@@ -328,7 +328,7 @@ await world.step(dev, "founder-friend", "The friend signs up and creates their o
   s.check(await dev.waitHidden("#circleCreate", 15000), "the circle is created");
   await dev.waitVisible('[data-community-action="c-gear-open"]', 15000);
   await clearIncidentals(s, dev);
-  const devId = userId(DV);
+  const devId = await memberId(DV);
   const mine = sql(`select c.name, m.role from public.circle_members m join public.clubs c on c.id = m.club_id where m.user_id = ${q(devId)}`);
   s.check(mine.length === 1 && mine[0][0] === "המעגל של דב" && mine[0][1] === "owner", "he is the owner of exactly one circle, his own", JSON.stringify(mine));
   s.check(members(coupleId) === before.couple && members(friendsId) === before.friends, "he joined none of Noa's circles");

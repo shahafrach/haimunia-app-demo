@@ -12,7 +12,7 @@ import { startWorld } from "./lib/harness.mjs";
 import {
   uname, until, bootstrapToken, passWelcome, clearIncidentals, goHome, goCircle, goLog,
   openMe, section, fillCredentials, signOutToLogin, recoverWithCode, logInAs, PASSWORD, fillProfile, createCircle, logSet, acceptBackup, waitSynced, weekHero, openGear, closeSheet,
-  one, q, userId, count, sleep,
+  one, q, userId, memberId, count, sleep,
 } from "./lib/flows.mjs";
 
 /** A local ISO day n days before today (the log's date field takes it). */
@@ -38,7 +38,7 @@ await world.step(dana, "bootstrap-link", "Open the bootstrap link", async (s) =>
 // 2. Sign up -------------------------------------------------------------------------------
 await world.step(dana, "sign-up", "Sign up with a username and password", async (s) => {
   await fillCredentials(s, dana, { username: USER });
-  uid = userId(USER);
+  uid = await memberId(USER);
   s.check(!!uid, "an account exists in auth.users", uid || "none");
   s.check(one(`select is_anonymous from auth.users where id = ${q(uid)}`) === "f", "the account is permanent, no longer anonymous");
   s.check(/\.invalid$/.test(one(`select email from auth.users where id = ${q(uid)}`) || ""), "no real email address is stored (synthetic .invalid address)");
