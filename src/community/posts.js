@@ -18,8 +18,8 @@
   // re-upserting the day after every set used up the bucket and the day's PR share came back
   // rate_limited (03-privacy, noa-deadlift-pr). An UPDATE spends nothing.
   //
-  // BL-109: opts.restore, set only by an explicit re-tick (the done screen's chip, the share
-  // sheet's save). A day post the member removed earlier stays on the server, removed, and RLS
+  // BL-109: opts.restore, set only by the share sheet's save (an explicit share of the whole day).
+  // The done screen's chip never sets it: there a tick means "show this record" (decision (b)). A day post the member removed earlier stays on the server, removed, and RLS
   // refuses the upsert's update half (42501). day_post_restore (202612150002) brings that one
   // row back, an UPDATE that spends no 'post_create' token, and the day's content follows with
   // the usual update. The automatic post after a save never restores: a day taken out of a

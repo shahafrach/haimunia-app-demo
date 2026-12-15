@@ -315,7 +315,7 @@ test("two records on one day, each to one circle: the chips decide, one pr_share
   assert.deepEqual(mock.callsTo("pr_share").map((c) => c.p_club_id), [CIRCLE_B], "the first record: the couple only");
   await tick(150);
   // As on the server: the day's post in the friends circle was removed when it was unticked, and it
-  // stays there, removed; ticking the friends again restores it (BL-109, day_post_restore).
+  // stays there, removed; the chip does not bring it back (BL-109 decision (b)): the record goes alone.
   assert.ok(mock.db.workout_posts.some((r) => r.club_id === CIRCLE_A && r.deleted_at), "the friends' day post was removed");
   await clearDecks(window, 300);
   await prPrompt(window, mock, "Seq Deadlift");
@@ -329,11 +329,12 @@ test("two records on one day, each to one circle: the chips decide, one pr_share
   assert.ok(second[0].record_id && second[0].record_id !== mock.callsTo("pr_share")[0].record_id, "its own record");
 });
 
-// BL-109: untick a circle (its day post removed), tick it again: the day shows in that circle again,
-// through one day_post_restore call, and the content follows with an update, not a new INSERT.
-test("re-ticking a circle whose day post was removed brings the day back, with one day_post_restore", async () => {
+// BL-109, decision (b): on the done screen a re-tick means "show this record". Untick a circle (its day
+// post removed), tick it again: the day stays out, no day_post_restore, the chip says the record only goes
+// there, and סיום sends the record to it.
+test("re-ticking a done-screen chip whose day was removed sends the record only and never restores the day", async () => {
   const mock = createCirclesMock({ circles: [FRIENDS(), membership({ id: CIRCLE_B, name: "הזוג", type: "couple" })] });
-  const upserts = spyOnPosts(mock);
+  spyOnPosts(mock);
   const window = await ready(mock);
   const chip = (id) => window.document.querySelector(`.cchip[data-id="${id}"]`);
   const setChip = async (id, on) => {
@@ -343,22 +344,53 @@ test("re-ticking a circle whose day post was removed brings the day back, with o
     await waitFor(() => chip(id) && (chip(id).getAttribute("aria-pressed") === "true") === on, 4000);
     await tick(80);
   };
-  await prPrompt(window, mock, "Restore Squat");
+  await prPrompt(window, mock, "Chip Squat");
   const todayDay = "day:" + window.todayISO();
   const friendsDay = () => mock.db.workout_posts.find((r) => r.club_id === CIRCLE_A && r.source_record_id === todayDay);
   await waitFor(() => !!friendsDay(), 4000);
   await setChip(CIRCLE_A, false);
   await waitFor(() => !!friendsDay().deleted_at, 4000);
-  assert.equal(mock.callsTo("day_post_restore").length, 0, "unticking restores nothing");
-  const before = upserts.length;
   await setChip(CIRCLE_A, true);
+  await waitFor(() => !!window.document.querySelector("[data-done-record-only]"), 4000);
+  assert.equal(mock.callsTo("day_post_restore").length, 0, "the chip never restores the day");
+  assert.ok(friendsDay().deleted_at, "the day stays out of that circle");
+  assert.match(window.document.querySelector("[data-done-record-only]").textContent, /יופיע רק השיא/);
+  assert.ok(!/לא הושלם/.test(window.document.body.textContent), "no failure message");
+  finish(window);
+  await waitFor(() => mock.callsTo("pr_share").some((c) => c.p_club_id === CIRCLE_A), 4000);
+});
+
+// BL-109: the share sheet is an explicit share of the day. Untick a circle there (post removed), open the
+// sheet again and tick it: the day shows in that circle again, through one day_post_restore, as an update.
+test("the share sheet brings a removed day back with one day_post_restore", async () => {
+  const mock = createCirclesMock({ circles: [FRIENDS(), COUPLE()] });
+  const upserts = spyOnPosts(mock);
+  const window = await ready(mock);
+  await window.addMovement("Sheet Deadlift", "Deadlift");
+  await logSet(window, 100);
+  await waitFor(() => upserts.length === 2, 4000);
+  await clearDecks(window);
+  const day = window.todayISO();
+  const friendsDay = () => mock.db.workout_posts.find((r) => r.club_id === CIRCLE_A && r.source_record_id === "day:" + day);
+  const pick = async (on) => {
+    await window.openCircleShareSheet(day);
+    await waitFor(() => !!window.document.querySelector(`[data-share-pick="${CIRCLE_A}"]`), 4000);
+    assert.match(window.document.body.textContent, /מקבל את כל האימון של היום, גם אם הוסר ממנו קודם/);
+    const box = window.document.querySelector(`[data-share-pick="${CIRCLE_A}"]`);
+    if (box.checked !== on) { box.checked = on; box.dispatchEvent(new window.Event("change", { bubbles: true })); }
+    await tick(20);
+    click(window, '[data-community-action="c-share-apply"]');
+  };
+  await pick(false);
+  await waitFor(() => !!friendsDay().deleted_at, 4000);
+  const before = upserts.length;
+  await pick(true);
   await waitFor(() => !friendsDay().deleted_at, 4000);
   await tick(100);
   assert.equal(friendsDay().status, "active", "the day shows in that circle again");
-  assert.equal(mock.db.workout_posts.filter((r) => r.club_id === CIRCLE_A && r.source_record_id === todayDay).length, 1, "the same row, not a second post");
-  assert.deepEqual(mock.callsTo("day_post_restore"), [{ p_club_id: CIRCLE_A, p_day: window.todayISO() }], "one call, for that circle and day");
+  assert.equal(mock.db.workout_posts.filter((r) => r.club_id === CIRCLE_A && r.source_record_id === "day:" + day).length, 1, "the same row, not a second post");
+  assert.deepEqual(mock.callsTo("day_post_restore"), [{ p_club_id: CIRCLE_A, p_day: day }], "one call, for that circle and day");
   assert.ok(upserts.slice(before).some((u) => u.via === "update" && u.payload.club_id === CIRCLE_A), "the day's content follows as an update");
-  assert.ok(!/לא הושלם/.test(window.document.body.textContent), "no failure message");
 });
 
 // BL-109: the automatic post after a save never restores. A day taken out of a circle by deleting

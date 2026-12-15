@@ -1623,7 +1623,10 @@ function doneCirclesHtml(m) {
   const list = typeof window.communityDoneCircles === "function" ? window.communityDoneCircles(day, !!m.donePr || !!m.prs[0]) : null;
   if (!list || !list.length) return `<p class="done-note">נשמר אצלכם. כשיהיה מעגל, הוא יראה מכאן והלאה.</p>`;
   if (list.length === 1) return `<p class="done-note">יופיע במעגל \u2068${esc(list[0].name)}\u2069</p>`;
-  return `<p class="done-gl" id="doneCirclesLabel">יופיע אצל</p><div class="cchips" role="group" aria-labelledby="doneCirclesLabel">${list.map((c) => `<button type="button" class="cchip" data-action="done-circle" data-id="${esc(c.id)}" data-day="${esc(day)}" aria-pressed="${c.on ? "true" : "false"}"><span class="cchip__ck" aria-hidden="true">${c.on ? DONE_ICONS.check : ""}</span>${c.emoji ? `<span aria-hidden="true">${esc(c.emoji)}</span>` : ""}${bidiText(c.name)}</button>`).join("")}</div>`;
+  // BL-109: a circle the day was removed from earlier gets the record only; the chip says so under the row.
+  const recOnly = list.filter((c) => c.on && c.recordOnly);
+  const recNote = recOnly.length ? `<p class="done-note" data-done-record-only>${recOnly.map((c) => `ב\u2068${esc(c.name)}\u2069 יופיע רק השיא. האימון של היום הוסר משם קודם.`).join(" ")}</p>` : "";
+  return `<p class="done-gl" id="doneCirclesLabel">יופיע אצל</p><div class="cchips" role="group" aria-labelledby="doneCirclesLabel">${list.map((c) => `<button type="button" class="cchip" data-action="done-circle" data-id="${esc(c.id)}" data-day="${esc(day)}" aria-pressed="${c.on ? "true" : "false"}"><span class="cchip__ck" aria-hidden="true">${c.on ? DONE_ICONS.check : ""}</span>${c.emoji ? `<span aria-hidden="true">${esc(c.emoji)}</span>` : ""}${bidiText(c.name)}</button>`).join("")}</div>${recNote}`;
 }
 function renderMomentBody(m) {
   if (momentState && momentState.step === "share") return renderDoneShare(m);

@@ -820,11 +820,12 @@
   // Circles the member ticked by hand on the done screen this session, per day: they stay ticked
   // even where the circle's own settings would not send the day (the share sheet's rule).
   const doneForced = {};
-  // Circles ticked by hand where the DAY could not be written (since BL-109 a removed day post
-  // is restored by day_post_restore, so this is now a failed write: offline, refused): the
+  // Circles ticked by hand where the DAY could not be written (a day post the member removed
+  // earlier stays removed: the chip never restores it, BL-109 decision (b); or the write failed): the
   // record still goes there. A failed day write must not take the record's tick with it
   // (03-privacy: friends unticked for the squat, ticked again for the deadlift, nothing sent).
   const doneRecordOnly = {};
+  const DAY_REMOVED_TEXT = (name) => "האימון של היום הוסר מ\u2068" + name + "\u2069 קודם ולא יחזור מכאן. שיא יגיע לשם. להחזרת האימון: סמל השיתוף של היום ביומן.";
   // withPr: a record rides on the same chips, so a circle that takes records starts ticked too
   // (the old PR prompt's default), unless the member moved it out for this day.
   window.communityDoneCircles = function (day, withPr) {
@@ -836,7 +837,9 @@
     const forced = doneForced[day] || new Set();
     return state.circles.list.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji || "", on: auto.has(c.id),
       // A record goes where the circle takes records, or where the member ticked it by hand.
-      takesPr: CIRCLES.effectiveDefaults(c).share_prs || forced.has(c.id) }));
+      takesPr: CIRCLES.effectiveDefaults(c).share_prs || forced.has(c.id),
+      // BL-109: ticked, but the day was removed from this circle earlier: only the record goes there.
+      recordOnly: !!(doneRecordOnly[day] && doneRecordOnly[day].has(c.id)) }));
   };
   // isOn: what the chip showed before the tap (the screen's own state, which may include a record's default).
   window.communityDoneToggle = async function (day, clubId, isOn) {
@@ -857,7 +860,19 @@
       setSkip(day, clubId, false);
       const summary = typeof window.communityDaySummary === "function" ? window.communityDaySummary(day) : null;
       const row = summary && summary.lines.length ? CIRCLES.workoutPostRow(summary, c, Object.assign({}, CIRCLES.effectiveDefaults(c), { share_workouts: true }), state.user.id) : null;
-      if (row) { const res = await writeDayRows([row], { restore: true }); if (res.error) { setSkip(day, clubId, true); recordOnly.add(clubId); setMessage(failText("השינוי לא הושלם", res.error)); } }
+      // BL-109, decision (b): the chip never restores a day the member removed from this circle. A
+      // tick here means "show this record", not "bring the whole day back" (03-privacy: friends
+      // unticked for the squat must not see the squat when ticked for the deadlift). The share sheet
+      // restores; this sends the record only, and says so.
+      if (row) {
+        const res = await writeDayRows([row]);
+        if (res.error) {
+          setSkip(day, clubId, true);
+          recordOnly.add(clubId);
+          if (String(res.error.code || "") === "42501") setMessage(DAY_REMOVED_TEXT(c.name));
+          else setMessage(failText("השינוי לא הושלם", res.error));
+        }
+      }
     }
     delete state.circles.feed[clubId];
   };
