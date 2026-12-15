@@ -15,6 +15,9 @@ import {
   one, q, userId, count, sleep,
 } from "./lib/flows.mjs";
 
+/** A local ISO day n days before today (the log's date field takes it). */
+function isoDaysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+
 const world = await startWorld("01-owner", "Test 1: the owner (Dana)");
 const dana = await world.person("dana", { ua: "ios" });
 const USER = uname("dana");
@@ -111,7 +114,9 @@ await world.step(dana, "weekly-target", "Set a weekly target of 3", async (s) =>
 // 6. The first set -----------------------------------------------------------------------------------
 let firstSave = null;
 await world.step(dana, "first-set", "Log the first set ever (Back Squat 60 x 5)", async (s) => {
-  firstSave = await logSet(s, dana, { id: "back-squat", name: "Back Squat", weight: 60, reps: 5 });
+  // BL-122: a record needs entries on earlier days (a session is one entry per set), so the first set
+  // and the two baseline sets go one a day before today, and the heavier set today is the record.
+  firstSave = await logSet(s, dana, { id: "back-squat", name: "Back Squat", weight: 60, reps: 5, date: isoDaysAgo(3) });
   s.check(!!firstSave.arrival, "the first-ever set gets the arrival card", firstSave.arrival);
   s.note("After the save: " + JSON.stringify(firstSave));
   const backup = await acceptBackup(s, dana);
@@ -122,7 +127,7 @@ await world.step(dana, "first-set", "Log the first set ever (Back Squat 60 x 5)"
 // 7. Two more sets of the same lift -----------------------------------------------------------------
 await world.step(dana, "baseline-sets", "Log the same lift twice more", async (s) => {
   for (let i = 0; i < 2; i++) {
-    const r = await logSet(s, dana, { id: "back-squat", name: "Back Squat", weight: 60, reps: 5 });
+    const r = await logSet(s, dana, { id: "back-squat", name: "Back Squat", weight: 60, reps: 5, date: isoDaysAgo(2 - i) });
     s.note(`set ${i + 2}: ${JSON.stringify(r)}`);
     s.check(!r.moment, `set ${i + 2} is not a PR and gets only the quiet check`);
   }

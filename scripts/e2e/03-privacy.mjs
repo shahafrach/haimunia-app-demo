@@ -14,6 +14,9 @@ import {
   seeInFeed, feedCards, weekHero, openGear, closeSheet, pickCircle, circleNames, one, q, userId, count, sleep,
 } from "./lib/flows.mjs";
 
+/** A local ISO day n days before today (the log's date field takes it). */
+function isoDaysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+
 const world = await startWorld("03-privacy", "Test 3: privacy and limits (Noa and Avi)");
 const noa = await world.person("noa", { ua: "ios" });
 const avi = await world.person("avi", { ua: "android" });
@@ -118,7 +121,8 @@ await world.step(noa, "noa-settings", "Noa sets what each circle gets", async (s
 async function fourSets(s, lift, base, pr, id) {
   let prSeen = null;
   for (let i = 0; i < 3; i++) {
-    const r = await logSet(s, noa, { ...lift, weight: base, reps: 5 });
+    // BL-122: a record needs entries on earlier days, so the three baseline sets go one a day before today.
+    const r = await logSet(s, noa, { ...lift, weight: base, reps: 5, date: isoDaysAgo(3 - i) });
     if (i === 0 && lift === SQUAT) {
       const backup = await acceptBackup(s, noa);
       s.check(backup, "the backup question appears after the first entry");
