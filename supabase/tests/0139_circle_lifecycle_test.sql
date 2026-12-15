@@ -51,7 +51,7 @@ values ('00000000-0000-0000-0000-000000000000', 'eeeeeeee-0000-4000-8000-0000000
 
 select tests.set_auth('eeeeeeee-0000-4000-8000-0000000000e1');
 select throws_ok($$ select public.create_circle('friends', 'Nope', null) $$, 'P0001', 'not authorized',
-  'a signed-in stranger (no profile, no invite) cannot create a circle: no public sign-up');
+  'an anonymous session (no profile, no invite) cannot create a circle');
 
 select tests.set_auth(tests.uid('m1'));
 insert into tok select 'c_friends', public.create_circle('friends', '  Runners  ', E'\U0001F3C3')::text;
@@ -75,8 +75,16 @@ select throws_ok($$ select public.create_circle('gym', 'x', null) $$, 'P0001', '
 select throws_ok($$ select public.create_circle('friends', '   ', null) $$, 'P0001', 'a circle needs a name', 'a blank name is refused');
 select throws_ok($$ select public.create_circle('friends', repeat('x', 41), null) $$, 'P0001', 'circle name is too long', 'and so is a name over 40 characters');
 
--- 10 circles per person: m1 is in A, c_friends, c_couple = 3; seven more fill it.
-select lives_ok($$ select public.create_circle('friends', 'F' || g, null) from generate_series(1, 7) g $$, 'm1 can fill ten circles');
+-- 10 circles per person: m1 is in A, c_friends, c_couple = 3; seven more fill it. Five a day per user
+-- (202612150001), so the day counter is cleared between two batches: this tests the per-person limit.
+select tests.clear_auth();
+delete from public.rate_limits where user_id = tests.uid('m1') and action like 'create_circle%';
+select tests.set_auth(tests.uid('m1'));
+select lives_ok($$ select public.create_circle('friends', 'F' || g, null) from generate_series(1, 4) g $$, 'm1 adds four circles');
+select tests.clear_auth();
+delete from public.rate_limits where user_id = tests.uid('m1') and action like 'create_circle%';
+select tests.set_auth(tests.uid('m1'));
+select lives_ok($$ select public.create_circle('friends', 'F' || g, null) from generate_series(5, 7) g $$, 'm1 can fill ten circles');
 select throws_ok($$ select public.create_circle('friends', 'Eleven', null) $$, 'P0001', 'too_many_circles', 'the eleventh is refused (10 circles per person)');
 select tests.clear_auth();
 select is((select count(*)::int from public.clubs where name = 'Eleven'), 0, 'and no circle row was left behind');

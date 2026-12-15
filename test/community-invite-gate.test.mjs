@@ -43,7 +43,8 @@ test("cloud.js gates the profile form behind a redeemed invite code and wires th
   assert.match(src, /state\.redemption/);
   assert.match(src, /async function loadRedemption\(\)/);
   assert.match(src, /async function redeemCode\(form\)/);
-  assert.match(src, /if \(!inAny && !state\.redemption && !meWithoutCircle\) return renderJoinStep\(\);/);
+  // BL-121: "יצירת מעגל" before sign-up skips the invite step (anyone signed up may create a circle).
+  assert.match(src, /if \(!inAny && !state\.redemption && !meWithoutCircle && !state\.circles\.createIntent\) return renderJoinStep\(\);/);
   assert.match(src, /event\.target\.id === "communityInviteCode"/);
   void window;
 });

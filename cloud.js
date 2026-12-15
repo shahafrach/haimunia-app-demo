@@ -341,6 +341,8 @@
       join: { token: "", busy: false, error: "", draft: "", redeemRateLimited: false },
       // True once a first-circle or founder link was redeemed: the create-circle sheet opens once.
       founderLanding: false,
+      // BL-121: "יצירת מעגל" tapped before signing up. Sign-up skips the invite step and ends on the create sheet.
+      createIntent: false,
       busy: {},
       // Text typed into a sheet or a form, keyed "form.field": the screen is
       // rebuilt on every render and would otherwise erase it.
@@ -2680,7 +2682,7 @@
     // from the invite step it has to undo signupStarted, and reached from
     // the login screen it has to undo gateView, and a member cannot tell
     // which of the two screens they are backing out of by looking.
-    else if (action === "gate-back") { state.signupStarted = false; state.ui.gateView = ""; rerender(); }
+    else if (action === "gate-back") { state.signupStarted = false; state.circles.createIntent = false; state.ui.gateView = ""; rerender(); }
     // The way back out of the invite step for someone who already has an
     // account. It matters most for the QR deep link: captureInviteDeepLink()
     // puts a scanner straight onto the code screen, so a returning member who
@@ -2817,6 +2819,7 @@
       } else {
         state.communityDataLoaded = false; state.communityDataLoading = false;
         state.profile = null; state.redemption = null; state.signupStarted = false;
+        state.circles.createIntent = false;
         state.profileLoadError = false; state.redemptionLoadError = false;
         passkeyReset();
         try { if (window.HaimuniaAnalytics && window.HaimuniaAnalytics.discardHeld) window.HaimuniaAnalytics.discardHeld(); } catch (e) {}

@@ -117,9 +117,10 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       if (!state.signupStarted && state.ui.gateView !== "login") {
         return gateCard(`<div data-gate-pitch="1" style="font-weight:800;font-size:20px;margin-bottom:8px;">המעגלים שלכם</div>
           <div style="color:var(--color-text);font-size:15px;line-height:1.5;margin-bottom:12px;">${bidiText("מעגל הוא זוג או כמה חברים, סגור לכל השאר. רואים זה את האימונים, השיאים והשבוע של זה.")}</div>
-          <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:18px;">${bidiText("הכניסה בקישור הזמנה שמקבלים מחבר/ה במעגל. הקישור לא נוגע ליומן האימונים הפרטי שלכם.")}</div>
+          <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:18px;">${bidiText("מצטרפים למעגל בקישור הזמנה שמקבלים מחבר/ה במעגל, או יוצרים מעגל משלכם. הקישור לא נוגע ליומן האימונים הפרטי שלכם.")}</div>
           ${signupExplainerHtml()}
           <button class="save-btn" data-community-action="start-signup">יש לי קישור הזמנה</button>
+          <button class="c4-secondary" data-community-action="c-create-open" style="width:100%;margin-top:10px;">יצירת מעגל</button>
           <div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px;">
             <span style="color:var(--color-text-muted);font-size:14px;">${bidiText("כבר יש לכם חשבון?")}</span>
             <button class="gate-alt" data-community-action="show-login">התחברות</button>
@@ -148,7 +149,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // A member with an account who is in no circle and has no first-owner code (one who left their
     // last circle): my week, and one card to join with a code (BL-105). The sign-up path keeps the step.
     if (!inAny && !state.redemption && !j.token && !state.user.is_anonymous && state.profile && String(state.profile.display_name || "").trim() && state.profile.recovery_verified_at && !(opts && opts.allowNoCircle)) return renderNoCircleJoin();
-    if (!inAny && !state.redemption && !meWithoutCircle) return renderJoinStep();
+    // BL-121: someone who tapped "יצירת מעגל" skips the invite step; anyone signed up may create a circle.
+    if (!inAny && !state.redemption && !meWithoutCircle && !state.circles.createIntent) return renderJoinStep();
     if (state.user.is_anonymous) {
       // BL-120: the circle the invite opened, by name, once the link checked out; a suggested login
       // name; one password field with a show/hide switch.
@@ -183,6 +185,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       ${retry ? `<button class="save-btn" data-community-action="c-join-retry" style="margin-bottom:12px;">נסו שוב</button>` : ""}
       <form id="circleJoin">${field("circleJoin", "link", "קוד או קישור הזמנה", `<input class="text-input" name="link" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" value="${esc(j.draft || "")}" data-circle-join-draft required/>`)}<button class="${retry ? "c4-secondary" : "save-btn"}" type="submit"${j.busy ? " disabled" : ""}${retry ? "" : ' style="margin-top:12px;"'}>${j.busy ? "מצטרפים…" : "הצטרפות"}</button></form>
       <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:16px;">
+        <button class="gate-alt" data-community-action="c-create-open">אין לכם הזמנה? יצירת מעגל</button>
         <button class="gate-alt" data-community-action="back-to-login">כבר יש לכם חשבון? התחברות</button>
         ${meLinkHtml()}
       </div>
@@ -190,13 +193,14 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       ${uiMessageHtml()}`);
   }
 
-  // No circle and no right to open one: my week, and the join card with the one join field (a code
-  // or a link) and, folded away, the first-owner code.
+  // A signed-up member in no circle: my week, and the card with the one join field (a code or a link)
+  // and "יצירת מעגל" (BL-121: anyone signed up may create one, no founder code).
   function renderNoCircleJoin() {
+    landOnCreateOnce();
     const j = state.circles.join;
     const form = `${j.error ? `<div class="field-error" role="alert" data-join-error="1" style="margin:12px 0 0;">${esc(j.error)}</div>` : ""}
       <form id="circleJoin" class="c4-joinform">${field("circleJoin", "link", "קוד או קישור הזמנה", `<input class="text-input" name="link" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" value="${esc(j.draft || "")}" data-circle-join-draft required/>`)}<button class="primary-btn" type="submit"${j.busy ? " disabled" : ""}>${j.busy ? "מצטרפים…" : "הצטרפות"}</button></form>
-      <details class="c4-more"><summary>יש לי קוד ליצירת מעגל</summary><form id="communityInviteCode">${field("communityInviteCode", "code", "קוד ליצירת מעגל", `<input class="text-input" name="code" dir="ltr" inputmode="text" autocomplete="off" autocapitalize="off" maxlength="128" placeholder="הקוד שקיבלתם" value="${esc(state.ui.inviteCodeDraft)}" data-invite-code required/>`)}<button class="c4-secondary" type="submit"${state.ui.redeemingCode ? " disabled" : ""}>${state.ui.redeemingCode ? "בודקים…" : "אישור קוד"}</button></form></details>${uiMessageHtml()}`;
+      <div class="c4-btns"><button class="c4-secondary" data-community-action="c-create-open">${C4_ICONS.plus}יצירת מעגל</button></div>${uiMessageHtml()}`;
     return c4NoCircleHtml(form);
   }
 
@@ -207,16 +211,23 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       ? `<button class="gate-alt" data-community-action="c-open-me">הפרופיל וההגדרות שלי</button>` : "";
   }
 
+  // A friend who arrived with a founder link (or the owner's first-circle link), or someone who tapped
+  // "יצירת מעגל" before signing up (BL-121), lands on the create-circle sheet, once. Closing it leaves
+  // the button.
+  function landOnCreateOnce() {
+    if (!state.circles.founderLanding && !state.circles.createIntent) return;
+    state.circles.founderLanding = false;
+    state.circles.createIntent = false;
+    if (!state.circles.sheet && typeof openCircleSheetFor === "function") openCircleSheetFor("create");
+  }
+
   // Signed in, a profile, but in no circle (a member who opened a first-owner
   // code, or one who left their last circle).
   function renderFirstCircle() {
     // A friend who arrived with a founder link (or the owner's first-circle
     // link) lands on the create-circle sheet, once. Closing it leaves the
     // button below.
-    if (state.circles.founderLanding) {
-      state.circles.founderLanding = false;
-      if (!state.circles.sheet && typeof openCircleSheetFor === "function") openCircleSheetFor("create");
-    }
+    landOnCreateOnce();
     const err = state.circles.join.error ? `<div class="field-error" role="alert" style="margin-top:10px;">${esc(state.circles.join.error)}</div>` : "";
     return c4NoCircleHtml(`<div class="c4-btns"><button class="primary-btn" data-community-action="c-create-open">יצירת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button></div>${err}${uiMessageHtml()}`);
   }
@@ -429,7 +440,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       <div class="next-card__body"><p class="next-card__eyebrow">${eyebrow}</p><p class="next-card__text">${body}</p><div class="next-card__actions">${actions}</div></div></section>`;
     if (configured && (known === "none" || known === "signed-out")) {
       const here = known === "none";
-      const create = here ? `data-community-action="c-create-open"` : `data-action="switch-tab" data-tab="community"`;
+      // BL-121: signed out, "יצירת מעגל" still creates: c-create-open starts sign-up and ends on the create sheet.
+      const create = `data-community-action="c-create-open"`;
       const join = here ? `data-community-action="c-join-open"` : `data-action="switch-tab" data-tab="community"`;
       return card("הבא בתור", bidiText(HOME_NO_CIRCLE_LINE), `<button class="chip-btn" ${create}>יצירת מעגל</button><button class="chip-btn" ${join}>הצטרפות בקוד</button>`, ' data-home-circles="none"');
     }
