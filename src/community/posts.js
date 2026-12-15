@@ -434,6 +434,9 @@
     }).join("");
     const body = p.loading
       ? `<div class="empty">טוען…</div>`
+      // BL-27: a failed load is said as such, with נסו שוב, never as "no one else in the circle".
+      : p.loadFailed
+        ? `<div class="field-error" role="alert" data-load-failed="partners">טעינת חברי המעגל נכשלה.</div><button class="chip-btn" data-community-action="partners-retry" style="margin-top:6px;">נסו שוב</button>`
       : options.length
         ? rows
         // "On no signal, show nothing" does not apply inside a sheet the
@@ -446,10 +449,10 @@
       <div style="color:var(--color-text-muted);font-size:12px;margin-bottom:8px;">התיוג ממתין לאישור של מי שסימנתם. רק אחרי האישור האימון נספר גם לשבוע שלו/שלה.</div>
       ${body}
       ${atCap ? `<div style="color:var(--color-text-muted);font-size:12px;margin-top:6px;">אפשר לתייג עד ${TRAINING_PARTNERS_MAX} חברים.</div>` : ""}
-      ${p.error ? `<div class="field-error" role="alert" style="margin-top:8px;">${esc(p.error)}</div>` : ""}
+      ${p.error && !p.loadFailed ? `<div class="field-error" role="alert" style="margin-top:8px;">${esc(p.error)}</div>` : ""}
       <div class="chip-row" style="margin-top:8px;">
         <button class="chip-btn" data-community-action="partners-cancel">ביטול</button>
-        <button class="chip-btn primary" data-community-action="partners-save"${p.saving || p.loading ? " disabled" : ""}>${p.saving ? "שומר…" : "שמירה"}</button>
+        <button class="chip-btn primary" data-community-action="partners-save"${p.saving || p.loading || p.loadFailed ? " disabled" : ""}>${p.saving ? "שומר…" : "שמירה"}</button>
       </div>
     </div>`;
   }
@@ -477,7 +480,7 @@
     if (state.posts.partnersPanel !== panel) return;
     panel.loading = false;
     if (roster.error || tags.error) {
-      panel.error = "טעינת חברי המעגל נכשלה, אפשר לנסות שוב";
+      panel.loadFailed = true;
     } else {
       panel.options = (roster.data || [])
         .filter((r) => !state.user || r.user_id !== state.user.id)

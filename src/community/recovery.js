@@ -192,7 +192,7 @@
     if (!r.code) {
       return gateCard(`<div style="font-weight:800;font-size:18px;margin-bottom:6px;">${esc(title)}</div>
         <div class="field-error" role="alert" data-recovery-error="1" style="margin:8px 0 14px;">${esc(r.error || RECOVERY_ISSUE_ERROR)}</div>
-        <button class="save-btn" data-community-action="recovery-retry">ניסיון חוזר</button>
+        <button class="save-btn" data-community-action="recovery-retry">נסו שוב</button>
         <div style="display:flex;justify-content:center;margin-top:12px;"><button class="gate-alt" data-community-action="recovery-skip">להמשיך בלי קוד (אפשר ליצור ב"אני")</button></div>`);
     }
     return gateCard(`<div style="font-weight:800;font-size:20px;margin-bottom:8px;">${esc(title)}</div>

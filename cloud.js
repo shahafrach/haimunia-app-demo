@@ -2021,7 +2021,7 @@
           <div style="font-weight:700;font-size:12.5px;">${bidiText(outboxActionLabel(r.action))}</div>
           <div style="color:var(--color-text-muted);font-size:12px;margin-top:2px;">${bidiText(serverErrorText(r.lastError))}</div>
           <div class="chip-row" style="margin-top:6px;">
-            ${serverErrorIsRetryable(r.lastError) ? `<button class="chip-btn" data-community-action="outbox-retry" data-id="${esc(r.id)}">ניסיון חוזר</button>` : ""}
+            ${serverErrorIsRetryable(r.lastError) ? `<button class="chip-btn" data-community-action="outbox-retry" data-id="${esc(r.id)}">נסו שוב</button>` : ""}
             <button class="chip-btn danger" data-community-action="outbox-discard" data-id="${esc(r.id)}">הסרה</button>
           </div>
         </div>`).join("")}
@@ -2715,6 +2715,7 @@
     // 202609220005 "התאמנו יחד".
     else if (action === "post-tag-partners") openTrainingPartners(el.dataset.id);
     else if (action === "partners-cancel") closeTrainingPartners();
+    else if (action === "partners-retry") { const p = state.posts.partnersPanel; if (p) openTrainingPartners(p.postId); }
     else if (action === "partners-save") saveTrainingPartners();
     else if (action === "partner-untag-self") removeOwnTrainingPartnerTag(el.dataset.id);
     // #40's copy, kept: deletion is undoable for a few seconds now, and the
