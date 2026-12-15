@@ -23,4 +23,17 @@
   if (large) root.setAttribute("data-text-scale", "large");
   // BL-127: the desktop layout (side rail, two columns), from 1024px. app.js keeps it in step on resize.
   try { if (window.matchMedia && window.matchMedia("(min-width: 1024px)").matches) root.setAttribute("data-layout", "desktop"); } catch (e) {}
+  // BL-30: the first run's welcome sheet paints before the app's scripts run. It was the
+  // largest paint of a cold first load, and it waited for every deferred script (seconds on a
+  // mid phone). A device with no app database at all is a first run; a link with a query or a
+  // hash (an invitation, a share) is left to app.js. app.js clears data-first-run once it has
+  // decided (finishBootFirstRun), and data-boot="done" stops a late answer from setting it.
+  try {
+    if (!location.search && !location.hash && window.indexedDB && indexedDB.databases) {
+      indexedDB.databases().then(function (list) {
+        var fresh = !list.some(function (d) { return d && d.name === "haimunia-demo-db"; });
+        if (fresh && root.getAttribute("data-boot") !== "done") root.setAttribute("data-first-run", "");
+      }, function () {});
+    }
+  } catch (e) {}
 })();

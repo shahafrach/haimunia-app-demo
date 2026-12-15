@@ -3595,6 +3595,14 @@ function renderUserGreeting() {
 }
 let welcomeEditing = false;
 let welcomeOpenerEl = null;
+// BL-30: theme-init.js may have painted the welcome sheet before the scripts ran
+// (data-first-run on <html>). The decision above is the real one: the sheet stays only
+// if openWelcomeModal() put .open on it, and data-boot="done" stops a late paint.
+function finishBootFirstRun() {
+  const root = document.documentElement;
+  root.setAttribute("data-boot", "done");
+  root.removeAttribute("data-first-run");
+}
 function openWelcomeModal(editing) {
   welcomeEditing = !!editing;
   welcomeOpenerEl = document.activeElement;
@@ -9843,6 +9851,7 @@ async function init() {
   const invitePending = typeof window.communityInviteFlowPending === "function" && window.communityInviteFlowPending();
   if (userName === null && isFreshInstall && !invitePending) openWelcomeModal();
   else openNotifications({ onlyIfUnseen: true });
+  finishBootFirstRun();
 
   if ("serviceWorker" in navigator) {
     // The SW no longer calls skipWaiting() on install, so a new version parks

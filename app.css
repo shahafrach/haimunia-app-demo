@@ -441,6 +441,9 @@
   .modal-overlay{ position:fixed; inset:0; background:var(--color-scrim); z-index:50; display:none; align-items:flex-end; overflow:hidden; }
   #appConfirmOverlay{ z-index:55; }
   .modal-overlay.open{ display:flex; }
+  /* BL-30: the first run paints before the scripts (theme-init.js sets data-first-run). */
+  html[data-first-run] #welcomeOverlay{ display:flex; }
+  html[data-first-run] #welcomeBoxStartLabel, html[data-first-run] #welcomeBoxStartInput{ display:none; }
   .modal-sheet{ background:var(--sheet-bg); color:var(--color-text); border-start-start-radius:var(--radius-sheet); border-start-end-radius:var(--radius-sheet); width:100%; max-width:512px; margin-inline:auto; max-height:85%; padding-bottom:env(safe-area-inset-bottom,0px); display:flex; flex-direction:column; border:1px solid var(--color-border); border-bottom:none; overflow-x:hidden; box-shadow:var(--shadow-2); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); }
   .modal-head{ display:flex; align-items:center; justify-content:space-between; padding:var(--space-md) var(--space-md) var(--space-sm); }
   #navMenuSheet > .modal-head, #settingsSheet > .modal-head { padding-top:calc(env(safe-area-inset-top,0px) + var(--space-md)); }

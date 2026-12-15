@@ -113,9 +113,12 @@ test("'בואו נתחיל' is left to the two buttons that actually ask for a t
   // index.html:1548 rather than a fourth meaning.
   assert.ok(!appCode.includes("בואו נתחיל להתאמן"),
     "the status-line instance must be gone");
+  // BL-30: the welcome sheet's markup now carries the label the first run shows
+  // (יאללה, נתחיל, set by openWelcomeModal too), so it paints before the scripts.
+  // That leaves the onboarding explainer as the one button label here.
   const buttonInstances = (indexHtml.match(/בואו נתחיל/g) || []).length;
-  assert.equal(buttonInstances, 2,
-    "index.html keeps exactly the two button labels; a third would re-open the collision");
+  assert.equal(buttonInstances, 1,
+    "index.html keeps exactly the one button label; a second would re-open the collision");
   assert.ok(!indexHtml.includes("הרצף מתחיל באימון הבא"),
     "and the replacement stays unique to app.js's status line - it must not become a button label too");
 });
