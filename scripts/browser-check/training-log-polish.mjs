@@ -59,6 +59,7 @@
 //   TARGET_URL=<url> node training-log-polish.mjs # a deployed site
 import { chromium } from "playwright";
 import { resolveTarget } from "./lib/target.mjs";
+import { localISO } from "./lib/clock.mjs";
 import {
   dismissWelcomeModal,
   selectMovement,
@@ -136,7 +137,7 @@ const PINNED_NOW = new Date("2026-09-15T09:00:00+03:00");
 const isoDaysAgo = (n) => {
   const d = new Date(PINNED_NOW);
   d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
+  return localISO(d); // BL-131: the local day
 };
 
 async function logSet(page, { date, weight, reps }) {

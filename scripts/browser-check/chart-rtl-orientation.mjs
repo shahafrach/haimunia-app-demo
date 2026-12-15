@@ -44,6 +44,7 @@ import { chromium } from "playwright";
 import { resolveTarget } from "./lib/target.mjs";
 import { switchTab, dismissWelcomeModal, selectMovement, dismissCelebrationIfOpen, consoleErrorCollector } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
+import { localISO } from "./lib/clock.mjs";
 
 let failed = false;
 function check(label, ok, detail = "") {
@@ -78,7 +79,7 @@ const session = [];
 for (let i = 3; i >= 0; i--) {
   const d = new Date(today);
   d.setDate(today.getDate() - i);
-  session.push({ date: d.toISOString().slice(0, 10), weight: 60 + (3 - i) * 5 });
+  session.push({ date: localISO(d), weight: 60 + (3 - i) * 5 });
 }
 for (const { date, weight } of session) {
   await page.fill("#logDateInput", date);
