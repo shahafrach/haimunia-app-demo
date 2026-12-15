@@ -1780,12 +1780,20 @@ function flashSaved() {
   savedFlashTimer = setTimeout(() => { btn.classList.remove("is-saved"); render(); }, 1400);
   return original;
 }
+/** Another set of the same lift on the same day with an estimate or a weight at least this one's (BL-122). */
+function sameDaySetAtLeast(set, excludeId) {
+  const est = Number(set.est1RM) || estimate1RM(set.weight, set.reps);
+  return entries.some((e) => e.id !== excludeId && e.exerciseId === set.exerciseId && e.date === set.date && e.type !== "duration"
+    && ((Number(e.est1RM) || estimate1RM(e.weight, e.reps)) >= est || e.weight >= set.weight));
+}
 // After a set is saved: the moment for a PR or a met week, otherwise the quiet check.
 function momentAfterSet(entry, isEdit) {
   if (isEdit) return false;
   const model = buildMomentModel(entry.date);
-  // BL-122: one record a lift a day; a set that only beats an earlier record of the same day stays quiet.
-  const thisSetIsPr = model.prs.some((p) => p.id === entry.id) && !entries.some((e) => e.id !== entry.id && e.exerciseId === entry.exerciseId && e.date === entry.date && e.isPR);
+  // BL-122: one record a lift a day. A set that another set of the same day already matched or beat
+  // (a backdated day included, where the stored isPR flags say nothing) stays quiet.
+  const thisSetIsPr = model.prs.some((p) => p.id === entry.id) && !sameDaySetAtLeast(entry, entry.id)
+    && !entries.some((e) => e.id !== entry.id && e.exerciseId === entry.exerciseId && e.date === entry.date && e.isPR);
   const weekStart = BoxLogProgress.weekStartOf(entry.date);
   const weekBurst = model.week.weekJustMet && !weekMetSeen(weekStart);
   // BL-103: a save from Home's card always ends on the done screen (it carries the undo and
@@ -2597,7 +2605,10 @@ async function saveSet(sanityConfirmed) {
   const priorForExercise = entriesFor(selectedId, editId).filter((e) => (e.type === "duration") === (logEntryType === "duration") && e.date < date).length;
   // BL-122: one record a lift a day. A set that beats an earlier set of the same day that was already
   // a record is not praised or shared again (the counts read celebratablePrEntryIds, one a day too).
-  const firstPrToday = !entriesFor(selectedId, editId).some((e) => e.date === date && e.isPR && (e.type === "duration") === (logEntryType === "duration"));
+  const firstPrToday = logEntryType === "duration"
+    ? !entriesFor(selectedId, editId).some((e) => e.date === date && e.isPR && e.type === "duration")
+    : !sameDaySetAtLeast({ exerciseId: selectedId, date, weight, reps, est1RM: estimate1RM(weight, reps) }, editId)
+      && !entriesFor(selectedId, editId).some((e) => e.date === date && e.isPR && e.type !== "duration");
   const celebratePR = isPR && !existing && firstPrToday && priorForExercise >= MIN_ENTRIES_BEFORE_PR;
   // The community PR event takes only the never-on-an-edit half of the >= 3
   // gate. The share prompt is praise, so the record carries `trivial`

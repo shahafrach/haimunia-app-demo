@@ -287,3 +287,28 @@ test("a day logged set by set is one share: workout_shared once, no bar for the 
   assert.equal(events.filter((e) => /workout_shared/i.test(String(e))).length, 1, events.join(","));
   assert.equal(window.document.querySelector("[data-share-bar]"), null, "no second 'shared' bar");
 });
+
+test("a backdated day: the same set twice is one record, the moment opens once", async () => {
+  const window = await bootCommunity(createMockSupabase(), { syncEnabled: false });
+  // Earlier days at 100 x 5, and a later day already at 105 x 5 (so yesterday's sets are not flagged isPR).
+  await seedRows(window, [rowAt("e1", 21, 100), rowAt("e2", 14, 100), rowAt("e3", 7, 100), rowAt("later", 0, 105)]);
+  window.startLogSameLift("back-squat");
+  await waitFor(() => !!$(window, "#logDateInput"), 3000);
+  const titles = [];
+  for (let k = 0; k < 2; k++) {
+    const { setLogDaysAgo } = await import("./helpers/boot.mjs");
+    setLogDaysAgo(window, 1);
+    window.applyFieldValue("step", "weight", 105); window.applyFieldValue("step", "reps", 5); window.applyFieldValue("step", "sets", 1);
+    await window.saveSet();
+    await tick(30);
+    const t = $(window, "#momentOverlay.open #momentTitle");
+    titles.push(t ? t.textContent : "");
+    closeMomentIfOpen(window);
+  }
+  assert.match(titles[0], /שיא/, "the first 105 x 5 yesterday beats the earlier days");
+  assert.doesNotMatch(titles[1], /שיא/, "the identical second set is not a second record");
+  const prs = window.BoxLogProgress.repMaxPrs(window.entriesFor("back-squat"), { minPrior: 3 }).filter((p) => p.date === daysAgo(1));
+  assert.equal(prs.length, 1);
+  const first = window.entriesFor("back-squat").filter((e) => e.date === daysAgo(1)).sort((a, b) => a.ts - b.ts)[0];
+  assert.equal(prs[0].id, first.id, "a tie keeps the first set of the day");
+});

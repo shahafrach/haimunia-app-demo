@@ -98,7 +98,7 @@
           const prev = best[e.reps] || 0;
           if (!(prev > 0 && e.weight > prev)) continue;
           const pct = /** @type {number} */ (percentImprovement(prev, e.weight));
-          if (!pick || pct >= pick.pct) pick = { id: String(e.id || ""), date: e.date, ts: num(e.ts), weight: e.weight, reps: e.reps, prev, pct };
+          if (!pick || pct > pick.pct) pick = { id: String(e.id || ""), date: e.date, ts: num(e.ts), weight: e.weight, reps: e.reps, prev, pct };
         }
         if (pick) out.push(pick);
       }
