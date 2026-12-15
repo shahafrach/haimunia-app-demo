@@ -40,7 +40,9 @@ test("openRowsOf: a run is OPEN only when an open row owns every failure", () =>
   assert.deepEqual(openRowsOf(run({ screens: [screen({ axe: [{ id: "x" }] }), screen({ tabbarBad: true })] }), rows), ["BL-01", "BL-21"]);
   // BL-01 has merged: in the shipped list, a tab bar off the bottom is a FAIL.
   assert.equal(openRowsOf(run({ screens: [screen({ tabbarBad: true })] })), null);
-  assert.deepEqual(openRowsOf(run({ screens: [screen({ small: ["a 22x22"] })] })), ["BL-21"]);
+  assert.deepEqual(openRowsOf(run({ screens: [screen({ small: ["a 22x22"] })] }), rows), ["BL-21"]);
+  // BL-21 has merged too: in the shipped list, an axe violation, a small control or sideways scroll is a FAIL.
+  for (const s of [{ axe: [{ id: "x" }] }, { small: ["a 22x22"] }, { sideways: true }]) assert.equal(openRowsOf(run({ screens: [screen(s)] })), null);
   // Anything else is a FAIL: a failed step, a console error, a request off the machine, a probe, a screen error.
   assert.equal(openRowsOf(run({ steps: [{ ok: false, skipped: false }], screens: [screen({ axe: [{}] })] })), null);
   assert.equal(openRowsOf(run({ console: ["boom"], screens: [screen({ axe: [{}] })] })), null);
@@ -51,7 +53,7 @@ test("openRowsOf: a run is OPEN only when an open row owns every failure", () =>
   assert.equal(openRowsOf(run()), null);
   // A console line is OPEN only when a row owns it (WebKit's interactive-widget warning: BL-01).
   const iw = [[/Viewport argument key "interactive-widget" not recognized/, "BL-01"]];
-  assert.deepEqual(openRowsOf(run({ console: ['Viewport argument key "interactive-widget" not recognized and ignored. @ localhost:4175/'], screens: [screen({ axe: [{}] })] }), OPEN_ROWS, iw), ["BL-01", "BL-21"]);
+  assert.deepEqual(openRowsOf(run({ console: ['Viewport argument key "interactive-widget" not recognized and ignored. @ localhost:4175/'], screens: [screen({ axe: [{}] })] }), { axe: "BL-21" }, iw), ["BL-01", "BL-21"]);
   assert.equal(openRowsOf(run({ console: ["Failed to load resource: 409 (Conflict) @ x/rest/v1/analytics_events"] })), null);
   // Once a row merges and its line is deleted, the same failure is a FAIL.
   assert.equal(openRowsOf(run({ screens: [screen({ tabbarBad: true })] }), { axe: "BL-21" }), null);
