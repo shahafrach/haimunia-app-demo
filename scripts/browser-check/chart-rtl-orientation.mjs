@@ -81,8 +81,8 @@ for (let i = 3; i >= 0; i--) {
   session.push({ date: d.toISOString().slice(0, 10), weight: 60 + (3 - i) * 5 });
 }
 for (const { date, weight } of session) {
-  await page.fill("#logDateInput", date);
-  await page.dispatchEvent("#logDateInput", "change");
+  // BL-22: the date field is a button carrying its value; this is what the sheet does on a pick.
+  await page.evaluate((v) => { const el = document.getElementById("logDateInput"); el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); }, date);
   await page.fill("[data-field='weight'].stepper-val", String(weight));
   await page.dispatchEvent("[data-field='weight'].stepper-val", "change");
   await page.fill("[data-field='reps'].stepper-val", "5");

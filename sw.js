@@ -39,6 +39,7 @@ const REQUIRED_ASSETS = [
   "./src/format.js",
   "./src/sanitize.js",
   "./src/db.js",
+  "./src/date-sheet.js",
   // Required, not optional: app.js calls applyDesktopLayout() on every
   // render. A miss would leave a staff laptop on the phone layout with
   // no signal that anything had gone wrong.

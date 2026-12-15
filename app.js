@@ -518,6 +518,8 @@ function clampLogDate(v) {
   if (!clean) return todayISO();
   return clean > todayISO() ? todayISO() : clean;
 }
+// BL-22: the date sheet dots every day that holds a set or a WOD.
+if (typeof setDateSheetMarkedDays === "function") setDateSheetMarkedDays(() => new Set([...entries.map((e) => e.date), ...wodEntries.map((w) => w.date)]));
 let historyId = null;
 let historySearch = "";
 const now0 = new Date();
@@ -3608,8 +3610,9 @@ function openWelcomeModal(editing) {
   if (boxLabel) boxLabel.style.display = welcomeEditing ? "" : "none";
   if (boxInput) {
     boxInput.style.display = welcomeEditing ? "" : "none";
-    boxInput.max = todayISO();
+    boxInput.dataset.max = todayISO();
     boxInput.value = welcomeEditing ? (boxStartDate || "") : "";
+    if (typeof syncDateField === "function") syncDateField(boxInput);
   }
 }
 // The first run's emoji choice (BL-107b, proto "onboard 0"): kept on this device only.
@@ -5534,7 +5537,7 @@ function renderLogTab() {
     </div>
 
     <div class="flex items-center gap-8" style="margin-bottom:12px;">
-      <input type="date" id="logDateInput" value="${esc(logDate)}" max="${todayISO()}" aria-label="תאריך רישום הסט" style="flex:1; min-width:0; background:var(--color-surface); border:1px solid var(--color-border); border-radius:14px; padding:12px 14px; color:var(--color-text); font-size:14px; font-weight:700; font-family:inherit;" />
+      ${dateFieldHtml({ id: "logDateInput", value: logDate, label: "תאריך רישום הסט", dots: true })}
       ${logDate !== todayISO() ? `<button data-action="reset-log-date" class="reset-date-btn">היום</button>` : ""}
     </div>
 
@@ -7782,7 +7785,7 @@ function renderWodLogSection() {
     </button>
 
     <div class="flex items-center gap-8" style="margin-bottom:12px;">
-      <input type="date" id="wodLogDateInput" value="${esc(wodLogDate)}" max="${todayISO()}" aria-label="תאריך רישום האימון" style="flex:1; min-width:0; background:var(--color-surface); border:1px solid var(--color-border); border-radius:14px; padding:12px 14px; color:var(--color-text); font-size:14px; font-weight:700; font-family:inherit;" />
+      ${dateFieldHtml({ id: "wodLogDateInput", value: wodLogDate, label: "תאריך רישום האימון", dots: true })}
       ${wodLogDate !== todayISO() ? `<button data-action="reset-wod-log-date" class="reset-date-btn">היום</button>` : ""}
     </div>
 
