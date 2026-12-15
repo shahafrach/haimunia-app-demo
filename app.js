@@ -8778,10 +8778,19 @@ function pinVisibleViewport(root, edges) {
   if (!root.hasAttribute("data-vv")) root.setAttribute("data-vv", "");
 }
 let vvQueued = false, vvNudged = "";
+function pageOverscrolled() {
+  const y = window.scrollY || 0;
+  const el = document.scrollingElement || document.documentElement;
+  return y < 0 || (!!el && y + window.innerHeight > el.scrollHeight + 1);
+}
 function syncVisibleViewport() {
   vvQueued = false;
   const root = document.documentElement;
   if (!isStandalone() || keyboardLikelyOpen()) { pinVisibleViewport(root, null); return; }
+  // BL-130: during iOS's rubber-band bounce at the top or bottom of the page the visual viewport's offset moves
+  // with the bounce. That is no stuck keyboard offset: measuring it pinned the stack back and forth (the bar
+  // shook at the edges). While the document is past an edge nothing is measured, pinned or nudged.
+  if (pageOverscrolled()) return;
   const edges = visibleViewportEdges(window.innerHeight, window.visualViewport);
   if (!edges) { vvNudged = ""; pinVisibleViewport(root, null); return; }
   // First try for each new offset: the nudge, then measure again. The pin holds the chrome if it stays off.
@@ -8804,7 +8813,9 @@ function queueVisibleViewport() {
 if (isStandalone()) {
   syncVisibleViewport();
   const vvEl = window.visualViewport;
-  if (vvEl) { vvEl.addEventListener("resize", queueVisibleViewport); vvEl.addEventListener("scroll", queueVisibleViewport); }
+  // BL-130: no scroll listener (a scroll, the bounce included, never measures, pins or nudges): only the events
+  // that end a keyboard, a resize, a turn or a resume.
+  if (vvEl) vvEl.addEventListener("resize", queueVisibleViewport);
   window.addEventListener("resize", queueVisibleViewport);
   window.addEventListener("orientationchange", queueVisibleViewport);
   window.addEventListener("pageshow", queueVisibleViewport);
