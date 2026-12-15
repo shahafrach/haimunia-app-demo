@@ -1,0 +1,61 @@
+{
+  "_rules": [
+    "Bytes on disk, as committed. test/perf-budget.test.mjs fails when a file is over its limit.",
+    "firstLoad: every file a cold start of index.html loads (its scripts, tokens.css, the fonts tokens.css names). A first-load limit never rises: a file that grows is cut back first.",
+    "largestLazy: the largest file loaded after the start (sw.js, scripts added on demand such as vendor/qrcode.js). It never rises either.",
+    "total: the first-load sum. It rises only with a new totalHistory entry that gives the new total, the reason, and ownerApproved true."
+  ],
+  "firstLoad": {
+    "index.html": 160723,
+    "tokens.css": 16326,
+    "frame-guard.js": 2681,
+    "theme-init.js": 2457,
+    "src/shared/safe-helpers.js": 31978,
+    "src/theme.js": 6147,
+    "src/progress.js": 22573,
+    "vendor/supabase.js": 218252,
+    "cloud-config.js": 8810,
+    "src/eventbus.js": 6659,
+    "src/analytics.js": 42432,
+    "src/dormancy.js": 5111,
+    "src/outbox.js": 17263,
+    "src/community/circles-core.js": 23461,
+    "src/community/sharing-core.js": 11125,
+    "src/community/achievements.js": 17561,
+    "src/community/notifications.js": 60726,
+    "src/community/reactions.js": 3830,
+    "src/community/privacy.js": 3693,
+    "src/community/posts.js": 59099,
+    "src/community/share-prompt.js": 7344,
+    "src/community/circles.js": 59630,
+    "src/community/circles-ui.js": 90001,
+    "src/community/circles-sheets.js": 36203,
+    "src/community/sharing.js": 26903,
+    "src/share-cards.js": 25086,
+    "src/community/auth.js": 64535,
+    "src/community/recovery.js": 18268,
+    "src/community/passkey.js": 22414,
+    "src/community/mfa.js": 18319,
+    "src/community/reminders.js": 6284,
+    "cloud.js": 185300,
+    "src/constants.js": 30967,
+    "src/format.js": 3361,
+    "src/sanitize.js": 12783,
+    "src/db.js": 23268,
+    "app.js": 595771,
+    "assets/fonts/rubik-hebrew-wght.woff2": 9348,
+    "assets/fonts/rubik-latin-wght.woff2": 35348,
+    "assets/fonts/assistant-hebrew-wght.woff2": 7312,
+    "assets/fonts/assistant-latin-wght.woff2": 22096
+  },
+  "largestLazy": 56694,
+  "total": 2021448,
+  "totalHistory": [
+    {
+      "date": "2026-12-15",
+      "total": 2021448,
+      "reason": "BL-32 baseline: the sizes after BL-30 (HTML comments moved out of index.html, first-run sheet in the markup).",
+      "ownerApproved": true
+    }
+  ]
+}
