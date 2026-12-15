@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootApp} from './helpers/boot.mjs';
+import {bootApp,waitFor} from './helpers/boot.mjs';
 // BL-107 (S4 journal days): one view, the calendar card and the month's days under it. A set opens
 // the edit sheet over the page; the tab bar stays on יומן.
 test('the days view lists the month under the calendar, and a set opens the edit sheet on יומן', async()=>{
@@ -24,7 +24,8 @@ test('the days view lists the month under the calendar, and a set opens the edit
  assert.equal(w.document.querySelector('#editSheetOverlay input[type="date"]'),null,'no native date field');
  w.document.querySelector('#editSheetOverlay [data-action="edit-inc"][data-k="w"][data-d="1"]').click();
  w.document.querySelector('#editSheetOverlay [data-action="save-edit-sheet"]').click();
- await new Promise((r)=>setTimeout(r,50));
+ // BL-131: wait for the save, not 50ms: under a full parallel run the save took longer and this failed.
+ await waitFor(()=>!w.document.getElementById('editSheetOverlay'),2000,5,'the edit sheet closes').catch(()=>{});
  assert.equal(w.document.getElementById('editSheetOverlay'),null,'saving closes the sheet');
  assert.ok(w.document.getElementById('calDetail').textContent.includes('62.5 ק״ג · 3×5'),'the change is saved');
  assert.ok(w.document.getElementById('tabJournalBtn').classList.contains('active'),'still on יומן');

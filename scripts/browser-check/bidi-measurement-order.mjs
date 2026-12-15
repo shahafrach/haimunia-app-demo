@@ -39,6 +39,7 @@
 //   TARGET_URL=<url> node bidi-measurement-order.mjs # a deployed site
 import { chromium } from "playwright";
 import { resolveTarget } from "./lib/target.mjs";
+import { localISO } from "./lib/clock.mjs";
 import {
   dismissWelcomeModal,
   selectMovement,
@@ -147,7 +148,7 @@ async function checkPair(page, label, selector, text, tokens) {
 const isoDaysAgo = (n) => {
   const d = new Date();
   d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
+  return localISO(d); // BL-131: the local day
 };
 
 async function logSet(page, { date, weight, reps }) {

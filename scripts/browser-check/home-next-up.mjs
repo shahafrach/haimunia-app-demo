@@ -50,7 +50,7 @@ async function open(browser, width, feed, { page: reuse } = {}) {
   if (!reuse) {
     // History, last workout yesterday: today has nothing yet and the week is not full.
     await page.evaluate(async () => {
-      const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+      const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return window.localISODate(d); }; // BL-131: the local day
       let i = 0;
       for (const ago of [9, 6, 1]) { await window.dbPut({ id: "s-" + i, ts: Date.now() - ago * 86400000 - i, updatedAt: Date.now(), exerciseId: ago === 6 ? "deadlift" : "back-squat", type: "reps", weight: 60 + i * 5, reps: 5, sets: 1, date: day(ago), isPR: false, est1RM: 0, durationSeconds: 0, groupId: null, blockLabel: "" }); i++; }
       await window.reloadFromDb();

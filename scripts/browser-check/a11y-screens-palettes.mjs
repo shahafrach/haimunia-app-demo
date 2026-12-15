@@ -221,7 +221,7 @@ for (const [width, name] of [[320, "320px"]]) {
   await auditScreen(page, `two-step recovery form ${name}`);
   await page.evaluate(() => { state.ui.mfa.challenge = false; state.ui.mfa.recover = false; rerender(); });
   await page.evaluate(() => {
-    const d = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+    const d = (n) => window.localISODate(new Date(Date.now() - n * 86400000)); // BL-131: the local day
     for (let i = 0; i < 5; i++) entries.push({ id: "e" + i, exerciseId: "back-squat", date: d(i * 2), ts: Date.now() - i * 2 * 86400000, type: "reps", weight: 100 + (5 - i) * 2.5, reps: 5, sets: 3 });
   });
   await switchTab(page, "tabHistoryBtn");

@@ -13,6 +13,7 @@ import { mkdirSync } from "node:fs";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
 import { consoleErrorCollector, dismissWelcomeModal } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
+import { checkNow, localDaysAgo, pageOptions, pinClock } from "./lib/clock.mjs";
 
 let failed = false;
 function check(label, ok, detail = "") {
@@ -23,7 +24,7 @@ const SHOTS = process.env.SHOTS_DIR || "";
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const ME = "11111111-1111-4111-8111-111111111111";
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const VERIFIED = new Date().toISOString();
+const VERIFIED = checkNow().toISOString();
 const club = { id: A, name: "החבר'ה", type: "friends", emoji: "🔥", mode: "together", benchmark_enabled: false, invite_policy: "owner", welcome_line: "", benchmark: null, benchmark_month: null, created_by: ME };
 const tables = {
   profiles: [{ id: ME, handle: "member_me", display_name: "שחר", emoji: "💪", recovery_verified_at: VERIFIED }, { id: "f", handle: "dana", display_name: "דנה", emoji: "🦁", recovery_verified_at: VERIFIED }],
@@ -31,7 +32,7 @@ const tables = {
   member_targets: [{ user_id: ME, paused_until: null }], circle_targets: [{ club_id: A, user_id: ME, weekly_target: 3 }], post_training_partners: [], workout_posts: [], benchmark_results: [], blocks: [], reactions: [],
   notifications: [], notification_preferences: [], analytics_events: [], invite_redemptions: [],
 };
-const FEED = [1, 2, 3, 4].map((n) => ({ post_id: "p" + n, author_id: "f", author_name: "דנה", author_emoji: "🦁", post_type: "POST_WORKOUT", title: "אימון " + n, result_text: "", body: "", metadata: {}, occurred_on: "2026-12-1" + n, published_at: "2026-12-1" + n + "T10:00:00Z", reaction_counts: {}, my_reactions: [] }));
+const FEED = [1, 2, 3, 4].map((n) => ({ post_id: "p" + n, author_id: "f", author_name: "דנה", author_emoji: "🦁", post_type: "POST_WORKOUT", title: "אימון " + n, result_text: "", body: "", metadata: {}, occurred_on: localDaysAgo(5 - n), published_at: localDaysAgo(5 - n) + "T10:00:00Z", reaction_counts: {}, my_reactions: [] }));
 function rpcs() {
   const m = window.__mock;
   const ok = (data) => () => ({ data, error: null });
@@ -47,7 +48,8 @@ console.log(`Target: ${target.url} (local static server, mocked backend)`);
 const browser = await chromium.launch();
 
 async function open(viewport, theme) {
-  const page = await browser.newPage({ viewport });
+  const page = await browser.newPage(pageOptions({ viewport }));
+  await pinClock(page);
   const errors = await consoleErrorCollector(page);
   await installMockCloud(page, tables, { user: { id: ME, is_anonymous: false, email: "me@members.haimuniya.invalid" } });
   await page.addInitScript({ content: `try { localStorage.setItem("haimunia-demo:theme", ${JSON.stringify(theme)}); } catch (e) {} window.__feed = ${JSON.stringify(FEED)};` });
@@ -56,7 +58,8 @@ async function open(viewport, theme) {
   await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
   await dismissWelcomeModal(page);
   await page.evaluate(async () => {
-    const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+    // BL-131: the LOCAL day, as the app reads "today" (toISOString gave the UTC day, yesterday from 00:00 to 02:00 in Jerusalem).
+    const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return window.localISODate(d); };
     const rows = [["back-squat", 60, 14], ["back-squat", 65, 7], ["deadlift", 100, 5], ["back-squat", 70, 2], ["deadlift", 110, 0], ["back-squat", 72.5, 0]];
     let i = 0;
     for (const [ex, weight, ago] of rows) {
