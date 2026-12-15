@@ -138,11 +138,13 @@ test("BOX-LOG screens: sideways scroll at 320, 375 and 390 px, and the tab bar a
   assert.match(src, /export const NARROW_WIDTHS = \[320, 375, 390\];/);
   assert.match(src, /async screen\(page, name, \{ scope, tabbar = this\.app === "boxlog" \} = \{\}\)/);
   assert.match(src, /rec\.narrow = await sidewaysAtWidths\(page, NARROW_WIDTHS\);/);
-  assert.match(src, /rec\.tabbar = await tabbarAfterResize\(page\);/);
+  assert.match(src, /rec\.tabbar = await tabbarAfterResize\(page, \{ shortView: this\.app === "boxlog" \}\);/);
   // The three moments, in order: resize, keyboard close (focusout), resume (visibilitychange and pageshow).
   const fn = src.slice(src.indexOf("export async function tabbarAfterResize"));
   const at = ["full.height - 100", "full.height - 300", "focusout", "visibilitychange", "pageshow"].map((s) => fn.indexOf(s));
   assert.ok(at.every((i) => i > 0) && at.every((i, k) => k === 0 || i > at[k - 1]), at.join(","));
+  // BL-126: then, BOX-LOG only, the iOS 26 short web view: the visible bottom 59 px above innerHeight.
+  assert.ok(fn.indexOf("if (shortView)") > at[at.length - 1] && /innerHeight - 59/.test(fn));
 });
 
 test("lab.yml: the persona jobs pull the stack's images two at a time, and retry once only on the registry's rate limit", () => {

@@ -117,7 +117,7 @@ export class Run {
         // BL-40 (coordinator, 2026-12-08): no sideways scroll at 320, 375 and 390 px wide too, not only the device's width.
         rec.narrow = await sidewaysAtWidths(page, NARROW_WIDTHS);
         if (rec.narrow.length) { rec.sideways = true; rec.sidewaysDetail = [rec.sidewaysDetail, "at " + rec.narrow.join(", ")].filter(Boolean).join("; "); }
-        rec.tabbar = await tabbarAfterResize(page);
+        rec.tabbar = await tabbarAfterResize(page, { shortView: this.app === "boxlog" });
         // BL-116 (BL-111): the header avatar shows the member's emoji, not an empty circle (WebKit here).
         rec.avatar = await avatarPainted(page).catch((e) => ({ ok: false, why: String(e.message || e).slice(0, 80) }));
       }
@@ -201,8 +201,11 @@ export async function sidewaysAtWidths(page, widths) {
  * (a resize), after it goes 300px short and back with a focusout (the keyboard closing), and after visibilitychange
  * and pageshow (a resume). Returns { shown, off: [px, px, px] } (bottom minus innerHeight; 0 is right), or
  * { shown: false } when this screen has no visible tab bar.
+ * BL-126 (BOX-LOG only, shortView): a fourth reading, the iOS 26 installed web view, where what is visible ends
+ * 59 px above the layout viewport's bottom. visualViewport is replaced for a moment with one 59 px shorter and a
+ * resize is fired: the bar must end at the visible bottom (the reading is bottom minus that), not at innerHeight.
  */
-export async function tabbarAfterResize(page) {
+export async function tabbarAfterResize(page, { shortView = false } = {}) {
   const measure = () => page.evaluate(() => {
     const b = document.getElementById("bottomTabBar");
     if (!b) return null;
@@ -225,5 +228,22 @@ export async function tabbarAfterResize(page) {
   await page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
   await settle();
   off.push(await measure());
+  if (shortView) {
+    off.push(await page.evaluate(async () => {
+      const real = window.visualViewport;
+      const vis = innerHeight - 59;
+      const fake = new EventTarget();
+      Object.defineProperties(fake, { offsetTop: { value: 0 }, offsetLeft: { value: 0 }, height: { value: vis }, width: { value: innerWidth }, scale: { value: 1 } });
+      Object.defineProperty(window, "visualViewport", { configurable: true, get: () => fake });
+      window.dispatchEvent(new Event("resize"));
+      await new Promise((r) => setTimeout(r, 350));
+      const r = document.getElementById("bottomTabBar").getBoundingClientRect();
+      const d = Math.round(r.bottom) - vis;
+      if (real) Object.defineProperty(window, "visualViewport", { configurable: true, get: () => real }); else delete window.visualViewport;
+      window.dispatchEvent(new Event("resize"));
+      await new Promise((res) => setTimeout(res, 350));
+      return d;
+    }));
+  }
   return { shown: true, off: off.map((d) => (d === null ? 9999 : d)) };
 }

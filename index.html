@@ -474,9 +474,11 @@
        status-bar inset) 100lvh put the bar 59 pt below the visible bottom, labels clipped. --vv-lift moves what is
        placed with bottom: ([data-dock]) by the same amount. */
     :root[data-vv] #appShell{ top:var(--vv-top, 0px); height:calc(var(--vv-bottom, 100lvh) - var(--vv-top, 0px)); }
-    :root[data-vv] #bottomNavWrap{ transform:translateY(calc(var(--vv-bottom, 100lvh) - 100%)); }
-    :root[data-vv] [data-dock]{ bottom:calc(var(--bottom-wrap-h, 92px) + 8px + var(--vv-lift, 0px)) !important; }
   }
+  /* Outside the media query on purpose: data-vv is set only where app.js counts the app as installed (the
+     display-mode query or navigator.standalone, as iOS reports either), and the stack must follow it in both. */
+  :root[data-vv] #bottomNavWrap{ top:0; bottom:auto; transform:translateY(calc(var(--vv-bottom, 100lvh) - 100%)); }
+  :root[data-vv] [data-dock]{ bottom:calc(var(--bottom-wrap-h, 92px) + 8px + var(--vv-lift, 0px)) !important; }
   /* Whatever floats above the bottom bars (the circles' share bar and status toast) sits on top of
      them, whatever they hold: the tab bar alone, plus the save bar, plus the install dock. app.js
      writes the bars' height to --bottom-wrap-h. Without this the share bar sat over the save

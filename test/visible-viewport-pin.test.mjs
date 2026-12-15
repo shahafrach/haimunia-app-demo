@@ -97,7 +97,7 @@ test("app.js listens where iOS changes the visible area, and the CSS reads the p
   const wiring = app.slice(end, app.indexOf("// The last open sheet closing", end));
   for (const ev of ['vvEl.addEventListener("resize"', 'vvEl.addEventListener("scroll"', '"resize", queueVisibleViewport', '"orientationchange"', '"pageshow"', '"visibilitychange"', '"focusout"'])
     assert.ok(wiring.includes(ev), ev);
-  assert.match(index, /:root\[data-vv\] #bottomNavWrap\{ transform:translateY\(calc\(var\(--vv-bottom, 100lvh\) - 100%\)\); \}/);
+  assert.match(index, /:root\[data-vv\] #bottomNavWrap\{ top:0; bottom:auto; transform:translateY\(calc\(var\(--vv-bottom, 100lvh\) - 100%\)\); \}/);
   assert.match(index, /:root\[data-vv\] #appShell\{/);
   assert.match(index, /:root\[data-vv\] \[data-dock\]\{[^}]*--vv-lift/);
 });
