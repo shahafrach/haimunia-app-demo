@@ -256,8 +256,8 @@
   .home-sec .tag{ font-size:0.8125rem; letter-spacing:0; padding:2px 10px; background:var(--color-accent-soft); color:var(--color-accent-soft-ink); border:0; }
   .home-sec .empty .link-btn{ min-width:44px; justify-content:center; }
   .home-sec .empty{ padding:22px 16px; border:1.5px dashed var(--color-hair); border-radius:var(--radius-card); font-weight:600; font-size:0.9375rem; color:var(--color-text-muted); }
-  .rest-link{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:48px; margin-top:10px; color:var(--color-text-muted); font-weight:700; }
-  .rest-link svg{ width:20px; height:20px; }
+  .rest-link{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:48px; margin-top:10px; color:var(--color-text-muted); font-size:0.9375rem; font-weight:700; }
+  .rest-link svg{ width:1.25rem; height:1.25rem; }
   .next-card{ display:flex; gap:14px; align-items:flex-start; margin-top:22px; padding:16px; }
   .next-card__glyph{ display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:14px; background:var(--color-accent-soft); color:var(--color-accent-soft-ink); }
   .next-card__glyph svg{ width:24px; height:24px; }
@@ -951,7 +951,6 @@
   .c4-code{ margin:6px 0; font-family:var(--font-display); font-weight:600; font-size:min(2rem, 10vw); letter-spacing:.12em; text-align:center; white-space:nowrap; }
   .c4-qr{ display:block; width:180px; height:180px; margin:12px auto; border-radius:14px; }
   .c4-qr__bg{ fill:var(--color-qr-bg); } .c4-qr__ink{ fill:var(--color-qr-ink); }
-  .c4-linkfield{ margin-top:12px; text-align:start; }
   .c4-more{ margin:10px 0 0; text-align:start; }
   .c4-more summary{ min-height:44px; display:flex; align-items:center; font-weight:700; color:var(--color-text-muted); cursor:pointer; }
   .c4-stepper{ display:grid; grid-template-columns:52px 1fr 52px; align-items:center; padding:6px; border-radius:18px; background:var(--color-surface-2); }
@@ -1008,6 +1007,9 @@
   .ach-row, .ach-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(6.5rem, 100%), 1fr)); gap:10px; overflow:visible; padding:0; }
   .medal-badge{ width:auto; min-height:112px; padding:14px 8px; border-radius:16px; background:var(--card-bg); box-shadow:var(--card-shadow); text-align:center; font-size:0.8125rem; font-weight:700; line-height:1.3; }
   .medal-badge.locked{ background:transparent; box-shadow:inset 0 0 0 1.5px var(--color-hair); }
+  .medal-share{ margin-top:8px; }
+  .medal-share .chip-btn{ min-height:44px; font-size:0.75rem; padding-inline:8px; max-width:100%; white-space:normal; }
+  .medal-shared{ font-size:0.75rem; font-weight:600; color:var(--color-text-muted); }
   .medal-mark{ width:44px; height:44px; margin:0 auto 8px; border-radius:var(--radius-pill); display:grid; place-items:center; background:var(--color-surface-2); color:var(--color-text-muted); }
   .medal-mark svg{ width:24px; height:24px; }
   .medal-mark.t-sun{ background:var(--color-tint-sun); color:var(--color-tint-sun-ink); }
@@ -1069,10 +1071,15 @@
   .s4-row__main > span{ display:block; font-size:0.875rem; font-weight:600; color:var(--color-text-muted); overflow-wrap:break-word; }
   .s4-row__chev{ width:20px; height:20px; flex:none; color:var(--color-text-muted); }
   .s4-row .tab-badge{ margin:0; }
-  input.s4-switch, .me-s4 input[type="checkbox"]{ -webkit-appearance:none; appearance:none; position:relative; flex:none; width:52px; height:32px; margin:0; border-radius:16px; background:var(--color-line); cursor:pointer; transition:background var(--motion-fast, .15s); }
-  input.s4-switch::after, .me-s4 input[type="checkbox"]::after{ content:""; position:absolute; top:3px; inset-inline-end:3px; width:26px; height:26px; border-radius:50%; background:var(--color-surface); box-shadow:var(--shadow-1); transition:inset-inline-end var(--motion-fast, .15s); }
-  input.s4-switch:checked, .me-s4 input[type="checkbox"]:checked{ background:var(--color-accent-fill); }
-  input.s4-switch:checked::after, .me-s4 input[type="checkbox"]:checked::after{ inset-inline-end:23px; }
+  /* BL-116 (BL-110): the knob is drawn on the control itself (a radial gradient), not in an ::after,
+     which WebKit on iPhone did not paint in the off state. Off: the knob at the start side (the right,
+     RTL) on --color-line (3.87:1 against the knob, AA for UI parts); on: at the end side on the accent. */
+  input.s4-switch, .me-s4 input[type="checkbox"]{ -webkit-appearance:none; appearance:none; position:relative; flex:none; width:52px; height:32px; margin:0; border-radius:16px; cursor:pointer;
+    background:radial-gradient(circle at calc(100% - 16px) 50%, var(--color-surface) 0 12.5px, transparent 13.5px), var(--color-line); transition:background var(--motion-fast, .15s); }
+  input.s4-switch::after, .me-s4 input[type="checkbox"]::after{ content:none; }
+  input.s4-switch:checked, .me-s4 input[type="checkbox"]:checked{ background:radial-gradient(circle at 16px 50%, var(--color-surface) 0 12.5px, transparent 13.5px), var(--color-accent-fill); }
+  [dir="ltr"] input.s4-switch, [dir="ltr"] .me-s4 input[type="checkbox"]{ background:radial-gradient(circle at 16px 50%, var(--color-surface) 0 12.5px, transparent 13.5px), var(--color-line); }
+  [dir="ltr"] input.s4-switch:checked, [dir="ltr"] .me-s4 input[type="checkbox"]:checked{ background:radial-gradient(circle at calc(100% - 16px) 50%, var(--color-surface) 0 12.5px, transparent 13.5px), var(--color-accent-fill); }
   input.s4-switch:disabled, .me-s4 input[type="checkbox"]:disabled{ opacity:.5; }
   input.s4-switch:focus-visible, .me-s4 input[type="checkbox"]:focus-visible{ outline:3px solid var(--color-focus); outline-offset:2px; }
   .s4-step{ display:inline-flex; align-items:center; gap:4px; flex:none; padding:4px; border-radius:14px; background:var(--color-surface-2); }
@@ -1089,6 +1096,37 @@
   .s4-danger{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:52px; margin-top:10px; border-radius:16px; border:1.5px solid var(--color-danger); background:transparent; color:var(--color-danger); font-weight:700; font-size:1rem; }
   .s4-danger svg{ width:20px; height:20px; }
   .me-account{ margin-top:28px; }
+  /* BL-116: Me is an index of pages; one page shows at a time. */
+  .me-index{ margin-bottom:var(--space-md); }
+  .me-page[hidden], .me-index[hidden]{ display:none; }
+  .me-page__head{ display:flex; align-items:center; gap:8px; margin:0 0 12px; }
+  .me-page__title{ margin:0; font-family:var(--font-display); font-weight:700; font-size:1.25rem; }
+  .me-back{ display:inline-flex; align-items:center; gap:4px; min-height:44px; padding:0 10px 0 4px; border-radius:22px; font-weight:700; color:var(--color-accent); }
+  .me-back svg{ width:20px; height:20px; }
+  .s4-btns .s4-danger{ margin-top:0; }
+  /* BL-116 (BL-114): "קוד חדש" is a quiet row with a chevron, not bold text. */
+  .c4-more--row summary{ list-style:none; justify-content:space-between; gap:8px; padding:0 14px; margin-top:10px; border-radius:14px; background:var(--color-surface); color:var(--color-text); font-weight:600; text-align:start; }
+  .c4-more--row summary::-webkit-details-marker{ display:none; }
+  .c4-more--row summary svg{ width:18px; height:18px; flex:none; color:var(--color-text-muted); transform:rotate(0deg); }
+  .c4-more--row[open] summary svg{ transform:rotate(-90deg); }
+  .c4-alone{ margin-block:var(--space-md); padding-top:20px; }
+  .c4-alone .c4-eyebrow{ margin-bottom:2px; }
+  .c4-alone h2{ margin:2px 0 6px; font-family:var(--font-display); font-weight:700; font-size:1.125rem; }
+  /* BL-116 (BL-114): a sheet stops below the status bar, and installed (where #appShell is the
+     stacking context and the tab bar sits above every sheet) it stops above the tab bar. */
+  .modal-sheet.c4-sheet{ max-height:calc(100% - max(env(safe-area-inset-top,0px), 20px) - 8px); }
+  /* The title and close stay on top while the sheet scrolls (BL-114). */
+  .c4-sheet__body{ padding:0 18px calc(env(safe-area-inset-bottom,0px) + 16px); }
+  .c4-sheet__head{ position:sticky; top:0; z-index:2; display:flex; justify-content:space-between; align-items:center; gap:8px; margin:0 -18px 12px; padding:14px 18px 8px; background:var(--sheet-bg); }
+  @media (display-mode: standalone){
+    .modal-overlay[data-cloud-dialog]{ bottom:var(--bottom-wrap-h, 92px); }
+    /* Above the tab bar, which already clears the home indicator: no second safe-area gap. */
+    .modal-overlay[data-cloud-dialog] .modal-sheet{ padding-bottom:0; }
+    .c4-sheet__body{ padding-bottom:16px; }
+  }
+  /* BL-116 (BL-111): the avatar's emoji in a span of its own, in the system emoji fonts at a normal
+     weight, so no text face or synthetic bold stands between WebKit and the glyph. */
+  .header-avatar__face{ display:block; font-family:"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Segoe UI Symbol", system-ui, sans-serif; font-weight:400; font-style:normal; font-synthesis:none; line-height:1; font-size:24px; }
   .me-account .s4-btn{ margin:0; }
   /* The panels the circles layer draws keep their markup and take the S4 card. */
   .me-s4 .ach-section{ margin-top:24px; }
@@ -1112,7 +1150,7 @@
   .me-app .appearance-label, .me-app #textScaleRowLabel{ margin:14px 0 8px !important; font-weight:700; font-size:0.9375rem !important; color:var(--color-text) !important; }
   .me-app #appearanceField > .appearance-label:first-child{ margin-top:0 !important; }
   .me-app .appearance-note, .me-app #textScaleField > div:last-child{ margin-top:6px; font-size:0.8125rem !important; color:var(--color-text-muted); }
-  .me-app .settings-warn{ margin:10px 6px 0; }
+  .me-app .settings-warn{ margin:0 0 10px; }
   .me-notif .s4-group{ margin-top:24px; }
   .me-card .chip-row{ flex-direction:row; flex-wrap:wrap; gap:8px; }
   .me-card .chip-row .chip-btn{ width:auto; min-width:44px; min-height:44px; margin:0; padding:0 10px; }
@@ -1196,6 +1234,22 @@
   .rm{ flex:1 1 5.5rem; min-width:0; padding:10px 12px; border-radius:14px; background:var(--card-bg); box-shadow:var(--card-shadow); text-align:center; }
   .rm small{ display:block; font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); }
   .rm b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; overflow-wrap:anywhere; }
+/* ---- Home and יומן fixes (BL-115, 5.2.0 review) ----------------------------------------------
+   A recent chip says its set and, under it, its date (no dangling "·"). At 320 px with 200% text the
+   repeat bar wraps as a block, not a word per line, and the week's days keep their 34 px circles. */
+  .chip__when{ display:block; }
+  .scene-page--progress .section-label{ margin:22px 4px 10px; }
+  .wod-top{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-bottom:var(--space-md); }
+  .wod-new-top{ flex:1 1 100%; margin-top:0; }
+  .wod-new-top svg{ width:22px; height:22px; }
+  .wod-view-link, .wod-back{ min-height:44px; display:inline-flex; align-items:center; gap:4px; color:var(--color-accent); font-weight:700; text-decoration:none; }
+  .home-share-day{ width:100%; margin-top:10px; }
+  .home-share-day svg, .rows .icon-round svg{ width:22px; height:22px; }
+  .composer .repeat{ flex-wrap:wrap; }
+  .repeat__text{ flex:1 1 9rem; min-width:0; }
+  .week .daycol{ flex:1 1 0; min-width:34px; }
+  .week .d{ flex:none; }
+  @media (max-width:360px){ .week{ padding-inline:8px; } .week .days{ gap:2px; } }
 </style>
 </head>
 <body>
@@ -1242,7 +1296,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
         <span id="notificationsBadge" aria-hidden="true" style="display:none; position:absolute; top:0; left:0; background:var(--color-accent-fill); color:var(--color-on-accent); font-size:9px; font-weight:800; min-width:15px; height:15px; border-radius:8px; align-items:center; justify-content:center; padding:0 3px; line-height:1;"></span>
       </button>
-      <button id="meAvatarBtn" class="header-avatar" data-action="switch-tab" data-tab="me" aria-label="אני: הפרופיל וההגדרות">🙂</button>
+      <button id="meAvatarBtn" class="header-avatar" data-action="switch-tab" data-tab="me" aria-label="אני: הפרופיל וההגדרות"><span class="header-avatar__face" aria-hidden="true">🙂</span></button>
   </header>
 
   <main id="main" tabindex="-1" aria-label="תוכן ראשי"><div id="content" role="tabpanel"></div></main>

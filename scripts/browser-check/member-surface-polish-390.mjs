@@ -15,7 +15,7 @@
 // hides three of them.
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
-import { switchTab, consoleErrorCollector, dismissWelcomeModal } from "./lib/actions.mjs";
+import { switchTab, consoleErrorCollector, dismissWelcomeModal, waitMeVisible } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 
 let failed = false;
@@ -123,7 +123,9 @@ async function noHorizontalOverflow(where) {
 // =====================================================================
 // 3. One achievement row, two NAMED share actions, no emoji on either
 // =====================================================================
-await page.waitForSelector("[data-achievement-id]", { timeout: 8000 });
+// BL-117: an earned medal and its share live in יומן › מדליות, not in Me.
+await page.evaluate(() => window.openAchievements());
+await page.waitForSelector("[data-achievement-id]", { state: "visible", timeout: 8000 });
 const ach = await page.evaluate(() => {
   const row = document.querySelector("[data-achievement-id]");
   const btns = [...row.querySelectorAll(".chip-btn")];
@@ -147,6 +149,8 @@ check("the icons are stroke, not fill", ach.strokes.every((s) => s === "currentC
 check("the achievement row stays inside 390px",
   ach.rowLeft >= 0 && ach.rowRight <= VIEWPORT.width + 1, `${ach.rowLeft}..${ach.rowRight}`);
 await noHorizontalOverflow("achievements list");
+await page.evaluate(() => window.switchAppTab("me")); // back to Me for the profile form and the rest
+await waitMeVisible(page, "[data-me-edit]", 8000);
 
 // =====================================================================
 // 4. The display-name hint clears the input's border
@@ -169,6 +173,7 @@ check("and is clear of it by a readable gap", !!hint && hint.gap >= 4, JSON.stri
 // =====================================================================
 // 6. One compact row per notification type, one switch
 // =====================================================================
+await waitMeVisible(page, "[data-notif-pref-toggle]"); // BL-116: on Me's התראות page
 const prefs = await page.evaluate(() => {
   const boxes = [...document.querySelectorAll("[data-notif-pref-toggle]")];
   return {

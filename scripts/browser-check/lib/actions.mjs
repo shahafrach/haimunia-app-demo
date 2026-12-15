@@ -162,8 +162,8 @@ export async function selectMovement(page, partialQuery) {
 // subtab with that WOD selected. benchmarks.mjs is what pins the empty
 // state's own copy and its doors out.
 export async function selectBenchmarkWod(page, id) {
-  await page.click("button.subtabbtn[data-subtab='benchmarks']");
-  await page.waitForTimeout(150);
+  // BL-115: no sub-tabs; back to the library when a WOD is open, then pick from it.
+  if (await page.locator("[data-action='wod-library']").count()) { await page.click("[data-action='wod-library']"); await page.waitForTimeout(150); }
   await page.click(`[data-action='select-benchmark'][data-id='${id}']`);
   await page.waitForTimeout(150);
 }
@@ -291,7 +291,22 @@ export async function openSettings(page) {
   // BL-101 (S4): Settings is a row at the foot of Me, which the header avatar opens.
   // BL-107b: Settings is folded into Me; "Settings" is Me's display group and what follows it.
   await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
-  await page.waitForSelector("#content #meDisplay", { timeout: 5000 });
+  // BL-116: Me is an index of pages; the display controls are on its תצוגה page.
+  await waitMeVisible(page, "#content #meDisplay", 5000);
+}
+
+// BL-116: Me is a short index; each group is on its own page (hidden until its row is tapped).
+// These open the page that holds a selector (app.js openMePageFor), as a member taps its row.
+export async function revealMe(page, selector) {
+  await page.evaluate((sel) => typeof window.openMePageFor === "function" && window.openMePageFor(sel), selector).catch(() => {});
+}
+export async function waitMeVisible(page, selector, timeout = 8000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    await revealMe(page, selector);
+    const left = end - Date.now();
+    try { return await page.waitForSelector(selector, { state: "visible", timeout: Math.max(1, Math.min(500, left)) }); } catch (e) { if (left <= 500) throw e; }
+  }
 }
 
 // Clicks the dim backdrop of a modal-overlay - a point genuinely outside

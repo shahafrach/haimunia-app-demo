@@ -167,7 +167,8 @@ function localDay(n = 0) { const d = new Date(); d.setDate(d.getDate() - n); ret
 test("השבוע שלנו: who trained each day, joined when together, and my numbers, never a ranking", async () => {
   const GAL = "33333333-3333-4333-8333-333333333333";
   const today = localDay(0);
-  const mock = createCirclesMock({ week: WEEK, feed: [
+  // BL-117: a chosen target, so the hero has one to show (with none, it says "עוד לא נקבע").
+  const mock = createCirclesMock({ week: WEEK, circleTargets: [{ user_id: ME, club_id: CIRCLE_A, weekly_target: 3 }], feed: [
     feedRow({ post_id: "t1", occurred_on: today }),
     feedRow({ post_id: "t2", author_id: GAL, author_name: "גל", author_emoji: "🌿", occurred_on: today, title: "ריצה" }),
   ] });

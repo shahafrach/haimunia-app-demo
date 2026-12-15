@@ -62,13 +62,3 @@ test("Home/End jump to the first/last tab of a tablist", async () => {
   assert.equal(window.document.getElementById("tabHomeBtn").getAttribute("aria-selected"), "true");
 });
 
-test("Arrow keys move the WOD subtabbar's selection and focus too, in DOM order (Up/Down are direction-agnostic)", async () => {
-  const window = await bootApp();
-  window.document.getElementById("tabWodBtn").click();
-  const logBtn = window.document.querySelector(".subtabbtn[data-subtab='log']");
-  const historyBtn = window.document.querySelector(".subtabbtn[data-subtab='history']");
-
-  arrow(window, logBtn, "ArrowDown");
-  assert.equal(historyBtn.getAttribute("aria-selected"), "true");
-  assert.equal(window.document.activeElement, historyBtn);
-});

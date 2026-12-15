@@ -149,6 +149,7 @@ test("achievement_shared fires once from the unlock sheet, alongside post_create
   });
   const window = await bootCommunity(mock, { syncEnabled: false });
   await openCommunity(window);
+  window.openAchievements(); // BL-117: an earned medal's share lives in יומן › מדליות
   await waitFor(() => !!window.document.querySelector('[data-community-action="ach-share-later"]'), 3000);
 
   window.document.querySelector('[data-community-action="ach-share-later"]').click();
