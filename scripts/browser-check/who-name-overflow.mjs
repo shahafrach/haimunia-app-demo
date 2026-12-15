@@ -60,10 +60,10 @@ check("long name actually wraps (scrollWidth matches clientWidth, not a single u
 
 // CONTROL: strip the fix live, prove the same element WOULD overflow.
 await page.evaluate(() => {
-  const style = document.createElement("style");
-  style.id = "who-name-control-override";
-  style.textContent = ".home-intro__greeting, .home-greet{ overflow-wrap: normal !important; word-break: normal !important; }";
-  document.head.appendChild(style);
+  // BL-25: a constructed sheet (CSSOM); the strict CSP blocks an injected <style>.
+  const style = new CSSStyleSheet();
+  style.replaceSync(".home-intro__greeting, .home-greet{ overflow-wrap: normal !important; word-break: normal !important; }");
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, style];
 });
 const withoutFix = await measure();
 check("CONTROL: without overflow-wrap, the same name's content DOES exceed its box (proves the assertion above is not vacuous)",
