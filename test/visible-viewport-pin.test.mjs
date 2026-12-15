@@ -1,6 +1,8 @@
-// BL-126: installed on an iPhone, the bottom stack sits at the bottom of what is visible. The measure and pin
-// logic of app.js (visibleViewportEdges, pinVisibleViewport, syncVisibleViewport) is lifted out of the real file
-// and run against a mocked window: innerHeight and visualViewport as iOS reports them in each case.
+// BL-129 (replaces BL-126): installed, the bottom stack is fixed to bottom:0 on a document that scrolls, the model
+// of the Home app (src/lib/viewportPin.ts there). The only measure left is the keyboard-stuck offset: when the
+// visual viewport and the layout viewport disagree, :root[data-vv] moves the chrome by the difference. The measure
+// and pin logic of app.js (visibleViewportEdges, pinVisibleViewport, syncVisibleViewport) is lifted out of the real
+// file and run against a mocked window: innerHeight and visualViewport as iOS reports them in each case.
 import { test } from "node:test";
 import assert from "node:assert";
 import fs from "node:fs";
@@ -12,7 +14,7 @@ const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
 const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const start = app.indexOf("const VV_SLACK");
 const end = app.indexOf("if (isStandalone()) {\n  syncVisibleViewport();");
-assert.ok(start > -1 && end > start, "the BL-126 block is in app.js");
+assert.ok(start > -1 && end > start, "the BL-129 block is in app.js");
 const block = app.slice(start, end);
 
 function fakeRoot() {
@@ -34,99 +36,80 @@ function harness({ innerHeight, vv, standalone = true, focused = false }) {
   return { api, rootEl, win, calls, focus };
 }
 
-test("full-height web view: the stack's bottom is the screen's bottom (852)", () => {
-  const { api, rootEl } = harness({ innerHeight: 852, vv: { height: 852, offsetTop: 0, scale: 1 } });
+test("web view and screen agree (852): no pin, the stack stays at bottom:0", () => {
+  const { api, rootEl, calls } = harness({ innerHeight: 852, vv: { height: 852, offsetTop: 0, scale: 1 } });
   api.syncVisibleViewport();
-  assert.equal(rootEl.props.get("--vv-bottom"), "852px");
-  assert.equal(rootEl.props.get("--vv-top"), "0px");
-  assert.equal(rootEl.props.get("--vv-lift"), "0px");
-  assert.ok(rootEl.attrs.has("data-vv"));
+  assert.equal(rootEl.attrs.has("data-vv"), false);
+  assert.equal(rootEl.props.size, 0);
+  assert.equal(calls.reset, 0);
 });
 
-test("the owner's iPhone: web view 59 pt short of the screen, the stack ends at 793, not 852 (100lvh)", () => {
-  const { api, rootEl, calls } = harness({ innerHeight: 793, vv: { height: 793, offsetTop: 0, scale: 1 } });
+test("the owner's iPhone with a 793 layout viewport and a 793 visual viewport: nothing to move (BL-126 pinned here)", () => {
+  // BL-126 set --vv-bottom to 793 and drew the bar there, above a 59 pt band. Layout and visual agree, so BL-129
+  // leaves the bar on bottom:0; the band itself is gone because the document is no longer locked (index.html).
+  const { api, rootEl } = harness({ innerHeight: 793, vv: { height: 793, offsetTop: 0, scale: 1 } });
   api.syncVisibleViewport();
-  assert.equal(rootEl.props.get("--vv-bottom"), "793px");
-  assert.equal(calls.reset, 0, "nothing to nudge: the document is not shifted");
+  assert.equal(rootEl.attrs.has("data-vv"), false);
 });
 
-test("keyboard-stuck offset: the stack follows the visual viewport, and the document is nudged once", () => {
+test("keyboard-stuck offset: the chrome moves by what the visual viewport says, after one nudge", () => {
   const { api, rootEl, calls } = harness({ innerHeight: 852, vv: { height: 852, offsetTop: 310, scale: 1 } });
   api.syncVisibleViewport();
   assert.equal(rootEl.props.get("--vv-top"), "310px");
-  assert.equal(rootEl.props.get("--vv-bottom"), "1162px");
-  assert.equal(rootEl.props.get("--vv-lift"), "-310px");
+  assert.equal(rootEl.props.get("--vv-bottom"), "310px");
+  assert.ok(rootEl.attrs.has("data-vv"));
   assert.equal(calls.reset, 1);
-  assert.equal(calls.frames.length, 1, "measured again next frame");
   api.syncVisibleViewport();
   assert.equal(calls.reset, 1, "the same stuck offset is not nudged twice");
 });
 
-test("layout viewport left short but the screen whole (BL-01's case): the stack goes down to the visible bottom", () => {
-  const { api, rootEl } = harness({ innerHeight: 752, vv: { height: 812, offsetTop: 0, scale: 1 } });
+test("layout viewport left taller than the visible area: the stack moves up to the visible bottom", () => {
+  const { api, rootEl } = harness({ innerHeight: 852, vv: { height: 792, offsetTop: 0, scale: 1 } });
   api.syncVisibleViewport();
-  assert.equal(rootEl.props.get("--vv-bottom"), "812px");
-  assert.equal(rootEl.props.get("--vv-lift"), "-60px");
+  assert.equal(rootEl.props.get("--vv-bottom"), "-60px");
 });
 
-test("pinch zoom, a focused field or a browser tab: nothing is measured from it", () => {
+test("pinch zoom, a focused field or a browser tab: no pin", () => {
   let h = harness({ innerHeight: 852, vv: { height: 400, offsetTop: 200, scale: 2 } });
   h.api.syncVisibleViewport();
   assert.equal(h.rootEl.props.size, 0, "zoom");
   h = harness({ innerHeight: 852, vv: { height: 500, offsetTop: 0, scale: 1 }, focused: true });
   h.api.syncVisibleViewport();
-  assert.equal(h.rootEl.props.size, 0, "a field focused before any measure: the stack stays where it was");
-  h = harness({ innerHeight: 852, vv: { height: 852, offsetTop: 0, scale: 1 }, standalone: false });
+  assert.equal(h.rootEl.props.size, 0, "keyboard up: the stack stays behind it");
+  h = harness({ innerHeight: 852, vv: { height: 852, offsetTop: 300, scale: 1 }, standalone: false });
   h.api.syncVisibleViewport();
   assert.equal(h.rootEl.attrs.has("data-vv"), false, "browser tab");
 });
 
-test("keyboard: a focused field with the visible area 336 px shorter keeps the last pin; focus with no keyboard does not", () => {
-  const vv = { height: 852, offsetTop: 0, scale: 1 };
-  const h = harness({ innerHeight: 852, vv });
-  h.api.syncVisibleViewport();
-  h.focus.on = true; vv.height = 516;
-  h.api.syncVisibleViewport();
-  assert.equal(h.rootEl.props.get("--vv-bottom"), "852px", "keyboard up: unchanged");
-  vv.height = 793;
-  h.api.syncVisibleViewport();
-  assert.equal(h.rootEl.props.get("--vv-bottom"), "793px", "a field focused by script in the short web view: the bar still moves");
-});
-
-test("a resize is measured in the next frame and again once settled: a stale first frame does not stick", () => {
-  const vv = { height: 744, offsetTop: 0, scale: 1 };
-  const h = harness({ innerHeight: 744, vv });
-  h.api.syncVisibleViewport();
-  h.win.innerHeight = 844;
-  h.api.queueVisibleViewport();
-  h.api.queueVisibleViewport();
-  assert.equal(h.calls.frames.length, 1, "one frame per burst");
-  assert.equal(h.calls.timers.length, 2, "the settle timer restarts with each event");
-  h.calls.frames[0]();
-  assert.equal(h.rootEl.props.get("--vv-bottom"), "744px", "WebKit's first frame still has the old visual viewport");
-  vv.height = 844;
-  h.calls.timers[1]();
-  assert.equal(h.rootEl.props.get("--vv-bottom"), "844px", "the settled measure corrects it");
-});
-
-test("no visualViewport (older engines): innerHeight is the visible bottom", () => {
-  const { api } = harness({ innerHeight: 793 });
-  assert.deepEqual(api.visibleViewportEdges(793, undefined), { top: 0, bottom: 793, lift: 0 });
-});
-
-test("unpin leaves no trace", () => {
-  const { api, rootEl } = harness({ innerHeight: 793, vv: { height: 793, offsetTop: 0 } });
+test("the pin clears once iOS lines up again, and leaves no trace", () => {
+  const vv = { height: 852, offsetTop: 310, scale: 1 };
+  const { api, rootEl } = harness({ innerHeight: 852, vv });
   api.syncVisibleViewport();
-  api.pinVisibleViewport(rootEl, null);
+  assert.ok(rootEl.attrs.has("data-vv"));
+  vv.offsetTop = 0;
+  api.syncVisibleViewport();
   assert.equal(rootEl.props.size, 0);
   assert.equal(rootEl.attrs.has("data-vv"), false);
 });
 
-test("app.js listens where iOS changes the visible area, and the CSS reads the pin", () => {
+test("a burst of events: one frame, and a settle timer restarted by each", () => {
+  const h = harness({ innerHeight: 852, vv: { height: 852, offsetTop: 0, scale: 1 } });
+  h.api.queueVisibleViewport();
+  h.api.queueVisibleViewport();
+  assert.equal(h.calls.frames.length, 1);
+  assert.equal(h.calls.timers.length, 2);
+});
+
+test("no visualViewport (older engines): nothing measured", () => {
+  const { api } = harness({ innerHeight: 793 });
+  assert.equal(api.visibleViewportEdges(793, undefined), null);
+});
+
+test("app.js listens where iOS changes the visible area, and the CSS reads the pin with translate only", () => {
   const wiring = app.slice(end, app.indexOf("// The last open sheet closing", end));
   for (const ev of ['vvEl.addEventListener("resize"', 'vvEl.addEventListener("scroll"', '"resize", queueVisibleViewport', '"orientationchange"', '"pageshow"', '"visibilitychange"', '"focusout"'])
     assert.ok(wiring.includes(ev), ev);
-  assert.match(index, /:root\[data-vv\] #bottomNavWrap\{ top:0; bottom:auto; transform:translateY\(calc\(var\(--vv-bottom, 100lvh\) - 100%\)\); \}/);
-  assert.match(index, /:root\[data-vv\] #appShell\{/);
-  assert.match(index, /:root\[data-vv\] \[data-dock\]\{[^}]*--vv-lift/);
+  assert.match(index, /:root\[data-vv\] :is\(#bottomNavWrap, \[data-dock\], \.modal-overlay\)\{ translate:0 var\(--vv-bottom, 0px\); \}/);
+  assert.match(index, /:root\[data-vv\] body::before\{ translate:0 var\(--vv-top, 0px\); \}/);
+  assert.doesNotMatch(index, /--vv-lift|:root\[data-vv\] #appShell/);
 });

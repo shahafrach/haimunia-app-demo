@@ -8710,12 +8710,10 @@ function isStandalone() {
   return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
 }
 
-// ---- BL-01 (port of club Q-69/Q-77): the installed layout after the keyboard, a sheet or a resume ----
-// Installed, #appShell scrolls the content and the document does not (index.html, "Installed phone"). iOS can
-// still leave the document shifted, or the layout viewport short, after the keyboard closes or the app resumes,
-// and that lifted the tab bar over an empty band. So after a field loses focus, the last sheet closes, pageshow
-// and a return to the foreground, the document goes back to offset 0. The member's place is the shell's
-// scrollTop, which this does not touch. In a browser tab the document is the scroller and nothing is reset.
+// ---- Installed: the document scrolls, as in a browser tab (BL-129, the model of the Home app) ----
+// BL-01 made a fixed #appShell the scroller and locked the document; on iOS 26 that locked document ended 59 pt
+// above the screen's bottom (index.html, "Installed phone"). #appShell is an ordinary block now, so pageScroller()
+// below finds the document. Kept for a stylesheet that makes the shell scroll again.
 function pageScroller() {
   const shell = document.getElementById("appShell");
   if (shell) {
@@ -8735,11 +8733,17 @@ function keyboardLikelyOpen() {
   const a = document.activeElement;
   return !!a && !!a.matches && a.matches("input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]), textarea, select, [contenteditable=true]");
 }
+// After the keyboard closes, a sheet closes or the app resumes, iOS can leave the layout viewport offset against the
+// screen (visualViewport.offsetTop stays at about the keyboard's height), which draws every fixed bar that far up.
+// A one-pixel scroll and back makes iOS line it up again (Home: src/lib/hooks.ts). The member's place is kept.
 function resetLayoutViewport() {
-  if (!isStandalone() || pageScroller() !== document.getElementById("appShell")) return;
+  if (!isStandalone()) return;
   requestAnimationFrame(() => {
     if (keyboardLikelyOpen()) return; // focus moved to another field: the keyboard is still up
-    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+    const x = window.scrollX || 0, y = window.scrollY || 0;
+    window.scrollTo(x, y + 1);
+    window.scrollTo(x, y);
+    queueVisibleViewport();
   });
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") resetLayoutViewport(); });
@@ -8748,55 +8752,41 @@ document.addEventListener("focusout", (e) => {
   const t = e.target;
   if (t && t.matches && t.matches("input, textarea, select, [contenteditable=true]")) resetLayoutViewport();
 });
-// ---- BL-126: installed, the bottom stack sits at the bottom of what is VISIBLE, measured, not guessed ----
-// BL-01 placed the stack at 100lvh (the screen's height) from the top. On the owner's iPhone (installed, iOS 26,
-// 393x852 pt) the web view was 59 pt shorter than the screen (852 - 59 = 793, 59 being the status-bar inset):
-// 100lvh still said 852, so the bar was drawn 59 pt below the visible bottom, its labels clipped and an empty band
-// under it. What the screen shows is the visual viewport, so its numbers place the stack: --vv-bottom is the
-// visible bottom and --vv-top the visible top, both measured from the top of the layout viewport (what
-// position:fixed is laid out against), and --vv-lift is how far the visible bottom sits above the layout
-// viewport's bottom (for [data-dock], which is placed with bottom:). Written through CSSOM (the CSP allows it) with
-// :root[data-vv], so the 100lvh rules stay in force until the first measure and wherever nothing is measured.
-// Never while the keyboard is up (a focused field and a visible area a keyboard shorter: the stack stays at the
-// screen's bottom behind it, as before)
-// and never under pinch zoom (the member moved the view on purpose). A browser tab is left to the browser.
+// ---- BL-129 (replaces BL-126): the keyboard-stuck offset, Home's viewportPin ----
+// The stack is fixed to bottom:0 and needs no measure while iOS keeps the layout viewport on the screen. Only when
+// the visual viewport (what the screen shows) and the layout viewport disagree, and the one-pixel nudge did not
+// line them up, does :root[data-vv] move the chrome: --vv-top for the top (the status-bar strip), --vv-bottom for
+// the bottom (the stack, the docks, the sheets), both 0 when nothing is off. Never under pinch zoom (the member
+// moved the view on purpose), never while a field has the keyboard (the stack stays behind it), never in a tab.
 const VV_SLACK = 2;
 function visibleViewportEdges(innerHeight, vv) {
-  if (vv && (vv.scale || 1) > 1.01) return null;
-  const top = vv ? (vv.offsetTop || 0) : 0;
-  const height = vv ? vv.height : innerHeight;
-  if (!(height > 0) || !(innerHeight > 0)) return null;
-  const bottom = Math.round(top + height);
-  return { top: Math.round(top), bottom, lift: Math.round(innerHeight) - bottom };
+  if (!vv || (vv.scale || 1) > 1.01 || !(innerHeight > 0) || !(vv.height > 0)) return null;
+  const top = Math.round(vv.offsetTop || 0);
+  const bottom = Math.round((vv.offsetTop || 0) + vv.height - innerHeight);
+  if (Math.abs(top) < VV_SLACK && Math.abs(bottom) < VV_SLACK) return null;
+  return { top, bottom };
 }
 function pinVisibleViewport(root, edges) {
   if (!edges) {
     if (!root.hasAttribute("data-vv")) return;
     root.removeAttribute("data-vv");
-    for (const p of ["--vv-top", "--vv-bottom", "--vv-lift"]) root.style.removeProperty(p);
+    for (const p of ["--vv-top", "--vv-bottom"]) root.style.removeProperty(p);
     return;
   }
   root.style.setProperty("--vv-top", edges.top + "px");
   root.style.setProperty("--vv-bottom", edges.bottom + "px");
-  root.style.setProperty("--vv-lift", edges.lift + "px");
   if (!root.hasAttribute("data-vv")) root.setAttribute("data-vv", "");
 }
-// A focused field means the keyboard only if the visible area also shrank by a keyboard's height since the last
-// measure: a field focused by script (a dialog's own focus) opens no keyboard on iOS, and the bar must still move.
-const VV_KEYBOARD = 120;
-let vvQueued = false, vvNudgedAt = null, vvLastHeight = 0;
+let vvQueued = false, vvNudged = "";
 function syncVisibleViewport() {
   vvQueued = false;
   const root = document.documentElement;
-  if (!isStandalone()) { pinVisibleViewport(root, null); return; }
+  if (!isStandalone() || keyboardLikelyOpen()) { pinVisibleViewport(root, null); return; }
   const edges = visibleViewportEdges(window.innerHeight, window.visualViewport);
-  if (!edges) return;
-  if (keyboardLikelyOpen() && (!vvLastHeight || edges.bottom - edges.top < vvLastHeight - VV_KEYBOARD)) return;
-  vvLastHeight = edges.bottom - edges.top;
-  // A stuck offset (the document left shifted after the keyboard): put the document back once per new offset,
-  // then measure again on the next frame. The pin below holds the stack in place meanwhile and if it stays stuck.
-  if (Math.abs(edges.top) >= VV_SLACK && vvNudgedAt !== edges.top) { vvNudgedAt = edges.top; resetLayoutViewport(); queueVisibleViewport(); }
-  else if (Math.abs(edges.top) < VV_SLACK) vvNudgedAt = null;
+  if (!edges) { vvNudged = ""; pinVisibleViewport(root, null); return; }
+  // First try for each new offset: the nudge, then measure again. The pin holds the chrome if it stays off.
+  const key = edges.top + ":" + edges.bottom;
+  if (vvNudged !== key) { vvNudged = key; resetLayoutViewport(); }
   pinVisibleViewport(root, edges);
 }
 // One frame after the event, and once more when the viewport has settled: WebKit can report the old visual

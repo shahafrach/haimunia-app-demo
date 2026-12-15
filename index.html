@@ -83,10 +83,9 @@
      in app.js instead, which leaves intentional zoom working. -->
 <!-- BL-01 (club Q-77): no interactive-widget=resizes-content. It made the
      keyboard shrink the layout viewport, and on an installed iPhone the layout
-     viewport could stay short after the keyboard or a resume, lifting the tab
-     bar over an empty band. Installed, the bottom stack is now placed from the
-     top of the screen (see "Installed phone" below), so nothing follows the
-     layout viewport's height. -->
+     viewport could stay short after the keyboard or a resume. viewport-fit=cover
+     with black-translucent: the page runs under the status bar and the home
+     indicator, and env(safe-area-inset-*) pads what must stay clear (BL-129). -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>BOX-LOG</title>
 <meta name="theme-color" content="#F6F2EC" media="(prefers-color-scheme: light)" />
@@ -457,28 +456,21 @@
 
 /* ---- Bottom stack: save bar, tab bar, toast, install dock ------------------- */
   #bottomNavWrap{ position:fixed; left:0; right:0; bottom:0; z-index:30; }
-  /* Installed phone (BL-01, port of club Q-69/Q-77). iOS can leave the layout viewport shorter than the
-     screen after the keyboard closes or the app resumes; bottom:0 then lifted the bars over an empty band.
-     Installed, the document does not scroll: #appShell is the scroller, the size of the screen (100lvh), and
-     the bottom stack is placed from the top of the screen and moved down by the screen's height less its own
-     (translate's 100% is its own height), so its box, --bottom-wrap-h and #appToastDock are unchanged.
-     app.js puts the document back at offset 0 after a field loses focus, a sheet closes, pageshow and a
-     return to the foreground (resetLayoutViewport). Browser tabs keep the document scrolling.
-     100lvh is only the first-paint guess: see BL-126 below and syncVisibleViewport in app.js. */
+  /* Installed phone (BL-129, the model of the owner's Home app). The document is the scroller, as in a browser
+     tab, and the stack is fixed to bottom:0; the tab bar's own padding covers the home-indicator inset.
+     BL-01/BL-126 locked html and body to height:100% with overflow:hidden and scrolled a fixed #appShell instead.
+     On iOS 26 an installed web view sizes the document from an initial containing block that leaves out the
+     59 pt status-bar inset (852 - 59 = 793 on a 393x852 iPhone), so the locked document ended 59 pt above the
+     screen's bottom, the layout viewport could not grow past it, nothing painted below (the band, in the web
+     view's theme-colored under-page area) and the bar stopped there. A document at least the screen's height
+     (100lvh, which iOS reports as the full 852) lets the layout viewport reach the bottom, as Home's does.
+     The one shift kept is Home's keyboard fix: when iOS leaves the layout viewport offset after the keyboard,
+     app.js (syncVisibleViewport) sets :root[data-vv] and --vv-bottom, and the bottom chrome moves by it. */
   @media (display-mode: standalone){
-    html, body{ height:100%; overflow:hidden; overscroll-behavior:none; }
-    #appShell{ position:fixed; top:0; left:0; right:0; height:100vh; height:100lvh; overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch; scroll-padding-bottom:var(--bottom-nav-reserve); }
-    #bottomNavWrap{ top:0; bottom:auto; transform:translateY(calc(100vh - 100%)); transform:translateY(calc(100lvh - 100%)); }
-    /* BL-126: once app.js has measured the visual viewport (:root[data-vv]), the shell and the stack follow what
-       is visible, not 100lvh. On an iPhone whose installed web view is shorter than the screen (iOS 26: 59 pt, the
-       status-bar inset) 100lvh put the bar 59 pt below the visible bottom, labels clipped. --vv-lift moves what is
-       placed with bottom: ([data-dock]) by the same amount. */
-    :root[data-vv] #appShell{ top:var(--vv-top, 0px); height:calc(var(--vv-bottom, 100lvh) - var(--vv-top, 0px)); }
+    body{ min-height:100vh; min-height:100lvh; }
   }
-  /* Outside the media query on purpose: data-vv is set only where app.js counts the app as installed (the
-     display-mode query or navigator.standalone, as iOS reports either), and the stack must follow it in both. */
-  :root[data-vv] #bottomNavWrap{ top:0; bottom:auto; transform:translateY(calc(var(--vv-bottom, 100lvh) - 100%)); }
-  :root[data-vv] [data-dock]{ bottom:calc(var(--bottom-wrap-h, 92px) + 8px + var(--vv-lift, 0px)) !important; }
+  :root[data-vv] :is(#bottomNavWrap, [data-dock], .modal-overlay){ translate:0 var(--vv-bottom, 0px); }
+  :root[data-vv] body::before{ translate:0 var(--vv-top, 0px); }
   /* Whatever floats above the bottom bars (the circles' share bar and status toast) sits on top of
      them, whatever they hold: the tab bar alone, plus the save bar, plus the install dock. app.js
      writes the bars' height to --bottom-wrap-h. Without this the share bar sat over the save
@@ -1169,8 +1161,7 @@
   .c4-alone{ margin-block:var(--space-md); padding-top:20px; }
   .c4-alone .c4-eyebrow{ margin-bottom:2px; }
   .c4-alone h2{ margin:2px 0 6px; font-family:var(--font-display); font-weight:700; font-size:1.125rem; }
-  /* BL-116 (BL-114): a sheet stops below the status bar, and installed (where #appShell is the
-     stacking context and the tab bar sits above every sheet) it stops above the tab bar. */
+  /* BL-116 (BL-114): a sheet stops below the status bar; installed, a circles sheet stops above the tab bar. */
   .modal-sheet.c4-sheet{ max-height:calc(100% - max(env(safe-area-inset-top,0px), 20px) - 8px); }
   /* The title and close stay on top while the sheet scrolls (BL-114). */
   .c4-sheet__body{ padding:0 18px calc(env(safe-area-inset-bottom,0px) + 16px); }
