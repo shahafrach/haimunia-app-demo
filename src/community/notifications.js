@@ -636,7 +636,8 @@
       setMessage("לא ניתן לשמור העדפה זו");
       return;
     }
-    setMessage("ההעדפה נשמרה");
+    // BL-27: say it landed, unless a line about this same tap (why it is bell-only) is already up.
+    if (state.ui.message) rerender(); else setMessage("ההעדפה נשמרה");
   }
 
   // --- COMM-140 the centre: open, page, mark read --------------------

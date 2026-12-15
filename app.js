@@ -4012,7 +4012,7 @@ function downloadBackup(payload, filename) {
 
 async function exportData() {
   const ok = downloadBackup(await buildBackupPayload(), `box-log-backup-${todayISO()}.json`);
-  if (ok !== false) markExported();
+  markExported();
   // BL-27: the download is the only other sign, and a phone may show none.
   showToast(ok !== false ? "הגיבוי ירד. שמרו את הקובץ במקום שתמצאו אותו." : "ההורדה נכשלה. נסו שוב.");
   render();
