@@ -51,6 +51,8 @@ for (const [width, theme, scale] of RUNS) {
     const rows = [[60, 3], [60, 2], [60, 1], [70, 0]];
     let i = 0;
     for (const [w, ago] of rows) { await window.dbPut({ id: "d-" + i, ts: Date.now() - ago * 86400000 - i, updatedAt: Date.now(), exerciseId: "back-squat", type: "reps", weight: w, reps: 5, sets: 1, date: day(ago), isPR: false, est1RM: 0, durationSeconds: 0, groupId: null, blockLabel: "" }); i++; }
+    // BL-120: Home drops the chip equal to its repeat card, so a second lift keeps a chip.
+    await window.dbPut({ id: "d-dl", ts: Date.now() - 5 * 86400000, updatedAt: Date.now(), exerciseId: "deadlift", type: "reps", weight: 100, reps: 5, sets: 1, date: day(5), isPR: false, est1RM: 0, durationSeconds: 0, groupId: null, blockLabel: "" });
     await window.reloadFromDb(); window.switchAppTab("home");
   });
   await page.waitForSelector("[data-home-composer]", { timeout: 8000 });

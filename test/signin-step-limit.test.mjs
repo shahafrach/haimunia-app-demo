@@ -77,13 +77,13 @@ test("BL-03: the username/password upgrade that never answers: the form says so,
   const real = mock.client.auth.updateUser;
   mock.client.auth.updateUser = STALL;
   set(window, '#communityCredentials input[name="username"]', "dana");
-  for (const n of ["password", "passwordConfirm"]) set(window, `#communityCredentials input[name="${n}"]`, "CorrectHorse9");
+  for (const n of ["password"]) set(window, `#communityCredentials input[name="${n}"]`, "CorrectHorse9");
   submit(window, "communityCredentials");
   await waitFor(() => shows(window), 2000);
   assert.ok(window.document.getElementById("communityCredentials"));
   mock.client.auth.updateUser = real;
   set(window, '#communityCredentials input[name="username"]', "dana");
-  for (const n of ["password", "passwordConfirm"]) set(window, `#communityCredentials input[name="${n}"]`, "CorrectHorse9");
+  for (const n of ["password"]) set(window, `#communityCredentials input[name="${n}"]`, "CorrectHorse9");
   submit(window, "communityCredentials");
   await waitFor(() => !!window.document.querySelector("[data-recovery-code]"), 3000);
 });
@@ -142,7 +142,7 @@ test("BL-03: recover-password that never answers: the forgot form says it is the
   mock.client.functions.invoke = (name, opts) => (name === "recover-password" ? STALL() : real(name, opts));
   set(window, '#communityRecover [name="username"]', "dana");
   set(window, '#communityRecover [name="code"]', "ABCD-EFGH-JKLM-NPQR");
-  for (const n of ["password", "passwordConfirm"]) set(window, `#communityRecover [name="${n}"]`, "BrandNewPass1");
+  for (const n of ["password"]) set(window, `#communityRecover [name="${n}"]`, "BrandNewPass1");
   submit(window, "communityRecover");
   await waitFor(() => shows(window), 2000);
   assert.doesNotMatch(text(window), /הפרטים לא תואמים/);
@@ -160,7 +160,7 @@ test("BL-03: issue-recovery-code that never answers: the code screen says so, an
   submit(window, "communityInviteCode");
   await waitFor(() => !!window.document.getElementById("communityCredentials"), 3000);
   set(window, '#communityCredentials input[name="username"]', "dana");
-  for (const n of ["password", "passwordConfirm"]) set(window, `#communityCredentials input[name="${n}"]`, "CorrectHorse9");
+  for (const n of ["password"]) set(window, `#communityCredentials input[name="${n}"]`, "CorrectHorse9");
   submit(window, "communityCredentials");
   await waitFor(() => shows(window), 2000);
   assert.ok(window.document.querySelector('[data-community-action="recovery-retry"]'));

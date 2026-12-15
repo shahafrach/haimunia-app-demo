@@ -167,7 +167,6 @@ const browser = await chromium.launch();
   check("friend: and joined no circle", (await page.evaluate(() => window.__mock.db.circle_members.length)) === 0);
   await page.fill('#communityCredentials input[name="username"]', "noa_levi");
   await page.fill('#communityCredentials input[name="password"]', "Abcdefgh12");
-  await page.fill('#communityCredentials input[name="passwordConfirm"]', "Abcdefgh12");
   await page.click('#communityCredentials button[type="submit"]');
   await passRecoveryCode(page);
   await page.waitForSelector("#communityProfile", { timeout: 10000 });

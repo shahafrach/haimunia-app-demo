@@ -176,7 +176,6 @@ const browser = await chromium.launch();
   await page.waitForSelector("#communityCredentials", { timeout: 10000 });
   await page.fill('#communityCredentials input[name="username"]', "dana_k");
   await page.fill('#communityCredentials input[name="password"]', "Abcdefgh12");
-  await page.fill('#communityCredentials input[name="passwordConfirm"]', "Abcdefgh12");
   await scrollLikeTheBrowser(page, '#communityCredentials button[type="submit"]');
   const geo = await page.evaluate(() => {
     const b = document.querySelector('#communityCredentials button[type="submit"]').getBoundingClientRect();

@@ -143,3 +143,36 @@ test("the backup warning has no em dash and points to the export it sits above (
   const data = app.slice(app.indexOf('id="meData"'), app.indexOf('title: "ייצוא גיבוי"'));
   assert.match(data, /\$\{staleBackupNote\}/, "the warning comes before the export row it points down to");
 });
+
+// BL-120 wording rules.
+test("ק״ג is written with a gershayim (״), never a plain or escaped quote (BL-120)", () => {
+  const hits = [];
+  for (const f of FILES) {
+    // Code only: a comment may quote what a member types.
+    const src = fs.readFileSync(path.join(root, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/<!--[\s\S]*?-->/g, "");
+    for (const m of src.matchAll(/ק\\?["']ג|ק׳ג/g)) hits.push(`${f}: ${m[0]}`);
+  }
+  assert.deepEqual(hits, []);
+});
+
+test("no developer words on screen: no JSON, no 'קוד פתיחה', no '#invite=' placeholder (BL-120)", () => {
+  const hits = ALL.filter(({ s }) => /JSON|קוד פתיחה|קוד הפתיחה/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`);
+  assert.deepEqual(hits, []);
+  for (const f of FILES) assert.doesNotMatch(fs.readFileSync(path.join(root, f), "utf8"), /placeholder="https:\/\/…#invite=/, f);
+});
+
+test("recovery copy promises only the real paths: no hour-wait reset (request-reset answers 410) (BL-120)", () => {
+  const hits = ALL.filter(({ s }) => /אחרי שעה|המתנה של שעה|אחרי המתנה/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`);
+  assert.deepEqual(hits, []);
+  const ui = fs.readFileSync(path.join(root, "src/community/circles-ui.js"), "utf8");
+  const explainer = ui.slice(ui.indexOf("function signupExplainerHtml"), ui.indexOf("function renderCircleGate"));
+  assert.doesNotMatch(explainer, /דו-שלבי/, "the sign-up explainer has no two-step line");
+});
+
+test("the estimate is named in plain Hebrew on the lift page and the records list, and 5RM is '5 חזרות' (BL-120)", () => {
+  const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+  assert.match(app, /const EST_LABEL = "מקסימום משוער לחזרה אחת"/);
+  const page = app.slice(app.indexOf("function renderRepMaxRow"), app.indexOf("// The יומן header"));
+  assert.doesNotMatch(page, /1RM משוער|\}RM</, "the lift page says it in Hebrew");
+  assert.doesNotMatch(app, /const said = `\. /, "the screen-reader line has no leading '. '");
+});

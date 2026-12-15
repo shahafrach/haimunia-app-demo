@@ -175,7 +175,6 @@ export async function fillCredentials(s, p, { username, password = PASSWORD }) {
   if (!ok) throw new Error("account form never opened; screen says: " + (await p.text()).slice(0, 200));
   await p.type('#communityCredentials input[name="username"]', username);
   await p.type('#communityCredentials input[name="password"]', password);
-  await p.type('#communityCredentials input[name="passwordConfirm"]', password);
   await p.tap('#communityCredentials button[type="submit"]');
   // The recovery code, shown once: read it, tick "שמרתי", continue.
   p.recoveryCode = await saveRecoveryCode(s, p);
@@ -460,7 +459,6 @@ export async function recoverWithCode(s, p, { username, code, password }) {
   await p.type('#communityRecover input[name="username"]', username);
   await p.type('#communityRecover input[name="code"]', code.toLowerCase());
   await p.type('#communityRecover input[name="password"]', password);
-  await p.type('#communityRecover input[name="passwordConfirm"]', password);
   await p.tap('#communityRecover button[type="submit"]');
   return saveRecoveryCode(s, p);
 }

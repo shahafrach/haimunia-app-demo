@@ -552,7 +552,7 @@ check(
 );
 // The control needs one caption long enough to overflow; the three shown today are short, so one is
 // given a single long word for the measurement (the page is re-rendered right after).
-await page.evaluate(() => { const r = document.querySelector(".medal-rule"); if (r) r.textContent += " " + "אאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאא"; });
+await page.evaluate(() => { const r = document.querySelector("#content .scene-page--medals .medal-rule"); if (r) r.textContent += " " + "א".repeat(90); }); // BL-120: the first cell can be an earned, full-width one
 const controlRules = await withPatchedCss(page, ".medal-rule{ overflow-wrap:normal !important; }", () => medalOverflow(page));
 await page.evaluate(() => render());
 check(

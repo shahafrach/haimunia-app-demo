@@ -69,7 +69,6 @@ test("a password of exactly the length the placeholder promises is accepted (Q-3
 
   window.document.querySelector('#communityCredentials input[name="username"]').value = "dana";
   passwordInput.value = password;
-  window.document.querySelector('#communityCredentials input[name="passwordConfirm"]').value = password;
   submit(window, "communityCredentials");
 
   // Getting past this gate at all is the assertion: the account was created.
@@ -149,20 +148,25 @@ test("a capital letter is not flagged, because setCredentials lower-cases before
   assert.equal(fieldError(window, "communityCredentials", "username"), null, "the submit accepts this and stores it as dana_k");
 });
 
-test("the confirmation field reports a mismatch as it is typed, and clears when the first field is corrected to match", async () => {
+test("BL-120: one password field with a show/hide switch instead of typing it twice, and a suggested login name", async () => {
   const window = await bootCommunity(createMockSupabase(), { syncEnabled: false });
   await reachCredentials(window);
-  const passwordInput = window.document.querySelector('#communityCredentials input[name="password"]');
-  const confirmInput = window.document.querySelector('#communityCredentials input[name="passwordConfirm"]');
-
-  type(window, passwordInput, "Abcdefghi1");
-  type(window, confirmInput, "Abcdefghi2");
-  assert.match(fieldError(window, "communityCredentials", "passwordConfirm"), /לא תואמות/);
-
-  // Correcting the FIRST field must clear the error on the second one, which
-  // is now correct and which the member has no reason to go back and touch.
-  type(window, passwordInput, "Abcdefghi2");
-  assert.equal(fieldError(window, "communityCredentials", "passwordConfirm"), null);
+  const d = window.document;
+  assert.equal(d.querySelector('#communityCredentials input[name="passwordConfirm"]'), null, "no second password field");
+  const input = d.querySelector('#communityCredentials input[name="password"]');
+  const toggle = d.querySelector('#communityCredentials [data-community-action="password-toggle"]');
+  assert.ok(toggle, "the switch is there");
+  assert.equal(toggle.getAttribute("type"), "button", "and never submits");
+  input.value = "Abcdefghi1";
+  toggle.click();
+  const after = d.querySelector('#communityCredentials input[name="password"]');
+  assert.equal(after.type, "text", "the password shows");
+  assert.equal(after.value, "Abcdefghi1", "what was typed stays");
+  assert.equal(toggle.getAttribute("aria-pressed"), "true");
+  toggle.click();
+  assert.equal(after.type, "password");
+  const user = d.querySelector('#communityCredentials input[name="username"]');
+  assert.match(user.value, /^[a-z0-9_]{3,24}$/, "a suggested login name that fits the rule");
 });
 
 test("the backup-only credentials form in Settings gets the same honest placeholders and the same live checks", async () => {
@@ -200,7 +204,6 @@ test("the login name and the club-facing name are not both called שם משתמ�
   // Through the gate and on to profile completion, where the second name is.
   window.document.querySelector('#communityCredentials input[name="username"]').value = "dana";
   window.document.querySelector('#communityCredentials input[name="password"]').value = "Abcdefghi1";
-  window.document.querySelector('#communityCredentials input[name="passwordConfirm"]').value = "Abcdefghi1";
   submit(window, "communityCredentials");
   await passRecoveryCode(window);
   await waitFor(() => !!window.document.getElementById("communityProfile"), 3000);
@@ -228,7 +231,6 @@ test("the club-facing name field still accepts the Hebrew its own placeholder su
   await reachCredentials(window);
   window.document.querySelector('#communityCredentials input[name="username"]').value = "dana";
   window.document.querySelector('#communityCredentials input[name="password"]').value = "Abcdefghi1";
-  window.document.querySelector('#communityCredentials input[name="passwordConfirm"]').value = "Abcdefghi1";
   submit(window, "communityCredentials");
   await passRecoveryCode(window);
   await waitFor(() => !!window.document.getElementById("communityProfile"), 3000);

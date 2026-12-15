@@ -111,13 +111,13 @@ test("the footer's no-backup-yet warning clears once a real export happens", asy
 // to PUT it; this is about where it already is.
 test("N9: the export note warns about a shared device and says to clear the download", () => {
   const appJs = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  const note = /קובץ הגיבוי הוא טקסט פשוט \(JSON\)[^<]*/.exec(appJs);
+  const note = /קובץ הגיבוי הוא קובץ טקסט פשוט[^<]*/.exec(appJs);
   assert.ok(note, "the export note is still rendered next to the button");
   const text = note[0];
   assert.match(text, /תיקיית ההורדות/, "it says where the file lands");
   assert.match(text, /במכשיר משותף/, "it names the shared-device case explicitly");
   assert.match(text, /מחקו אותו מההורדות/, "and tells the member what to do about it");
   // The existing facts must survive: this is an addition, not a rewrite.
-  assert.match(text, /טקסט פשוט \(JSON\)/, "still says the file is plain text");
+  assert.match(text, /טקסט פשוט/, "still says the file is plain text (BL-120: without the word JSON)");
   assert.match(text, /בלי השם שלכם/, "still says the name is not in it");
 });

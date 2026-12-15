@@ -159,12 +159,13 @@ await page.waitForSelector(".wod-desc", { timeout: 5000 });
 // ---- 1. A built-in WOD description on the log screen ----
 // Fran's own desc: an entirely LTR run (rep scheme + English movements)
 // sitting in an RTL paragraph, which is the shape that inverts.
-await checkIsolated(page, "a WOD description on the log screen", ".wod-desc", {
+// BL-120: the Hebrew line comes first; the English one (the whiteboard's words) is .wod-desc--en.
+await checkIsolated(page, "a WOD description on the log screen", ".wod-desc--en", {
   typed: "21-15-9 Thrusters & Pull-ups",
   // No Hebrew in this one, so painted and typed order coincide.
   expectedPainted: "21-15-9 Thrusters & Pull-ups",
 });
-await checkRepSchemeReadsForward(page, "a WOD description on the log screen", ".wod-desc");
+await checkRepSchemeReadsForward(page, "a WOD description on the log screen", ".wod-desc--en");
 
 // The fix must isolate the run, NOT force the surface LTR - the same
 // paragraph still has to lay out Hebrew correctly for every other string

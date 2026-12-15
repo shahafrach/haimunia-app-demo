@@ -118,8 +118,9 @@ test("blocking /photos/ and package.json does not take the app's own assets or m
   for (const p of [...photos, "/manifest.json", "/src/shared/safe-helpers.js"]) {
     assert.equal((await serve(p)).status, 200, `${p} must still be served`);
   }
-  // Only the top-level manifest is blocked: a path merely ending in it is not.
-  assert.equal((await serve("/src/shared/package.json")).status, 200);
+  // Only exact manifests are blocked (the top level, and /src/shared/ since BL-120):
+  // a path merely ending in package.json is not.
+  assert.equal((await serve("/assets/package.json")).status, 200);
 });
 
 test("the block is case-insensitive - a capitalised path is the same path", async () => {
@@ -169,4 +170,18 @@ test("every public page is Hebrew RTL and has exactly one h1 where it has headin
     assert.equal(h1.length, 1, `${f} has one h1, found: ${h1.join(" | ")}`);
   }
   assert.match(readFileSync(new URL("privacy.html", root), "utf8"), /<h1 class="page-title">מדיניות פרטיות<\/h1>/, "the privacy page's h1 is the privacy title");
+});
+
+test("BL-120: .md at any depth, /.gitignore, /src/shared/package.json and /functions/ are not public", async () => {
+  for (const p of ["/src/shared/README.md", "/src/community/NOTES.md", "/assets/x/README.MD", "/.gitignore",
+                   "/src/shared/package.json", "/functions/_middleware.js", "/Functions/_middleware.js"]) {
+    const { status, passedThrough } = await serve(p);
+    assert.equal(status, 404, `${p} must be blocked`);
+    assert.equal(passedThrough, false, `${p} must not reach the asset`);
+  }
+  // The app's own neighbours keep serving.
+  for (const p of ["/src/shared/safe-helpers.js", "/manifest.json", "/src/format.js"]) {
+    const { status } = await serve(p);
+    assert.equal(status, 200, `${p} must still be served`);
+  }
 });

@@ -193,7 +193,6 @@ test("sign-up: one Face ID button right after the recovery code, live only once 
   const form = window.document.getElementById("communityCredentials");
   form.elements.username.value = "dana_k";
   form.elements.password.value = "Abcdefgh12";
-  form.elements.passwordConfirm.value = "Abcdefgh12";
   form.dispatchEvent(new window.Event("submit", { cancelable: true, bubbles: true }));
   await waitFor(() => !!window.document.querySelector("[data-recovery-code]"), 4000);
   await waitFor(() => !!window.document.querySelector('[data-passkey-enroll="ready"]'), 4000);

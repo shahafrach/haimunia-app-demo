@@ -138,7 +138,7 @@ test("the tour card also retires for a member who clearly does not need it", asy
 
 // ---- S4: the first entry gets an arrival, not an award -----------------
 
-test("the first-ever logged entry is answered as arrival, with no medal and no שיא אישי", async () => {
+test("the first-ever logged entry is answered as arrival, with the first-workout medal and no שיא אישי", async () => {
   const window = await bootApp();
   window.saveWelcomeForm("רונית");
   await window.addMovement("Arrival Squat", "Squat");
@@ -152,8 +152,10 @@ test("the first-ever logged entry is answered as arrival, with no medal and no �
   // and a card that says שיא אישי on day one is exactly how a member learns
   // the phrase means nothing — which is what the beginner persona concluded.
   assert.doesNotMatch(overlay.textContent, /שיא אישי/);
-  assert.equal(window.document.getElementById("celebrationMedals").children.length, 0,
-    "no medal on entry one");
+  // BL-120: the first workout earns the first medal ("האימון הראשון"), inside the same card.
+  const medals = window.document.getElementById("celebrationMedals");
+  assert.equal(medals.children.length, 1, "one medal on entry one: the first workout");
+  assert.match(medals.textContent, /האימון הראשון/);
   assert.deepEqual(openOverlayIds(window), ["celebrationOverlay"], "still one surface at a time");
 });
 

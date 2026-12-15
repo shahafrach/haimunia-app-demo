@@ -138,6 +138,12 @@ export async function submitForm(page, formSelector, { timeout = 15000 } = {}) {
 // sorts first for an exact match — so this always searches by partial name
 // and waits for the filtered list before clicking, not `nth=0` blindly.
 export async function selectMovement(page, partialQuery) {
+  // BL-120: a first run lands on Home's card, so the full log is one tap away, the way a member gets there.
+  const onLog = await page.locator("#content [data-action='open-picker']").first().isVisible().catch(() => false);
+  if (!onLog && await page.locator(".home-log-cta").first().isVisible().catch(() => false)) {
+    await page.click(".home-log-cta");
+    await page.waitForSelector("#content [data-action='open-picker']", { timeout: 5000 });
+  }
   await page.click("[data-action='open-picker']");
   await page.fill("#pickerSearch", partialQuery);
   await page.waitForFunction(

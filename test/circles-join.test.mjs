@@ -71,7 +71,6 @@ test("a visitor with a link joins as an anonymous session, then upgrades to a us
   const form = window.document.getElementById("communityCredentials");
   form.elements.username.value = "dana_k";
   form.elements.password.value = "Abcdefgh12";
-  form.elements.passwordConfirm.value = "Abcdefgh12";
   form.dispatchEvent(new window.Event("submit", { cancelable: true, bubbles: true }));
   await passRecoveryCode(window);
   // Then a name and an emoji, and nothing else.

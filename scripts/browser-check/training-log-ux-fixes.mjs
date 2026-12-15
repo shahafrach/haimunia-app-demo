@@ -122,6 +122,8 @@ await installMockCloud(page);
 await page.goto(target.url, { waitUntil: "networkidle" });
 await page.waitForSelector("#app", { state: "visible" });
 await dismissWelcomeModal(page);
+// BL-120: a first run lands on Home's card; the full log (the Add screen) is one tap from it.
+await page.click(".home-log-cta");
 
 // ===========================================================================
 // FINDING 3 — the Add photo must not push the movement picker under the nav

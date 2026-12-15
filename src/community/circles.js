@@ -177,7 +177,9 @@
       state.circles.section = "feed";
       loadMyTarget();
       loadPendingTags();
-      setMessage(status === "joined" ? "הצטרפת למעגל" : CIRCLES.joinStatusText("already_member"));
+      j.draft = "";
+      // BL-120: a new member's account step names the circle itself (renderCircleGate), so no second line.
+      if (!(state.user && state.user.is_anonymous && status === "joined")) setMessage(status === "joined" ? "הצטרפתם למעגל" : CIRCLES.joinStatusText("already_member"));
       sharingAfterCircleJoined(firstCircle && status === "joined");
       return;
     }
@@ -194,6 +196,9 @@
     } else {
       // invalid / circle_full / too_many_circles: this token cannot work, so it
       // is dropped and the member is told which kind of "no" it was.
+      // BL-120: the link stays in the field (a link opened from a message is written out), so the
+      // member sees what was tried and can correct it instead of pasting again.
+      if (!j.draft) j.draft = CIRCLES.inviteUrl(location.origin + location.pathname, token);
       j.token = "";
       j.error = CIRCLES.joinStatusText(status);
     }
@@ -207,7 +212,7 @@
     if (!token) return setFieldErrors("circleJoin", { link: "הדביקו את קישור ההזמנה כמו שקיבלתם אותו" });
     setFieldErrors("circleJoin", {});
     state.circles.join.token = token;
-    state.circles.join.draft = "";
+    // BL-120: the pasted link stays in the field until the join succeeds, so an error never empties it.
     await joinCircleWithToken(token);
   }
   function inviteFlowPending() { return !!((state.circles.join.token || sharingInAppHeld()) && !inCircles()); }

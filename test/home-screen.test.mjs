@@ -44,7 +44,8 @@ test("signed out: the week strip, the open logging card prefilled from last time
   assert.ok(repeat, "one tap repeats the last set");
   assert.match(repeat.textContent, /Back Squat/);
   assert.match(repeat.textContent, /70/);
-  assert.ok($(window, '[data-action="home-ex"][data-id="back-squat"]'), "recent-exercise chips");
+  // BL-120: the repeat card is Back Squat, so no chip repeats it.
+  assert.equal($(window, '[data-action="home-ex"][data-id="back-squat"]'), null, "no chip equal to the repeat card");
   assert.ok($(window, '[data-home-today="1"] [data-home-today-row="set"]'), "today's entries");
   assert.ok($(window, ".home-log-cta"), "the full log is one tap away");
   assert.ok(!$(window, '[data-home-prs], [data-home-happen], [data-board], .home-count'), "the Iron Ledger blocks are gone");
@@ -62,12 +63,20 @@ test("signed out, first run: it says what to do first", async () => {
   assert.match(text(window), /בוחרים תרגיל, רושמים סט אחד/);
   assert.equal($(window, '[data-action="home-repeat"]'), null, "nothing to repeat yet");
   assert.ok($(window, '[data-action="home-other"]'), "pick an exercise");
+  // BL-120: the card says what to do first and offers the common lifts by their Hebrew names.
+  assert.equal($(window, "#composerTitle").textContent.trim(), "רשמו את הסט הראשון");
+  const first = window.document.querySelectorAll('[data-home-first-lift="1"]');
+  assert.ok(first.length >= 3, "common-lift chips");
+  assert.match(first[0].textContent, /סקוואט/);
+  assert.match(first[0].textContent, /Back Squat/, "the English name as the second line");
 });
 
 test("a chip opens the steppers prefilled, the estimate says 'מעל השיא' before saving, and save logs the set", async () => {
   const window = await bootCommunity(createMockSupabase(), { syncEnabled: false });
-  await seedLog(window, LOG.map((s) => ({ ...s, est1RM: Math.round(s.weight * (1 + s.reps / 30) * 10) / 10 })));
+  // A deadlift last, so the repeat card is the deadlift and Back Squat is a chip (BL-120).
+  await seedLog(window, [{ exerciseId: "deadlift", weight: 100, reps: 5, ago: 0 }, ...LOG].map((s) => ({ ...s, est1RM: Math.round(s.weight * (1 + s.reps / 30) * 10) / 10 })));
   await openHome(window);
+  assert.match($(window, '[data-action="home-repeat"]').textContent, /Deadlift/);
   click(window, '[data-action="home-ex"][data-id="back-squat"]');
   await waitFor(() => $(window, '[data-home-composer="num"]'), 2000);
   assert.match(text(window), /בפעם הקודמת/);

@@ -273,7 +273,6 @@ await world.step(yoav, "owner-reset-code", "Yoav lost his code; the owner issues
   await yoav.type('#communityRecover input[name="username"]', Y);
   await yoav.type('#communityRecover input[name="code"]', reset);
   await yoav.type('#communityRecover input[name="password"]', "Thirdpass1234");
-  await yoav.type('#communityRecover input[name="passwordConfirm"]', "Thirdpass1234");
   const before = yoav.reqs.filter((r) => r.path.includes("/functions/v1/recover-password")).length;
   await yoav.tap('#communityRecover button[type="submit"]');
   const refused = await yoav.waitText("הפרטים לא תואמים", 12000);

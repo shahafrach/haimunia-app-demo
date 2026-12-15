@@ -301,7 +301,7 @@
     // way - this was the asymmetry: manual entry, the far more common
     // path, did not.
     const code = String(state.ui.inviteCodeDraft || form.elements.code.value || "").trim().toLowerCase();
-    if (!code) return setFieldErrors("communityInviteCode", { code: "יש להזין קוד פתיחה" });
+    if (!code) return setFieldErrors("communityInviteCode", { code: "יש להזין את הקוד ליצירת מעגל" });
     state.ui.redeemingCode = true;
     try {
     // Two-arg overload: passes the actor key so the throttle holds across
@@ -317,7 +317,7 @@
     // (COMM-372). Checking for the literal "invalid" instead of the
     // literal "member" keeps this a generic success/failure branch, not
     // one hardcoded to the one role a shared code could ever grant.
-    if (data === "invalid") return setFieldErrors("communityInviteCode", { code: "קוד הפתיחה שגוי, פג תוקף או נוצל" });
+    if (data === "invalid") return setFieldErrors("communityInviteCode", { code: "הקוד ליצירת מעגל שגוי, פג תוקף או נוצל" });
     setFieldErrors("communityInviteCode", {});
     state.ui.inviteCodeDraft = "";
     // Launch-readiness audit, RELIABILITY. THE BUG THIS FIXES: the
@@ -506,6 +506,33 @@
       const confirmEl = input.form.elements.passwordConfirm;
       if (confirmEl.value !== "") setFieldErrorInPlace(confirmEl, formId, "passwordConfirm", passwordConfirmError(input.form, confirmEl.value));
     }
+  }
+  // BL-120: one password field with a show/hide switch instead of typing it twice. The switch flips
+  // the input's type in place (no rerender), so what was typed stays.
+  function passwordInputHtml(name, autocomplete, placeholder, extra) {
+    return `<input class="text-input" name="${name}" type="password" dir="ltr" autocomplete="${autocomplete}" placeholder="${esc(placeholder)}"${extra || ""} required/><button class="gate-alt pw-toggle" type="button" data-community-action="password-toggle" aria-pressed="false">הצגת הסיסמה</button>`;
+  }
+  function togglePasswordVisibility(btn) {
+    const label = btn.closest ? btn.closest("label.field") : null;
+    const input = label ? label.querySelector("input") : null;
+    if (!input) return;
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.setAttribute("aria-pressed", show ? "true" : "false");
+    btn.textContent = show ? "הסתרת הסיסמה" : "הצגת הסיסמה";
+  }
+  // BL-120: a login name to start from, so nobody has to invent one under the rule. The local profile's
+  // name when it already fits the rule, otherwise "box_" and four digits. The member can change it.
+  function suggestedUsername() {
+    const ui = state.ui;
+    if (ui.credentialsUsername) return ui.credentialsUsername;
+    let local = "";
+    try { local = typeof window.localUserName === "function" ? String(window.localUserName() || "") : ""; } catch (e) { local = ""; }
+    const fromName = normalizeUsername(local).replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, "").slice(0, 20);
+    const base = fromName.length >= 3 ? fromName : "box";
+    const digits = String(1000 + Math.floor(Math.random() * 9000));
+    ui.credentialsUsername = base + "_" + digits;
+    return ui.credentialsUsername;
   }
   function passwordConfirmError(form, value) {
     if (!form || !form.elements.password) return "";
@@ -830,7 +857,11 @@
     const formId = form.id;
     const username = String(form.elements.username.value || "").trim().toLowerCase();
     const password = String(form.elements.password.value || "");
-    const passwordConfirm = String(form.elements.passwordConfirm.value || "");
+    // BL-120: the sign-up form has one password field with a show/hide switch; a form that still asks
+    // twice is checked for the match.
+    const passwordConfirm = form.elements.passwordConfirm ? String(form.elements.passwordConfirm.value || "") : password;
+    // Kept, so an error (a taken name) does not empty the field the member typed.
+    if (formId === "communityCredentials") state.ui.credentialsUsername = username;
     const errors = {};
     // Same two validators the placeholders quote and the as-you-type check
     // runs, so submitting can no longer be the first time a member is told a

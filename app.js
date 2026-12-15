@@ -256,6 +256,8 @@ function renderHeaderAvatar() {
 // at all times, exactly like the old static tabbar's buttons always were.
 // One name (audit M7): signed in with a profile, the name the circles see;
 // otherwise the private log's own name.
+// BL-120: the local name for the circles layer (a let is not shared across separately evaluated scripts).
+window.localUserName = function () { return userName || ""; };
 function shownMemberName() {
   const p = typeof window.communityProfileName === "function" ? window.communityProfileName() : "";
   return p || userName;
@@ -653,7 +655,7 @@ function recentEntriesFor(id, days = 14, cap = 5) {
 // work is used in practice anyway.
 //
 // Rounded to 2.5 kg because that is what a barbell can actually hold - the
-// smallest common plate pair is 1.25 kg a side. An unrounded "77.3 ק\"ג" is a
+// smallest common plate pair is 1.25 kg a side. An unrounded "77.3 ק״ג" is a
 // number nobody can load, and rounding at the point of display keeps the
 // arithmetic honest above it.
 const PCT_STEPS = [95, 90, 85, 80, 75, 70, 65, 60];
@@ -777,7 +779,8 @@ const PR_TIERS = [{ tier: "bronze", need: 3 }, { tier: "silver", need: 5 }, { ti
 // weeks don't take well to a x5 climb, but a shared unit everyone recognizes
 // is its own kind of "connected."
 const STREAK_TIERS = [{ tier: "bronze", need: 4 }, { tier: "silver", need: 12 }, { tier: "gold", need: 26 }];
-const SESSION_MILESTONES = [10, 50, 100, 365];
+// BL-120: the first medal comes with the first logged workout ("האימון הראשון").
+const SESSION_MILESTONES = [1, 10, 50, 100, 365];
 const TENURE_MILESTONES = [
   { id: "month1", days: 30, label: "חודש במעקב" },
   { id: "month6", days: 182, label: "חצי שנה במעקב" },
@@ -976,8 +979,8 @@ const ACHIEVEMENTS = [
   })),
   ...SESSION_MILESTONES.map((n) => ({
     id: `sessions-${n}`, group: "milestone", glyph: "home",
-    name: `${n} אימונים`,
-    rule: "ימים שונים שנרשם בהם אימון",
+    name: `${n === 1 ? "האימון הראשון" : n + " אימונים"}`,
+    rule: n === 1 ? "נרשם אימון ראשון ביומן" : "ימים שונים שנרשם בהם אימון",
     earned: () => totalSessions() >= n,
     points: MILESTONE_POINTS,
     need: n, current: () => totalSessions(),
@@ -1022,11 +1025,18 @@ const MEDAL_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 function localMedalIdFor(code) {
   const m = /^(sessions|consistency_weeks|anniversary_year)_(\d+)$/.exec(String(code || ""));
   if (code === "well_rounded") return "well-rounded";
+  if (code === "first_workout") return "sessions-1";
   if (!m) return "";
   const n = Number(m[2]);
   if (m[1] === "sessions") return SESSION_MILESTONES.includes(n) ? `sessions-${n}` : "";
   if (m[1] === "consistency_weeks") { const t = STREAK_TIERS.find((x) => x.need === n); return t ? `streak-${t.tier}` : ""; }
   return n === 1 ? "tenure-year1" : "";
+}
+// BL-120: a countable medal ahead says how far along it is ("2 מתוך 3"), never a bar.
+function medalProgressHtml(ach) {
+  if (typeof ach.need !== "number" || typeof ach.current !== "function") return "";
+  const have = Math.max(0, Math.min(ach.need, Math.floor(Number(ach.current()) || 0)));
+  return `<div class="medal-progress" data-medal-progress="${have}/${ach.need}"><span class="num">${have}</span> מתוך <span class="num">${ach.need}</span></div>`;
 }
 function renderMedal(ach, earned, server) {
   const tint = MEDAL_TINT[ach.group] || "sky";
@@ -1049,7 +1059,7 @@ function renderMedal(ach, earned, server) {
   return `<div class="medal-badge ${ach.group === "capstone" ? "capstone-badge" : ""} ${earned ? "earned" : "locked"}" title="${esc(ach.rule)}"${server ? ` data-achievement-id="${esc(server.id)}"` : ""}>
     ${symbol}
     <div class="medal-name">${esc(ach.name)}</div>
-    <div class="medal-rule">${esc(ach.rule)}</div>${share ? `<div class="medal-share">${share}</div>` : ""}
+    <div class="medal-rule">${esc(ach.rule)}</div>${!earned ? medalProgressHtml(ach) : ""}${share ? `<div class="medal-share">${share}</div>` : ""}
   </div>`;
 }
 function renderAchievementsContent() {
@@ -1350,11 +1360,9 @@ function celebrateFirstLog(label) {
   dbSetSetting(FIRST_LOG_CELEBRATED_KEY, true).catch(noteStorageError);
   // Claimed, not skipped: claimNewlyEarned() is what marks a badge seen, so
   // routing around it would silently swallow anything that legitimately
-  // unlocked on this same save. In practice nothing does on entry one (the
-  // lowest rung of every family needs 3+), and then badges is empty and no
-  // medal is drawn - which is the outcome the spec asks for. If something
-  // ever does unlock here it rides along inside this one card rather than
-  // queueing a second one behind it.
+  // unlocked on this same save. Since BL-120 entry one earns "האימון הראשון"
+  // (sessions-1), and it rides along inside this one card rather than
+  // queueing a second one behind it. Still no שיא אישי on day one.
   syncCommunityMilestones();
   const badges = claimNewlyEarned();
   showCelebration(label, badges, {
@@ -2274,7 +2282,8 @@ function dispatchCommunityAction(name) {
 async function addMovement(name, category) {
   const trimmed = cleanStr(name, LIMITS.nameLen);
   if (!trimmed) return;
-  const existing = allMovements().find((m) => m.name.toLowerCase() === trimmed.toLowerCase());
+  // BL-120: a Hebrew name of a built-in lift is that lift, never a second one.
+  const existing = movementByAnyName(trimmed);
   if (existing) {
     choosePickedMovement(existing.id);
     closePicker();
@@ -3578,7 +3587,10 @@ function saveWelcomeForm(name) {
   // editing the profile can never silently discard a date the member typed.
   saveBoxStartDate(boxInput ? boxInput.value : "");
   try { localStorage.setItem(LOCAL_EMOJI_KEY, welcomeEmoji); } catch (e) { /* private mode: 🙂 stays */ }
+  const firstRun = !welcomeEditing;
   saveUserName(name);
+  // BL-120: the first screen after the welcome sheet is Home's quick card ("רשמו את הסט הראשון").
+  if (firstRun && tab === "add" && !urlTabRaw) tab = "home";
   // Design spec §1.2. This function used to open the five-screen explainer
   // straight after the welcome sheet - a second full-screen gate whose
   // primary button carried the same label as the one just tapped. The
@@ -4640,7 +4652,7 @@ function renderWodBuilderMovements(query) {
         </div>
         <div class="flex" style="gap:8px; margin:0 0 10px; padding:0 2px;">
           ${isDuration ? renderStepper(m.name, "שניות", data.durationSeconds, 5, 1, "builder-movement-duration") : renderStepper(m.name, isEmom ? "חזרות בכל סבב" : "חזרות", data.reps, 1, 0, "builder-movement-reps")}
-          ${hasWeight ? renderStepper(m.name, "ק\"ג", data.weight, 2.5, 0, "builder-movement-weight") : ""}
+          ${hasWeight ? renderStepper(m.name, "ק״ג", data.weight, 2.5, 0, "builder-movement-weight") : ""}
         </div>` : ""}`;
       }).join("")}
     </div>`).join("");
@@ -5298,10 +5310,10 @@ function renderTourCard() {
     <button class="exercise-row tour-offer" data-action="open-onboarding" style="min-height:64px; margin-bottom:12px;">
       <div style="text-align:right;">
         <div style="font-weight:700; font-size:13.5px; color:var(--color-text);">סיור קצר במסכים</div>
-        <!-- "חמשת" is a claim about the explainer's contents, so it is pinned
+        <!-- "שלוש" is a claim about the explainer's contents, so it is pinned
              rather than trusted: scripts/browser-check/first-run-sequence.mjs
-             asserts the overlay still has exactly five rows. -->
-        <div style="color:var(--color-text-muted); font-size:12.5px; margin-top:2px;">דקה, ומכירים את חמשת המסכים</div>
+             asserts the overlay has exactly three rows, one per tab (BL-120). -->
+        <div style="color:var(--color-text-muted); font-size:12.5px; margin-top:2px;">דקה, ומכירים את שלוש הלשוניות</div>
       </div>
       <span style="color:var(--color-text-muted); flex-shrink:0;">${ICONS.chevronsLeft}</span>
     </button>`;
@@ -5322,7 +5334,7 @@ function renderBackupConsentCard() {
   if (!shouldShowBackupConsent()) return "";
   return `
     <div class="card" style="margin-top:12px;">
-      <div style="font-weight:700; font-size:14px; color:var(--color-text); margin-bottom:4px;">לגבות את האימונים לענן?</div>
+      <div style="font-weight:700; font-size:14px; color:var(--color-text); margin-bottom:4px;">לגבות את האימונים?</div>
       <div style="color:var(--color-text-muted); font-size:12.5px; margin-bottom:12px;">הגיבוי פרטי — רק את/ה רואה אותו — ומאפשר לשחזר הכול אם מחליפים מכשיר.</div>
       <div class="flex items-center gap-10">
         <button class="chip-btn" data-action="backup-consent-yes" style="flex:1; min-height:44px;">כן, לגבות</button>
@@ -5433,7 +5445,7 @@ function renderLogTab() {
 
     ${(est || bestHold || last) ? `
     <div class="stat-row">
-      ${est ? `<div class="stat-card stat-hero"><div class="stat-label">1RM משוער</div><div class="stat-value mono" style="color:var(--color-accent);">${est} ק״ג</div></div>` : ""}
+      ${est ? `<div class="stat-card stat-hero"><div class="stat-label">${EST_SHORT}</div><div class="stat-value mono" style="color:var(--color-accent);">${estKgText(est)} ק״ג</div></div>` : ""}
       ${bestHold ? `<div class="stat-card stat-hero"><div class="stat-label">שיא החזקה</div><div class="stat-value mono" style="color:var(--color-accent);">${formatDuration(bestHold)}</div></div>` : ""}
       ${last ? `<button data-action="prefill-last" class="stat-card stat-hero" style="text-align:right;">
         <div class="flex items-center justify-between gap-6">
@@ -5487,7 +5499,7 @@ function renderLogTab() {
     </div>
 
     <div class="steppers">
-      ${renderStepper("weight", "משקל (ק\"ג)", weight, 2.5, isDuration || !isBarbell ? 0 : barWeight)}
+      ${renderStepper("weight", "משקל (ק״ג)", weight, 2.5, isDuration || !isBarbell ? 0 : barWeight)}
       ${isDuration ? renderStepper("durationSeconds", "משך (שניות)", durationSeconds, 5, 1) : renderStepper("reps", "חזרות", reps, 1, 1)}
       ${renderStepper("sets", "סטים", sets, 1, 1)}
     </div>
@@ -5607,7 +5619,7 @@ function renderHistoryListArea() {
   // BL-104: a lift opens its own page (S4 "pageLift") in place of the list.
   const open = historyId ? active.find((m) => m.id === historyId) : null;
   const pageHtml = open ? renderLiftPage(open, byExercise) : "";
-  const listHtml = open ? "" : `<p class="records-note">1RM משוער לפי הסט הכי טוב. העלייה נמדדת מהרישום הראשון.</p><div class="rows records">${active.map((m) => renderRecordRow(m, byExercise)).join("")}</div>`;
+  const listHtml = open ? "" : `<p class="records-note">המספר בצד: ${EST_LABEL}, לפי הסט הכי טוב. העלייה נמדדת מהרישום הראשון.</p><div class="rows records">${active.map((m) => renderRecordRow(m, byExercise)).join("")}</div>`;
   area.innerHTML = open ? pageHtml : listHtml;
 }
 
@@ -5644,10 +5656,11 @@ function renderRecordRow(m, byExercise) {
   const gainHtml = one ? "ראשון" : g.pct > 0.05 ? `<span class="num">${esc(gainPctText(g.pct))}</span>` : "ללא שינוי";
   // Read aloud after the visible words (label in name): the estimate and the gain in full.
   const est = bestEst1RM(m.id, undefined, byExercise);
-  const said = `. 1RM משוער ${est > 0 ? est : halfKg(g.best)} ק״ג${one ? ", רישום ראשון" : g.pct > 0.05 ? `, עלייה של ${Math.round(g.pct)}% מהרישום הראשון` : ""}`;
+  // BL-120: the same rounding as the number on screen, and no leading ". ".
+  const said = `${EST_SHORT} ${estKgText(est > 0 ? est : g.best)} ק״ג${one ? ", רישום ראשון" : g.pct > 0.05 ? `, עלייה של ${Math.round(g.pct)}% מהרישום הראשון` : ""}`;
   return `<button class="li" data-action="select-history" data-id="${esc(m.id)}">
     <span class="grow"><span class="t"><bdi>${esc(m.name)}</bdi></span><span class="s">הכי טוב: ${top ? `<span class="mono">${bidiUnit(setText(top))}</span>` : "—"}</span></span>
-    ${sparkSvg(g.ests.map((x) => x.v))}<span class="end" aria-hidden="true"><span class="num">${esc(halfKg(g.best))}</span><small>${gainHtml}</small></span><span class="sr-only">${esc(said)}</span>${JOURNAL_CHEV}</button>`;
+    ${sparkSvg(g.ests.map((x) => x.v))}<span class="end" aria-hidden="true"><span class="num">${esc(estKgText(g.best))}</span><small>${gainHtml}</small></span><span class="sr-only">${esc(said)}</span>${JOURNAL_CHEV}</button>`;
 }
 // The lift's page (S4 "pageLift"): the best estimate with the gain since the first entry, the
 // lift's chart and records (renderDetailCard), every set newest first, and "רישום היום".
@@ -5672,6 +5685,11 @@ function bestPerDay(entries, valueOf) {
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
+// BL-120: the estimate in plain Hebrew, one label for the list, the page and the screen reader, and
+// one rounding rule for its number everywhere (halfKg: to the nearest half kilo).
+const EST_LABEL = "מקסימום משוער לחזרה אחת";
+const EST_SHORT = "מקסימום משוער";
+function estKgText(v) { return halfKg(v); }
 // BL-107: one rounding rule for a lift's gain, the records list and the lift page alike: whole percent.
 function gainPctText(pct) { return `+${Math.round(pct)}%`; }
 // BL-107 (S4 "pageLift" chart): one calm line with its area, a dot per training day, the best day
@@ -5694,22 +5712,27 @@ function renderLiftChart(points, unit) {
   return `<svg class="lift-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
     <polygon class="lift-chart__ar" points="${area}"/><polyline class="lift-chart__ln" points="${line}"/>${dots}
     <text direction="ltr" x="${P}" y="${H - 6}" text-anchor="start">${esc(points[0].date)}</text><text direction="ltr" x="${W - P}" y="${H - 6}" text-anchor="end">${esc(points[n - 1].date)}</text></svg>
-    <p class="lift-chart__note">משמאל לימין: מהישן לחדש.</p>`;
+    <p class="lift-chart__note">כל נקודה היא יום אימון. משמאל לימין: מהישן לחדש.</p>`;
 }
 // The rep maxes as one row of small cards that wraps (320 px, 200% text): only the counts on file.
 function renderRepMaxRow(m) {
   const cells = STANDARD_REPS.map((r) => ({ r, rec: repRecordFor(m.id, r) })).filter((c) => c.rec);
   if (!cells.length) return "";
-  return `<p class="day-h">שיא לפי מספר חזרות</p><ul class="rm-row">${cells.map((c) => `<li class="rm"><small>${c.r}RM</small><b class="num">${bidiUnit(`${kgText(c.rec)} ק״ג`)}</b></li>`).join("")}</ul>`;
+  // BL-120: "5 חזרות", not "5RM".
+  return `<p class="day-h">הכי כבד לפי מספר חזרות</p><ul class="rm-row">${cells.map((c) => `<li class="rm"><small>${c.r === 1 ? "חזרה אחת" : `${c.r} חזרות`}</small><b class="num">${bidiUnit(`${kgText(c.rec)} ק״ג`)}</b></li>`).join("")}</ul>`;
 }
 function renderLiftPage(m, byExercise) {
   const list = entriesFor(m.id);
   const g = liftGain(list);
   const back = `<div class="phead"><button type="button" class="icon-round" data-action="select-history" data-id="${esc(m.id)}" aria-label="חזרה לשיאים">${HOME_ICONS.back}</button><h2 class="phead__title"><bdi>${esc(m.name)}</bdi></h2></div>`;
   let summary = "";
+  let lead = "";
   if (g) {
-    const days = bestPerDay(list.filter((e) => e.type !== "duration"), (e) => e.est1RM).map((e) => ({ date: fmtDate(e.date), v: halfKg(Number(e.est1RM) || estimate1RM(e.weight, e.reps)) }));
-    summary = `<div class="card lift-card"><p class="eyebrow">1RM משוער</p><p class="lift-card__big mono">${bidiUnit(`${halfKg(g.best)} ק״ג`)}</p>
+    const days = bestPerDay(list.filter((e) => e.type !== "duration"), (e) => e.est1RM).map((e) => ({ date: fmtDate(e.date), v: estKgText(Number(e.est1RM) || estimate1RM(e.weight, e.reps)) }));
+    // BL-120: lead with what was lifted: the heaviest set, then the best per rep count, then the estimate.
+    const top = bestLiftedSetFor(m.id);
+    lead = top ? `<div class="card lift-top" data-lift-top="1"><p class="eyebrow">הסט הכבד ביותר</p><p class="lift-top__big mono">${bidiUnit(setText(top))}</p><p class="lift-card__since">${esc(fmtDate(top.date))}</p></div>` : "";
+    summary = `<div class="card lift-card"><p class="eyebrow">${EST_LABEL}</p><p class="lift-card__big mono">${bidiUnit(`${estKgText(g.best)} ק״ג`)}</p>
     <p class="lift-card__since">${g.ests.length > 1 && g.pct > 0.05 ? `<span class="tag"><span class="num">${esc(gainPctText(g.pct))}</span></span> ` : ""}מאז ${esc(fmtDate(g.firstDate))}</p>${renderLiftChart(days.map((d) => ({ date: d.date, v: Number(d.v) })), "ק״ג")}</div>`;
   } else {
     const holds = bestPerDay(list.filter((e) => e.type === "duration"), (e) => e.durationSeconds).map((e) => ({ date: fmtDate(e.date), v: e.durationSeconds }));
@@ -5720,8 +5743,8 @@ function renderLiftPage(m, byExercise) {
   // BL-115: "שיא" only on a set that beat the best before it (the same rule as the day rows), not on
   // every early set that was trivially the best so far.
   const celebratableIds = celebratablePrEntryIds();
-  const rows = sets.map((e) => `<button class="row" data-action="edit-entry" data-id="${esc(e.id)}"><span class="row__main"><b><span class="num">${bidiUnit(setText(e))}</span>${isFlameworthyEntry(e, celebratableIds) ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${esc(fmtDate(e.date))}</span>${e.type !== "duration" && e.weight > 0 ? ` · 1RM משוער <span class="num">${esc(halfKg(Number(e.est1RM) || estimate1RM(e.weight, e.reps)))}</span>` : ""}</span></span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("");
-  return `<div class="lift-page" data-lift-page="${esc(m.id)}">${back}${summary}${renderRepMaxRow(m)}
+  const rows = sets.map((e) => `<button class="row" data-action="edit-entry" data-id="${esc(e.id)}"><span class="row__main"><b><span class="num">${bidiUnit(setText(e))}</span>${isFlameworthyEntry(e, celebratableIds) ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${esc(fmtDate(e.date))}</span>${e.type !== "duration" && e.weight > 0 ? ` · ${EST_SHORT} <span class="num">${esc(estKgText(Number(e.est1RM) || estimate1RM(e.weight, e.reps)))}</span>` : ""}</span></span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("");
+  return `<div class="lift-page" data-lift-page="${esc(m.id)}">${back}${lead}${renderRepMaxRow(m)}${summary}
     <p class="day-h">כל הסטים</p><div class="rows">${rows}</div>
     <button type="button" class="secondary-btn lift-page__log" data-action="home-ex" data-id="${esc(m.id)}">רישום <bdi>${esc(m.name)}</bdi> היום</button></div>`;
 }
@@ -6022,7 +6045,7 @@ function renderBodyweightArea() {
       ${last ? `<div style="color:var(--color-text-muted); font-size:12px; margin-bottom:${chartData.length ? "12px" : "0"};">עודכן לאחרונה: ${fmtDate(last.date)}</div>` : ""}
       ${chartData.length ? renderChart(chartData) : ""}
       <div class="steppers" style="margin-top:14px; margin-bottom:0;">
-        ${renderStepper("bwWeight", "משקל (ק\"ג)", bwWeight, 0.5, 0, "bw-step")}
+        ${renderStepper("bwWeight", "משקל (ק״ג)", bwWeight, 0.5, 0, "bw-step")}
       </div>
       <button data-action="save-bw" class="save-btn" style="max-width:none; margin-top:14px;"${bwWeight > 0 ? "" : " disabled"}>רישום משקל גוף — היום</button>
     </div>
@@ -6513,6 +6536,8 @@ function homeStepper(k, label, value, up) {
     <div class="stepper__val"><span class="num">${esc(String(value))}</span><small>${esc(label)}</small></div>
     <button type="button" data-action="home-inc" data-k="${k}" data-d="-1" aria-label="${esc("הורדה מ" + label)}">${HOME_ICONS.minus}</button></div>`;
 }
+// BL-120: the lifts an empty log offers first, the ones most boxes start with.
+const HOME_FIRST_LIFTS = ["back-squat", "deadlift", "bench-press", "strict-press"];
 function renderHomeComposer() {
   const c = homeComposer;
   if (c.step === "num" && movementById(c.ex)) {
@@ -6521,7 +6546,7 @@ function renderHomeComposer() {
     const best = homeBestEst(c.ex);
     const est = estimate1RM(weight, reps);
     const hit = best > 0 && est > best + 0.01;
-    const estText = `1RM משוער <span class="num">${esc(kgText(Math.round(est * 2) / 2))}</span> ק״ג`;
+    const estText = `${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג`;
     return `<section class="composer" data-home-composer="num" aria-labelledby="composerTitle">
       <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="חזרה לבחירה">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(m.name)}</bdi></h2></div>
       <p class="composer__last">${last ? `בפעם הקודמת: <span class="num">${bidiUnit(setText(last))}</span> · ${esc(fmtDate(last.date))}` : "תרגיל חדש ביומן"}</p>
@@ -6542,11 +6567,20 @@ function renderHomeComposer() {
     const last = homeLastLift();
     const lastM = last && movementById(last.exerciseId);
     const repeat = last && lastM ? `<button type="button" class="repeat" data-action="home-repeat">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<b><bdi>${esc(lastM.name)}</bdi></b><span class="num">${bidiUnit(setText(last))}</span></span><span class="repeat__go">רישום</span></button>` : "";
-    const chips = homeRecentLiftIds(3).map((id) => {
+    // BL-120: a chip equal to the repeat card above it is the same tap twice, so it steps aside.
+    const repeatId = repeat ? last.exerciseId : "";
+    const recentIds = homeRecentLiftIds(4).filter((id) => id !== repeatId).slice(0, 3);
+    // An empty log: the common lifts, by their Hebrew name, so the first set is one tap away.
+    const firstRun = !last && !recentIds.length;
+    const ids = firstRun ? HOME_FIRST_LIFTS.filter((id) => movementById(id)) : recentIds;
+    const chips = ids.map((id) => {
+      const m = movementById(id);
+      if (firstRun) return `<button type="button" class="chip" data-action="home-ex" data-id="${esc(id)}" data-home-first-lift="1"><b><bdi>${esc(movementHeName(m))}</bdi></b><span lang="en" dir="ltr">${esc(m.name)}</span></button>`;
       const l = lastSetFor(id, false);
-      return `<button type="button" class="chip" data-action="home-ex" data-id="${esc(id)}"><b><bdi>${esc(movementById(id).name)}</bdi></b><span>${l ? `<span class="num">${bidiUnit(setText(l))}</span><span class="chip__when">${esc(fmtDate(l.date))}</span>` : "תרגיל"}</span></button>`;
+      return `<button type="button" class="chip" data-action="home-ex" data-id="${esc(id)}"><b><bdi>${esc(m.name)}</bdi></b><span>${l ? `<span class="num">${bidiUnit(setText(l))}</span><span class="chip__when">${esc(fmtDate(l.date))}</span>` : "תרגיל"}</span></button>`;
     }).join("");
     body = `${repeat}<div class="chips">${chips}<button type="button" class="chip chip--ghost" data-action="home-other"><b>תרגיל אחר</b><span>חיפוש ברשימה</span></button></div>`;
+    if (firstRun) return `<section class="composer" data-home-composer="pick" data-home-composer-first="1" aria-labelledby="composerTitle"><h2 id="composerTitle">רשמו את הסט הראשון</h2>${seg}${body}</section>`;
   }
   return `<section class="composer" data-home-composer="pick" aria-labelledby="composerTitle"><h2 id="composerTitle">מה עשיתם היום?</h2>${seg}${body}</section>`;
 }
@@ -6660,7 +6694,9 @@ function meAppParts() {
   const storageLine = storageOK ? esc(typeof cloudStorageStatusText === "function" ? cloudStorageStatusText() : "נשמר במכשיר הזה בלבד, ללא שרת") : esc(storageErrMsg || "שמירה נכשלה. בדקו את מקום האחסון");
   const unseen = unseenReleaseNotes().length;
   const display = s4Group("תצוגה", `<div class="s4-card s4-card--pad">${renderAppearanceSection()}${renderTextScaleRow()}</div>`, ' id="meDisplay"');
-  const cloud = backupSettingsPanel ? s4Group("גיבוי לענן", `<div class="s4-card s4-card--pad s4-backup">${backupSettingsPanel}</div>`, ' id="meCloud"') : "";
+  // BL-120: signed out there is no account to talk about, so the group says what it does, not where.
+  const signedIn = typeof window.cloudSignedIn === "function" && window.cloudSignedIn();
+  const cloud = backupSettingsPanel ? s4Group(signedIn ? "גיבוי לענן" : "גיבוי אוטומטי", `<div class="s4-card s4-card--pad s4-backup">${backupSettingsPanel}</div>`, ' id="meCloud"') : "";
   const data = `<section class="s4-group settings-block" id="meData"><h2 class="s4-group__h settings-block-title">קובץ גיבוי להורדה</h2>
     ${staleBackupNote}
     <div class="s4-rows">
@@ -6668,7 +6704,7 @@ function meAppParts() {
       ${s4Row({ icon: "upload", title: "ייבוא גיבוי", sub: "טעינת קובץ גיבוי קיים", attrs: 'data-action="import-data"' })}
     </div>
     <p class="s4-note"${storageOK ? "" : ' style="color:var(--color-danger);" role="alert"'}>${storageLine}</p>
-    <p class="s4-note">קובץ הגיבוי הוא טקסט פשוט (JSON) וכולל את יומן האימונים המלא, התרגילים והאימונים שהוספתם, משקל גוף ומדידות, בלי השם שלכם ובלי הגדרות. הוא יורד לתיקיית ההורדות של המכשיר ונשאר שם: במכשיר משותף כל מי שמשתמש בו יכול לפתוח אותו. שמרו אותו במקום בטוח, ומחקו אותו מההורדות אם אינכם צריכים אותו שם.</p></section>`;
+    <p class="s4-note">קובץ הגיבוי הוא קובץ טקסט פשוט וכולל את יומן האימונים המלא, התרגילים והאימונים שהוספתם, משקל גוף ומדידות, בלי השם שלכם ובלי הגדרות. הוא יורד לתיקיית ההורדות של המכשיר ונשאר שם: במכשיר משותף כל מי שמשתמש בו יכול לפתוח אותו. שמרו אותו במקום בטוח, ומחקו אותו מההורדות אם אינכם צריכים אותו שם.</p></section>`;
   const help = s4Group("עזרה והתאמה", `<div class="s4-rows">
       ${s4Row({ icon: "spark", title: "מה חדש באפליקציה", attrs: 'data-action="open-release-notes"', end: (unseen ? `<span class="tab-badge" aria-label="${unseen} חדשים">${unseen}</span>` : "") + S4_CHEV })}
       ${s4Row({ icon: "map", title: "סיור באפליקציה", attrs: 'data-action="open-onboarding"' })}
@@ -6712,7 +6748,7 @@ function renderMePages(own) {
     o.security ? { id: "security", title: "כניסה ושמירה", sub: "קוד שחזור, Face ID, התנתקות", icon: "lock", html: o.security } : null,
     o.notif ? { id: "notif", title: "התראות", sub: o.notifSub || "", icon: ME_PAGE_ICONS.bell, html: o.notif, end: o.notifEnd } : null,
     { id: "display", title: "תצוגה", sub: "ערכת צבע, גודל טקסט", icon: "sun", html: p.display + (o.terms || "") },
-    { id: "backup", title: "גיבוי", sub: "גיבוי לענן, קובץ גיבוי, מחיקה", icon: "file", html: p.cloud + (o.backupExtra || "") + p.data + p.clear },
+    { id: "backup", title: "גיבוי", sub: o.profile ? "גיבוי לענן, קובץ גיבוי, מחיקה" : "גיבוי אוטומטי, קובץ גיבוי, מחיקה", icon: "file", html: p.cloud + (o.backupExtra || "") + p.data + p.clear },
     { id: "about", title: "אודות", sub: "מה חדש, פנייה, פרטיות", icon: "info", html: p.help + (o.profile ? "" : p.start) + p.about },
   ].filter(Boolean);
   if (!pages.some((pg) => pg.id === meOpenPage)) meOpenPage = "";
@@ -7373,7 +7409,7 @@ function renderWodLogSection() {
     </div>`;
   } else {
     inputsHtml = `<div class="steppers">
-      ${renderStepper("wodWeight", "משקל (ק\"ג)", wodWeight, 2.5, 0, "wod-step")}
+      ${renderStepper("wodWeight", "משקל (ק״ג)", wodWeight, 2.5, 0, "wod-step")}
     </div>`;
   }
 
@@ -7390,7 +7426,7 @@ function renderWodLogSection() {
         <div class="dot" style="background:${esc(catColor(w.category))}"></div>
         <div>
           <span style="font-weight:800; font-size:16px;">${bidiText(w.name)}</span>
-          ${w.desc ? `<div class="wod-desc">${bidiText(w.desc)}</div>` : ""}
+          ${wodDescHtml(w)}
           ${w.timeCapSeconds ? `<div class="wod-desc" style="color:var(--color-accent);">מגבלת זמן: ${formatClock(w.timeCapSeconds)}</div>` : ""}
         </div>
       </div>
@@ -7459,7 +7495,7 @@ function renderWodLogSection() {
 
     ${wodRx === false ? `
     <div class="steppers" style="margin-bottom:16px;">
-      ${renderStepper("wodScaledWeight", "משקל מותאם (ק\"ג)", wodScaledWeight, 2.5, 0, "wod-step")}
+      ${renderStepper("wodScaledWeight", "משקל מותאם (ק״ג)", wodScaledWeight, 2.5, 0, "wod-step")}
     </div>
     <input id="wodNotesInput" class="text-input" dir="auto" style="margin-bottom:8px;" placeholder="שינוי בתרגיל? (אופציונלי, לדוגמה מתח עם רצועה)" aria-label="שינוי בתרגיל (אופציונלי)" value="${esc(wodNotes)}" />
     <div class="flex items-center justify-between" style="margin-bottom:16px;">
@@ -7640,6 +7676,12 @@ const WOD_LIBRARY_CATEGORY_LABELS = { Girls: "בנות", Heroes: "גיבורים
 // and has no Hebrew name of its own - they fall through to catLabel(), so
 // this is the library's table where it has an answer and the shared one
 // everywhere else.
+// BL-120: a library WOD's Hebrew line first, the English under it; a custom WOD shows its own text.
+function wodDescHtml(w) {
+  if (!w || !w.desc) return "";
+  const he = Object.prototype.hasOwnProperty.call(WOD_DESC_HE, w.id) ? WOD_DESC_HE[w.id] : "";
+  return he ? `<div class="wod-desc">${bidiText(he)}</div><div class="wod-desc wod-desc--en" lang="en">${bidiText(w.desc)}</div>` : `<div class="wod-desc">${bidiText(w.desc)}</div>`;
+}
 function wodCatLabel(cat) {
   return Object.prototype.hasOwnProperty.call(WOD_LIBRARY_CATEGORY_LABELS, cat)
     ? WOD_LIBRARY_CATEGORY_LABELS[cat]
@@ -7670,7 +7712,7 @@ function renderWodBenchmarksSection() {
     <div class="cat-group">
       <div class="cat-head"><h2 class="cat-name">${esc(wodCatLabel(cat))}</h2></div>
       ${list.map((w) => `<button class="movement-btn" data-action="select-benchmark" data-id="${esc(w.id)}">
-        <div><span style="font-weight:700;">${bidiText(w.name)}</span>${w.desc ? `<div class="wod-desc">${bidiText(w.desc)}</div>` : ""}</div>
+        <div><span style="font-weight:700;">${bidiText(w.name)}</span>${wodDescHtml(w)}</div>
         <span class="wod-chev" aria-hidden="true">${ICONS.chevronsLeft}</span>
       </button>`).join("")}
     </div>`).join("");
@@ -8122,10 +8164,31 @@ for (const key in APP_DIALOGS) {
   if (el) new MutationObserver(syncAppDialogHistoryState).observe(el, { attributes: true, attributeFilter: ["class"] });
 }
 
+// BL-120: a lift's Hebrew name (MOVEMENT_HE), or its own name when it has none (a custom lift).
+function movementHeName(m) {
+  const he = m && Object.prototype.hasOwnProperty.call(MOVEMENT_HE, m.id) ? MOVEMENT_HE[m.id] : null;
+  return he && he[0] ? he[0] : (m ? m.name : "");
+}
+// Search folds case, geresh and quote marks, hyphens and spaces, so "סנאץ" finds "סנאץ'" and
+// "pullup" finds "Pull-Up".
+function pickerFold(v) { return String(v || "").toLowerCase().replace(/['"\u05f3\u05f4\u2019\-\s]/g, ""); }
+function movementSearchNames(m) {
+  const he = Object.prototype.hasOwnProperty.call(MOVEMENT_HE, m.id) ? MOVEMENT_HE[m.id] : [];
+  return [m.name].concat(he);
+}
+// The lift a typed name already is, in English or by any Hebrew name, so a new one is never a duplicate.
+function movementByAnyName(name) {
+  const q = pickerFold(name);
+  if (!q) return null;
+  return allMovements().find((m) => movementSearchNames(m).some((n) => pickerFold(n) === q)) || null;
+}
+function pickerCatLabel(cat) {
+  return Object.prototype.hasOwnProperty.call(MOVEMENT_CATEGORY_HE, cat) ? MOVEMENT_CATEGORY_HE[cat] : catLabel(cat);
+}
 function renderPickerList(query) {
-  const q = query.toLowerCase();
-  const filtered = allMovements().filter((m) => m.name.toLowerCase().includes(q));
-  const exactMatch = allMovements().some((m) => m.name.toLowerCase() === q);
+  const q = pickerFold(query);
+  const filtered = allMovements().filter((m) => !q || movementSearchNames(m).some((n) => pickerFold(n).includes(q)));
+  const exactMatch = !!movementByAnyName(query);
   const byCategory = bag();
   filtered.forEach((m) => { (byCategory[m.category] = byCategory[m.category] || []).push(m); });
   const list = document.getElementById("pickerList");
@@ -8133,7 +8196,7 @@ function renderPickerList(query) {
     ? `<div style="border:1px solid var(--color-accent); border-radius:12px; padding:10px 12px; margin-top:4px; margin-bottom:8px;">
          <div style="font-weight:700; font-size:13px; color:var(--color-accent); margin-bottom:8px;">הוספת "${bidiText(query.trim())}" — לאיזו קטגוריה?</div>
          <div class="flex wrap gap-8">
-           ${MOVEMENT_CATEGORIES.map((cat) => `<button class="format-chip" style="flex:0 0 auto; padding:8px 14px;" data-action="add-movement" data-name="${esc(query.trim())}" data-category="${cat}">${cat}</button>`).join("")}
+           ${MOVEMENT_CATEGORIES.map((cat) => `<button class="format-chip" style="flex:0 0 auto; padding:8px 14px;" data-action="add-movement" data-name="${esc(query.trim())}" data-category="${cat}">${esc(pickerCatLabel(cat))}</button>`).join("")}
          </div>
        </div>`
     : `<button class="movement-btn" data-action="focus-picker-search" style="border-color:var(--color-accent); margin-top:4px; margin-bottom:8px;">
@@ -8145,12 +8208,15 @@ function renderPickerList(query) {
   }
   list.innerHTML = addRow + Object.entries(byCategory).map(([cat, items]) => `
     <div class="cat-group">
-      <div class="cat-head"><div class="dot" style="background:${esc(catColor(cat))}"></div><h3 class="cat-name">${esc(catLabel(cat))}</h3></div>
-      ${items.map((m) => `
+      <div class="cat-head"><div class="dot" style="background:${esc(catColor(cat))}"></div><h3 class="cat-name">${esc(pickerCatLabel(cat))}</h3></div>
+      ${items.map((m) => {
+        const heName = movementHeName(m);
+        return `
         <button class="movement-btn ${selectedId === m.id ? "active" : ""}" data-action="pick-movement" data-id="${esc(m.id)}">
-          <span style="font-weight:600; font-size:14px;">${bidiText(m.name)}</span>
+          <span class="movement-btn__names"><span style="font-weight:600; font-size:14px;">${bidiText(heName)}</span>${heName !== m.name ? `<span class="movement-btn__en" lang="en" dir="ltr">${esc(m.name)}</span>` : ""}</span>
           ${selectedId === m.id ? `<div class="dot" style="background:var(--color-accent);"></div>` : ""}
-        </button>`).join("")}
+        </button>`;
+      }).join("")}
     </div>`).join("");
 }
 
@@ -8217,7 +8283,7 @@ function renderWodPickerList(query) {
         <button style="flex:1; padding:12px 14px; text-align:right;" data-action="pick-wod" data-id="${esc(w.id)}">
           <div>
             <span style="font-weight:600; font-size:14px;">${bidiText(w.name)}</span>
-            ${w.desc ? `<div class="wod-desc">${bidiText(w.desc)}</div>` : ""}
+            ${wodDescHtml(w)}
           </div>
           ${selectedWodId === w.id ? `<div class="dot" style="background:var(--color-accent);"></div>` : ""}
         </button>
@@ -8759,7 +8825,7 @@ document.addEventListener("click", (e) => {
   else if (action === "backup-consent-yes") {
     setBackupConsent("yes");
     dispatchCommunityAction("backup-enable");
-    showToast("הגיבוי לענן פעיל. אפשר לכבות בכל שלב בהגדרות.");
+    showToast("הגיבוי האוטומטי פעיל. אפשר לכבות בכל שלב ב״אני״, בגיבוי.");
     render();
   }
   else if (action === "backup-consent-no") {

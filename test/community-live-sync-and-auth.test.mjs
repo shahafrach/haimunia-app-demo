@@ -62,7 +62,6 @@ test("full signup lifecycle executes for real: bootstrap -> redeem code -> set c
 
   window.document.querySelector('#communityCredentials input[name="username"]').value = "dana";
   window.document.querySelector('#communityCredentials input[name="password"]').value = "CorrectHorse9";
-  window.document.querySelector('#communityCredentials input[name="passwordConfirm"]').value = "CorrectHorse9";
   window.document.getElementById("communityCredentials").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
   await passRecoveryCode(window);
   await waitFor(() => !!window.document.getElementById("communityProfile"), 3000);

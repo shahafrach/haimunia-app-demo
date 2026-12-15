@@ -58,6 +58,8 @@ async function open(browser, tables, user, feed) {
       await window.dbPut({ id: "seed-" + i, ts: Date.now() - i * 1000 - ago * 86400000, updatedAt: Date.now(), exerciseId: "back-squat", type: "reps", weight, reps: 5, sets: 1, date: day(ago), isPR: false, est1RM: 0, durationSeconds: 0, groupId: null, blockLabel: "" });
       i++;
     }
+    // BL-120: Home drops the chip equal to its repeat card, so a second lift keeps a chip on screen.
+    await window.dbPut({ id: "seed-dl", ts: Date.now() - 3 * 86400000, updatedAt: Date.now(), exerciseId: "deadlift", type: "reps", weight: 100, reps: 5, sets: 1, date: day(3), isPR: false, est1RM: 0, durationSeconds: 0, groupId: null, blockLabel: "" });
     await window.reloadFromDb();
     window.switchAppTab("home");
   });

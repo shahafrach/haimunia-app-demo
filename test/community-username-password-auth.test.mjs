@@ -126,7 +126,7 @@ test("a returning member who signs in with real credentials never sees the crede
   // failed a test about authentication. The gate never moved; a test that
   // reports a defect when nothing it describes has changed trains people to
   // edit tests instead of reading them.
-  assert.match(src, /if \(state\.user\.is_anonymous\) \{\s*return gateCard\(`[\s\S]{0,400}?יצירת חשבון/);
+  assert.match(src, /if \(state\.user\.is_anonymous\) \{[\s\S]{0,900}?return gateCard\(`[\s\S]{0,600}?יצירת חשבון/);
 });
 
 test("the login form and the credentials form each validate independently and clear their own field errors on success", () => {
@@ -134,7 +134,7 @@ test("the login form and the credentials form each validate independently and cl
   assert.match(src, /field\("communityLogin", "password"/);
   assert.match(src, /field\("communityCredentials", "username"/);
   assert.match(src, /field\("communityCredentials", "password"/);
-  assert.match(src, /field\("communityCredentials", "passwordConfirm"/);
+  assert.doesNotMatch(src, /field\("communityCredentials", "passwordConfirm"/, "BL-120: one password field with a show/hide switch");
   // setCredentials() keys its field errors on form.id (not a hardcoded
   // string) since a second form - the standalone backup-only
   // "backupCredentials" in Settings, see community-backup-sync.test.mjs -
