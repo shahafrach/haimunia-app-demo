@@ -57,10 +57,9 @@ test("no medal carries an inline color", async () => {
   const window = await bootApp();
   window.openAchievements();
   const badges = [...window.document.querySelectorAll(".medal-badge")];
-  assert.ok(badges.length > 20);
+  assert.ok(badges.length >= 1 && badges.length <= 3, `a fresh member sees the three closest medals, not a wall: ${badges.length}`);
   for (const el of badges) assert.equal(el.querySelector("[style]"), null);
-  const capstone = badges.find((el) => el.classList.contains("capstone-badge"));
-  assert.ok(capstone, "the capstone medal is still listed");
+  assert.match(window.document.querySelector("#content .scene-page--medals").textContent, /בהמשך הדרך/, "the rest is one quiet line");
   // BL-107: no metal tiers and no champion title in any medal's name.
   const names = badges.map((b) => b.querySelector(".medal-name").textContent);
   assert.deepEqual(names.filter((n) => /ברונזה|כסף|זהב|אלוף/.test(n)), []);

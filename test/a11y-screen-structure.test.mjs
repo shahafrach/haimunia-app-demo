@@ -198,16 +198,18 @@ for (const [screen, btn] of SOLO_TABS) {
 
 // The WOD screen is the one app.js screen with a tab strip INSIDE it, so its
 // three sub-tabs are three screens, not one.
-test("a11y structure — training log, the WOD sub-tabs each keep the structure", async () => {
+test("a11y structure — training log, the WOD views each keep the structure", async () => {
+  // BL-115: no sub-tab bar; the library, my results and a picked WOD, each one step from the library.
   const window = await bootApp();
-  window.document.getElementById("tabWodBtn").click();
-  for (const sub of ["history", "benchmarks", "log"]) {
-    window.document.querySelector(`.subtabbar [data-subtab="${sub}"]`).click();
-    assertScreen(window, `אימונים / ${sub}`);
-    const panel = window.document.getElementById("wodContent");
-    assert.equal(panel.getAttribute("aria-labelledby"), `wodSubtab-${sub}`,
-      `the WOD panel still names the sub-tab that was selected when the screen opened, not "${sub}"`);
-  }
+  const d = window.document;
+  d.getElementById("tabWodBtn").click();
+  assertScreen(window, "אימונים / library");
+  d.querySelector('[data-action="switch-wod-subtab"][data-subtab="history"]').click();
+  assertScreen(window, "אימונים / history");
+  d.querySelector('[data-action="wod-library"]').click();
+  d.querySelector('[data-action="select-benchmark"]').click();
+  assertScreen(window, "אימונים / log");
+  assert.ok(d.getElementById("wodContent").getAttribute("aria-label"), "the WOD region is named");
 });
 
 // ---------------------------------------------------------------------------

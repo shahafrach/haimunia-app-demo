@@ -126,7 +126,9 @@ test("COMM-360: a fresh load shows the WOD screen's pick-a-WOD empty state, not 
   // and now also pins the picker control that makes it escapable.
   assert.match(wodContent, /בחרו אימון ונרשום אותו/, "should prompt to pick a WOD");
   assert.ok(wodContent.includes('data-action="open-wod-picker"'), "the empty state must offer a real way to pick one, not just describe the state");
-  assert.doesNotMatch(wodContent, /Fran/i, "must not pre-fill a WOD's name before one is chosen");
+  // BL-115: the empty state is the library, which lists Fran among the named WODs; what must not
+  // happen is a WOD already open for logging.
+  assert.equal(window.document.querySelector("#wodContent .rx-toggle"), null, "must not pre-fill a WOD before one is chosen");
   assert.equal(window.document.getElementById("bottomBar").style.display, "none", "no save action until a WOD is chosen");
 });
 

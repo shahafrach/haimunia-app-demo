@@ -119,6 +119,10 @@ test("benchmark_opened fires on expand only, with the kind and two booleans - ne
 test("with analytics absent the benchmark screen still opens - the event is optional, the screen is not", async () => {
   const window = await bootApp();
   delete window.analyticsTrack;
+  // BL-115: only a tried benchmark is listed under שיאים.
+  const d = new Date().toISOString().slice(0, 10);
+  await window.dbPutWodEntry({ id: "fr1", ts: Date.now(), wodId: "fran", date: d, scoreType: "time", rx: true, timeSeconds: 300 });
+  await window.reloadFromDb();
   window.render();
   window.document.getElementById("tabHistoryBtn").click();
   const row = [...window.document.querySelectorAll('[data-action="toggle-benchmark"]')].find((b) => b.dataset.id === "wod:fran");

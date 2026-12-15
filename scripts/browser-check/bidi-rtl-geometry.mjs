@@ -344,6 +344,7 @@ check(
 // makes the search box render at all (it is gated on activeWods()).
 const E2E_QUERY = "עשיתי 3×5 @ 60 היום";
 await switchTab(page, "tabWodBtn");
+if (await page.locator("[data-action='wod-library']").count()) await page.click("[data-action='wod-library']"); // BL-115
 await page.click("[data-action='switch-wod-subtab'][data-subtab='history']");
 await page.waitForSelector("#wodHistorySearch", { timeout: 5000 });
 await page.fill("#wodHistorySearch", E2E_QUERY);

@@ -22,7 +22,7 @@ import { bootApp } from "./helpers/boot.mjs";
 async function openWodLogForm(window) {
   const d = window.document;
   d.getElementById("tabWodBtn").click();
-  d.querySelector('[data-action="switch-wod-subtab"][data-subtab="benchmarks"]').click();
+  /* BL-115: the WOD library is the tab's first view */ (typeof d !== "undefined" ? d : window.document).querySelector('[data-action="wod-library"]')?.click();
   d.querySelector('[data-action="select-benchmark"]').click();
   return d;
 }
@@ -113,7 +113,7 @@ test("the member's own answer is remembered as their default for the next WOD", 
   window.render();
   d = window.document;
   d.getElementById("tabWodBtn").click();
-  d.querySelector('[data-action="switch-wod-subtab"][data-subtab="benchmarks"]').click();
+  /* BL-115: the WOD library is the tab's first view */ (typeof d !== "undefined" ? d : window.document).querySelector('[data-action="wod-library"]')?.click();
   d.querySelector('[data-action="select-benchmark"]').click();
   assert.equal(scaledBtn(d).getAttribute("aria-checked"), "true",
     "remembered, and remembered as SCALED — not reset to the old global Rx");
