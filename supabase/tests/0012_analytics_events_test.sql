@@ -24,9 +24,10 @@ select is_empty(
 select hasnt_index('public', 'analytics_events', 'analytics_events_user_idx', 'the per-user index is gone');
 select hasnt_trigger('public', 'analytics_events', 'analytics_events_forget_user', 'the trigger that nulled user_id is gone');
 select hasnt_function('public', 'analytics_events_forget_user', 'and so is its function');
--- RLS unchanged by BL-15b: one insert policy for any signed-in session, nothing else.
-select policies_are('public', 'analytics_events', array['analytics_events_insert_signed_in'],
-  'the only policy is analytics_events_insert_signed_in');
+-- RLS unchanged by BL-15b: one insert policy for any signed-in session, plus the restrictive aal2_required every
+-- table carries. Nothing else.
+select policies_are('public', 'analytics_events', array['aal2_required', 'analytics_events_insert_signed_in'],
+  'the policies are aal2_required and analytics_events_insert_signed_in, nothing else');
 select ok((select relrowsecurity from pg_class where oid = 'public.analytics_events'::regclass), 'RLS stays on');
 
 -- --- insert boundary ----------------------------------------
