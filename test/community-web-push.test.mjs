@@ -27,6 +27,9 @@ import assert from "node:assert";
 import fs from "node:fs";
 import { bootCommunity, waitFor, waitForCommunityGate, notifPrefControl, notifPrefValue, pickNotifPref } from "./helpers/boot.mjs";
 import { createMockSupabase } from "./helpers/mockSupabase.mjs";
+// BL-127: the app opens on היום, whose render checks push status at boot, before a test stubs the
+// Push API. These tests stub it after boot and model landing on Me later, so they open on the log.
+const OPEN_ON_LOG = "https://example.test/?tab=add";
 
 const VERIFIED = new Date().toISOString();
 
@@ -111,7 +114,7 @@ function stubIOSNonStandalone(window) {
 
 test("with the device flag explicitly off, nothing mentions push and no Push API call happens", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "0" } });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "0" } });
   const push = stubPushApis(window);
   await openAccount(window);
 
@@ -129,7 +132,7 @@ test("with the device flag explicitly off, nothing mentions push and no Push API
 
 test("flag on: turning a switch on asks permission, subscribes with the VAPID key, writes push_subscriptions, then the preference - in that order", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
   const push = stubPushApis(window);
   await openAccount(window);
 
@@ -165,7 +168,7 @@ for (const [label, key] of [
 ]) {
   test(`FAIL CLOSED: with ${label} as the VAPID key there is no prompt, no subscribe, no push_subscriptions write`, async () => {
     const mock = seeded();
-    const window = await bootCommunity(mock, { syncEnabled: false, vapidKey: key });
+    const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, vapidKey: key });
     const push = stubPushApis(window);
     await openAccount(window);
 
@@ -201,7 +204,7 @@ test("the shipped cloud-config.js carries a real, valid VAPID public key from th
 
 test("a subscription made under an older key is dropped and replaced, not reused", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false });
   const oldKey = new Uint8Array(65).fill(7);
   const push = stubPushApis(window, { existingEndpoint: "https://push.example/old", existingKey: oldKey.buffer, newEndpoint: "https://push.example/new" });
   await openAccount(window);
@@ -214,7 +217,7 @@ test("a subscription made under an older key is dropped and replaced, not reused
 
 test("permission denied: the exact Hebrew copy is shown, nothing is subscribed, the switch still works for the bell", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
   const push = stubPushApis(window, { deny: true });
   await openAccount(window);
 
@@ -229,7 +232,7 @@ test("permission denied: the exact Hebrew copy is shown, nothing is subscribed, 
 
 test("a device that is already subscribed does not re-prompt when a second type is turned on", async () => {
   const mock = seeded({ push_subscriptions: [{ id: "ps1", user_id: "u1", endpoint: "https://push.example/existing", keys: { p256dh: "a", auth: "b" }, revoked_at: null }] });
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
   const push = stubPushApis(window, { existingEndpoint: "https://push.example/existing" });
   await openAccount(window);
 
@@ -250,7 +253,7 @@ test("a device that is already subscribed does not re-prompt when a second type 
 
 test("flag on, a browser with no Push API: the panel says so, and the switch is for the bell", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
   // No stubPushApis() call: this browser has neither serviceWorker nor
   // PushManager nor Notification.
   await openAccount(window);
@@ -263,7 +266,7 @@ test("flag on, a browser with no Push API: the panel says so, and the switch is 
 
 test("flag on, iOS Safari without an installed PWA: the install explanation, not a silent failed prompt", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
   const push = stubPushApis(window); // the browser APIs exist - iOS non-standalone is still blocked ahead of them
   stubIOSNonStandalone(window);
   await openAccount(window);
@@ -278,7 +281,7 @@ test("flag on, iOS Safari without an installed PWA: the install explanation, not
 
 test("the explicit device control revokes: sets revoked_at, never deletes the row", async () => {
   const mock = seeded({ push_subscriptions: [{ id: "ps1", user_id: "u1", endpoint: "https://push.example/existing", keys: { p256dh: "a", auth: "b" }, revoked_at: null }] });
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
   stubPushApis(window, { existingEndpoint: "https://push.example/existing" });
   await openAccount(window);
 
@@ -294,7 +297,7 @@ test("the explicit device control revokes: sets revoked_at, never deletes the ro
 test("a permission revoked outside the app is detected on the next load and marks revoked_at, without deleting the row", async () => {
   const mock = seeded();
   mock.seedCredentials("u1", "dana@members.haimuniya.invalid", "CorrectHorse9");
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
   const push = stubPushApis(window);
   await openAccount(window);
 
@@ -321,7 +324,7 @@ test("a permission revoked outside the app is detected on the next load and mark
 test("SIGN-OUT removes this device's subscription: the server row is deleted and the browser's is dropped", async () => {
   const mock = seeded();
   mock.seedCredentials("u1", "dana@members.haimuniya.invalid", "CorrectHorse9");
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
   const push = stubPushApis(window);
   await openAccount(window);
   pickNotifPref(window, "reaction", true);
@@ -339,7 +342,7 @@ test("SIGN-OUT removes this device's subscription: the server row is deleted and
 
 test("signing out is never held up by a service worker that does not answer", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
   await openAccount(window);
   window.navigator.serviceWorker = Object.assign(window.navigator.serviceWorker || {}, { ready: new Promise(() => {}) });
 
@@ -350,7 +353,7 @@ test("signing out is never held up by a service worker that does not answer", as
 
 test("a session that ends by itself (expiry, another tab) still drops this device's browser subscription", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
   const push = stubPushApis(window);
   await openAccount(window);
   pickNotifPref(window, "reaction", true);
@@ -368,7 +371,7 @@ test("ACCOUNT DELETION removes every push subscription the member has, then sign
     { id: "ps3", user_id: "u2", endpoint: "https://push.example/someone-else", keys: { p256dh: "a", auth: "b" }, revoked_at: null },
   ] });
   mock.onRpc("request_account_deletion", () => ({ data: null, error: null }));
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: { "haimunia-demo:notifPushFlag": "1" } });
   const push = stubPushApis(window, { existingEndpoint: "https://push.example/phone" });
   await openAccount(window);
 
@@ -413,7 +416,7 @@ test("window.communityHandlePushDeepLink opens the exact target screen and item,
     reaction_count: 0, comment_count: 1, media: [], metadata: {},
   };
   const mock = seeded({ feed_page_rows: [post] });
-  const window = await bootCommunity(mock, { syncEnabled: false });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false });
   window.document.getElementById("tabAddBtn").click(); // start off the community tab entirely
 
   window.communityHandlePushDeepLink("/circles?c=club-1&post=p7");
@@ -456,7 +459,7 @@ test("app.js's own serviceWorker message listener reaches communityHandlePushDee
     controller: null,
     addEventListener(type, cb) { if (type === "message") messageHandlers.push(cb); },
   };
-  const window = await bootCommunity(mock, { syncEnabled: false, serviceWorkerStub });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, serviceWorkerStub });
   window.document.getElementById("tabAddBtn").click();
 
   assert.ok(messageHandlers.length > 0, "app.js registered its own serviceWorker message listener");
@@ -469,7 +472,7 @@ test("app.js's own serviceWorker message listener reaches communityHandlePushDee
 test("the default is ON: a member who set nothing is offered push, behind a switch that is off", async () => {
   // Booting with no localStorage at all is exactly what every real device does.
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false });
   const push = stubPushApis(window);
   await openAccount(window);
 

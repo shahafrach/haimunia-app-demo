@@ -9,9 +9,11 @@
 import { test } from "node:test";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
+// BL-127: the app opens on היום; these tests drive the log screen, so they open it by its link.
+const LOG = { url: "https://example.test/?tab=add" };
 
 test("a plain single-exercise save is completely unaffected by the superset/block-label additions", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Plain Bench", "Press");
   window.applyFieldValue("step", "weight", 60);
   window.applyFieldValue("step", "reps", 5);
@@ -29,7 +31,7 @@ test("a plain single-exercise save is completely unaffected by the superset/bloc
 });
 
 test("setLadderPartner turns an active ladder into a superset spanning two exercises under one groupId", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Superset Squat", "Squat");
   const squat = window.allMovements().find((m) => m.name === "Test Superset Squat");
   await window.addMovement("Test Superset Row", "Pull");
@@ -63,7 +65,7 @@ test("setLadderPartner turns an active ladder into a superset spanning two exerc
 });
 
 test("switching between the superset's two exercises via switchLadderExercise never ends the ladder", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Alt Press", "Press");
   const press = window.allMovements().find((m) => m.name === "Test Alt Press");
   await window.addMovement("Test Alt Curl", "Other");
@@ -82,7 +84,7 @@ test("switching between the superset's two exercises via switchLadderExercise ne
 });
 
 test("switchLadderExercise ignores an id that isn't one of the superset's two exercises", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Guard Press", "Press");
   const press = window.allMovements().find((m) => m.name === "Test Guard Press");
   await window.addMovement("Test Guard Curl", "Other");
@@ -100,7 +102,7 @@ test("switchLadderExercise ignores an id that isn't one of the superset's two ex
 });
 
 test("setLadderPartner refuses to pair an exercise with itself", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Self Pair", "Squat");
   const movement = window.allMovements().find((m) => m.name === "Test Self Pair");
   window.toggleLadderMode();
@@ -115,7 +117,7 @@ test("setLadderPartner refuses to pair an exercise with itself", async () => {
 });
 
 test("ending a superset via toggleLadderMode resets the partner so the next ladder starts clean", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Reset Squat", "Squat");
   const squat = window.allMovements().find((m) => m.name === "Test Reset Squat");
   await window.addMovement("Test Reset Bench", "Press");
@@ -135,7 +137,7 @@ test("ending a superset via toggleLadderMode resets the partner so the next ladd
 });
 
 test("blockLabel: set once per group via setLadderBlockLabel, carried by every round, preserved through reload", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Block A Squat", "Squat");
   const movement = window.allMovements().find((m) => m.name === "Test Block A Squat");
   window.toggleLadderMode();
@@ -157,7 +159,7 @@ test("blockLabel: set once per group via setLadderBlockLabel, carried by every r
 });
 
 test("setLadderBlockLabel(\"\") clears the label; an invalid label is ignored (stays null)", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Block Clear", "Squat");
   window.toggleLadderMode();
   window.setLadderBlockLabel("A");
@@ -173,7 +175,7 @@ test("setLadderBlockLabel(\"\") clears the label; an invalid label is ignored (s
 });
 
 test("editing one round of an active superset does not end it (mirrors the existing ladder-edit exception)", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Edit Superset Squat", "Squat");
   const squat = window.allMovements().find((m) => m.name === "Test Edit Superset Squat");
   await window.addMovement("Test Edit Superset Row", "Pull");
@@ -197,7 +199,7 @@ test("editing one round of an active superset does not end it (mirrors the exist
 });
 
 test("the calendar day view groups a superset's rounds into one card spanning both exercise names", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Cal Superset Squat", "Squat");
   const squat = window.allMovements().find((m) => m.name === "Test Cal Superset Squat");
   await window.addMovement("Test Cal Superset Row", "Pull");

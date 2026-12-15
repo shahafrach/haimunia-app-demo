@@ -6,6 +6,7 @@
 //
 //   A  "the same as last time": open Log, save.
 //   B  "a different lift I did this week": open Log, pick it, save.
+// BL-127: the app opens on היום, so the path starts at its logging card (repeat, or chip then save).
 //
 // The script takes the shortest path the screen offers: after opening Log it
 // looks at what is on screen and only taps what it has to. Typing into the
@@ -69,6 +70,20 @@ const typed = () => page.evaluate(() => window.__typed);
 const saveVisible = () => page.evaluate(() => { const b = document.getElementById("bottomBarBtn"); const bar = document.getElementById("bottomBar"); return !!b && bar && getComputedStyle(bar).display !== "none" && b.dataset.action === "save-set"; });
 
 async function logLastSet(wantQuery) {
+  // BL-127: a cold open lands on היום (the S4 Home), whose logging card is the shortest path:
+  // "שוב כמו בפעם הקודמת" saves the last lift in one tap; a recent lift's chip, then save.
+  await page.waitForSelector("[data-week-ring]", { timeout: 8000 }).catch(() => {});
+  const before0 = await page.evaluate(() => (typeof entries !== "undefined" ? entries.length : -1));
+  const repeat = page.locator("[data-action='home-repeat']", { hasText: wantQuery });
+  const homeChip = page.locator("[data-action='home-ex']", { hasText: wantQuery });
+  let viaHome = true;
+  if (await repeat.count()) await repeat.first().click();
+  else if (await homeChip.count()) { await homeChip.first().click(); await page.click("[data-action='home-save']"); }
+  else viaHome = false;
+  if (viaHome) {
+    await page.waitForFunction((n) => typeof entries !== "undefined" && entries.length === n + 1, before0, { timeout: 4000 });
+    return;
+  }
   await switchTab(page, "tabAddBtn");
   await page.waitForTimeout(120);
   // Is the wanted lift already the selected one? Read the chosen name.

@@ -1307,6 +1307,61 @@
   .week .daycol{ flex:1 1 0; min-width:34px; }
   .week .d{ flex:none; }
   @media (max-width:360px){ .week{ padding-inline:8px; } .week .days{ gap:2px; } }
+
+/* ---- Tablet and desktop (BL-127) ------------------------------------------------------------
+   Phone: unchanged. Tablet (720px+): a wider column and bar. Desktop (1024px+): the tabs move to a
+   side rail on the start side (right in RTL) with Me, the bottom tab bar is not displayed, content
+   takes up to 1100px, screens that have two parts (dkSplit, app.js) show them side by side, sheets
+   become centered dialogs. Gated twice: the width query and html[data-layout="desktop"] (theme-init.js,
+   app.js syncLayoutAttr). A phone, installed or not, is never 1024px wide, so the bottom bar and
+   its pinning (#bottomNavWrap) are untouched there. */
+  .side-rail{ display:none; }
+  .dk-split, .dk-col{ display:contents; }
+  @media (min-width:720px){
+    #app{ max-width:640px; }
+    .tabbar{ max-width:640px; }
+  }
+  @media (min-width:1024px){
+    :root[data-layout="desktop"]{ --rail-w:112px; }
+    :root[data-layout="desktop"] #appShell{ padding-inline-start:var(--rail-w); }
+    :root[data-layout="desktop"] #app{ max-width:calc(1100px + 2 * var(--page-inline)); padding-inline:calc(var(--page-inline) + 12px); padding-bottom:120px; }
+    :root[data-layout="desktop"] #bottomTabBar{ display:none; }
+    :root[data-layout="desktop"] #meAvatarBtn{ display:none !important; }
+    :root[data-layout="desktop"] .side-rail{ position:fixed; z-index:35; top:0; bottom:0; inset-inline-start:0; width:var(--rail-w); display:flex; flex-direction:column; align-items:stretch; gap:var(--space-sm); padding:calc(max(env(safe-area-inset-top,0px), 28px) + 12px) 12px var(--space-lg); background:var(--bar-bg); border-inline-end:1px solid var(--color-border); -webkit-backdrop-filter:var(--bar-filter); backdrop-filter:var(--bar-filter); }
+    :root[data-layout="desktop"] .rail-tabs{ display:flex; flex-direction:column; gap:var(--space-sm); }
+    :root[data-layout="desktop"] .rail-btn{ position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:72px; padding:8px 4px; border:0; border-radius:16px; background:none; color:var(--tab-inactive); font-weight:600; font-size:var(--text-tab); cursor:pointer; }
+    :root[data-layout="desktop"] .rail-btn svg{ width:26px; height:26px; }
+    :root[data-layout="desktop"] .rail-btn.active{ background:var(--tab-active-bg); color:var(--tab-active); }
+    :root[data-layout="desktop"] .rail-btn:focus-visible{ outline:2px solid var(--color-focus); outline-offset:2px; }
+    :root[data-layout="desktop"] .rail-me{ margin-top:auto; }
+    :root[data-layout="desktop"] .rail-me__face{ width:48px; height:48px; display:grid; place-items:center; border-radius:var(--radius-pill); background:var(--color-surface); box-shadow:var(--shadow-1); font-size:24px; line-height:1; font-family:"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Segoe UI Symbol", system-ui, sans-serif; font-weight:400; }
+    :root[data-layout="desktop"] .rail-me.active .rail-me__face{ box-shadow:0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-accent); }
+    :root[data-layout="desktop"] .rail-me__dot{ position:absolute; top:8px; inset-inline-end:22px; width:10px; height:10px; border-radius:var(--radius-pill); background:var(--color-accent); }
+    /* Screens with one part read as one column of readable width; split screens use the full width. */
+    :root[data-layout="desktop"] .scene-page:not(:has(.dk-split)):not(:has(.me-pages)){ max-width:720px; margin-inline:auto; }
+    :root[data-layout="desktop"] .dk-split{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-lg) 32px; align-items:start; }
+    :root[data-layout="desktop"] .dk-col{ display:block; min-width:0; }
+    :root[data-layout="desktop"] .dk-col > :first-child{ margin-top:0; }
+    :root[data-layout="desktop"] .dk-split--calendar, :root[data-layout="desktop"] .dk-split--records{ grid-template-columns:minmax(0,5fr) minmax(0,6fr); }
+    :root[data-layout="desktop"] .dk-split--calendar > .dk-col--a{ position:sticky; top:var(--space-lg); }
+    :root[data-layout="desktop"] .dk-split--circle > .dk-col--a{ position:sticky; top:var(--space-lg); }
+    :root[data-layout="desktop"] .li[aria-current="true"]{ background:var(--color-accent-soft); color:var(--color-accent-soft-ink); }
+    /* Me: the index beside the open page. */
+    :root[data-layout="desktop"] .me-pages{ display:grid; grid-template-columns:minmax(260px,340px) minmax(0,1fr); gap:var(--space-lg) 32px; align-items:start; }
+    :root[data-layout="desktop"] .me-index{ grid-column:1; grid-row:1; position:sticky; top:var(--space-lg); margin-bottom:0; }
+    :root[data-layout="desktop"] .me-page{ grid-column:2; grid-row:1; max-width:75ch; }
+    :root[data-layout="desktop"] .me-back{ display:none; }
+    :root[data-layout="desktop"] .me-index [aria-current="true"]{ background:var(--color-accent-soft); color:var(--color-accent-soft-ink); }
+    /* Sheets are centered dialogs; the done screen a centered card. */
+    :root[data-layout="desktop"] .modal-overlay{ align-items:center; justify-content:center; padding:var(--space-lg); }
+    :root[data-layout="desktop"] .modal-sheet, :root[data-layout="desktop"] #momentOverlay .moment-sheet{ max-width:560px; max-height:min(86vh, 900px); border-radius:var(--radius-sheet); border-bottom:1px solid var(--color-border); padding-bottom:0; }
+    :root[data-layout="desktop"] .moment-overlay{ align-items:center; }
+    :root[data-layout="desktop"] #bottomNavWrap .install-dock-card{ max-width:560px; }
+    @media (hover:hover){
+      :root[data-layout="desktop"] .rail-btn:not(.active):hover{ background:var(--color-surface-2); color:var(--color-text); }
+      :root[data-layout="desktop"] .li:hover, :root[data-layout="desktop"] button.s4-row:hover, :root[data-layout="desktop"] .cal-nav-btn:hover{ background:var(--color-surface-2); }
+    }
+  }
 </style>
 </head>
 <body>
@@ -1338,6 +1393,9 @@
 
 <div id="appShell" class="app-shell">
 <div id="app" style="display:none;">
+  <!-- BL-127: the desktop side rail (from 1024px): the three tabs and Me. app.js renderSideRail()
+       fills it; below 1024px it is not displayed and the bottom tab bar is the navigation. -->
+  <nav id="sideRail" class="side-rail" aria-label="ניווט ראשי"></nav>
   <!-- BL-101 (S4): no hamburger, no logo row, no medals button. The avatar opens Me on every
        tab; it sits at the inline end of the screen's title row. The "what's new" sparkle shows
        only while there are unseen notes (app.js). -->

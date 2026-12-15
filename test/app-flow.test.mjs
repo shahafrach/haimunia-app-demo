@@ -8,9 +8,11 @@ import { test } from "node:test";
 import { setLogDaysAgo } from "./helpers/boot.mjs";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
+// BL-127: the app opens on היום; these tests drive the log screen, so they open it by its link.
+const LOG = { url: "https://example.test/?tab=add" };
 
 test("add a movement, log a set, and see it survive a simulated reload", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
 
   const before = window.allMovements().length;
   await window.addMovement("Test Overhead Press", "Press");
@@ -49,7 +51,7 @@ test("add a movement, log a set, and see it survive a simulated reload", async (
 });
 
 test("editing an existing entry overwrites it in place rather than duplicating it", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Deadlift", "Deadlift");
   const movement = window.allMovements().find((m) => m.name === "Test Deadlift");
 
@@ -70,7 +72,7 @@ test("editing an existing entry overwrites it in place rather than duplicating i
 });
 
 test("a ladder (different weight+reps each round) groups under one groupId and survives reload", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Press Ladder", "Press");
   const movement = window.allMovements().find((m) => m.name === "Test Press Ladder");
 
@@ -116,7 +118,7 @@ test("a ladder (different weight+reps each round) groups under one groupId and s
 });
 
 test("the PR celebration popup is suppressed mid-ladder but fires normally otherwise", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   // A PR now opens the post-workout moment (the badge popup is for badges).
   const isCelebrationOpen = () => window.document.getElementById("momentOverlay").classList.contains("open");
 
@@ -155,7 +157,7 @@ test("the PR celebration popup is suppressed mid-ladder but fires normally other
 });
 
 test("switching exercise mid-ladder ends it, so the next save doesn't silently join it", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Ladder Squat", "Squat");
   const squat = window.allMovements().find((m) => m.name === "Test Ladder Squat");
   window.toggleLadderMode();
@@ -179,7 +181,7 @@ test("switching exercise mid-ladder ends it, so the next save doesn't silently j
 });
 
 test("editing an unrelated entry mid-ladder ends it; editing the ladder's own round does not", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
 
   // A pre-existing, unrelated set — logged before any ladder starts, so
   // later editing it isn't itself the thing that would end the ladder
@@ -226,7 +228,7 @@ test("editing an unrelated entry mid-ladder ends it; editing the ladder's own ro
 });
 
 test("prefillFromLast() copies the exercise's last weight/reps/sets into the steppers", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Prefill Row", "Pull");
   const movement = window.allMovements().find((m) => m.name === "Test Prefill Row");
 
@@ -264,7 +266,7 @@ test("prefillFromLast() copies the exercise's last weight/reps/sets into the ste
 });
 
 test("prefillFromLast() is a no-op for an exercise with no history yet", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Prefill Fresh", "Squat");
   window.applyFieldValue("step", "weight", 40);
   window.prefillFromLast(); // no prior entry for this movement

@@ -15,9 +15,11 @@
 import { test } from "node:test";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
+// BL-127: the app opens on היום; these tests drive the log screen, so they open it by its link.
+const LOG = { url: "https://example.test/?tab=add" };
 
 test("clicking a stepper's own input does not zero it or block typing (only the +/- buttons should step)", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Tap Type Squat", "Squat");
 
   const input = window.document.querySelector("[data-field='weight'].stepper-val");
@@ -36,7 +38,7 @@ test("clicking a stepper's own input does not zero it or block typing (only the 
 });
 
 test("the same fix applies to the EMOM builder's per-movement reps stepper (the screen from the report)", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   window.openWodBuilder();
   window.document.querySelector("[data-action='builder-set-format'][data-format='emom']").click();
   window.toggleBuilderMovement("Wall Balls");
@@ -58,7 +60,7 @@ test("the same fix applies to the EMOM builder's per-movement reps stepper (the 
 // itself — and what a screen reader announces — is never destructively
 // cleared just from focusing.
 test("focusing a stepper input selects its value instead of clearing it", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Focus Select Squat", "Squat");
 
   const input = window.document.querySelector("[data-field='weight'].stepper-val");

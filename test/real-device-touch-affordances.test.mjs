@@ -21,6 +21,8 @@ import fs from "node:fs";
 import { bootApp, bootCommunity, waitFor, seedAdminStepUp, unlockAdminPanel } from "./helpers/boot.mjs";
 import { createMockSupabase } from "./helpers/mockSupabase.mjs";
 import { cloudSource } from "./helpers/community-src.mjs";
+// BL-127: the app opens on היום; these tests drive the log screen, so they open it by its link.
+const LOG = { url: "https://example.test/?tab=add" };
 
 // The community layer, not one file of it: cloud.js is being split into
 // src/community/*.js, and what this test asserts is a property of the layer.
@@ -35,7 +37,7 @@ const VERIFIED = new Date().toISOString();
 // Reported from the phone as the Squat bronze plate being lit but unlabelled,
 // sitting beside a locked Deadlift bronze that explained itself in full.
 test("an earned medal prints its rule as visible text, not only as a title attribute", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   // One movement in each of the five PR categories earns "אתלט שלם" - the
   // same fixture test/achievements.test.mjs uses to get a reliably EARNED
   // badge on screen without depending on a tier threshold.
@@ -119,7 +121,7 @@ async function bootGhost(stalledDays) {
 // log AFTER training: the member is reconstructing a session they have already
 // done, so a recent value is the most likely value.
 test("a recent-entry chip is a real button that fills weight, reps and sets", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Prefill Squat", "Squat");
   window.applyFieldValue("step", "weight", 92.5);
   window.applyFieldValue("step", "reps", 5);
@@ -146,7 +148,7 @@ test("a recent-entry chip is a real button that fills weight, reps and sets", as
 });
 
 test("the chip names what it filled, because 'filled' alone invites 'filled with what?'", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Prefill Press", "Press");
   window.applyFieldValue("step", "weight", 45);
   window.applyFieldValue("step", "reps", 8);

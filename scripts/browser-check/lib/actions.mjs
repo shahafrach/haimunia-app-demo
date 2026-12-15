@@ -274,7 +274,7 @@ export async function switchTab(page, tabId) {
   };
   const ROUTE_TAB = { tabAddBtn: "add", tabCalendarBtn: "calendar", tabHistoryBtn: "history", tabWodBtn: "wod", tabMeBtn: "me" };
   if (ROUTES[tabId]) {
-    // Already there (the app opens on the log): no taps, as a member would make none.
+    // Already there: no taps, as a member would make none.
     if (await page.evaluate((t) => window.haimuniaActiveTab === t, ROUTE_TAB[tabId])) return;
     for (const sel of ROUTES[tabId]) {
       // Home's log button waits for the circles layer to draw Home; without it, the route is direct.
@@ -282,11 +282,19 @@ export async function switchTab(page, tabId) {
         await page.evaluate(() => window.switchAppTab("add"));
         continue;
       }
-      await page.locator(sel).first().click();
+      await page.locator(await railOr(page, sel)).first().click();
     }
     return;
   }
-  await page.click(`#${tabId}`);
+  await page.click(await railOr(page, `#${tabId}`));
+}
+// BL-127: from 1024px the bottom tab bar is not displayed and the side rail carries the tabs and Me.
+const RAIL_FOR = { "#tabHomeBtn": "home", "#tabJournalBtn": "journal", "#tabCommunityBtn": "community", "#meAvatarBtn:visible, .journal-head__av": "me" };
+async function railOr(page, sel) {
+  const rail = RAIL_FOR[sel];
+  if (!rail) return sel;
+  const desktop = await page.evaluate(() => document.documentElement.getAttribute("data-layout") === "desktop");
+  return desktop ? `#sideRail [data-rail="${rail}"]` : sel;
 }
 
 // Settings (theme, text scale, backup, delete-all-data) is its own screen,
@@ -296,7 +304,7 @@ export async function switchTab(page, tabId) {
 export async function openSettings(page) {
   // BL-101 (S4): Settings is a row at the foot of Me, which the header avatar opens.
   // BL-107b: Settings is folded into Me; "Settings" is Me's display group and what follows it.
-  await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click(); // BL-104: on יומן the big avatar in its header
+  await page.locator(await railOr(page, '#meAvatarBtn:visible, .journal-head__av')).first().click(); // BL-104: on יומן the big avatar in its header
   // BL-116: Me is an index of pages; the display controls are on its תצוגה page.
   await waitMeVisible(page, "#content #meDisplay", 5000);
 }

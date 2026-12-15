@@ -484,7 +484,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const composer = typeof window.renderHomeComposer === "function" ? window.renderHomeComposer() : "";
     const fullLog = `<button class="link-btn home-log-cta" data-action="switch-tab" data-tab="add">הרישום המלא: סולם, סופרסט, החזקה בזמן</button>`;
     const own = !sum ? `<div class="empty">טוען…</div>`
-      : homeWeekStripHtml(sum) + (typeof window.renderPersonalTargetHtml === "function" ? window.renderPersonalTargetHtml() : "") + composer + fullLog + (sum.hasData ? homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum) : homeTourHtml() + homeFirstRunHtml() + homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum));
+      : dkSplit(homeWeekStripHtml(sum) + (typeof window.renderPersonalTargetHtml === "function" ? window.renderPersonalTargetHtml() : "") + composer + fullLog, sum.hasData ? homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum) : homeTourHtml() + homeFirstRunHtml() + homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum), "home");
     return circleScene("home", "היום", (signedIn ? pendingTagsHtml() : "") + own, homeIntroHtml());
   }
   function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }
@@ -892,9 +892,10 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     if (!c) return circleScene("community", "מעגלים", renderFirstCircle(), c4HeadHtml(null));
     // BL-116: alone in the circle, the screen is the invite. Nothing "together" is counted, there is
     // no week to share with anyone and no challenge to compare: my own week, then the feed.
+    // BL-127: on a wide screen the week and its numbers stand beside the feed (dkSplit, app.js).
     const inner = c4IsAlone(c)
-      ? c4SubHtml(c) + pendingTagsHtml() + c4AloneInviteHtml(c) + c4OursHtml(null) + c4FeedHtml(c)
-      : c4SubHtml(c) + pendingTagsHtml() + c4OursHtml(c) + sharingWeekButtonHtml(c) + c4ChallengeHtml(c) + c4FeedHtml(c);
+      ? c4SubHtml(c) + pendingTagsHtml() + dkSplit(c4AloneInviteHtml(c) + c4OursHtml(null), c4FeedHtml(c), "circle")
+      : c4SubHtml(c) + pendingTagsHtml() + dkSplit(c4OursHtml(c) + sharingWeekButtonHtml(c) + c4ChallengeHtml(c), c4FeedHtml(c), "circle");
     return circleScene("community", c.name, `<div class="c4">${inner}</div>`, c4HeadHtml(c));
   }
 

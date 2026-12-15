@@ -21,4 +21,6 @@
   if (theme !== "auto") root.setAttribute("data-theme", theme);
   root.setAttribute("data-transparency", transparency);
   if (large) root.setAttribute("data-text-scale", "large");
+  // BL-127: the desktop layout (side rail, two columns), from 1024px. app.js keeps it in step on resize.
+  try { if (window.matchMedia && window.matchMedia("(min-width: 1024px)").matches) root.setAttribute("data-layout", "desktop"); } catch (e) {}
 })();

@@ -9,9 +9,11 @@
 import { test } from "node:test";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
+// BL-127: the app opens on היום; these tests drive the log screen, so they open it by its link.
+const LOG = { url: "https://example.test/?tab=add" };
 
 test("clearing all data ends an active ladder instead of leaving it stale", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Clear Ladder Squat", "Squat");
   window.toggleLadderMode();
   window.applyFieldValue("step", "weight", 40);
@@ -40,7 +42,7 @@ test("clearing all data ends an active ladder instead of leaving it stale", asyn
 // and a member who later enables backup risks those leftover rows
 // resurrecting already-deleted data in the cloud.
 test("clearing all data actually empties the private-records sync outbox, not just the visible lists", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Outbox Clear Squat", "Squat");
   const movement = window.allMovements().find((m) => m.name === "Test Outbox Clear Squat");
   window.choosePickedMovement(movement.id);
@@ -63,7 +65,7 @@ test("clearing all data actually empties the private-records sync outbox, not ju
 // clearAllData(), confirmed live by grepping for call sites (zero, before
 // this fix).
 test("clearing all data also empties the Community write outbox", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.HaimuniaOutbox.enqueue("add_post_comment", { p_post_id: "post-1", p_body: "test" });
 
   const before = await window.HaimuniaOutbox.list();
@@ -81,7 +83,7 @@ test("clearing all data also empties the Community write outbox", async () => {
 // export, including the auto-downloaded safety backup taken right before
 // delete-all wipes it. Now included, and restored on import.
 test("a session note survives an export-then-import round trip", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   const today = window.todayISO();
   await window.saveSessionNote(today, "הרגשתי מעולה היום");
   // importDataFromFile() rejects a backup with zero real records
