@@ -83,7 +83,6 @@ const browser = await chromium.launch();
   check("signup: nothing was redeemed", (await calls(page, "redeem_invite_code")).length === 0);
   await page.fill('#communityCredentials input[name="username"]', "tamar_open");
   await page.fill('#communityCredentials input[name="password"]', "Abcdefgh12");
-  await page.fill('#communityCredentials input[name="passwordConfirm"]', "Abcdefgh12");
   await page.click('#communityCredentials button[type="submit"]');
   await passRecoveryCode(page);
   await page.waitForSelector("#communityProfile", { timeout: 10000 });
