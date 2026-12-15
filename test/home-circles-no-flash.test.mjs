@@ -9,7 +9,7 @@ import { bootCommunity, waitFor } from "./helpers/boot.mjs";
 import { createCirclesMock, membership, club, ME, CIRCLE_A } from "./helpers/circles.mjs";
 
 const HINT_KEY = "haimunia-demo:homeCirclesHint";
-const NO_CIRCLE_TEXT = /עוד אין לכם מעגל|מעגל הוא קבוצה קטנה|יחד זה קל יותר/;
+const NO_CIRCLE_TEXT = /עוד אין לכם מעגל|מעגל הוא זוג או כמה חברים|יחד זה קל יותר/;
 // BL-102 (S4): Home's circle place is the week strip (list, hint, pending) or, with no circle,
 // the "next" card that invites to one (none).
 

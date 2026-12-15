@@ -1027,6 +1027,9 @@
     rerender();
   }
 
+  // BL-117: יומן › מדליות draws the medals the server holds for me, so it asks for them too.
+  window.communityEnsureDataLoaded = ensureCommunityDataLoaded;
+
   // WHAT TO DO WHEN THE PASSWORD IS GONE. There is no email reset and there
   // never will be (no email, no SMTP), and the staff reset is gone with the
   // staff. The login screen says so rather than leaving a dead end.

@@ -74,7 +74,9 @@ test("consistency counts lifetime weeks met, not a run: four met weeks with a mi
 
   await window.addMovement("Consistency Accessory", "Other"); // "Other" stays out of PR-category counting
 
-  // Three sessions (the default target) in weeks 1, 2, 4 and 5 before this one; week 3 is missed.
+  // BL-117: weeks are met only against a target the member chose (no default of 3 counts), so this
+  // member chose 3. Three sessions in weeks 1, 2, 4 and 5 before this one; week 3 is missed.
+  window.communityWeeklyTarget = () => 3;
   const thisWeek = window.BoxLogProgress.weekStartOf(window.todayISO());
   const plus = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const days = [1, 2, 4, 5].flatMap((k) => [0, 2, 4].map((d) => plus(thisWeek, -7 * k + d)));
@@ -162,14 +164,13 @@ test("a private-visibility achievement offers no Share", async () => {
   assert.ok(modal.querySelector('[data-community-action="ach-not-now"]'));
 });
 
-test("the Account tab lists an earned badge and offers a later Share for one not yet shared", async () => {
+test("יומן › מדליות lists an earned badge and offers a later Share for one not yet shared", async () => {
   const mock = seededMock(
     [def("first_pr", { category: "performance", trigger_type: "PR_CREATED", name: "השיא הראשון" })],
     { member_achievements: [{ id: "ma-old", user_id: "u1", achievement_id: "d-first_pr", code: "first_pr", visibility: "club", shared_at: null, unlocked_at: VERIFIED, achievement_definitions: { code: "first_pr" } }] },
   );
   const window = await bootReady(mock);
-  window.switchAppTab("me"); // medals live in Me
-  await waitFor(() => !!window.document.getElementById("communityHead"), 3000);
+  window.openAchievements(); // BL-117: medals live in יומן only, the server's with the device's
 
   await waitFor(() => !!window.document.querySelector('[data-community-action="ach-share-later"]'), 3000);
 

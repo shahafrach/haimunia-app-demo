@@ -105,3 +105,41 @@ test("no medal is a run: medal names and the circles' achievement titles never s
   assert.ok(titles.length > 10, `${titles.length} achievement titles`);
   assert.deepEqual(titles.filter((t) => /רצופ|ברצף/.test(t)), []);
 });
+
+// BL-117 wording rules.
+test("no percent instead of weights: a share switch never promises 'רק האחוז' (BL-117)", () => {
+  const hits = ALL.filter(({ s }) => /רק האחוז|מופיע רק האחוז/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`);
+  assert.deepEqual(hits, []);
+});
+
+test("one meaning of יחד: the circle hero counts workouts במעגל, 'יחד' is only trained-together (BL-117)", () => {
+  const ui = fs.readFileSync(path.join(root, "src/community/circles-ui.js"), "utf8");
+  assert.doesNotMatch(ui, /אימונים"\} ביחד השבוע/, "the hero's combined count does not say ביחד");
+  assert.match(ui, /"אימונים"\} במעגל השבוע/);
+});
+
+test("medals live in יומן only: Me keeps no second 'ההישגים שלי' list (BL-117)", () => {
+  const hits = ALL.filter(({ s }) => /ההישגים שלי/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`);
+  assert.deepEqual(hits, []);
+});
+
+test("a circle is a מעגל: no 'קבוצה קטנה' explainer, and the done screen names the circle (BL-117)", () => {
+  const hits = ALL.filter(({ s }) => /קבוצה קטנה/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`);
+  assert.deepEqual(hits, []);
+  const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+  assert.match(app, /יופיע במעגל \\u2068/, "one circle: 'יופיע במעגל ⁨X⁩'");
+});
+
+test("the WOD library says WOD, never אימונים beside it (BL-117)", () => {
+  const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+  assert.doesNotMatch(app, /ספריית האימונים|חיפוש בכל האימונים/);
+});
+
+test("the backup warning has no em dash and points to the export it sits above (BL-117)", () => {
+  const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+  const at = app.indexOf("const staleBackupNote");
+  const note = app.slice(at, app.indexOf("\n    : \"\";", at));
+  assert.doesNotMatch(note, /—/);
+  const data = app.slice(app.indexOf('id="meData"'), app.indexOf('title: "ייצוא גיבוי"'));
+  assert.match(data, /\$\{staleBackupNote\}/, "the warning comes before the export row it points down to");
+});

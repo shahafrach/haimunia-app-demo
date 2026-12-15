@@ -34,7 +34,7 @@ test("Home: no '0 X' and no percent of the target, with an empty week", async ()
   const t = shown(window);
   assert.doesNotMatch(t, ZERO_X, "a zero headline on Home: " + (t.match(ZERO_X) || [""])[0]);
   assert.doesNotMatch(t, PCT_OF_TARGET, "a percent of the target on Home");
-  assert.match(window.document.querySelector("[data-week-next]").textContent, /עוד 3 השבוע|השבוע מתחיל מחדש ביום ראשון/, "says what is next");
+  assert.match(window.document.querySelector("[data-week-next]").textContent, /^כל אימון השבוע נספר$/, "says what is next (BL-117: with no target chosen, no 'עוד 3')");
   const strip = window.document.querySelector("[data-week-ring]");
   assert.doesNotMatch(strip.textContent, /%/, "the week strip says no percent");
   // BL-102: the S4 strip says what is left and draws the days; it never prints "0/3".

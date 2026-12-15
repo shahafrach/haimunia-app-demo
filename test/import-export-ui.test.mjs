@@ -90,7 +90,7 @@ test("the footer's no-backup-yet warning clears once a real export happens", asy
   await window.saveSet();
   window.switchAppTab("me");
 
-  assert.ok(window.document.body.textContent.includes("עדיין לא ביצעתם גיבוי"), "with real data and no export yet, the reminder should show");
+  assert.ok(window.document.body.textContent.includes("עוד לא הורדתם קובץ גיבוי"), "with real data and no export yet, the reminder should show");
 
   window.document.querySelector("[data-action='export-data']").click();
   await pollUntil(async () => {
@@ -99,7 +99,7 @@ test("the footer's no-backup-yet warning clears once a real export happens", asy
   });
   window.render();
 
-  assert.ok(!window.document.body.textContent.includes("עדיין לא ביצעתם גיבוי"), "exporting should clear the no-backup-yet reminder");
+  assert.ok(!window.document.body.textContent.includes("עוד לא הורדתם קובץ גיבוי"), "exporting should clear the no-backup-yet reminder");
 });
 
 // N9 / SEC-L8. The export note already said the file is plain JSON and to keep

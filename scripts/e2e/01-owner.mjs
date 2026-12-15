@@ -71,7 +71,8 @@ await world.step(dana, "create-circle", "Create a Friends circle", async (s) => 
   const text = await dana.text();
   s.check(text.includes(CIRCLE), "the circle's name is on the screen");
   // BL-105: a friends circle says "כל אחד מול היעד שלו" under its name; owner settings and the invite are in the gear.
-  s.check(text.includes("כל אחד מול היעד שלו"), "it is labelled as a Friends circle (each against their own target)");
+  // BL-117: alone in a friends circle the sub-line is "רק אני כאן"; the invite names friends.
+  s.check(text.includes("מזמינים חברים") && !text.includes("מעגל זוגי"), "it is a Friends circle (the invite asks for friends)");
   s.check(await dana.has('[data-community-action="c-gear-open"]'), "Dana sees the gear");
   await openGear(s, dana);
   s.check(await dana.has('[data-community-action="c-settings-open"]'), "the gear has the owner's settings");
