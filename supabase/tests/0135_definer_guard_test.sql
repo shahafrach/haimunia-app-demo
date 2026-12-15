@@ -125,6 +125,7 @@ insert into tests.definer_reviewed (name, args, class, anon_allowed, reason) val
   ('notif_queue_batched', 'uuid, text, text, uuid', 'global_safe', false, ''),
   ('post_create', 'uuid, text, uuid', 'circle_scoped', false, 'creates a post in ONE circle the caller is a member of'),
   ('post_delete', 'uuid', 'circle_scoped', false, 'the author deletes their own post; in a club, the club''s owner or coach may delete any post of THAT club (202611120001)'),
+  ('day_post_restore', 'uuid, date', 'circle_scoped', false, 'BL-109 (202612150002): the author brings back their own removed day post in ONE circle they are in now; staff-removed or hidden posts stay down'),
   ('post_edit_caption', 'uuid, text', 'caller_own_rows', false, ''),
   ('post_tag_training_partners', 'uuid, uuid[]', 'circle_scoped', false, 'the post author tags members of the post''s own circle; tags are pending'),
   ('post_training_partner_remove', 'uuid, uuid', 'circle_scoped', false, 'author or tagged member removes a tag; caller must be in the post''s circle'),
