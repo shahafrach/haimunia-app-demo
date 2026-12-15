@@ -552,8 +552,8 @@ function noteStorageError(e) {
   storageOK = false;
   const quota = e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED");
   storageErrMsg = quota
-    ? "אין מקום אחסון פנוי — ייצאו גיבוי ומחקו נתונים ישנים"
-    : "השמירה במכשיר נכשלה — הנתונים האחרונים אולי לא נשמרו";
+    ? "אין מקום אחסון פנוי, ייצאו גיבוי ומחקו נתונים ישנים"
+    : "השמירה במכשיר נכשלה, הנתונים האחרונים אולי לא נשמרו";
   console.error("storage write failed:", e);
 }
 
@@ -1013,7 +1013,7 @@ const ACHIEVEMENTS = [
   },
   ...WOD_LIBRARY.map((w) => ({
     id: `rx-${w.id}`, group: "rx", glyph: "bar",
-    name: `Rx — ${w.name}`,
+    name: `Rx: ${w.name}`,
     rule: "רישום ראשון כ-Rx",
     earned: () => earnedRxWodIds().has(w.id),
     points: RX_POINTS,
@@ -1822,20 +1822,20 @@ const RELEASE_NOTES = [
     "מעגלים! זוג או כמה חברים, סגור לכל השאר. אימונים ושיאים נשלחים רק למעגלים שבחרתם",
     "תגובות בשלושה סוגים: פיסט באמפ, אש ומחיאות כפיים",
     "השבוע של המעגל: כל אחד מול היעד של עצמו, בלי דירוג",
-    "עיצוב חדש לתפריט הראשי ולהגדרות — נוח יותר גם בנייד וגם במסך רחב",
+    "עיצוב חדש לתפריט הראשי ולהגדרות, נוח יותר גם בנייד וגם במסך רחב",
     "מסך מותאם למחשב, לא רק לנייד",
   ] },
   { version: "2.24.0", date: "2026-08-25", items: [
-    "אפשר לרשום סופרסט — שני תרגילים לסירוגין תחת אותו סולם, עם תווית בלוק (A/B/C/D) לתוכניות מסודרות",
+    "אפשר לרשום סופרסט: שני תרגילים לסירוגין תחת אותו סולם, עם תווית בלוק (A/B/C/D) לתוכניות מסודרות",
     "פורמט EMOM חדש באימונים: בונים סבב תרגילים מתחלף ורושמים חזרות לכל תרגיל בנפרד",
     "אפשר להוסיף מגבלת זמן ותג פרטנר לאימונים",
   ] },
   { version: "2.23.0", date: "2026-08-25", items: [
-    "אפשר לרשום גם תרגילי החזקה בזמן (כמו פלאנק או תלייה) — לא רק משקל וחזרות",
+    "אפשר לרשום גם תרגילי החזקה בזמן (כמו פלאנק או תלייה), לא רק משקל וחזרות",
   ] },
   { version: "2.22.0", date: "2026-08-25", items: [
     "הקשה על \"אימון אחרון\" ממלאת אוטומטית את המשקל והחזרות",
-    "סטים בסולם (כמה סטים ברצף, כל אחד במשקל שונה) — עכשיו קל יותר למצוא ולהשתמש",
+    "סטים בסולם (כמה סטים ברצף, כל אחד במשקל שונה), עכשיו קל יותר למצוא ולהשתמש",
   ] },
 ];
 function compareVersions(a, b) {
@@ -2127,7 +2127,7 @@ function applyOnboardingCopy() {
     const note = document.createElement("div");
     note.id = "onboardingReopenNote";
     note.style.cssText = "color:var(--color-text-muted); font-size:12.5px; text-align:center; margin-top:10px;";
-    note.textContent = "אפשר לחזור לזה מתי שרוצים — בהגדרות.";
+    note.textContent = "אפשר לחזור לזה מתי שרוצים, בהגדרות.";
     primary.insertAdjacentElement("afterend", note);
   }
 }
@@ -2538,7 +2538,7 @@ async function saveSet(sanityConfirmed) {
     if (!sanityConfirmed && weightNeedsSanityCheck(weight, reference, firstSetWeightCeiling(mov && mov.category))) {
       const movSuffix = mov ? "-\u2068" + mov.name + "\u2069" : "תרגיל הזה";
       askAppConfirm({
-        title: `${weight} ק״ג — לוודא?`,
+        title: `${weight} ק״ג, לוודא?`,
         // Two references, one question. With history the honest comparison is
         // the athlete's own best; without it there is nothing to compare to
         // and saying so is the whole message - a dialog that claimed a
@@ -2546,7 +2546,7 @@ async function saveSet(sanityConfirmed) {
         // asking the member to trust it.
         message: reference > 0
           ? `הסט הכי כבד שלכם ב${movSuffix} עד היום הוא ${reference} ק״ג.`
-          : `זה הסט הראשון שלכם ב${movSuffix}, אז אין עדיין סט קודם להשוות אליו — והמשקל הזה גבוה מהטווח הרגיל.`,
+          : `זה הסט הראשון שלכם ב${movSuffix}, אז אין עדיין סט קודם להשוות אליו, והמשקל הזה גבוה מהטווח הרגיל.`,
         confirmLabel: "כן, זה נכון", cancelLabel: "תיקון",
         action: "save-set",
       });
@@ -2695,7 +2695,7 @@ function toggleLadderMode() {
     endLadder();
     if (count > 0) {
       const label = wasSuperset ? "הסופרסט" : "הסולם";
-      setImportMessage(count === 1 ? `${label} נשמר — סט אחד` : `${label} נשמר — ${count} סטים`);
+      setImportMessage(count === 1 ? `${label} נשמר: סט אחד` : `${label} נשמר: ${count} סטים`);
     }
     render();
     return;
@@ -3447,7 +3447,7 @@ function askDeleteMeasurementEntry(id) {
   const type = measureTypes.find((t) => t.id === entry.typeId);
   askAppConfirm({
     title: "מחיקת מדידה",
-    message: `${type ? type.name : "המדידה"} — ${entry.value} ס״מ, ${fmtDate(entry.date)}. המדידה תימחק מהמכשיר; אפשר יהיה לבטל למשך כמה שניות.`,
+    message: `${type ? type.name : "המדידה"}: ${entry.value} ס״מ, ${fmtDate(entry.date)}. המדידה תימחק מהמכשיר; אפשר יהיה לבטל למשך כמה שניות.`,
     confirmLabel: "מחיקה", destructive: true,
     action: "delete-measurement-entry", payload: { id },
     opener: { action: "delete-measurement-entry", id },
@@ -3459,7 +3459,7 @@ async function deleteMeasurementEntry(id) {
   try { await dbDeleteMeasurement(id); } catch (e) { noteStorageError(e); }
   if (removed) {
     const type = measureTypes.find((t) => t.id === removed.typeId);
-    offerUndo(`${type ? type.name : "המדידה"} — ${removed.value} ס״מ נמחקה`, () => restoreMeasurementEntry(removed));
+    offerUndo(`${type ? type.name : "המדידה"}: ${removed.value} ס״מ נמחקה`, () => restoreMeasurementEntry(removed));
   }
   // Full render(), not renderMeasureArea(): the undo toast just offered
   // above is painted by render()'s own write to #appToastDock (see
@@ -3518,7 +3518,7 @@ function renderUserGreeting() {
   // sink keeps a bare identifier.
   const greetingHtml = userName ? `<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">שלום ${bidiText(userName)}</span>${ICONS.chevronsLeft}` : "";
   el.innerHTML = greetingHtml;
-  el.setAttribute("aria-label", userName ? `שלום ${userName} — פתיחת מדליות והישגים` : "פתיחת מדליות והישגים");
+  el.setAttribute("aria-label", userName ? `שלום ${userName}, פתיחת מדליות והישגים` : "פתיחת מדליות והישגים");
 }
 let welcomeEditing = false;
 let welcomeOpenerEl = null;
@@ -3981,10 +3981,10 @@ function triggerImport() {
 // received from someone else. Every record is rebuilt field by field from a
 // whitelist; nothing from the file object is ever stored or rendered as-is.
 async function importDataFromFile(file) {
-  const bad = (msg) => { setImportMessage(msg || "הייבוא נכשל — הקובץ אינו קובץ גיבוי תקין"); render(); };
+  const bad = (msg) => { setImportMessage(msg || "הייבוא נכשל: הקובץ אינו קובץ גיבוי תקין"); render(); };
 
   if (!file || file.size > MAX_BACKUP_BYTES) {
-    return bad("הייבוא נכשל — הקובץ גדול מדי (מעל 25MB)");
+    return bad("הייבוא נכשל: הקובץ גדול מדי (מעל 25MB)");
   }
 
   let data;
@@ -3992,9 +3992,9 @@ async function importDataFromFile(file) {
     data = JSON.parse(await file.text());
   } catch (e) { return bad(); }
   if (!data || typeof data !== "object" || Array.isArray(data)) return bad();
-  if (data.app !== BACKUP_APP_ID) return bad(`הייבוא נכשל — הקובץ אינו גיבוי של ${brandName()}`);
+  if (data.app !== BACKUP_APP_ID) return bad(`הייבוא נכשל: הקובץ אינו גיבוי של ${brandName()}`);
   if (Number(data.version) > BACKUP_VERSION) {
-    return bad("הייבוא נכשל — הגיבוי נוצר בגרסה חדשה יותר של האפליקציה");
+    return bad("הייבוא נכשל: הגיבוי נוצר בגרסה חדשה יותר של האפליקציה");
   }
 
   // LIMITS.importItems bounds untrusted input size here, at the one place
@@ -4064,7 +4064,7 @@ async function importDataFromFile(file) {
   // else (the tab is literally named רישום, and so are רישום סט / יומן
   // האימונים / הרישום הראשון). Reached straight from the settings backup
   // card's "ייבוא גיבוי", so it is the same screen as the rename.
-  if (incoming === 0) return bad("הייבוא נכשל — לא נמצאו רישומים תקינים בקובץ");
+  if (incoming === 0) return bad("הייבוא נכשל: לא נמצאו רישומים תקינים בקובץ");
 
   // The import merges into existing data and cannot be undone from inside the
   // app, so confirm first and drop a rollback backup on the way in.
@@ -4108,8 +4108,8 @@ async function importDataFromFile(file) {
   // Say what was dropped, rather than letting a count quietly not add up.
   if (orphanWodEntries.length) {
     parts.push(orphanWodEntries.length === 1
-      ? "רישום אימון אחד דולג — האימון שלו כבר לא קיים"
-      : `${orphanWodEntries.length} רישומי אימון דולגו — האימונים שלהם כבר לא קיימים`);
+      ? "רישום אימון אחד דולג: האימון שלו כבר לא קיים"
+      : `${orphanWodEntries.length} רישומי אימון דולגו: האימונים שלהם כבר לא קיימים`);
   }
   if (rejected) parts.push(`${rejected} נפסלו`);
   if (failed) parts.push(`${failed} נכשלו בשמירה`);
@@ -4373,7 +4373,7 @@ async function addCustomWod(name, scoreType, desc, extra) {
   // swapped in the pre-existing WOD of that name instead, with no message at
   // all - confirmed live via the WOD builder. Redirecting to the existing WOD
   // is kept (a name is still a name), but it's no longer silent.
-  if (existing) { showToast(`כבר קיים אימון בשם "${trimmed}" — נבחר האימון הקיים, והשינויים שבניתם לא נשמרו.`); choosePickedWod(existing.id); closeWodPicker(); closeWodBuilder(); render(); return; }
+  if (existing) { showToast(`כבר קיים אימון בשם "${trimmed}". נבחר האימון הקיים, והשינויים שבניתם לא נשמרו.`); choosePickedWod(existing.id); closeWodPicker(); closeWodBuilder(); render(); return; }
   const id = uid("customwod");
   // extra carries scoreType-specific structured fields (currently just EMOM's
   // movement rotation — see sanitizeCustomWod) that, unlike every other
@@ -4639,7 +4639,7 @@ function renderWodBuilderFormats() {
     ` : "";
   }
   const movesLabel = document.getElementById("wodBuilderMovesLabel");
-  if (movesLabel) movesLabel.textContent = isEmom ? "תרגילים (סדר הסיבוב — לפי סדר הבחירה)" : "תרגילים (אופציונלי)";
+  if (movesLabel) movesLabel.textContent = isEmom ? "תרגילים (סדר הסיבוב לפי סדר הבחירה)" : "תרגילים (אופציונלי)";
   // Reference-only, shown for every format except EMOM (which already has
   // its own minutes) — never enforced or scored against, see saveWod().
   const capEl = document.getElementById("wodBuilderTimeCapOptions");
@@ -4661,7 +4661,7 @@ function renderWodBuilderMovements(query) {
   filtered.forEach((m) => { (byCategory[m.category] = byCategory[m.category] || []).push(m); });
   const addRow = builderMoveSearch.trim() && !exactMatch
     ? `<div style="border:1px solid var(--color-accent); border-radius:12px; padding:10px 12px; margin-bottom:10px;">
-         <div style="font-weight:700; font-size:13px; color:var(--color-accent); margin-bottom:8px;">הוספת "${bidiText(builderMoveSearch.trim())}" — לאיזו קטגוריה?</div>
+         <div style="font-weight:700; font-size:13px; color:var(--color-accent); margin-bottom:8px;">הוספת "${bidiText(builderMoveSearch.trim())}": לאיזו קטגוריה?</div>
          <div class="flex wrap gap-8">
            ${WOD_MOVE_CATEGORIES.map((cat) => `<button class="format-chip" style="flex:0 0 auto; padding:8px 14px;" data-action="add-builder-movement-tag" data-name="${esc(builderMoveSearch.trim())}" data-category="${cat}">${esc(wodMoveCatLabel(cat))}</button>`).join("")}
          </div>
@@ -4701,10 +4701,10 @@ function renderWodBuilderMovements(query) {
         </button>
         ${checked && isEmom ? `
         <div class="flex gap-8" style="margin:-2px 0 6px; padding:0 2px;">
-          <button class="format-chip ${isRest ? "active" : ""}" style="flex:0 0 auto; padding:6px 12px; font-size:11.5px;" data-action="toggle-builder-movement-rest" data-name="${esc(m.name)}" role="checkbox" aria-checked="${isRest}">מנוחה — סבב ללא תרגיל</button>
+          <button class="format-chip ${isRest ? "active" : ""}" style="flex:0 0 auto; padding:6px 12px; font-size:11.5px;" data-action="toggle-builder-movement-rest" data-name="${esc(m.name)}" role="checkbox" aria-checked="${isRest}">מנוחה: סבב ללא תרגיל</button>
         </div>` : ""}
         ${checked && !isRest ? `
-        <div class="flex gap-8" style="margin:-2px 0 6px; padding:0 2px;" role="radiogroup" aria-label="חזרות או זמן — ${esc(m.name)}">
+        <div class="flex gap-8" style="margin:-2px 0 6px; padding:0 2px;" role="radiogroup" aria-label="חזרות או זמן: ${esc(m.name)}">
           <button class="format-chip ${!isDuration ? "active" : ""}" style="flex:0 0 auto; padding:6px 12px; font-size:11.5px;" data-action="toggle-builder-movement-type" data-name="${esc(m.name)}" data-type="reps" role="radio" aria-checked="${!isDuration}">חזרות</button>
           <button class="format-chip ${isDuration ? "active" : ""}" style="flex:0 0 auto; padding:6px 12px; font-size:11.5px;" data-action="toggle-builder-movement-type" data-name="${esc(m.name)}" data-type="duration" role="radio" aria-checked="${isDuration}">זמן</button>
         </div>
@@ -4861,10 +4861,10 @@ async function saveWod(sanityConfirmed) {
       && weightNeedsSanityCheck(wodWeight, prevBest, firstSetWeightCeiling(null))) {
     // savingWod is cleared by this function's own finally, not here.
     askAppConfirm({
-      title: `${wodWeight} ק״ג — לוודא?`,
+      title: `${wodWeight} ק״ג, לוודא?`,
       message: prevBest > 0
         ? `התוצאה הטובה שלכם ב-${w.name} עד היום היא ${prevBest} ק״ג.`
-        : `זו התוצאה הראשונה שלכם ב-${w.name}, אז אין עדיין תוצאה להשוות אליה — והמשקל הזה גבוה מהטווח הרגיל.`,
+        : `זו התוצאה הראשונה שלכם ב-${w.name}, אז אין עדיין תוצאה להשוות אליה, והמשקל הזה גבוה מהטווח הרגיל.`,
       confirmLabel: "כן, זה נכון", cancelLabel: "תיקון",
       action: "save-wod",
     });
@@ -4953,7 +4953,7 @@ async function saveWod(sanityConfirmed) {
   // A logged WOD is just as much a first entry as a logged set - a member
   // who starts on the אימונים tab gets the same arrival moment (§1.2 S4).
   if (isFirstLogArrival) {
-    celebrateFirstLog(`${w.name} — ${formatWodEntry(entry)}`);
+    celebrateFirstLog(`${w.name}: ${formatWodEntry(entry)}`);
   } else {
     // A benchmark PR is level 2, any other WOD PR level 1; both open the moment.
     if (celebratePR) {
@@ -4962,7 +4962,7 @@ async function saveWod(sanityConfirmed) {
       celebrateAfterSave(null, null);
     } else {
       flashSaved();
-      celebrateAfterSave(null, `נשמר: ${w.name} — ${formatWodEntry(entry)}`);
+      celebrateAfterSave(null, `נשמר: ${w.name}, ${formatWodEntry(entry)}`);
     }
   }
   // Same call, same position and the same reasoning as saveSet()'s - a logged
@@ -5033,7 +5033,7 @@ function askDeleteWodEntry(id) {
   const w = wodById(entry.wodId);
   askAppConfirm({
     title: "מחיקת אימון",
-    message: `${w ? w.name : "האימון"} — ${formatWodEntry(entry)}, ${fmtDate(entry.date)}. הרישום יימחק מהמכשיר; אפשר יהיה לבטל למשך כמה שניות.`,
+    message: `${w ? w.name : "האימון"}: ${formatWodEntry(entry)}, ${fmtDate(entry.date)}. הרישום יימחק מהמכשיר; אפשר יהיה לבטל למשך כמה שניות.`,
     confirmLabel: "מחיקה", destructive: true,
     action: "delete-wod-entry", payload: { id },
     opener: { action: "delete-wod-entry", id },
@@ -5046,7 +5046,7 @@ async function deleteWodEntry(id) {
   try { await dbDeleteWodEntry(id); } catch (e) { noteStorageError(e); }
   if (removed) {
     const w = wodById(removed.wodId);
-    offerUndo(`${w ? w.name : "האימון"} — ${formatWodEntry(removed)} נמחק`, () => restoreWodEntry(removed));
+    offerUndo(`${w ? w.name : "האימון"}: ${formatWodEntry(removed)} נמחק`, () => restoreWodEntry(removed));
     refreshCommunityWorkoutDay(removed.date);
   }
   render();
@@ -5061,7 +5061,7 @@ async function restoreWodEntry(entry) {
   // "? מלא" forever in the calendar, and its own edit pencil a silent no-op.
   // Refuse instead, with an honest toast.
   if (!wodById(entry.wodId)) {
-    showToast("אי אפשר לשחזר — האימון עצמו נמחק בינתיים.");
+    showToast("אי אפשר לשחזר: האימון עצמו נמחק בינתיים.");
     render(); // showToast() only stores the pending toast - render() is what actually paints it
     return;
   }
@@ -5188,7 +5188,7 @@ function renderStrengthPctChips(est) {
   const chipStyle = "background:var(--color-surface-sunken); border:1px solid var(--color-border); border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:700; color:var(--color-text-muted); min-height:44px; cursor:pointer;";
   return `
     <div style="margin-bottom:12px;" id="strengthPctChips">
-      <div style="color:var(--color-text-muted); font-size:11px; font-weight:700; letter-spacing:.5px; margin-bottom:6px;" id="strengthPctLabel">משקלי עבודה — אחוז מ־1RM משוער (${est} ק״ג)</div>
+      <div style="color:var(--color-text-muted); font-size:11px; font-weight:700; letter-spacing:.5px; margin-bottom:6px;" id="strengthPctLabel">משקלי עבודה: אחוז מ־1RM משוער (${est} ק״ג)</div>
       <div class="flex wrap gap-8" role="group" aria-labelledby="strengthPctLabel">
         ${STRENGTH_PCT_CHIPS.map((pct) => {
           const loadKg = roundToIncrement(est * pct / 100, pctIncrement);
@@ -5200,7 +5200,7 @@ function renderStrengthPctChips(est) {
       <div class="flex gap-8" role="radiogroup" aria-labelledby="pctIncrementLabel">
         ${PCT_INCREMENTS.map((inc) => `<button class="format-chip ${pctIncrement === inc ? "active" : ""}" data-action="set-pct-increment" data-inc="${inc}" role="radio" aria-checked="${pctIncrement === inc}">${formatPlateKg(inc)} ק״ג</button>`).join("")}
       </div>
-      <div class="footer-note" style="margin:10px 0 0;">מחושב מ־1RM משוער (${est} ק״ג) — הערכה מהסטים שרשמתם, לא מקס שנבדק. נקודת פתיחה להתאמה.</div>
+      <div class="footer-note" style="margin:10px 0 0;">מחושב מ־1RM משוער (${est} ק״ג), הערכה מהסטים שרשמתם, לא מקס שנבדק. נקודת פתיחה להתאמה.</div>
     </div>`;
 }
 function renderBarWeightRow() {
@@ -5393,7 +5393,7 @@ function renderBackupConsentCard() {
   return `
     <div class="card" style="margin-top:12px;">
       <div style="font-weight:700; font-size:14px; color:var(--color-text); margin-bottom:4px;">לגבות את האימונים?</div>
-      <div style="color:var(--color-text-muted); font-size:12.5px; margin-bottom:12px;">הגיבוי פרטי — רק את/ה רואה אותו — ומאפשר לשחזר הכול אם מחליפים מכשיר.</div>
+      <div style="color:var(--color-text-muted); font-size:12.5px; margin-bottom:12px;">הגיבוי פרטי, רק אתם רואים אותו, ומאפשר לשחזר הכול אם מחליפים מכשיר.</div>
       <div class="flex items-center gap-10">
         <button class="chip-btn" data-action="backup-consent-yes" style="flex:1; min-height:44px;">כן, לגבות</button>
         <button class="chip-btn" data-action="backup-consent-no" style="flex:1; min-height:44px;">לא עכשיו</button>
@@ -5587,7 +5587,7 @@ function renderLogTab() {
         <div class="flex items-center gap-8">
           <span style="display:inline-flex; color:var(--color-accent); flex-shrink:0;">${ICONS.ladder}</span>
           <div style="text-align:right;">
-            <div aria-live="polite" style="font-weight:700; font-size:14px; color:var(--color-accent);">${rounds.length ? `${modeLabel} פעיל — ${rounds.length === 1 ? "סט אחד נרשם" : `${rounds.length} סטים נרשמו`} · הבא: ${nextNum}` : `${modeLabel} פעיל — קבעו את הסט הראשון למטה`}</div>
+            <div aria-live="polite" style="font-weight:700; font-size:14px; color:var(--color-accent);">${rounds.length ? `${modeLabel} פעיל: ${rounds.length === 1 ? "סט אחד נרשם" : `${rounds.length} סטים נרשמו`} · הבא: ${nextNum}` : `${modeLabel} פעיל: קבעו את הסט הראשון למטה`}</div>
           </div>
         </div>
         <span style="color:var(--color-accent); font-size:12px; font-weight:700; flex-shrink:0;">סיום</span>
@@ -5615,7 +5615,7 @@ function renderLogTab() {
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
               </button>
             </span>`).join("")}
-        </div>` : `<div style="color:var(--color-text-muted); font-size:12px;">אפשר לשנות משקל וחזרות לכל סט בנפרד — לחצו על כפתור השמירה בכל פעם שסט מוכן</div>`}
+        </div>` : `<div style="color:var(--color-text-muted); font-size:12px;">אפשר לשנות משקל וחזרות לכל סט בנפרד. לחצו על כפתור השמירה בכל פעם שסט מוכן</div>`}
       </div>`;
     })()}
     `}
@@ -5637,11 +5637,11 @@ function renderStepper(field, label, value, step, min, action) {
     <div class="stepper">
       <span class="stepper-label">${esc(label)}</span>
       <div class="stepper-box">
-        <button class="stepper-btn" data-action="${a}" data-field="${f}" data-dir="-1" data-step="${st}" data-min="${mn}" aria-label="הפחתה — ${esc(label)}">
+        <button class="stepper-btn" data-action="${a}" data-field="${f}" data-dir="-1" data-step="${st}" data-min="${mn}" aria-label="הפחתה: ${esc(label)}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
         </button>
         <input class="stepper-val mono" type="text" inputmode="decimal" data-action="${a}" data-field="${f}" data-min="${mn}" value="${v}" aria-label="${esc(label)}" aria-describedby="stepErr-${a}-${f}" />
-        <button class="stepper-btn" data-action="${a}" data-field="${f}" data-dir="1" data-step="${st}" data-min="${mn}" aria-label="הוספה — ${esc(label)}">
+        <button class="stepper-btn" data-action="${a}" data-field="${f}" data-dir="1" data-step="${st}" data-min="${mn}" aria-label="הוספה: ${esc(label)}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
       </div>
@@ -6115,7 +6115,7 @@ function renderBodyweightArea() {
       <div class="steppers" style="margin-top:14px; margin-bottom:0;">
         ${renderStepper("bwWeight", "משקל (ק״ג)", bwWeight, 0.5, 0, "bw-step")}
       </div>
-      <button data-action="save-bw" class="save-btn" style="max-width:none; margin-top:14px;"${bwWeight > 0 ? "" : " disabled"}>רישום משקל גוף — היום</button>
+      <button data-action="save-bw" class="save-btn" style="max-width:none; margin-top:14px;"${bwWeight > 0 ? "" : " disabled"}>רישום משקל גוף להיום</button>
     </div>
     <div style="height:8px;"></div>` : "";
   el.innerHTML = header + detail;
@@ -6168,7 +6168,7 @@ function renderMeasureArea() {
         <div class="steppers" style="margin-top:14px; margin-bottom:0;">
           ${renderStepper(t.id, 'ס״מ', measureValues[t.id], 0.5, 0, "measure-step")}
         </div>
-        <button data-action="save-measurement" data-id="${esc(t.id)}" class="save-btn" style="max-width:none; margin-top:14px;"${measureValues[t.id] > 0 ? "" : " disabled"}>רישום מדידה — היום</button>
+        <button data-action="save-measurement" data-id="${esc(t.id)}" class="save-btn" style="max-width:none; margin-top:14px;"${measureValues[t.id] > 0 ? "" : " disabled"}>רישום מדידה להיום</button>
         ${recent.length ? `
         <div class="log-list" style="margin-top:14px;">
           ${recent.map((e) => `
@@ -6362,10 +6362,10 @@ function renderBenchmarkCard(item) {
   return `
     <div class="chart-card" style="margin-top:-4px; border-top-left-radius:0; border-top-right-radius:0; border-top:none;">
       ${item.subtitle ? `<div class="wod-desc" style="margin-bottom:10px;">${bidiText(item.subtitle)}</div>` : ""}
-      ${item.retestDue ? `<div class="footer-note" style="margin:0 0 10px; text-align:center;">עברו ${item.daysSince} יום מאז הניסיון האחרון — זה הזמן לבדוק שוב.</div>` : ""}
+      ${item.retestDue ? `<div class="footer-note" style="margin:0 0 10px; text-align:center;">עברו ${item.daysSince} יום מאז הניסיון האחרון. זה הזמן לבדוק שוב.</div>` : ""}
       ${item.tracked.length ? renderChart(chartData) : `<div style="color:var(--color-text-muted); font-size:13px; text-align:center; padding:18px 0;">אין עדיין תוצאה לבנצ'מרק הזה</div>`}
       ${item.effort !== null && item.tracked.length < item.all.length
-        ? `<div class="footer-note" style="margin-top:10px; text-align:center;">הגרף והשיא מציגים את הניסיונות ב${esc(wodEffortLabel(item.effort))} בלבד — תוצאות בדרגות מאמץ שונות אינן ברות השוואה. כל הניסיונות מופיעים ברשימה למטה.</div>` : ""}
+        ? `<div class="footer-note" style="margin-top:10px; text-align:center;">הגרף והשיא מציגים את הניסיונות ב${esc(wodEffortLabel(item.effort))} בלבד. תוצאות בדרגות מאמץ שונות אינן ברות השוואה. כל הניסיונות מופיעים ברשימה למטה.</div>` : ""}
       ${(() => {
         // Rx and scaled are two lists: a scaled result is never a row on the Rx line, and never a failure.
         const split = BoxLogProgress.splitBenchmarkAttempts(attempts);
@@ -6976,15 +6976,17 @@ function meAppParts() {
   const unseen = unseenReleaseNotes().length;
   const display = s4Group("תצוגה", `<div class="s4-card s4-card--pad">${renderAppearanceSection()}${renderTextScaleRow()}</div>`, ' id="meDisplay"');
   // BL-120: signed out there is no account to talk about, so the group says what it does, not where.
-  const signedIn = typeof window.cloudSignedIn === "function" && window.cloudSignedIn();
-  const cloud = backupSettingsPanel ? s4Group(signedIn ? "גיבוי לענן" : "גיבוי אוטומטי", `<div class="s4-card s4-card--pad s4-backup">${backupSettingsPanel}</div>`, ' id="meCloud"') : "";
-  const data = `<section class="s4-group settings-block" id="meData"><h2 class="s4-group__h settings-block-title">קובץ גיבוי להורדה</h2>
+  // BL-118: the panel is one switch row with its status, and the row's own label is the title.
+  const cloud = backupSettingsPanel ? s4Group("", `<div class="s4-backup">${backupSettingsPanel}</div>`, ' id="meCloud"') : "";
+  // BL-118: the backup file is the page's main action, so it comes first. Where the cloud switch
+  // shows, it carries the status, so the storage line here speaks only on a save error.
+  const data = `<section class="s4-group settings-block" id="meData"><h2 class="s4-group__h settings-block-title">קובץ גיבוי</h2>
     ${staleBackupNote}
     <div class="s4-rows">
       ${s4Row({ icon: "file", title: "ייצוא גיבוי", sub: "כל האימונים בקובץ אחד", attrs: 'data-action="export-data"' })}
       ${s4Row({ icon: "upload", title: "ייבוא גיבוי", sub: "טעינת קובץ גיבוי קיים", attrs: 'data-action="import-data"' })}
     </div>
-    <p class="s4-note"${storageOK ? "" : ' style="color:var(--color-danger);" role="alert"'}>${storageLine}</p>
+    ${storageOK && backupSettingsPanel ? "" : `<p class="s4-note"${storageOK ? "" : ' style="color:var(--color-danger);" role="alert"'}>${storageLine}</p>`}
     <p class="s4-note">קובץ הגיבוי הוא קובץ טקסט פשוט וכולל את יומן האימונים המלא, התרגילים והאימונים שהוספתם, משקל גוף ומדידות, בלי השם שלכם ובלי הגדרות. הוא יורד לתיקיית ההורדות של המכשיר ונשאר שם: במכשיר משותף כל מי שמשתמש בו יכול לפתוח אותו. שמרו אותו במקום בטוח, ומחקו אותו מההורדות אם אינכם צריכים אותו שם.</p></section>`;
   const help = s4Group("עזרה והתאמה", `<div class="s4-rows">
       ${s4Row({ icon: "spark", title: "מה חדש באפליקציה", attrs: 'data-action="open-release-notes"', end: (unseen ? `<span class="tab-badge" aria-label="${unseen} חדשים">${unseen}</span>` : "") + S4_CHEV })}
@@ -6994,6 +6996,7 @@ function meAppParts() {
     </div>`, ' id="meHelp"');
   const about = s4Group("אודות", `<div class="s4-rows">
       ${s4Row({ icon: "lock", title: "פרטיות", sub: "מה נשמר ואיפה. משקל גוף לא יוצא מהמכשיר.", tag: "a", attrs: 'href="./privacy.html" target="_blank" rel="noopener"' })}
+      ${typeof window.renderSelfExportRow === "function" ? window.renderSelfExportRow() : ""}
       ${s4Row({ icon: "info", title: "תנאי שימוש", tag: "a", attrs: 'href="./terms.html" target="_blank" rel="noopener"' })}
     </div>`, ' id="meAbout"');
   // Deleting the log on this device: headed by what it does, the red on the control only, the confirm
@@ -7003,7 +7006,8 @@ function meAppParts() {
       ? `<button class="s4-danger danger" data-action="ask-clear">${S4_ROW_ICONS.trash}מחיקת כל הנתונים מהמכשיר</button>`
       : `<div class="s4-card s4-card--pad" role="group" aria-label="מחיקת כל הנתונים"><p class="s4-note" style="margin:0 0 10px;">למחוק את הכל מהמכשיר הזה? לפני המחיקה יורד קובץ גיבוי.</p>
           <span class="s4-btns"><button class="s4-btn" data-action="cancel-clear">ביטול</button><button class="s4-danger danger" data-action="do-clear">כן, מחיקה</button></span></div>`}
-    <p class="s4-note">מוחק מהמכשיר הזה את יומן האימונים, התרגילים והאימונים שהוספתם, משקל הגוף והמדידות. לפני המחיקה יורד אוטומטית קובץ גיבוי, כדי שתמיד תהיה דרך חזרה.</p></section>`;
+    <p class="s4-note">מוחק מהמכשיר הזה את יומן האימונים, התרגילים והאימונים שהוספתם, משקל הגוף והמדידות. לפני המחיקה יורד אוטומטית קובץ גיבוי, כדי שתמיד תהיה דרך חזרה.</p>
+    ${typeof window.renderBackupDeleteHtml === "function" ? window.renderBackupDeleteHtml() : ""}</section>`;
   // BL-117: the start date is about me, so it sits on פרופיל (in אודות only while there is no profile page).
   const start = s4Group("ותק", `<div class="s4-rows">
       ${s4Row({ icon: "cal", title: "מתי התחלתי להתאמן", sub: boxStartDate ? esc(fmtDate(boxStartDate)) : "לא הוגדר", attrs: 'data-action="edit-box-start-date"' })}
@@ -7029,8 +7033,8 @@ function renderMePages(own) {
     o.security ? { id: "security", title: "כניסה ושמירה", sub: "קוד שחזור, Face ID, התנתקות", icon: "lock", html: o.security } : null,
     o.notif ? { id: "notif", title: "התראות", sub: o.notifSub || "", icon: ME_PAGE_ICONS.bell, html: o.notif, end: o.notifEnd } : null,
     { id: "display", title: "תצוגה", sub: "ערכת צבע, גודל טקסט", icon: "sun", html: p.display + (o.terms || "") },
-    { id: "backup", title: "גיבוי", sub: o.profile ? "גיבוי לענן, קובץ גיבוי, מחיקה" : "גיבוי אוטומטי, קובץ גיבוי, מחיקה", icon: "file", html: p.cloud + (o.backupExtra || "") + p.data + p.clear },
-    { id: "about", title: "אודות", sub: "מה חדש, פנייה, פרטיות", icon: "info", html: p.help + (o.profile ? "" : p.start) + p.about },
+    { id: "backup", title: "גיבוי", sub: o.profile ? "קובץ גיבוי, גיבוי לענן, מחיקה" : "קובץ גיבוי, גיבוי אוטומטי, מחיקה", icon: "file", html: p.data + p.cloud + (o.backupExtra || "") + p.clear },
+    { id: "about", title: "אודות", sub: "מה חדש, פנייה, פרטיות והמידע שלכם", icon: "info", html: p.help + (o.profile ? "" : p.start) + p.about },
   ].filter(Boolean);
   if (!pages.some((pg) => pg.id === meOpenPage)) meOpenPage = "";
   const index = `<div class="s4-rows me-index" data-me-index="1"${meOpenPage ? " hidden" : ""}>${pages.map((pg) => s4Row({ icon: pg.icon, title: esc(pg.title), sub: pg.sub ? esc(pg.sub) : "", attrs: `data-action="me-open-page" data-page="${pg.id}" aria-controls="mePage-${pg.id}"`, end: (pg.end || "") + S4_CHEV })).join("")}</div>`;
@@ -7321,7 +7325,7 @@ function render() {
       // id internally), so movementExplicitlyChosen is the real gate here,
       // matching the bottom-bar visibility check below.
       if (selected && movementExplicitlyChosen) {
-        const prefix = editingEntryId ? "עדכון סט — " : ladderMode ? `הוספת סט ${currentLadderRounds().length + 1} ל${ladderPartnerId ? "סופרסט" : "סולם"} — ` : "רישום סט — ";
+        const prefix = editingEntryId ? "עדכון סט: " : ladderMode ? `הוספת סט ${currentLadderRounds().length + 1} ל${ladderPartnerId ? "סופרסט" : "סולם"}: ` : "רישום סט: ";
         document.getElementById("bottomBarBtn").dataset.action = "save-set";
         document.getElementById("saveBtnLabel").textContent = editingEntryId || ladderMode ? prefix + selected.name : "שמירת אימון";
       } else {
@@ -7580,7 +7584,7 @@ function syncWodSaveCta(w) {
   if (!btn || !label) return;
   if (w) {
     btn.dataset.action = "save-wod";
-    label.textContent = `${editingWodEntryId ? "עדכון" : "רישום"} אימון — ${w.name}`;
+    label.textContent = `${editingWodEntryId ? "עדכון" : "רישום"} אימון: ${w.name}`;
     const unanswered = !wodEffortAnswered(wodRx);
     btn.disabled = unanswered;
     btn.setAttribute("aria-disabled", String(unanswered));
@@ -7680,15 +7684,15 @@ function renderWodLogSection() {
     // A rest station gets a label and no stepper; a timed station steps in
     // seconds. Its target weight, when it has one, goes in the label.
     inputsHtml = `
-    <div style="color:var(--color-text-muted); font-size:11px; font-weight:700; letter-spacing:.5px; margin-bottom:6px;">EMOM ${w.emomMinutes} — לפי תרגיל, לכל סבב</div>
+    <div style="color:var(--color-text-muted); font-size:11px; font-weight:700; letter-spacing:.5px; margin-bottom:6px;">EMOM ${w.emomMinutes}: לפי תרגיל, לכל סבב</div>
     <div class="steppers">
       ${w.emomMovements.map((name, i) => {
         const type = w.emomMovementTypes?.[i] || "reps";
         const weight = w.emomTargetWeights?.[i];
         const weightSuffix = weight ? ` (${weight} ק״ג)` : "";
         if (type === "rest") return `<div class="stepper" style="opacity:.7;"><span class="stepper-label">${i + 1}. מנוחה</span></div>`;
-        if (type === "duration") return renderStepper(String(i), `${i + 1}. ${name}${weightSuffix} — שניות`, wodEmomReps[i], 5, 0, "wod-emom-step");
-        return renderStepper(String(i), `${i + 1}. ${name}${weightSuffix} — חזרות`, wodEmomReps[i], 1, 0, "wod-emom-step");
+        if (type === "duration") return renderStepper(String(i), `${i + 1}. ${name}${weightSuffix}: שניות`, wodEmomReps[i], 5, 0, "wod-emom-step");
+        return renderStepper(String(i), `${i + 1}. ${name}${weightSuffix}: חזרות`, wodEmomReps[i], 1, 0, "wod-emom-step");
       }).join("")}
     </div>`;
   } else {
@@ -7724,7 +7728,7 @@ function renderWodLogSection() {
 
     ${history.length > 0 ? `
     <div style="background:var(--color-accent-soft); border:1px solid var(--color-accent); border-radius:14px; padding:12px 14px; margin-bottom:16px;">
-      <div style="color:var(--color-accent); font-weight:800; font-size:13px; margin-bottom:8px;">↺ עשית את זה ${history.length === 1 ? "פעם אחת" : `${history.length} פעמים`} בעבר — השוואה למטה</div>
+      <div style="color:var(--color-accent); font-weight:800; font-size:13px; margin-bottom:8px;">↺ עשית את זה ${history.length === 1 ? "פעם אחת" : `${history.length} פעמים`} בעבר. השוואה למטה</div>
       <div class="flex items-center justify-between">
         <div>
           <div class="stat-label">שיא</div>
@@ -7783,7 +7787,7 @@ function renderWodLogSection() {
     </div>
     <input id="wodNotesInput" class="text-input" dir="auto" style="margin-bottom:8px;" placeholder="שינוי בתרגיל? (אופציונלי, לדוגמה מתח עם רצועה)" aria-label="שינוי בתרגיל (אופציונלי)" value="${esc(wodNotes)}" />
     <div class="flex items-center justify-between" style="margin-bottom:16px;">
-      ${lastScaled ? `<button data-action="copy-last-scaled" style="color:var(--color-text-muted); font-size:12px; text-align:right;">↺ בפעם הקודמת: ${lastScaled.notes ? bidiText(lastScaled.notes) + " — " : ""}${formatWodEntry(lastScaled)}</button>` : `<span style="color:var(--color-text-muted); font-size:12px;">פעם ראשונה שמתאימים את זה</span>`}
+      ${lastScaled ? `<button data-action="copy-last-scaled" style="color:var(--color-text-muted); font-size:12px; text-align:right;">↺ בפעם הקודמת: ${lastScaled.notes ? bidiText(lastScaled.notes) + ", " : ""}${formatWodEntry(lastScaled)}</button>` : `<span style="color:var(--color-text-muted); font-size:12px;">פעם ראשונה שמתאימים את זה</span>`}
     </div>` : ""}
 
     ${inputsHtml}
@@ -7794,7 +7798,7 @@ function renderWodLogSection() {
       <div class="flex items-center gap-8">
         ${dayWods[0].isPR ? ICONS.flame : ""}
         <div style="text-align:right;">
-          <div style="font-weight:700; font-size:13px;">אחרון: ${bidiText(wodById(dayWods[0].wodId) ? wodById(dayWods[0].wodId).name : "?")} — ${formatWodEntry(dayWods[0])} (${wodEffortLabel(dayWods[0].rx)})</div>
+          <div style="font-weight:700; font-size:13px;">אחרון: ${bidiText(wodById(dayWods[0].wodId) ? wodById(dayWods[0].wodId).name : "?")}: ${formatWodEntry(dayWods[0])} (${wodEffortLabel(dayWods[0].rx)})</div>
           <div style="color:var(--color-text-muted); font-size:11px;">${dayWods.length} אימון${dayWods.length === 1 ? "" : "ים"} נרשמו ${isToday ? "היום" : `ב-${esc(dayLabel)}`}</div>
         </div>
       </div>
@@ -7890,7 +7894,7 @@ function renderWodHistoryListArea() {
     // BL-82: the empty state is a drawing, not only a line of text.
     const emptyArt = ICONS.dumbbell;
     // Composed above the sink: the icon is this app's own static markup (ICONS), never member text.
-    const emptyHtml = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${emptyArt}<span style="color:var(--color-text-muted); font-size:13px;">עוד לא נרשם כאן אימון — כל אימון שתרשמו יופיע כאן עם השיא שלכם בו</span></div>`;
+    const emptyHtml = `<div class="flex col items-center" style="padding:40px 0; gap:8px;">${emptyArt}<span style="color:var(--color-text-muted); font-size:13px;">עוד לא נרשם כאן אימון. כל אימון שתרשמו יופיע כאן עם השיא שלכם בו</span></div>`;
     area.innerHTML = emptyHtml;
     return;
   }
@@ -7986,7 +7990,7 @@ function wodCatLabel(cat) {
 // typeof guard only protects a test harness that loads app.js alone.
 function renderWodGlossaryLink() {
   if (typeof window.openTermGlossary !== "function") return "";
-  return `<button class="link-btn" data-action="open-wod-glossary" style="display:block; margin:0 0 10px;">מילון מונחים — WOD, AMRAP, Thruster ועוד</button>`;
+  return `<button class="link-btn" data-action="open-wod-glossary" style="display:block; margin:0 0 10px;">מילון מונחים: WOD, AMRAP, Thruster ועוד</button>`;
 }
 function renderWodBenchmarksSection() {
   const groups = Object.entries(
@@ -8478,7 +8482,7 @@ function renderPickerList(query) {
   const list = document.getElementById("pickerList");
   const addRow = query.trim() && !exactMatch
     ? `<div style="border:1px solid var(--color-accent); border-radius:12px; padding:10px 12px; margin-top:4px; margin-bottom:8px;">
-         <div style="font-weight:700; font-size:13px; color:var(--color-accent); margin-bottom:8px;">הוספת "${bidiText(query.trim())}" — לאיזו קטגוריה?</div>
+         <div style="font-weight:700; font-size:13px; color:var(--color-accent); margin-bottom:8px;">הוספת "${bidiText(query.trim())}": לאיזו קטגוריה?</div>
          <div class="flex wrap gap-8">
            ${MOVEMENT_CATEGORIES.map((cat) => `<button class="format-chip" style="flex:0 0 auto; padding:8px 14px;" data-action="add-movement" data-name="${esc(query.trim())}" data-category="${cat}">${esc(pickerCatLabel(cat))}</button>`).join("")}
          </div>
@@ -9056,7 +9060,7 @@ document.addEventListener("click", (e) => {
     const loadKg = Number(el.dataset.kg);
     if (isFinite(loadKg) && loadKg > 0) {
       applyFieldValue("step", "weight", loadKg);
-      showToast(`מולא: ${el.dataset.pct}% — ${formatPlateKg(loadKg)} ק״ג`);
+      showToast(`מולא: ${el.dataset.pct}%, ${formatPlateKg(loadKg)} ק״ג`);
     }
   }
   else if (action === "set-pct-increment") {
@@ -9126,7 +9130,7 @@ document.addEventListener("click", (e) => {
   else if (action === "backup-consent-no") {
     setBackupConsent("later");
     dispatchCommunityAction("backup-optout");
-    showToast("בסדר — האימונים נשמרים במכשיר הזה בלבד. אפשר להפעיל בהגדרות.");
+    showToast("בסדר. האימונים נשמרים במכשיר הזה בלבד. אפשר להפעיל בהגדרות.");
     render();
   }
   // §1.5: permanently available afterwards, which is what makes deferring
@@ -9144,7 +9148,7 @@ document.addEventListener("click", (e) => {
       // No held prompt means the browser will not offer one (already
       // installed, or an engine that never fires the event). Saying so is
       // better than a control that visibly does nothing.
-      showToast("הדפדפן הזה לא מציע התקנה כרגע — אפשר להוסיף למסך הבית מתפריט הדפדפן.");
+      showToast("הדפדפן הזה לא מציע התקנה כרגע. אפשר להוסיף למסך הבית מתפריט הדפדפן.");
     }
   }
   else if (action === "close-celebration") {

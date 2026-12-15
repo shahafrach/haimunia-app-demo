@@ -39,8 +39,8 @@ function seeded() {
 async function boot(mock) {
   const window = await bootCommunity(mock, { syncEnabled: true });
   await waitFor(() => typeof window.communityBuildSelfExport === "function"
-    && typeof window.renderBackupSettingsPanel === "function"
-    && /self-export/.test(window.renderBackupSettingsPanel()), 3000);
+    && typeof window.renderSelfExportRow === "function"
+    && /self-export/.test(window.renderSelfExportRow()), 3000);
   return window;
 }
 
@@ -82,12 +82,16 @@ test("every table select names its columns, filters to the member, and skips sta
   assert.match(fn.slice(0, 800), /\.eq\(spec\.owner, uid\)/);
 });
 
-test("the button is on the backup card, and tapping it downloads a file", async () => {
+test("the row (Me > אודות, BL-118) is a quiet row with plain words, and tapping it downloads a file", async () => {
   const window = await boot(seeded());
   let downloaded = null;
   window.URL.createObjectURL = () => "blob:x";
   window.URL.revokeObjectURL = () => {};
   window.HTMLAnchorElement.prototype.click = function () { downloaded = this.download; };
+  const row = window.renderSelfExportRow();
+  assert.match(row, /class="s4-row"/);
+  assert.doesNotMatch(row, /JSON/, "no developer words on screen");
+  assert.doesNotMatch(window.renderBackupSettingsPanel(), /self-export/, "not a third export-like action on the backup page");
   window.handleCommunityClick({ dataset: { communityAction: "self-export" } });
   await waitFor(() => downloaded !== null, 3000);
   assert.match(downloaded, /^box-log-my-data-\d{4}-\d{2}-\d{2}\.json$/);

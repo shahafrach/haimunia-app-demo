@@ -144,6 +144,39 @@ test("the backup warning has no em dash and points to the export it sits above (
   assert.match(data, /\$\{staleBackupNote\}/, "the warning comes before the export row it points down to");
 });
 
+// BL-118: no em dash as punctuation in anything the app can put on screen. Every string literal
+// (Hebrew or not: a medal is named "Rx: Fran", a toast "Fran: 5:20"), comments removed, in app.js,
+// cloud.js, src/**/*.js and index.html's text. A lone "—" standing for an empty value (with its
+// sr-only words beside it) is a placeholder, not punctuation, so only a dash beside a space counts.
+function allStrings(file) {
+  let src = fs.readFileSync(path.join(root, file), "utf8");
+  if (file.endsWith(".html")) return hebrewStrings(file);
+  src = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s\/\/\s.*$/gm, "");
+  return [...src.matchAll(/"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g)].map((m) => m[1] ?? m[2] ?? m[3] ?? "");
+}
+
+test("no em dash in user-facing strings: a comma, a colon or a full stop instead (BL-118)", () => {
+  const hits = [];
+  for (const f of FILES) for (const s of allStrings(f)) {
+    for (const line of s.split("\n")) if (/\s—|—\s/.test(line)) hits.push(`${f}: "${line.trim().slice(0, 70)}"`);
+  }
+  assert.deepEqual(hits, []);
+  assert.ok(FILES.flatMap(allStrings).length > 2000, "the scan reads real strings");
+});
+
+test("one backup page: the file first, cloud backup as one switch, the server copy under אודות (BL-118)", () => {
+  const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+  const cloud = fs.readFileSync(path.join(root, "cloud.js"), "utf8");
+  assert.match(app, /id: "backup",[^\n]*html: p\.data \+ p\.cloud/, "the backup file is the page's main action");
+  const about = app.slice(app.indexOf("const about = s4Group"), app.indexOf("const clear ="));
+  assert.match(about, /renderSelfExportRow/, "the right of access is a quiet row under אודות");
+  const panel = cloud.slice(cloud.indexOf("window.renderBackupSettingsPanel = function"), cloud.indexOf("window.renderBackupDeleteHtml"));
+  assert.doesNotMatch(panel, /self-export|קובץ גיבוי להורדה|אין כאן קובץ/, "no third export-like action and no note telling them apart");
+  const clear = app.slice(app.indexOf('id="meClear"'), app.indexOf("return { display, cloud, data"));
+  assert.match(clear, /renderBackupDeleteHtml/, "both deletes sit together");
+  assert.match(cloud, /<button class="s4-danger danger" data-community-action="backup-delete">/, "in one destructive style");
+});
+
 // BL-120 wording rules.
 test("ק״ג is written with a gershayim (״), never a plain or escaped quote (BL-120)", () => {
   const hits = [];

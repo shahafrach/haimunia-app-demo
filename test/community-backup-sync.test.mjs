@@ -70,8 +70,9 @@ test("backup-only bootstrap never touches invite codes, redemption, or profiles 
 test("Settings exposes an on/off toggle for automatic backup, fully independent of joining Community", () => {
   assert.match(cloudJs, /window\.renderBackupSettingsPanel = function/);
   const fn = cloudJs.slice(cloudJs.indexOf("window.renderBackupSettingsPanel = function"), cloudJs.indexOf("window.renderBackupSettingsPanel = function") + 2000);
-  assert.match(fn, /data-community-action="backup-enable"/);
-  assert.match(fn, /data-community-action="backup-optout"/);
+  // BL-118: one switch; a tap does the action for the state it shows.
+  assert.match(fn, /backupSwitchRow\(/);
+  assert.match(cloudJs, /role="switch" class="s4-switch" data-community-action="\$\{on \? "backup-optout" : "backup-enable"\}"/);
   // Never an invite code or a feed/profile reference - this panel must
   // stand on its own, never look like the same action as joining Community.
   assert.doesNotMatch(fn, /קוד הזמנה|invite/);

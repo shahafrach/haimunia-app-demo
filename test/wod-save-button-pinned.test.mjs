@@ -30,7 +30,7 @@ test("switching to the WOD tab with a WOD selected pins the save-wod action to t
   const btn = window.document.getElementById("bottomBarBtn");
   assert.equal(btn.dataset.action, "save-wod");
   assert.equal(window.document.getElementById("bottomBar").style.display, "flex");
-  assert.match(window.document.getElementById("saveBtnLabel").textContent, /^רישום אימון — /);
+  assert.match(window.document.getElementById("saveBtnLabel").textContent, /^רישום אימון: /);
   // No inline save button duplicated inside the scrolling content itself.
   assert.equal(window.document.querySelector("#wodContent [data-action='save-wod']"), null);
 });

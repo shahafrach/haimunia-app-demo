@@ -48,7 +48,7 @@ test("a QuotaExceededError from the write path is surfaced with the dedicated ou
   window.openSettings();
   window.render();
   const settingsHtml = window.renderSettingsBody();
-  assert.match(settingsHtml, /אין מקום אחסון פנוי — ייצאו גיבוי ומחקו נתונים ישנים/, "the quota-specific message must be shown, not the generic one");
+  assert.match(settingsHtml, /אין מקום אחסון פנוי, ייצאו גיבוי ומחקו נתונים ישנים/, "the quota-specific message must be shown, not the generic one");
   assert.match(settingsHtml, /role="alert"/, "a storage failure must be announced, not a silent color change only");
   assert.ok(errors.some((m) => /storage write failed/.test(m)), "the failure is still logged for diagnosis, not swallowed entirely");
 });
@@ -65,7 +65,7 @@ test("a non-quota storage failure (e.g. a corrupted/blocked database) gets the g
   window.openSettings();
   window.render();
   const settingsHtml = window.renderSettingsBody();
-  assert.match(settingsHtml, /השמירה במכשיר נכשלה — הנתונים האחרונים אולי לא נשמרו/, "a non-quota failure must not be mislabeled as an out-of-storage error");
+  assert.match(settingsHtml, /השמירה במכשיר נכשלה, הנתונים האחרונים אולי לא נשמרו/, "a non-quota failure must not be mislabeled as an out-of-storage error");
   assert.doesNotMatch(settingsHtml, /אין מקום אחסון פנוי/);
 });
 

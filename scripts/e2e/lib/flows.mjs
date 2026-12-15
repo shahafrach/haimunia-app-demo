@@ -20,6 +20,24 @@ export async function until(fn, { timeout = 15000, every = 400 } = {}) {
   }
 }
 
+/**
+ * BL-125: a member's id, read only once the server has it. Sign-up is anonymous first and the
+ * username (the synthetic email) lands a moment later, and a join writes circle_members after the
+ * screen has moved on, so reading the id the instant the UI settles once gave null and the next
+ * query failed with "invalid input syntax for type uuid". This polls, bounded, for the id and, given
+ * clubId, for the membership row too, and fails with a plain message instead of a psql error.
+ */
+export async function memberId(username, { clubId = null, timeout = 20000 } = {}) {
+  const id = await until(() => {
+    const uid = userId(username);
+    if (!uid) return null;
+    if (clubId && count(`select count(*) from public.circle_members where user_id = ${q(uid)} and club_id = ${q(clubId)}`) < 1) return null;
+    return uid;
+  }, { timeout, every: 500 });
+  if (!id) throw new Error(`${username}: no account${clubId ? " in the circle" : ""} on the server after ${timeout} ms`);
+  return id;
+}
+
 // BL-12b/BL-105: an invite link is the short one, #j=<code>; older links carry #invite=<64 hex>.
 // Either goes back into "#invite=" (join_circle takes a code or a token).
 export const tokenOf = (link) => (/#(?:invite|j)=([A-Za-z0-9]+)/.exec(link || "") || [])[1] || "";

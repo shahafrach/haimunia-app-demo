@@ -215,7 +215,8 @@ const settings = await page.evaluate(() => {
     tour: actions.includes("open-onboarding"),
     install: actions.includes("show-install-hint"),
     boxStart: actions.includes("edit-box-start-date"),
-    mirrorsChoice: body.textContent.includes("הפעלת גיבוי אוטומטי"),
+    // BL-118: cloud backup is one switch; after "no" it is off, and a tap turns it on.
+    mirrorsChoice: !!document.querySelector('input[role="switch"][data-community-action="backup-enable"]:not(:checked)'),
   };
 });
 check("§1.5: the עזרה והתאמה card exists", settings.card);
