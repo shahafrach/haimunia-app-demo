@@ -13,6 +13,7 @@ import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
 import { consoleErrorCollector, dismissWelcomeModal } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
+import { readPng, avatarPainted } from "./lib/png.mjs";
 
 let failed = false;
 function check(label, ok, detail = "") {
@@ -43,7 +44,9 @@ await page.goto(target.url, { waitUntil: "networkidle" });
 await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
 await dismissWelcomeModal(page);
 await page.evaluate(() => window.switchAppTab("me"));
-await page.waitForSelector('[data-notif-pref-toggle][data-type="reaction"]', { timeout: 8000 });
+// BL-116: Me is an index; the switches are on its התראות page.
+await page.click('[data-action="me-open-page"][data-page="notif"]');
+await page.waitForSelector('[data-notif-pref-toggle][data-type="reaction"]', { state: "visible", timeout: 8000 });
 
 const measure = () => page.evaluate(() => {
   const rootRect = document.documentElement.getBoundingClientRect();
@@ -94,6 +97,31 @@ for (const theme of ["light", "dark"]) {
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   });
   check(`label text is legible in the ${theme} theme (contrast >= 4.5)`, ratio >= 4.5, ratio.toFixed(2));
+}
+await page.evaluate(() => document.documentElement.removeAttribute("data-theme"));
+
+// BL-116 (BL-110): the knob is painted in both states, light and dark: off at the start side (the
+// right, RTL), on at the end side, each with at least 3:1 against its track. Read from the pixels.
+async function knob(sel) {
+  const el = await page.$(sel);
+  const b = await el.boundingBox();
+  const img = readPng(await page.screenshot({ clip: { x: b.x, y: b.y, width: b.width, height: b.height }, animations: "disabled" }));
+  const lum = ([r, g, bl]) => [r, g, bl].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (p, q) => { const a = lum(p), c = lum(q); return (Math.max(a, c) + 0.05) / (Math.min(a, c) + 0.05); };
+  const s = img.width / b.width, cy = Math.round(img.height / 2);
+  const right = img.px(Math.round(img.width - 16 * s), cy), left = img.px(Math.round(16 * s), cy);
+  const track = img.px(Math.round(img.width / 2), Math.round(3 * s));
+  return { right, left, track, knobRight: ratio(right, track), knobLeft: ratio(left, track) };
+}
+for (const theme of ["light", "dark"]) {
+  await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+  await page.waitForTimeout(250);
+  const off = await knob('[data-notif-pref-toggle][data-type="week_card"]');
+  const on = await knob('[data-notif-pref-toggle][data-type="reaction"]');
+  check(`${theme}: an OFF switch shows its knob at the start (right) side, >= 3:1 against the track`, off.knobRight >= 3 && off.knobLeft < 1.5, JSON.stringify(off));
+  check(`${theme}: an ON switch shows its knob at the end (left) side, >= 3:1 against the track`, on.knobLeft >= 3 && on.knobRight < 1.5, JSON.stringify(on));
+  const av = await avatarPainted(page);
+  check(`${theme}: the header avatar paints its emoji (BL-111)`, !!(av && av.ok), JSON.stringify(av));
 }
 await page.evaluate(() => document.documentElement.removeAttribute("data-theme"));
 

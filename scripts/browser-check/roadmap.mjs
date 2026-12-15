@@ -13,7 +13,7 @@ import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { resolveTarget } from "./lib/target.mjs";
-import { switchTab, selectMovement, dismissCelebrationIfOpen, consoleErrorCollector } from "./lib/actions.mjs";
+import { switchTab, selectMovement, dismissCelebrationIfOpen, consoleErrorCollector, waitMeVisible } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 
 // Screenshots are a debugging aid, not an artifact this repo commits — the
@@ -155,6 +155,7 @@ await page.evaluate(async () => {
 });
 // BL-107b: no sparkle in the header (S4); "מה חדש באפליקציה" is a row in Me.
 await page.evaluate(() => window.switchAppTab("me"));
+await waitMeVisible(page, "#meHelp [data-action='open-release-notes']"); // BL-116: on Me's אודות page
 await page.click("#meHelp [data-action='open-release-notes']");
 await page.waitForTimeout(200);
 const notifHasEntry = await page.evaluate(() => document.getElementById("notificationsList").textContent.includes("."));

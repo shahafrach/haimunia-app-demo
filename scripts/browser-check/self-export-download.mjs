@@ -15,7 +15,7 @@
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
-import { switchTab, consoleErrorCollector, dismissWelcomeModal, submitForm, openSettings } from "./lib/actions.mjs";
+import { switchTab, consoleErrorCollector, dismissWelcomeModal, submitForm, openSettings, waitMeVisible } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 
 let failed = false;
@@ -158,7 +158,7 @@ await openSettings(page);
 // BL-107b: Settings is folded into Me; the backup card is Me's "גיבוי לענן" group, and it is the one
 // self-export button on Me (the account part no longer repeats it).
 const settingsBtn = '#content #meCloud [data-community-action="self-export"]';
-await page.waitForSelector(settingsBtn, { state: "visible", timeout: 5000 });
+await waitMeVisible(page, settingsBtn, 5000); // BL-116: on Me's גיבוי page
 check("Settings: the button is on the backup card",
   await page.evaluate((sel) => {
     const group = document.querySelector(sel)?.closest(".s4-group");

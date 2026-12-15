@@ -20,6 +20,7 @@ export function openRowsOf(r, openRows = OPEN_ROWS, openConsole = OPEN_CONSOLE) 
     if ((s.small || []).length) kinds.push("small");
     if (s.sideways) kinds.push("sideways");
     if (s.tabbarBad) kinds.push("tabbar");
+    if (s.avatarBad) kinds.push("avatar");
     for (const k of kinds) { if (!openRows[k]) return null; rows.add(openRows[k]); }
   }
   return rows.size ? [...rows].sort() : null;

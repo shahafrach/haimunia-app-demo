@@ -65,7 +65,8 @@ async function signIn(page, who, t, { settle = "" } = {}) {
   await page.locator('#communityLogin input[name="password"]').fill(who.password);
   await page.press('#communityLogin input[name="password"]', "Enter");
   // S4 (BL-105): signed in to a circle, the Circle tab opens on its "השבוע שלנו" (leave is in the gear sheet now).
-  const inCircle = await page.waitForSelector('[data-circle-week="ours"]', { timeout: 25000 }).then(() => true, () => false);
+  // BL-116: a circle with only me in it opens on its invite instead.
+  const inCircle = await page.waitForSelector('[data-circle-week="ours"], [data-circle-alone]', { timeout: 25000 }).then(() => true, () => false);
   if (t) t.check(inCircle, "signed in, and the circle is on the Circle tab", inCircle ? "" : (await page.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 200))));
   await clearIncidentals(page);
   return inCircle;
@@ -265,7 +266,8 @@ export async function N(E) {
     if (!(await signIn(old.page, me, t, { settle: '[data-community-action="passkey-signin"]' }))) return;
     await tab(old.page, "home");
     await old.page.locator('#meAvatarBtn:visible, .journal-head__av').first().click();
-    await old.page.waitForSelector("#communityHead.me-card", { timeout: 10000 }); // S4 Me: the profile card
+    await old.page.waitForSelector("[data-me-index]", { timeout: 10000 }); // BL-116: Me is an index of pages
+    await old.page.click('[data-action="me-open-page"][data-page="security"]'); // Face ID lives on כניסה ושמירה
     const ready = await old.page.waitForSelector('#passkeyPanel [data-passkey-enroll="ready"]', { timeout: 20000 }).then(() => true, () => false);
     t.check(ready, "Me offers Face ID right after the password sign-in", ready ? "" : await old.page.locator("#passkeyPanel").first().innerText().catch(() => "no #passkeyPanel"));
     if (!ready) return;
@@ -337,7 +339,7 @@ export async function O(E) {
   await run.step("5 Me", async (t) => {
     await tab(page, "home");
     await page.locator('#meAvatarBtn:visible, .journal-head__av').first().click();
-    t.check(await page.waitForSelector("#communityHead.me-card", { timeout: 10000 }).then(() => true, () => false), "Me opens");
+    t.check(await page.waitForSelector("[data-me-index]", { timeout: 10000 }).then(() => true, () => false), "Me opens on its index");
   });
   await run.screen(page, "me");
   await run.step("6 body weight never left the phone", async (t) => bodyWeightCheck(run, t));

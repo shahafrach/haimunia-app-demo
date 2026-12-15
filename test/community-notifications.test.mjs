@@ -56,6 +56,9 @@ async function openCommunity(window) {
 }
 async function openCenter(window) {
   await openCommunity(window);
+  // BL-116: the row is on Me's התראות page; open it as a member would.
+  window.openMePageFor('[data-community-action="feed-notifications"]');
+  window.document.querySelector('[data-community-action="feed-notifications"]').focus();
   window.document.querySelector('[data-community-action="feed-notifications"]').click();
   await waitFor(() => !!window.document.querySelector("[data-notif-center]"), 4000);
   // let the first page settle
@@ -131,6 +134,9 @@ test("empty, loading and error states each render", async () => {
   mock.onRpc("notif_list", () => ({ data: null, error: { message: "boom" } }));
   window = await bootCommunity(mock, { syncEnabled: false });
   await openCommunity(window);
+  // BL-116: the row is on Me's התראות page; open it as a member would.
+  window.openMePageFor('[data-community-action="feed-notifications"]');
+  window.document.querySelector('[data-community-action="feed-notifications"]').focus();
   window.document.querySelector('[data-community-action="feed-notifications"]').click();
   await waitFor(() => /לא ניתן לטעון התראות/.test(centerText(window)), 4000);
   assert.ok(window.document.querySelector('[data-community-action="notif-retry"]'), "a retry control is offered");
