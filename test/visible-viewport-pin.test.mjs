@@ -27,10 +27,11 @@ function harness({ innerHeight, vv, standalone = true, focused = false }) {
   const rootEl = fakeRoot();
   const win = { innerHeight, visualViewport: vv };
   const calls = { reset: 0, frames: [] };
+  const focus = { on: focused };
   const make = new Function("window", "document", "isStandalone", "keyboardLikelyOpen", "resetLayoutViewport", "requestAnimationFrame",
     block + "\nreturn { visibleViewportEdges, pinVisibleViewport, syncVisibleViewport };");
-  const api = make(win, { documentElement: rootEl }, () => standalone, () => focused, () => { calls.reset++; }, (fn) => calls.frames.push(fn));
-  return { api, rootEl, win, calls };
+  const api = make(win, { documentElement: rootEl }, () => standalone, () => focus.on, () => { calls.reset++; }, (fn) => calls.frames.push(fn));
+  return { api, rootEl, win, calls, focus };
 }
 
 test("full-height web view: the stack's bottom is the screen's bottom (852)", () => {
@@ -74,10 +75,22 @@ test("pinch zoom, a focused field or a browser tab: nothing is measured from it"
   assert.equal(h.rootEl.props.size, 0, "zoom");
   h = harness({ innerHeight: 852, vv: { height: 500, offsetTop: 0, scale: 1 }, focused: true });
   h.api.syncVisibleViewport();
-  assert.equal(h.rootEl.props.size, 0, "keyboard up: the stack stays where it was");
+  assert.equal(h.rootEl.props.size, 0, "a field focused before any measure: the stack stays where it was");
   h = harness({ innerHeight: 852, vv: { height: 852, offsetTop: 0, scale: 1 }, standalone: false });
   h.api.syncVisibleViewport();
   assert.equal(h.rootEl.attrs.has("data-vv"), false, "browser tab");
+});
+
+test("keyboard: a focused field with the visible area 336 px shorter keeps the last pin; focus with no keyboard does not", () => {
+  const vv = { height: 852, offsetTop: 0, scale: 1 };
+  const h = harness({ innerHeight: 852, vv });
+  h.api.syncVisibleViewport();
+  h.focus.on = true; vv.height = 516;
+  h.api.syncVisibleViewport();
+  assert.equal(h.rootEl.props.get("--vv-bottom"), "852px", "keyboard up: unchanged");
+  vv.height = 793;
+  h.api.syncVisibleViewport();
+  assert.equal(h.rootEl.props.get("--vv-bottom"), "793px", "a field focused by script in the short web view: the bar still moves");
 });
 
 test("no visualViewport (older engines): innerHeight is the visible bottom", () => {

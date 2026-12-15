@@ -8693,7 +8693,8 @@ document.addEventListener("focusout", (e) => {
 // position:fixed is laid out against), and --vv-lift is how far the visible bottom sits above the layout
 // viewport's bottom (for [data-dock], which is placed with bottom:). Written through CSSOM (the CSP allows it) with
 // :root[data-vv], so the 100lvh rules stay in force until the first measure and wherever nothing is measured.
-// Never while a field has focus (the keyboard is up: the stack stays at the screen's bottom behind it, as before)
+// Never while the keyboard is up (a focused field and a visible area a keyboard shorter: the stack stays at the
+// screen's bottom behind it, as before)
 // and never under pinch zoom (the member moved the view on purpose). A browser tab is left to the browser.
 const VV_SLACK = 2;
 function visibleViewportEdges(innerHeight, vv) {
@@ -8716,14 +8717,18 @@ function pinVisibleViewport(root, edges) {
   root.style.setProperty("--vv-lift", edges.lift + "px");
   if (!root.hasAttribute("data-vv")) root.setAttribute("data-vv", "");
 }
-let vvQueued = false, vvNudgedAt = null;
+// A focused field means the keyboard only if the visible area also shrank by a keyboard's height since the last
+// measure: a field focused by script (a dialog's own focus) opens no keyboard on iOS, and the bar must still move.
+const VV_KEYBOARD = 120;
+let vvQueued = false, vvNudgedAt = null, vvLastHeight = 0;
 function syncVisibleViewport() {
   vvQueued = false;
   const root = document.documentElement;
   if (!isStandalone()) { pinVisibleViewport(root, null); return; }
-  if (keyboardLikelyOpen()) return;
   const edges = visibleViewportEdges(window.innerHeight, window.visualViewport);
   if (!edges) return;
+  if (keyboardLikelyOpen() && (!vvLastHeight || edges.bottom - edges.top < vvLastHeight - VV_KEYBOARD)) return;
+  vvLastHeight = edges.bottom - edges.top;
   // A stuck offset (the document left shifted after the keyboard): put the document back once per new offset,
   // then measure again on the next frame. The pin below holds the stack in place meanwhile and if it stays stuck.
   if (Math.abs(edges.top) >= VV_SLACK && vvNudgedAt !== edges.top) { vvNudgedAt = edges.top; resetLayoutViewport(); queueVisibleViewport(); }
