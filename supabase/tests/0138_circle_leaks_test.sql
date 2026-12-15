@@ -176,10 +176,11 @@ select tests.set_auth(tests.uid('m1'));
 select is(tests.leak_count('analytics_events', 'event_name = ''leak_probe'''), 0::bigint, 'analytics_events: select sees zero rows of circle B');
 select is(tests.leak_dml('update public.analytics_events set props = props where event_name = ''leak_probe'''), 0, 'analytics_events: update touches zero rows of circle B');
 select is(tests.leak_dml('delete from public.analytics_events where event_name = ''leak_probe'''), 0, 'analytics_events: delete removes zero rows of circle B');
--- BL-15 (202612080002): an event names nobody. A user_id sent anyway (an app before BL-15) is never stored.
-select is(tests.leak_dml('insert into public.analytics_events (user_id, event_name) values (tests.uid(''m3''), ''leak_probe_2'')'), 1, 'analytics_events: an event sent with circle B''s member id is accepted');
+-- BL-15 (202612080002) and BL-15b (202612150003): an event names nobody. The table has no member column at all,
+-- so there is no circle B id to aim an insert at; a plain event from circle A's member is accepted.
+select is(tests.leak_dml('insert into public.analytics_events (event_name) values (''leak_probe_2'')'), 1, 'analytics_events: an event carries no member id, so it reaches no circle');
 select tests.clear_auth();
-select is_empty($$ select 1 from public.analytics_events where user_id is not null $$, 'analytics_events: and stored with no member at all (BL-15)');
+select hasnt_column('public', 'analytics_events', 'user_id', 'analytics_events: no column links an event to a member (BL-15b)');
 select tests.set_auth(tests.uid('m1'));
 
 -- benchmark_results

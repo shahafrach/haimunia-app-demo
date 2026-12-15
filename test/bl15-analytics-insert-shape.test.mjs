@@ -47,12 +47,12 @@ function assertFits(body, where) {
 test("the table's columns, as the migrations leave them", () => {
   for (const c of ["id", "event_name", "props", "schema_version", "created_at"]) assert.ok(COLUMNS.has(c), c);
   assert.ok(!COLUMNS.has("club_id"), "club_id went in 202610250003");
-  // Kept one release, always null (analytics_events_forget_user), so the app before BL-15 is not refused. BL-15b
-  // drops it; when it does, this line flips and the bodies below must still fit.
-  assert.ok(COLUMNS.has("user_id"), "user_id is still a column, so an app before BL-15 that sends it is not refused");
-  const mig = fs.readFileSync(path.join(migDir, "202612080002_bl15_analytics_counts_only.sql"), "utf8");
-  assert.match(mig, /before insert or update of user_id on public\.analytics_events/);
-  assert.match(mig, /new\.user_id := null;/);
+  // BL-15 kept user_id one release, always null (analytics_events_forget_user). BL-15b (202612150003) drops the
+  // column and the trigger, so every body below must fit without it.
+  assert.ok(!COLUMNS.has("user_id"), "user_id went in 202612150003 (BL-15b)");
+  const mig = fs.readFileSync(path.join(migDir, "202612150003_bl15b_drop_analytics_user_id.sql"), "utf8");
+  assert.match(mig, /drop trigger if exists analytics_events_forget_user on public\.analytics_events;/);
+  assert.match(mig, /drop function if exists public\.analytics_events_forget_user\(\);/);
 });
 
 function analyticsWith(getUserId, onLine = true) {
