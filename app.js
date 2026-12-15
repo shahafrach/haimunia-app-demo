@@ -1131,7 +1131,7 @@ const SEEN_ACHIEVEMENTS_KEY = "haimunia-demo:seenAchievements";
 let seenAchievementIds = new Set();
 async function loadSeenAchievements() {
   try {
-    const v = await dbGetSetting(SEEN_ACHIEVEMENTS_KEY);
+    const v = await bootSetting(SEEN_ACHIEVEMENTS_KEY);
     if (Array.isArray(v)) {
       seenAchievementIds = new Set(v);
       seenAchievementsLoaded = true;
@@ -1242,7 +1242,7 @@ window.haimuniaLogIsOwnedByAnotherMember = function () { return logOwnedByOther;
 let communityClaimedCodes = new Set();
 async function loadCommunityClaimed() {
   try {
-    const v = await dbGetSetting(COMMUNITY_CLAIMED_KEY);
+    const v = await bootSetting(COMMUNITY_CLAIMED_KEY);
     if (Array.isArray(v)) communityClaimedCodes = new Set(v);
   } catch (e) { /* first run, nothing claimed yet */ }
 }
@@ -1805,7 +1805,7 @@ const LAST_SEEN_VERSION_KEY = "haimunia-demo:lastSeenVersion";
 let lastSeenVersion = null;
 async function loadLastSeenVersion() {
   try {
-    const v = await dbGetSetting(LAST_SEEN_VERSION_KEY);
+    const v = await bootSetting(LAST_SEEN_VERSION_KEY);
     lastSeenVersion = typeof v === "string" ? v : null;
   } catch (e) { lastSeenVersion = null; }
 }
@@ -2055,7 +2055,7 @@ const HAS_ONBOARDED_KEY = "haimunia-demo:hasOnboarded";
 let hasOnboarded = true; // default true so existing devices never see it by accident
 async function loadOnboardedFlag() {
   try {
-    const v = await dbGetSetting(HAS_ONBOARDED_KEY);
+    const v = await bootSetting(HAS_ONBOARDED_KEY);
     hasOnboarded = v === true;
   } catch (e) { hasOnboarded = true; }
 }
@@ -2145,7 +2145,7 @@ const FIRST_OPEN_DATE_KEY = "haimunia-demo:firstOpenDate";
 let firstOpenDate = null;
 async function loadFirstOpenDate() {
   try {
-    const v = await dbGetSetting(FIRST_OPEN_DATE_KEY);
+    const v = await bootSetting(FIRST_OPEN_DATE_KEY);
     firstOpenDate = v ? cleanISODate(v) : null;
   } catch (e) { /* treated as "unknown" - see maybeShowInstallBanner() */ }
 }
@@ -2159,7 +2159,7 @@ const BACKUP_CONSENT_KEY = "haimunia-demo:backupConsent";
 let backupConsent = null;
 async function loadBackupConsent() {
   try {
-    const v = await dbGetSetting(BACKUP_CONSENT_KEY);
+    const v = await bootSetting(BACKUP_CONSENT_KEY);
     backupConsent = (v === "yes" || v === "later" || v === "grandfathered") ? v : null;
   } catch (e) { backupConsent = "grandfathered"; }
 }
@@ -2190,7 +2190,7 @@ window.haimuniaBackupQuestionOwed = function () {
 const FIRST_LOG_CELEBRATED_KEY = "haimunia-demo:firstLogCelebrated";
 let firstLogCelebrated = false;
 async function loadFirstLogCelebrated() {
-  try { firstLogCelebrated = (await dbGetSetting(FIRST_LOG_CELEBRATED_KEY)) === true; }
+  try { firstLogCelebrated = (await bootSetting(FIRST_LOG_CELEBRATED_KEY)) === true; }
   catch (e) { firstLogCelebrated = true; }
 }
 // "The arrival card is owed and has not been answered yet." Distinct from
@@ -3428,7 +3428,7 @@ const USER_NAME_KEY = "haimunia-demo:userName";
 let userName = null;
 async function loadUserName() {
   try {
-    const stored = await dbGetSetting(USER_NAME_KEY);
+    const stored = await bootSetting(USER_NAME_KEY);
     if (stored !== null && stored !== undefined) { userName = cleanStr(stored, LIMITS.nameLen); return; }
   } catch (e) { /* fall through to migration */ }
   // one-time migration off localStorage
@@ -3448,7 +3448,7 @@ const BOX_START_KEY = "haimunia-demo:boxStartDate";
 let boxStartDate = null;
 async function loadBoxStartDate() {
   try {
-    const v = await dbGetSetting(BOX_START_KEY);
+    const v = await bootSetting(BOX_START_KEY);
     boxStartDate = v ? cleanISODate(v) : null;
   } catch (e) { /* keep the default */ }
 }
@@ -3662,7 +3662,7 @@ function wodEffortTag(rx) {
 let wodRxDefault = null;
 async function loadWodRxDefault() {
   try {
-    const v = await dbGetSetting(WOD_RX_DEFAULT_KEY);
+    const v = await bootSetting(WOD_RX_DEFAULT_KEY);
     wodRxDefault = wodEffortAnswered(v) ? v : null;
   } catch (e) { wodRxDefault = null; }
   // A remembered answer pre-selects the toggle; no answer leaves it unset.
@@ -3681,7 +3681,7 @@ function setWodRx(rx) {
 const BAR_WEIGHT_KEY = "haimunia-demo:barWeight";
 async function loadBarWeight() {
   try {
-    const stored = await dbGetSetting(BAR_WEIGHT_KEY);
+    const stored = await bootSetting(BAR_WEIGHT_KEY);
     if (BAR_OPTIONS.includes(stored)) barWeight = stored;
   } catch (e) { /* keep the default */ }
 }
@@ -3716,7 +3716,7 @@ const PCT_INCREMENT_KEY = "haimunia-demo:pctIncrement";
 let pctIncrement = 2.5;
 async function loadPctIncrement() {
   try {
-    const stored = await dbGetSetting(PCT_INCREMENT_KEY);
+    const stored = await bootSetting(PCT_INCREMENT_KEY);
     if (PCT_INCREMENTS.includes(stored)) pctIncrement = stored;
   } catch (e) { /* keep the default */ }
 }
@@ -3805,7 +3805,7 @@ const LAST_EXPORT_KEY = "haimunia-demo:lastExportAt";
 let lastExportAt = null;
 async function loadLastExport() {
   try {
-    const v = await dbGetSetting(LAST_EXPORT_KEY);
+    const v = await bootSetting(LAST_EXPORT_KEY);
     if (v) { lastExportAt = Number(v); return; }
   } catch (e) {}
   try {
@@ -9054,6 +9054,15 @@ document.getElementById("wodPickerSearch").addEventListener("keydown", (e) => {
 // ---------- The scene moves a little ----------
 
 // ---------- Init ----------
+// BL-124: the settings init() reads before the first render, fetched in one IndexedDB
+// transaction (dbGetSettings) instead of one each. bootSetting() answers from that snapshot
+// during boot and reads IndexedDB as before once it is cleared, or if the batch read failed.
+const BOOT_SETTING_KEYS = [SEEN_ACHIEVEMENTS_KEY, COMMUNITY_CLAIMED_KEY, LAST_SEEN_VERSION_KEY, HAS_ONBOARDED_KEY, FIRST_OPEN_DATE_KEY, BACKUP_CONSENT_KEY, FIRST_LOG_CELEBRATED_KEY, USER_NAME_KEY, BOX_START_KEY, WOD_RX_DEFAULT_KEY, BAR_WEIGHT_KEY, PCT_INCREMENT_KEY, LAST_EXPORT_KEY];
+let bootSettings = null;
+function bootSetting(key) {
+  if (bootSettings && bootSettings.has(key)) return Promise.resolve(bootSettings.get(key));
+  return dbGetSetting(key);
+}
 async function init() {
   loadThemePref();
   applyThemePref();
@@ -9075,6 +9084,7 @@ async function init() {
   // Before the first render, and before cloud.js has a session to read the
   // live catalogue with — see loadCachedClubWods() for why the offline case
   // is the one that matters.
+  try { bootSettings = await dbGetSettings(BOOT_SETTING_KEYS); } catch (e) { bootSettings = null; }
   await loadUserName();
   await loadLastExport();
   await loadBarWeight();
@@ -9090,6 +9100,7 @@ async function init() {
   await loadFirstOpenDate();
   await loadBackupConsent();
   await loadFirstLogCelebrated();
+  bootSettings = null;
   // Bootstrap flags that predate this device ever tracking them. A device
   // with real data/a name already existed before update-notifications and
   // onboarding shipped — it must never see either retroactively. A device

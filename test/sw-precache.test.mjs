@@ -106,3 +106,22 @@ test("every stylesheet, font and script index.html loads is precached", () => {
     assert.ok(all.includes(w), `${w} is loaded by the app and missing from the sw.js precache`);
   }
 });
+
+// BL-124: a first visitor used to download every core file twice, once for the page and once
+// more for the worker's install, because install fetched with cache: "reload". "no-cache" still
+// asks the server each time (an update gets fresh files) but lets an unchanged file come back
+// as a 304 against the copy the page just loaded.
+test("install revalidates (no-cache) instead of re-downloading (reload)", () => {
+  const installHandler = sw.slice(sw.indexOf('self.addEventListener("install"'), sw.indexOf('self.addEventListener("activate"'));
+  assert.doesNotMatch(installHandler, /cache:\s*"reload"/);
+  assert.equal((installHandler.match(/cache:\s*"no-cache"/g) || []).length, 2, "required and optional both revalidate");
+});
+
+// BL-124: the invite QR library loads on demand, not at boot, and stays precached for offline.
+test("vendor/qrcode.js is not loaded at boot but is an optional precache asset", () => {
+  const optionalBlock = sw.slice(sw.indexOf("const OPTIONAL_ASSETS"), sw.indexOf("const ASSETS ="));
+  assert.ok(!/<script[^>]+vendor\/qrcode\.js/.test(html), "index.html does not load qrcode.js");
+  assert.ok(optionalBlock.includes('"./vendor/qrcode.js"'));
+  const sheets = fs.readFileSync(new URL("../src/community/circles-sheets.js", import.meta.url), "utf8");
+  assert.match(sheets, /s\.src = "\.\/vendor\/qrcode\.js"/, "circles-sheets.js loads it when a QR is drawn");
+});

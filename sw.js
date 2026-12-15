@@ -76,6 +76,7 @@ const OPTIONAL_ASSETS = [
   "./src/dormancy.js",
   "./src/outbox.js",
   "./vendor/supabase.js",
+  // Loaded on demand by the invite QR (circles-sheets.js loadQrLib), not at boot (BL-124).
   "./vendor/qrcode.js",
   // Settings links to these two styled pages (app.js), not the raw .md
   // source files - precaching the .md files meant the actual legal pages
@@ -104,10 +105,16 @@ self.addEventListener("install", (e) => {
       // assets as their own strict Promise.all() means a miss here is
       // exactly as fatal as it should be, without also failing on an
       // optional asset miss the way a single addAll() over everything would.
-      await Promise.all(REQUIRED_ASSETS.map((url) => cache.add(new Request(url, { cache: "reload" }))));
+      //
+      // BL-124: "no-cache", not "reload". Both go to the server every time, so a new worker
+      // version still gets fresh files. "reload" ignored the HTTP cache and downloaded every
+      // file the page had just loaded a second time; "no-cache" revalidates the copy the page
+      // already has (ETag), so an unchanged file is a 304 with no body and a changed one is a
+      // full 200, which is what an update needs.
+      await Promise.all(REQUIRED_ASSETS.map((url) => cache.add(new Request(url, { cache: "no-cache" }))));
       await Promise.allSettled(
         OPTIONAL_ASSETS.map((url) =>
-          cache.add(new Request(url, { cache: "reload" }))
+          cache.add(new Request(url, { cache: "no-cache" }))
             .catch((err) => console.warn("[sw] precache miss:", url, err))
         )
       );

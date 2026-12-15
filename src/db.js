@@ -82,6 +82,24 @@ async function dbGetSetting(key) {
     req.onerror = () => reject(req.error);
   });
 }
+// BL-124: the boot reads about a dozen settings before the first render. One transaction with
+// one get() per key, instead of a transaction each. Resolves a Map of key -> value (null when
+// absent, the same as dbGetSetting).
+async function dbGetSettings(keys) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SETTINGSTORE, "readonly");
+    const store = tx.objectStore(SETTINGSTORE);
+    const out = new Map();
+    for (const key of keys) {
+      const req = store.get(key);
+      req.onsuccess = () => out.set(key, req.result ? req.result.value : null);
+    }
+    tx.oncomplete = () => resolve(out);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
 async function dbSetSetting(key, value) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
