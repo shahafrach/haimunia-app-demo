@@ -1,3 +1,9 @@
+## 5.3.2: no bar jitter at scroll edges — 2026-12-15
+
+App version **5.3.1 → 5.3.2**. Branches: #281, and this release.
+
+- **Steady bottom bar (BL-130, #281):** installed on an iPhone, the bottom bar no longer shakes when you scroll to the top or bottom of a page. Scrolling never moves the bar; only the keyboard closing, a resize, a turn or a resume can.
+
 ## 5.3.1: iPhone bottom bar like Home — 2026-12-15
 
 App version **5.3.0 → 5.3.1**. Branches: #278, #279, and this release.
