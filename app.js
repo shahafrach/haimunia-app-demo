@@ -828,6 +828,10 @@ function athleteLevel(score) {
 // and drifting from it. Referenced before its declaration further down
 // this file — safe, since this only runs inside a function body, well
 // after MIN_ENTRIES_BEFORE_PR's const binding exists.
+// BL-122: by day, not by entry. A session is one entry per set, so the gate counts entries on EARLIER
+// days (a lift's first day has nothing to beat however many sets it has), and a day holds at most one
+// record per lift: its best set, when it beats the best of every earlier day. Sorted by date, then ts,
+// the same order donePrFor and src/progress.js repMaxPrs use, so a backdated set agrees everywhere.
 function celebratablePrEntryIds() {
   const ids = new Set();
   const byMovement = bag();
@@ -836,14 +840,17 @@ function celebratablePrEntryIds() {
   // phantom 0kg "PR" the first time it's logged.
   for (const e of entries) { if (e.type !== "duration") (byMovement[e.exerciseId] ||= []).push(e); }
   for (const movId of Object.keys(byMovement)) {
-    const list = byMovement[movId].sort((a, b) => (a.ts || 0) - (b.ts || 0));
-    let max = -Infinity;
-    for (let i = 0; i < list.length; i++) {
-      const e = list[i];
-      if (e.est1RM > max) {
-        if (i >= MIN_ENTRIES_BEFORE_PR) ids.add(e.id);
-        max = e.est1RM;
+    const list = byMovement[movId].sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.ts || 0) - (b.ts || 0));
+    let max = -Infinity, prior = 0;
+    for (let i = 0; i < list.length;) {
+      let j = i, top = list[i];
+      while (j < list.length && list[j].date === list[i].date) { if (list[j].est1RM > top.est1RM) top = list[j]; j++; }
+      if (top.est1RM > max) {
+        if (prior >= MIN_ENTRIES_BEFORE_PR) ids.add(top.id);
+        max = top.est1RM;
       }
+      prior += j - i;
+      i = j;
     }
   }
   return ids;
@@ -1777,7 +1784,8 @@ function flashSaved() {
 function momentAfterSet(entry, isEdit) {
   if (isEdit) return false;
   const model = buildMomentModel(entry.date);
-  const thisSetIsPr = model.prs.some((p) => p.id === entry.id);
+  // BL-122: one record a lift a day; a set that only beats an earlier record of the same day stays quiet.
+  const thisSetIsPr = model.prs.some((p) => p.id === entry.id) && !entries.some((e) => e.id !== entry.id && e.exerciseId === entry.exerciseId && e.date === entry.date && e.isPR);
   const weekStart = BoxLogProgress.weekStartOf(entry.date);
   const weekBurst = model.week.weekJustMet && !weekMetSeen(weekStart);
   // BL-103: a save from Home's card always ends on the done screen (it carries the undo and
@@ -2254,7 +2262,8 @@ window.haimuniaTotalLoggedEntries = totalLoggedEntries;
 // actual fix: the audit's complaint was never that the explainer is bad (two
 // personas praised the copy) but that it showed exactly once, as a gate,
 // with no way back to it.
-function shouldShowTourCard() { return !hasOnboarded && totalLoggedEntries() < 3; }
+// BL-122: sessions, not entries (a session is one entry per set), so one workout does not retire the tour.
+function shouldShowTourCard() { return !hasOnboarded && totalSessions() < 3; }
 
 // S5. Asked once, only after there is something to back up, and only where
 // there is a backend configured to back up TO - renderBackupSettingsPanel()
@@ -2584,13 +2593,17 @@ async function saveSet(sanityConfirmed) {
   // (above) applies this same MIN_ENTRIES_BEFORE_PR rule wherever a PR gets
   // counted or badged instead — "שיאים החודש" and the achievement engine's
   // prTotal both read through it now, not the raw flag.
-  const priorForExercise = entriesFor(selectedId, editId).filter((e) => (e.type === "duration") === (logEntryType === "duration")).length;
-  const celebratePR = isPR && !existing && priorForExercise >= MIN_ENTRIES_BEFORE_PR;
+  // BL-122: entries on EARLIER days, so the sets of a lift's first session never count as "before".
+  const priorForExercise = entriesFor(selectedId, editId).filter((e) => (e.type === "duration") === (logEntryType === "duration") && e.date < date).length;
+  // BL-122: one record a lift a day. A set that beats an earlier set of the same day that was already
+  // a record is not praised or shared again (the counts read celebratablePrEntryIds, one a day too).
+  const firstPrToday = !entriesFor(selectedId, editId).some((e) => e.date === date && e.isPR && (e.type === "duration") === (logEntryType === "duration"));
+  const celebratePR = isPR && !existing && firstPrToday && priorForExercise >= MIN_ENTRIES_BEFORE_PR;
   // The community PR event takes only the never-on-an-edit half of the >= 3
   // gate. The share prompt is praise, so the record carries `trivial`
   // (from priorForExercise, attached below) and the prompt stays closed for a
   // member's first sets; the event itself still fires.
-  const emitPR = isPR && !existing;
+  const emitPR = isPR && !existing && firstPrToday;
   if (emitPR && prDetail) prDetail.priorForExercise = priorForExercise;
   // 3. And when an edit takes a row that WAS the record below the bar, say
   //    so once, plainly, in the smallest surface available — the member is
@@ -4460,7 +4473,10 @@ window.communityDayItemFor = communityDayItemFor;
 function offerCommunityWorkoutShare(type, id, isEdit) {
   if (typeof window.postWorkoutToCircles !== "function") return;
   // quiet: the done screen is up for this save and says where it goes, so no "shared" bar too (BL-103).
-  try { window.postWorkoutToCircles(type, id, { refreshOnly: !!isEdit, quiet: doneScreenFor(id) }); } catch (e) { /* the community layer owns its own failures; a save never fails for one */ }
+  // BL-122: a later set from Home's card (the card already holds sets of this lift) is quiet too: the
+  // day was shared with the first set.
+  const laterSet = type === "strength_entry" && homeComposer.step === "num" && homeSetEntries(homeComposer).length > 0;
+  try { window.postWorkoutToCircles(type, id, { refreshOnly: !!isEdit, quiet: doneScreenFor(id) || laterSet }); } catch (e) { /* the community layer owns its own failures; a save never fails for one */ }
 }
 // A deleted set changes the day it was on: the circles that hold that day's
 // summary get the shorter one, or lose it when nothing is left.
@@ -5950,8 +5966,11 @@ async function loadSessionNoteFor(date) {
   if (tab === "calendar" && calSelectedDate === date) renderCalDetail();
   // BL-122: the one-line note on the logging card reads the same day's note.
   else {
+    // The one-line note: fill the field in place, without drawing the screen again, unless the member
+    // already started typing in it. A note with line breaks redraws (it becomes a link) when not in use.
     const line = document.querySelector(`[data-session-note="${date}"]`);
-    if (line && document.activeElement !== line) render();
+    if (line && /\n/.test(calNoteText) && document.activeElement !== line) render();
+    else if (line && !line.value) line.value = calNoteText;
   }
 }
 async function saveSessionNote(date, text) {
@@ -6686,7 +6705,7 @@ function restTimerHtml() {
 // A note written with line breaks in the calendar stays there: the one-line field would flatten it.
 function sessionNoteLineHtml(date) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return "";
-  if (calNoteDate !== date) loadSessionNoteFor(date);
+  // Read after the render (see render()'s after-render hook), never from here.
   const note = calNoteDate === date ? calNoteText : "";
   if (/\n/.test(note)) return `<button type="button" class="link-btn note-line__cal" data-action="open-day" data-date="${esc(date)}">הערה ליום: בלוח השנה</button>`;
   return `<label class="note-line"><span class="note-line__l">הערה ליום</span><input class="text-input" type="text" dir="auto" maxlength="${LIMITS.notesLen}" data-session-note="${esc(date)}" value="${esc(note)}" placeholder="הרגשה, אנרגיה, מה עבד" autocomplete="off" /></label>`;
@@ -6829,9 +6848,24 @@ function renderHomeToday() {
   const inCircle = typeof window.communityCircleIds === "function" && window.communityCircleIds().length > 0;
   const celebratableIds = celebratablePrEntryIds();
   const shareBtn = (name) => inCircle ? `<button type="button" class="icon-round" data-community-action="c-share-open" data-day="${esc(today)}" aria-label="${esc("שיתוף: " + name)}">${HOME_ICONS.share}</button>` : "";
-  const rows = sets.map((e) => {
+  // BL-122: one row a lift (sets are saved one by one): its name, how many sets, the best set, the
+  // record tag when the day's record is among them, and the repeat icon on the last set.
+  const groups = [];
+  for (const e of sets.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0))) {
+    const key = e.exerciseId + (e.type === "duration" ? ":d" : "");
+    let g = groups.find((x) => x.key === key);
+    if (!g) { g = { key, list: [] }; groups.push(g); }
+    g.list.push(e);
+  }
+  groups.reverse();
+  const rows = groups.map((g) => {
+    const e = g.list[g.list.length - 1];
     const m = movementById(e.exerciseId);
-    return `<div class="row" data-home-today-row="set"><div class="row__main"><b><bdi>${esc(m.name)}</bdi>${isFlameworthyEntry(e, celebratableIds) ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${bidiUnit(setText(e))}</span></span></div>
+    const n = g.list.reduce((k, x) => k + Math.max(1, Number(x.sets) || 1), 0);
+    const best = e.type === "duration" ? e : g.list.reduce((b, x) => (x.weight !== b.weight ? (x.weight > b.weight ? x : b) : (x.reps > b.reps ? x : b)));
+    const tag = g.list.some((x) => isFlameworthyEntry(x, celebratableIds)) ? ' <span class="tag">שיא</span>' : "";
+    const count = g.list.length > 1 ? ` · ${n} סטים` : "";
+    return `<div class="row" data-home-today-row="set" data-home-today-sets="${g.list.length}"><div class="row__main"><b><bdi>${esc(m.name)}</bdi>${tag}</b><span><span class="num">${bidiUnit(setText(g.list.length > 1 ? { ...best, sets: 1 } : best))}</span>${count}</span></div>
       ${e.type === "duration" ? "" : `<button type="button" class="icon-round" data-action="home-again" data-id="${esc(e.id)}" aria-label="${esc("עוד אחד כזה: " + m.name)}">${HOME_ICONS.repeat}</button>`}${shareBtn(m.name)}</div>`;
   }).concat(wods.map((w) => `<div class="row" data-home-today-row="wod"><div class="row__main"><b><bdi>${esc(wodById(w.wodId).name)}</bdi></b><span>WOD</span></div>${shareBtn(wodById(w.wodId).name)}</div>`));
   // BL-115 (S4 Today): a share icon on each entry and "שיתוף היום" under them, both opening the
@@ -7453,6 +7487,9 @@ function render() {
       } catch (e) {}
     }
   }
+  // BL-122: the day's note under the sets is read once the field is on screen.
+  const noteLine = document.querySelector("[data-session-note]");
+  if (noteLine && calNoteDate !== noteLine.dataset.sessionNote) loadSessionNoteFor(noteLine.dataset.sessionNote);
   try {
     if (tab === "add") {
       const dateInput = document.getElementById("logDateInput");

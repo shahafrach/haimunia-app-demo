@@ -114,6 +114,9 @@ for (const [width, theme, scale] of RUNS) {
   check(`${label}: a tap on today says who trained`, /דנה/.test(await page.textContent("[data-week-day-detail]")));
   const days = await page.$$eval('[data-circle-week="ours"] .c4-day', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height, l: r.left, r: r.right, top: r.top }; }));
   check(`${label}: seven day columns on one row, inside the screen, and the day list`, days.length === 7 && days.every((d) => Math.abs(d.top - days[0].top) < 2 && d.l >= -1 && d.r <= width + 1 && d.h >= 44) && (await page.$$('.c4-days li')).length === 7, JSON.stringify(days[0]));
+  await page.click(".c4-days > summary");
+  const rows = await page.$$eval(".c4-days > summary, .c4-days li", (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { h: r.height, l: r.left, r: r.right }; }));
+  check(`${label}: "מי התאמן" opens seven rows of 44px or more, inside the screen`, rows.length === 8 && rows.every((r) => r.h >= 43.5 && r.l >= -1 && r.r <= width + 1), JSON.stringify(rows.filter((r) => r.h < 43.5)));
   if (SHOTS) await (await page.$('[data-circle-week="ours"]')).screenshot({ path: `${SHOTS}/week-${tag}.png` });
   check(`${label}: no console errors`, errors.length === 0, errors.join(" | ").slice(0, 200));
   await ctx.close();

@@ -5,6 +5,7 @@
 // returns. The PR and medal prompts choose circles and call pr_share/ach_share
 // with p_club_id. Real app.js, cloud.js and src/community/*; a stubbed client.
 import { test } from "node:test";
+import { setLogDaysAgo } from "./helpers/boot.mjs";
 import assert from "node:assert";
 import { createCirclesMock, bootCommunity, waitFor, tick, click, membership, ME, CIRCLE_A, CIRCLE_B } from "./helpers/circles.mjs";
 
@@ -210,7 +211,8 @@ test("a queued post from before circles, with no club_id, fails visibly instead 
 // BL-103: a record's share prompt is the done screen's circle chips; "סיום" sends it.
 async function prPrompt(window, mock, name) {
   await window.addMovement(name, "Deadlift");
-  for (const kg of [100, 105, 110]) { await logSet(window, kg); await clearDecks(window, 150); }
+  for (const [k, kg] of [100, 105, 110].entries()) {
+    setLogDaysAgo(window, 21 - 7 * k); /* BL-122: the baseline is on earlier days */ await logSet(window, kg); await clearDecks(window, 150); }
   await logSet(window, 140);
   await waitFor(() => window.document.getElementById("momentOverlay").classList.contains("open") && !!window.document.querySelector(".moment-pr"), 4000);
   assert.equal(window.document.getElementById("prPrompt"), null, "no second sheet under the done screen");
@@ -302,6 +304,10 @@ test("two records on one day, each to one circle: the chips decide, one pr_share
     await tick(80);
   };
   await prPrompt(window, mock, "Seq Squat");
+  // BL-122: the baseline is on earlier days, so today's day post is written by the record's own save;
+  // the chip removes it, so it has to be there first.
+  const todayDay = "day:" + window.todayISO();
+  await waitFor(() => mock.db.workout_posts.some((r) => r.club_id === CIRCLE_A && r.source_record_id === todayDay), 4000);
   await setChip(CIRCLE_A, false);
   await setChip(CIRCLE_B, true);
   finish(window);

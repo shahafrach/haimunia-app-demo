@@ -85,18 +85,18 @@ test("a chip opens the steppers prefilled, the estimate says 'מעל השיא' b
   click(window, '[data-action="home-inc"][data-k="w"][data-d="1"]');
   await waitFor(() => $(window, "[data-home-e1rm]").dataset.homeE1rm === "above", 2000);
   assert.match($(window, "[data-home-e1rm]").textContent, /מעל השיא/);
-  const before = window.document.querySelectorAll('[data-home-today-row="set"]').length;
+  const before = [...window.document.querySelectorAll('[data-home-today-row="set"]')].reduce((n, r) => n + Number(r.dataset.homeTodaySets || 1), 0);
   click(window, '[data-action="home-save"]');
-  await waitFor(() => window.document.querySelectorAll('[data-home-today-row="set"]').length === before + 1 || !!$(window, "#momentOverlay.open"), 4000);
+  await waitFor(() => [...window.document.querySelectorAll('[data-home-today-row="set"]')].reduce((n, r) => n + Number(r.dataset.homeTodaySets || 1), 0) === before + 1 || !!$(window, "#momentOverlay.open"), 4000);
 });
 
 test("one tap on the repeat bar saves the last set again", async () => {
   const window = await bootCommunity(createMockSupabase(), { syncEnabled: false });
   await seedLog(window, LOG);
   await openHome(window);
-  const before = window.document.querySelectorAll('[data-home-today-row="set"]').length;
+  const before = [...window.document.querySelectorAll('[data-home-today-row="set"]')].reduce((n, r) => n + Number(r.dataset.homeTodaySets || 1), 0);
   click(window, '[data-action="home-repeat"]');
-  await waitFor(() => window.document.querySelectorAll('[data-home-today-row="set"]').length === before + 1, 4000);
+  await waitFor(() => [...window.document.querySelectorAll('[data-home-today-row="set"]')].reduce((n, r) => n + Number(r.dataset.homeTodaySets || 1), 0) === before + 1, 4000);
 });
 
 test("rest day: one tap, and one tap undoes it", async () => {

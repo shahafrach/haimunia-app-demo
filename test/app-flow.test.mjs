@@ -5,6 +5,7 @@
 // actually landing, and reloadFromDb() correctly re-sanitizing and
 // repopulating in-memory state from what's on disk.
 import { test } from "node:test";
+import { setLogDaysAgo } from "./helpers/boot.mjs";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
 
@@ -141,7 +142,8 @@ test("the PR celebration popup is suppressed mid-ladder but fires normally other
   // a record" behaviour the audit flagged. The point under test here is the
   // ladder suppression above and that a normal save still celebrates, both
   // unchanged; only the baseline this save is measured against is new.
-  for (const kg of [100, 105, 110]) {
+  for (const [k, kg] of [100, 105, 110].entries()) {
+    setLogDaysAgo(window, 21 - 7 * k); /* BL-122: the baseline is on earlier days */
     window.applyFieldValue("step", "weight", kg);
     await window.saveSet();
     window.closeCelebration();

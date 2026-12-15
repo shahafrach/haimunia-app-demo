@@ -513,3 +513,17 @@ export async function unlockAdminPanel(window, email) {
 
 // BL-63: a test that boots two tabs of one origin passes one of these to both as opts.indexedDB.
 export function sharedIndexedDB() { return new FDBFactory(); }
+
+/**
+ * BL-122: the next save goes to a day n days ago (the log's own date field). A record needs entries
+ * on EARLIER days (a session is one entry per set), so a test's baseline sets go on earlier days.
+ */
+export function setLogDaysAgo(window, n) {
+  const d = new Date(); d.setDate(d.getDate() - n);
+  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  let input = window.document.getElementById("logDateInput");
+  if (!input && typeof window.switchAppTab === "function") { window.switchAppTab("add"); input = window.document.getElementById("logDateInput"); }
+  if (!input) throw new Error("no log date field on screen");
+  input.value = iso;
+  input.dispatchEvent(new window.Event("change", { bubbles: true }));
+}

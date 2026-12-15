@@ -207,3 +207,83 @@ test("no 'חזרה טובה' when the feed does not reach last week, or the memb
   await tick(30);
   assert.equal($(window, '[data-member-mark="back"]'), null);
 });
+
+// ---- Review fixes: records and shares are by day, not by entry -------------------------------
+const rowAt = (id, ago, weight, reps = 5, ts) => ({ id, ts: ts || Date.now() - 86400000 * ago, updatedAt: Date.now(), exerciseId: "back-squat", type: "reps", weight, reps, sets: 1, isPR: false, est1RM: Math.round(weight * (1 + reps / 30) * 10) / 10, durationSeconds: 0, groupId: null, blockLabel: "", date: daysAgo(ago) });
+async function seedRows(window, rows) { for (const r of rows) await window.dbPut(r); await window.reloadFromDb(); }
+
+test("four rising sets on a lift's first day are not a record anywhere (the gate counts earlier days)", async () => {
+  const window = await bootCommunity(createMockSupabase(), { syncEnabled: false });
+  await seedRows(window, [100, 105, 110, 115].map((w, i) => rowAt("f" + i, 0, w, 5, Date.now() + i)));
+  assert.equal(window.celebratablePrEntryIds().size, 0, "no PR badge or medal count");
+  assert.deepEqual(window.BoxLogProgress.repMaxPrs(window.entriesFor("back-squat"), { minPrior: 3 }), [], "no rep-max PR");
+  assert.equal(Object.values(window.categoryPRCounts()).reduce((a, b) => a + b, 0), 0);
+});
+
+test("four rising sets saved from the card on a first day: no 'שיא אישי חדש' and no PR badge", async () => {
+  const window = await bootCommunity(createMockSupabase(), { syncEnabled: false });
+  await openHome(window);
+  click(window, '[data-action="home-ex"][data-home-first-lift="1"][data-id="deadlift"]');
+  await waitFor(() => !!$(window, '[data-home-composer="num"]'), 2000);
+  const titles = [];
+  for (let k = 0; k < 4; k++) {
+    if (k) { click(window, '[data-action="home-add-set"]'); await waitFor(() => !!$(window, '[data-home-composer="num"]'), 2000); click(window, '[data-action="home-inc"][data-k="w"][data-d="1"]'); }
+    click(window, '[data-action="home-save"]');
+    await waitFor(() => $$(window, "[data-home-set-row]").length === k + 1, 4000);
+    await tick(30);
+    const t = $(window, "#momentOverlay.open #momentTitle");
+    if (t) titles.push(t.textContent);
+    closeMomentIfOpen(window);
+    const c = $(window, '#celebrationOverlay.open [data-action="close-celebration"]');
+    if (c) c.click();
+  }
+  assert.ok(!titles.some((t) => /שיא/.test(t)), titles.join(" | "));
+  assert.equal(window.celebratablePrEntryIds().size, 0);
+});
+
+test("one record a lift a day: three rising sets after earlier days count once, on the day's best", async () => {
+  const window = await bootCommunity(createMockSupabase(), { syncEnabled: false });
+  await seedRows(window, [rowAt("e1", 21, 100), rowAt("e2", 14, 100), rowAt("e3", 7, 100),
+    rowAt("t1", 0, 102.5, 5, Date.now()), rowAt("t2", 0, 105, 5, Date.now() + 1), rowAt("t3", 0, 107.5, 5, Date.now() + 2)]);
+  const ids = window.celebratablePrEntryIds();
+  assert.deepEqual([...ids], ["t3"], "only the day's best set");
+  assert.equal(Object.values(window.categoryPRCounts()).reduce((a, b) => a + b, 0), 1, "one medal count, not three");
+  const prs = window.BoxLogProgress.repMaxPrs(window.entriesFor("back-squat"), { minPrior: 3 });
+  assert.equal(prs.length, 1);
+  assert.equal(prs[0].id, "t3");
+  assert.equal(prs[0].prev, 100, "against the earlier days' record");
+});
+
+test("a backdated set is judged in date order everywhere (celebratablePrEntryIds agrees with donePrFor)", async () => {
+  const window = await bootCommunity(createMockSupabase(), { syncEnabled: false });
+  // B is logged last (largest ts) but dated before A: by date it is the record of its day.
+  await seedRows(window, [rowAt("e1", 30, 100), rowAt("e2", 20, 100), rowAt("e3", 10, 100),
+    rowAt("A", 5, 110, 5, Date.now() - 1000), rowAt("B", 7, 105, 5, Date.now())]);
+  const ids = window.celebratablePrEntryIds();
+  assert.ok(ids.has("B"), "105 on day -7 beat 100");
+  assert.ok(ids.has("A"), "110 on day -5 beat 105");
+  const prs = window.BoxLogProgress.repMaxPrs(window.entriesFor("back-squat"), { minPrior: 3 }).map((p) => p.id);
+  assert.deepEqual(prs, ["B", "A"]);
+});
+
+test("a day logged set by set is one share: workout_shared once, no bar for the later sets", async () => {
+  const { membership: m } = await import("./helpers/circles.mjs");
+  const mock = createCirclesMock({ circles: [m({ id: CIRCLE_A, name: "הזוג", type: "couple", emoji: "💞" })] });
+  const window = await bootCommunity(mock, { syncEnabled: false });
+  await waitFor(() => window.isCommunitySignedIn && window.isCommunitySignedIn() && window.communityCircleIds().length > 0, 4000);
+  const events = [];
+  window.analyticsTrack = (name) => events.push(name);
+  await window.addMovement("Day Deadlift", "Deadlift");
+  const logSet = async (w) => { window.applyFieldValue("step", "weight", w); window.applyFieldValue("step", "reps", 5); window.applyFieldValue("step", "sets", 1); await window.saveSet(); };
+  await logSet(100);
+  await waitFor(() => (mock.db.workout_posts || []).length === 1, 4000);
+  await waitFor(() => !!window.document.querySelector("[data-share-bar]"), 4000);
+  click(window, '[data-community-action="c-share-bar-close"]');
+  await waitFor(() => !window.document.querySelector("[data-share-bar]"), 2000);
+  await logSet(95);
+  await tick(300);
+  await logSet(90);
+  await tick(300);
+  assert.equal(events.filter((e) => /workout_shared/i.test(String(e))).length, 1, events.join(","));
+  assert.equal(window.document.querySelector("[data-share-bar]"), null, "no second 'shared' bar");
+});

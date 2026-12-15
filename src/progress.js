@@ -72,10 +72,12 @@
   }
 
   /**
-   * Every real rep-max PR of one lift, oldest first. Each carries the previous
-   * record at the same rep count and the percent improvement over it.
+   * Every real rep-max PR of one lift, oldest first: at most one a day (the day's best gain), each
+   * against the records of EARLIER days at the same rep count, with the percent improvement over it.
+   * BL-122: a session logs one entry per set, so both the gate and the comparison are by day: four
+   * rising sets on a lift's first day are not a record, and three rising sets on one day are one.
    * @param {SetEntry[]} list every entry of ONE exercise
-   * @param {{minPrior?: number}} [opts] sets that must exist before anything can be a PR
+   * @param {{minPrior?: number}} [opts] entries on earlier days that must exist before anything can be a PR
    * @returns {{id: string, date: string, ts: number, weight: number, reps: number, prev: number, pct: number}[]}
    */
   function repMaxPrs(list, opts) {
@@ -84,13 +86,26 @@
     /** @type {Record<number, number>} */
     const best = {};
     const out = [];
-    sorted.forEach((e, idx) => {
-      const prev = best[e.reps] || 0;
-      if (prev > 0 && e.weight > prev && idx >= minPrior) {
-        out.push({ id: String(e.id || ""), date: e.date, ts: num(e.ts), weight: e.weight, reps: e.reps, prev, pct: /** @type {number} */ (percentImprovement(prev, e.weight)) });
+    let prior = 0;
+    for (let i = 0; i < sorted.length;) {
+      const date = sorted[i].date;
+      let j = i;
+      while (j < sorted.length && sorted[j].date === date) j++;
+      const day = sorted.slice(i, j);
+      if (prior >= minPrior) {
+        let pick = null;
+        for (const e of day) {
+          const prev = best[e.reps] || 0;
+          if (!(prev > 0 && e.weight > prev)) continue;
+          const pct = /** @type {number} */ (percentImprovement(prev, e.weight));
+          if (!pick || pct >= pick.pct) pick = { id: String(e.id || ""), date: e.date, ts: num(e.ts), weight: e.weight, reps: e.reps, prev, pct };
+        }
+        if (pick) out.push(pick);
       }
-      if (e.weight > prev) best[e.reps] = e.weight;
-    });
+      for (const e of day) if (e.weight > (best[e.reps] || 0)) best[e.reps] = e.weight;
+      prior += day.length;
+      i = j;
+    }
     return out;
   }
 

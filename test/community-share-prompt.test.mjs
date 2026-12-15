@@ -30,6 +30,7 @@
 // Everything below boots the real app.js AND the real community layer, so
 // the assertions are about the shipped code path rather than a model of it.
 import { test } from "node:test";
+import { setLogDaysAgo } from "./helpers/boot.mjs";
 import assert from "node:assert";
 import fs from "node:fs";
 import { bootCommunity, waitFor } from "./helpers/boot.mjs";
@@ -175,7 +176,8 @@ test("a save that is a real PR gets one question: the done screen's circle chips
   await window.addMovement("Both Deadlift", "Deadlift");
   // Three prior entries is what takes a record past `trivial`, so this one
   // opens the PR prompt (see MIN_ENTRIES_BEFORE_PR in app.js).
-  for (const kg of [100, 105, 110]) { await logReps(window, kg); await clearTheDecks(window, 200); }
+  for (const [k, kg] of [100, 105, 110].entries()) {
+    setLogDaysAgo(window, 21 - 7 * k); /* BL-122: the baseline is on earlier days */ await logReps(window, kg); await clearTheDecks(window, 200); }
   await logReps(window, 140);
 
   await waitFor(() => window.document.getElementById("momentOverlay").classList.contains("open"), 3000);
