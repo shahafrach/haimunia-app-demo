@@ -8,6 +8,8 @@ import assert from "node:assert";
 import fs from "node:fs";
 import vm from "node:vm";
 import { bootApp } from "./helpers/boot.mjs";
+// BL-127: the app opens on היום; these tests drive the log screen, so they open it by its link.
+const LOG = { url: "https://example.test/?tab=add" };
 
 const ctx = vm.createContext({});
 vm.runInContext(fs.readFileSync(new URL("../src/format.js", import.meta.url), "utf8"), ctx);
@@ -37,7 +39,7 @@ function errorFor(input) {
 }
 
 test("a weight with a thousands separator or Arabic-Indic digits is accepted as typed", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Parse Test Squat", "Squat");
   const input = window.document.querySelector("[data-field='weight'].stepper-val");
   await typeInto(window, input, "١٢٢٫٥");
@@ -48,7 +50,7 @@ test("a weight with a thousands separator or Arabic-Indic digits is accepted as 
 });
 
 test("an invalid or negative weight keeps the previous value and says so", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Parse Test Press", "Squat");
   const input = window.document.querySelector("[data-field='weight'].stepper-val");
   await typeInto(window, input, "60");

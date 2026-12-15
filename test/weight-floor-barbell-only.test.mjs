@@ -11,6 +11,8 @@
 import { test } from "node:test";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
+// BL-127: the app opens on היום; these tests drive the log screen, so they open it by its link.
+const LOG = { url: "https://example.test/?tab=add" };
 
 function pickMovement(window, id) {
   window.openPicker();
@@ -22,7 +24,7 @@ function weightStepperMin(window) {
 }
 
 test("a non-barbell movement's weight floor is 0, not tied to barWeight, and shows no barbell visual", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   pickMovement(window, "weighted-dip");
   assert.equal(weightStepperMin(window), "0", "weighted dip is not a barbell lift - the floor must not be barWeight");
   assert.equal(window.document.getElementById("barbellVisual"), null, "no barbell plates should render for a non-barbell movement");
@@ -30,7 +32,7 @@ test("a non-barbell movement's weight floor is 0, not tied to barWeight, and sho
 });
 
 test("a real barbell movement keeps the barWeight floor and the plates visual", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   pickMovement(window, "back-squat");
   assert.equal(weightStepperMin(window), "20", "back squat is a barbell lift - default bar weight is 20kg");
   assert.ok(window.document.getElementById("barbellVisual"), "the barbell plates visual should render for a barbell movement");
@@ -38,7 +40,7 @@ test("a real barbell movement keeps the barWeight floor and the plates visual", 
 });
 
 test("switching from a barbell movement to a non-barbell one live-updates the floor via updateLogQuickUI, not just on full render", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   pickMovement(window, "back-squat");
   assert.equal(weightStepperMin(window), "20");
   pickMovement(window, "lat-pulldown");

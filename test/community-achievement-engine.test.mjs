@@ -38,7 +38,7 @@ function seededMock(defs, extra = {}) {
 }
 
 async function bootReady(mock) {
-  const window = await bootCommunity(mock, { syncEnabled: false });
+  const window = await bootCommunity(mock, { syncEnabled: false, url: "https://example.test/?tab=add" /* BL-127: drives the log screen */ });
   await waitFor(() => window.isCommunitySignedIn && window.isCommunitySignedIn(), 3000);
   await waitFor(() => window.communityCircleIds && window.communityCircleIds().length > 0, 3000);
   return window;

@@ -6,9 +6,11 @@
 import { test } from "node:test";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
+// BL-127: the app opens on היום; these tests drive the log screen, so they open it by its link.
+const LOG = { url: "https://example.test/?tab=add" };
 
 test("sanitizeEntry: a well-formed duration entry round-trips with reps/est1RM zeroed out", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   const out = window.sanitizeEntry({
     id: "e1", exerciseId: "m1", date: "2024-01-01",
     type: "duration", durationSeconds: 45, sets: 3, weight: 0,
@@ -21,7 +23,7 @@ test("sanitizeEntry: a well-formed duration entry round-trips with reps/est1RM z
 });
 
 test("sanitizeEntry: a duration entry rejects a non-numeric durationSeconds and clamps out-of-range ones instead of rejecting them", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   // Same rule as every other numeric field here (weight/reps/sets): only a
   // genuinely non-numeric value is rejected outright; an in-range-adjacent
   // number gets clamped, not dropped — 0 seconds clamps up to the 1-second
@@ -34,7 +36,7 @@ test("sanitizeEntry: a duration entry rejects a non-numeric durationSeconds and 
 });
 
 test("sanitizeEntry: a weighted hold (farmer carry) keeps its weight; an unweighted hold defaults to 0", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   const weighted = window.sanitizeEntry({ id: "e1", exerciseId: "m1", date: "2024-01-01", type: "duration", durationSeconds: 30, sets: 2, weight: 24 });
   assert.equal(weighted.weight, 24);
   const bodyweight = window.sanitizeEntry({ id: "e2", exerciseId: "m1", date: "2024-01-01", type: "duration", durationSeconds: 30, sets: 2 });
@@ -42,14 +44,14 @@ test("sanitizeEntry: a weighted hold (farmer carry) keeps its weight; an unweigh
 });
 
 test("sanitizeEntry: a record with no type field (pre-existing data) still sanitizes as a plain reps entry", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   const out = window.sanitizeEntry({ id: "e1", exerciseId: "m1", date: "2024-01-01", weight: 60, reps: 5, sets: 3 });
   assert.equal(out.type, "reps");
   assert.equal(out.durationSeconds, 0);
 });
 
 test("saveSet() in duration mode persists a hold entry and est1RM/PR logic ignores it for the 1RM card", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Plank", "Other");
   const movement = window.allMovements().find((m) => m.name === "Test Plank");
 
@@ -73,7 +75,7 @@ test("saveSet() in duration mode persists a hold entry and est1RM/PR logic ignor
 });
 
 test("saveSet() in duration mode: a longer hold is a PR, a shorter one is not", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Dead Hang", "Pull");
   const movement = window.allMovements().find((m) => m.name === "Test Dead Hang");
 
@@ -93,7 +95,7 @@ test("saveSet() in duration mode: a longer hold is a PR, a shorter one is not", 
 });
 
 test("selecting an exercise last logged as a hold defaults the toggle back to duration mode", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Hollow Hold", "Other");
   const hollow = window.allMovements().find((m) => m.name === "Test Hollow Hold");
   window.setLogEntryType("duration");
@@ -115,7 +117,7 @@ test("selecting an exercise last logged as a hold defaults the toggle back to du
 });
 
 test("switching entry type mid-ladder ends the ladder", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Ladder Type Switch", "Press");
   window.toggleLadderMode();
   window.applyFieldValue("step", "weight", 40);
@@ -129,7 +131,7 @@ test("switching entry type mid-ladder ends the ladder", async () => {
 });
 
 test("prefillFromLast() in duration mode pulls the last hold's duration, not reps", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Prefill Hold", "Other");
   const movement = window.allMovements().find((m) => m.name === "Test Prefill Hold");
   window.setLogEntryType("duration");
@@ -147,7 +149,7 @@ test("prefillFromLast() in duration mode pulls the last hold's duration, not rep
 });
 
 test("startEditEntry() on a duration entry restores duration mode and its value", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await window.addMovement("Test Edit Hold", "Other");
   const movement = window.allMovements().find((m) => m.name === "Test Edit Hold");
   window.setLogEntryType("duration");
@@ -176,7 +178,7 @@ test("startEditEntry() on a duration entry restores duration mode and its value"
 // function that does that baking; toggling a movement to duration mode
 // should route it through formatDuration() instead of "N reps".
 test("toggleBuilderMovement adds a movement with reps-mode defaults, and removes it on a second toggle", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   window.openWodBuilder();
   window.toggleBuilderMovement("Plank Hold");
   assert.equal(window.builderMovementsToDesc({ "Plank Hold": { reps: 10, weight: 0, type: "reps", durationSeconds: 20 } }), "10 Plank Hold");
@@ -187,7 +189,7 @@ test("toggleBuilderMovement adds a movement with reps-mode defaults, and removes
 });
 
 test("builderMovementsToDesc: a duration-mode movement renders as formatted time, not a rep count", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   const desc = window.builderMovementsToDesc({
     "Plank Hold": { reps: 10, weight: 0, type: "duration", durationSeconds: 45 },
   });
@@ -195,7 +197,7 @@ test("builderMovementsToDesc: a duration-mode movement renders as formatted time
 });
 
 test("builderMovementsToDesc: a weighted duration movement (farmer carry) includes its weight", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   const desc = window.builderMovementsToDesc({
     "Farmer Carry": { reps: 10, weight: 24, type: "duration", durationSeconds: 40 },
   });
@@ -203,7 +205,7 @@ test("builderMovementsToDesc: a weighted duration movement (farmer carry) includ
 });
 
 test("builderMovementsToDesc: mixes reps-mode and duration-mode movements in one WOD", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   const desc = window.builderMovementsToDesc({
     "Wall Ball": { reps: 15, weight: 9, type: "reps", durationSeconds: 20 },
     "Plank Hold": { reps: 10, weight: 0, type: "duration", durationSeconds: 60 },
@@ -212,7 +214,7 @@ test("builderMovementsToDesc: mixes reps-mode and duration-mode movements in one
 });
 
 test("setBuilderMovementType flips a checked movement's mode; applyFieldValue writes its durationSeconds", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   window.openWodBuilder();
   window.toggleBuilderMovement("Hollow Rocks");
   window.setBuilderMovementType("Hollow Rocks", "duration");

@@ -102,7 +102,10 @@ const TAB_ALIASES = Object.freeze({ today: "home", log: "add", journal: "calenda
 const TAB_GROUP = Object.freeze({ home: "today", add: "today", calendar: "journal", history: "journal", wod: "journal", medals: "journal", community: "circles", me: "" });
 const urlTabRaw = new URLSearchParams(location.search).get("tab");
 const urlTab = urlTabRaw && TAB_ALIASES[urlTabRaw] ? TAB_ALIASES[urlTabRaw] : urlTabRaw;
-let tab = VALID_TABS.includes(urlTab) ? urlTab : "add";
+// BL-127: the app opens on היום (the S4 Home). It used to open on "add", the old full logger, which
+// TAB_GROUP files under היום, so every returning member (and every desktop browser, where the welcome
+// sheet's first-run redirect had long been spent) saw "סיכום אימון / מוכנים להתחיל?" under the היום tab.
+let tab = VALID_TABS.includes(urlTab) ? urlTab : "home";
 // The יומן segment the member last had open; the יומן tab returns to it.
 let lastJournalTab = TAB_GROUP[tab] === "journal" ? tab : "calendar";
 // An invite link lands on the Circle tab, whichever tab the app last had
@@ -213,6 +216,37 @@ function renderBottomTabBar() {
         <span>${esc(item.label)}</span>
       </button>`;
   }).join("");
+}
+// BL-127: the desktop layout (index.html, "Desktop"). From 1024px the tabs move to a side rail on the
+// start side with the avatar (Me), and screens split into two columns. One width test, in CSS and here.
+const DESKTOP_MQ = "(min-width: 1024px)";
+function isDesktopLayout() {
+  try { return !!(window.matchMedia && window.matchMedia(DESKTOP_MQ).matches); } catch (e) { return false; }
+}
+// The CSS reads html[data-layout="desktop"] inside its own (min-width:1024px) query. theme-init.js
+// stamps it before first paint; this keeps it in step. (jsdom applies width queries against a fixed
+// 1024px window, so the attribute is what keeps the jsdom suite on the phone layout it models.)
+function syncLayoutAttr() {
+  const root = document.documentElement;
+  if (isDesktopLayout()) root.setAttribute("data-layout", "desktop"); else root.removeAttribute("data-layout");
+}
+window.isDesktopLayout = isDesktopLayout;
+/** Two columns on a wide screen; on a phone the wrappers are display:contents, so nothing moves. */
+function dkSplit(a, b, name) {
+  return `<div class="dk-split${name ? " dk-split--" + name : ""}"><div class="dk-col dk-col--a">${a}</div><div class="dk-col dk-col--b">${b}</div></div>`;
+}
+window.dkSplit = dkSplit;
+// The side rail: the same three tabs as the bottom bar (getNavItems), then Me. Buttons, not tabs:
+// the bottom bar owns the tablist roles and ids, and only one of the two shows at a time.
+function renderSideRail() {
+  const group = TAB_GROUP[tab] || "";
+  const btn = (item, isActive, extra) => `<button type="button" class="rail-btn${isActive ? " active" : ""}" data-action="switch-tab" data-tab="${item.tab}" data-rail="${item.id}"${isActive ? ' aria-current="page"' : ""}${extra || ""}>${item.icon}<span>${esc(item.label)}</span></button>`;
+  const tabs = getNavItems().filter((item) => item.main).map((item) => btn(item, item.group === group)).join("");
+  const meBtn = document.getElementById("meAvatarBtn");
+  const face = meBtn ? (meBtn.querySelector(".header-avatar__face") || meBtn).textContent : "🙂";
+  const dot = meBtn && meBtn.classList.contains("has-news") ? '<span class="rail-me__dot" aria-hidden="true"></span>' : "";
+  const me = `<button type="button" class="rail-btn rail-me${tab === "me" ? " active" : ""}" data-action="switch-tab" data-tab="me" data-rail="me"${tab === "me" ? ' aria-current="page"' : ""} aria-label="אני: הפרופיל וההגדרות"><span class="rail-me__face" aria-hidden="true">${esc(face || "🙂")}</span>${dot}<span aria-hidden="true">אני</span></button>`;
+  return `<div class="rail-tabs">${tabs}</div>${me}`;
 }
 // The יומן segments (BL-101, brand/s4/ia.md): ימים (calendar and history), שיאים (records),
 // מדליות (opens the medals), WOD. At the top of each יומן screen; the S4 profile header and
@@ -5679,8 +5713,11 @@ function renderHistoryListArea() {
   // BL-104: a lift opens its own page (S4 "pageLift") in place of the list.
   const open = historyId ? active.find((m) => m.id === historyId) : null;
   const pageHtml = open ? renderLiftPage(open, byExercise) : "";
-  const listHtml = open ? "" : `<p class="records-note">המספר בצד: ${EST_LABEL}, לפי הסט הכי טוב. העלייה נמדדת מהרישום הראשון.</p><div class="rows records">${active.map((m) => renderRecordRow(m, byExercise)).join("")}</div>`;
-  area.innerHTML = open ? pageHtml : listHtml;
+  // BL-127: on a wide screen the list stays, the open lift marked, and its page opens beside it.
+  const side = open && isDesktopLayout() ? document.getElementById("liftPageArea") : null;
+  const listHtml = open && !side ? "" : `<p class="records-note">המספר בצד: ${EST_LABEL}, לפי הסט הכי טוב. העלייה נמדדת מהרישום הראשון.</p><div class="rows records">${active.map((m) => renderRecordRow(m, byExercise, !!open && m.id === open.id)).join("")}</div>`;
+  if (side) side.innerHTML = pageHtml;
+  area.innerHTML = open && !side ? pageHtml : listHtml;
 }
 
 // ---- יומן › שיאים (BL-104, brand/s4 records.png, from S2) --------------------------------------
@@ -5704,12 +5741,13 @@ function liftGain(list) {
   const first = ests[0].v, best = Math.max(...ests.map((x) => x.v));
   return { ests, first, best, pct: first > 0 ? (best / first - 1) * 100 : 0, firstDate: ests[0].e.date };
 }
-function renderRecordRow(m, byExercise) {
+function renderRecordRow(m, byExercise, current) {
+  const cur = current ? ' aria-current="true"' : "";
   const list = byExercise && byExercise.get ? (byExercise.get(m.id) || entriesFor(m.id)) : entriesFor(m.id);
   const g = liftGain(list);
   if (!g) {
     const hold = bestDurationFor(m.id, undefined, byExercise);
-    return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"><span class="grow"><span class="t"><bdi>${esc(m.name)}</bdi></span><span class="s">הכי טוב: ${hold ? `<span class="num">${esc(formatDuration(hold))}</span>` : "—"}</span></span>${JOURNAL_CHEV}</button>`;
+    return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"${cur}><span class="grow"><span class="t"><bdi>${esc(m.name)}</bdi></span><span class="s">הכי טוב: ${hold ? `<span class="num">${esc(formatDuration(hold))}</span>` : "—"}</span></span>${JOURNAL_CHEV}</button>`;
   }
   const top = bestLiftedSetFor(m.id, undefined, byExercise);
   const one = g.ests.length === 1;
@@ -5718,7 +5756,7 @@ function renderRecordRow(m, byExercise) {
   const est = bestEst1RM(m.id, undefined, byExercise);
   // BL-120: the same rounding as the number on screen, and no leading ". ".
   const said = `${EST_SHORT} ${estKgText(est > 0 ? est : g.best)} ק״ג${one ? ", רישום ראשון" : g.pct > 0.05 ? `, עלייה של ${Math.round(g.pct)}% מהרישום הראשון` : ""}`;
-  return `<button class="li" data-action="select-history" data-id="${esc(m.id)}">
+  return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"${cur}>
     <span class="grow"><span class="t"><bdi>${esc(m.name)}</bdi></span><span class="s">הכי טוב: ${top ? `<span class="mono">${bidiUnit(setText(top))}</span>` : "—"}</span></span>
     ${sparkSvg(g.ests.map((x) => x.v))}<span class="end" aria-hidden="true"><span class="num">${esc(estKgText(g.best))}</span><small>${gainHtml}</small></span><span class="sr-only">${esc(said)}</span>${JOURNAL_CHEV}</button>`;
 }
@@ -6071,6 +6109,7 @@ function renderCalendarTab() {
       ${renderJournalHeader("pageTitle-calendar")}
       <div class="scene-sheet">
 
+    <div class="dk-split dk-split--calendar"><div class="dk-col dk-col--a">
     <div class="cal-panel card" data-calendar-view="grid">
       <div class="cal-header">
         <button class="cal-nav-btn" data-action="cal-prev" aria-label="חודש קודם">
@@ -6088,7 +6127,7 @@ function renderCalendarTab() {
         <span class="cal-legend-item"><span class="cal-key cal-key--rest" aria-hidden="true"></span>מנוחה</span>
       </div>
     </div>
-    <div id="calDetail" role="region" aria-label="הימים בחודש"></div>
+    </div><div class="dk-col dk-col--b"><div id="calDetail" role="region" aria-label="הימים בחודש"></div></div></div>
       </div>
     </section>
   `;
@@ -6928,7 +6967,11 @@ function renderHistoryTab() {
       <input id="historySearch" dir="auto" placeholder="חיפוש בתרגילים שלכם" aria-label="חיפוש בתרגילים שלכם" value="${esc(historySearch)}" />
     </div>` : ""}
 
+    <div class="dk-split dk-split--records"><div class="dk-col dk-col--a">
     <div id="historyListArea" role="region" aria-label="שיאים כלל-זמנים"></div>
+    </div><div class="dk-col dk-col--b">
+    <!-- BL-127: on a wide screen the open lift's page stands beside the list (renderHistoryList). -->
+    ${historyId ? `<div id="liftPageArea"></div>` : ""}
 
     <!-- BL-106: שיאים is the records list (S4). The week and weeks met live on היום and מעגלים,
          the trend of a lift on its own page; benchmarks, body weight and measures follow here. -->
@@ -6943,6 +6986,7 @@ function renderHistoryTab() {
     <div id="bodyweightArea" role="region" aria-label="משקל גוף"></div>
 
     <div id="measureArea" role="region" aria-label="מדדי גוף"></div>`}
+    </div></div>
       </div>
     </section>
   `;
@@ -7033,7 +7077,9 @@ function renderMePages(own) {
     { id: "about", title: "אודות", sub: "מה חדש, פנייה, פרטיות", icon: "info", html: p.help + (o.profile ? "" : p.start) + p.about },
   ].filter(Boolean);
   if (!pages.some((pg) => pg.id === meOpenPage)) meOpenPage = "";
-  const index = `<div class="s4-rows me-index" data-me-index="1"${meOpenPage ? " hidden" : ""}>${pages.map((pg) => s4Row({ icon: pg.icon, title: esc(pg.title), sub: pg.sub ? esc(pg.sub) : "", attrs: `data-action="me-open-page" data-page="${pg.id}" aria-controls="mePage-${pg.id}"`, end: (pg.end || "") + S4_CHEV })).join("")}</div>`;
+  // BL-127: on a wide screen the index stays beside the open page, so a page is always open there.
+  if (!meOpenPage && isDesktopLayout()) meOpenPage = pages[0].id;
+  const index = `<div class="s4-rows me-index" data-me-index="1"${meOpenPage && !isDesktopLayout() ? " hidden" : ""}>${pages.map((pg) => s4Row({ icon: pg.icon, title: esc(pg.title), sub: pg.sub ? esc(pg.sub) : "", attrs: `data-action="me-open-page" data-page="${pg.id}" aria-controls="mePage-${pg.id}"${meOpenPage === pg.id ? ' aria-current="true"' : ""}`, end: (pg.end || "") + S4_CHEV })).join("")}</div>`;
   const body = pages.map((pg) => `<section class="me-page" id="mePage-${pg.id}" data-me-page="${pg.id}" aria-labelledby="mePageTitle-${pg.id}"${meOpenPage === pg.id ? "" : " hidden"}>
     <div class="me-page__head"><button type="button" class="me-back" data-action="me-close-page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>אני</button><h2 class="me-page__title" id="mePageTitle-${pg.id}" tabindex="-1">${esc(pg.title)}</h2></div>
     ${meDedupeHeading(pg.html, pg.title)}</section>`).join("");
@@ -7053,8 +7099,12 @@ function openMePage(id) {
   const root = document.getElementById("meAppGroups");
   if (!root) return;
   const index = root.querySelector("[data-me-index]");
-  if (index) index.hidden = !!meOpenPage;
+  // BL-127: on a wide screen the index stays beside the page, and "back" shows the first page.
+  const wide = isDesktopLayout();
+  if (wide && !meOpenPage) { const first = root.querySelector("[data-me-page]"); if (first) meOpenPage = first.dataset.mePage; }
+  if (index) index.hidden = !!meOpenPage && !wide;
   root.querySelectorAll("[data-me-page]").forEach((el) => { el.hidden = el.dataset.mePage !== meOpenPage; });
+  root.querySelectorAll("[data-me-index] [data-page]").forEach((el) => { if (el.dataset.page === meOpenPage) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current"); });
   const target = meOpenPage ? document.getElementById("mePageTitle-" + meOpenPage) : root.querySelector(`[data-page]`);
   try { window.scrollTo(0, 0); } catch (e) { /* jsdom */ }
   if (target && target.focus) target.focus({ preventScroll: true });
@@ -7289,6 +7339,7 @@ function findFieldByIdentity(key) {
   } catch (e) { return null; }
 }
 let lastTabBarHtml = null;
+let lastSideRailHtml = null;
 let lastNavMenuHtml = null;
 let lastSettingsHtml = null;
 function render() {
@@ -7412,6 +7463,12 @@ function render() {
       if (lastTabBarHtml !== barHtml || !bottomTabBarEl.firstChild) { bottomTabBarEl.innerHTML = barHtml; lastTabBarHtml = barHtml; }
     }
     catch (err) { console.error("bottom tab bar render error:", err); }
+  }
+  // BL-127: the side rail (desktop), written only when it changed, for the same reason as the bar.
+  const sideRailEl = document.getElementById("sideRail");
+  if (sideRailEl) {
+    try { const railHtml = renderSideRail(); if (lastSideRailHtml !== railHtml || !sideRailEl.firstChild) { sideRailEl.innerHTML = railHtml; lastSideRailHtml = railHtml; } }
+    catch (err) { console.error("side rail render error:", err); }
   }
   // COMM-360: the save action only appears once something is actually
   // chosen on either tab - same rule, applied symmetrically.
@@ -9372,6 +9429,9 @@ async function init() {
     try {
       window.matchMedia("(prefers-reduced-transparency: reduce)").addEventListener("change", () => refreshAppearanceFields());
     } catch (e) { /* older engines have no such query */ }
+    // BL-127: crossing the desktop width redraws once (Me's index and a lift's page change place).
+    syncLayoutAttr();
+    try { window.matchMedia(DESKTOP_MQ).addEventListener("change", () => { syncLayoutAttr(); render(); }); } catch (e) { /* older engines */ }
   }
   await reloadFromDb();
   // BL-63: tombstones older than 90 days go. Not awaited: nothing at boot reads them.

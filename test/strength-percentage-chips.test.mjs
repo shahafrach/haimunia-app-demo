@@ -23,6 +23,8 @@
 import { test } from "node:test";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
+// BL-127: the app opens on היום; these tests drive the log screen, so they open it by its link.
+const LOG = { url: "https://example.test/?tab=add" };
 
 
 // A movement with real history, so bestEst1RM() has something to answer with.
@@ -47,7 +49,7 @@ function turnKeyOn(window) {
 }
 
 test("every chip, at every increment the member can choose, is a weight that can actually be loaded", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   // 117.5 x 3 -> an estimate with a long decimal tail, which is the input
   // that catches naive rounding. 95% of it is 111.62499999999999.
   await movementWithHistory(window, "Test Pct Squat", 117.5, 3);
@@ -83,7 +85,7 @@ test("every chip, at every increment the member can choose, is a weight that can
 });
 
 test("tapping a chip fills the weight stepper with exactly that load", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await movementWithHistory(window, "Test Pct Press", 100, 5);
   turnKeyOn(window);
 
@@ -98,7 +100,7 @@ test("tapping a chip fills the weight stepper with exactly that load", async () 
 });
 
 test("the chosen increment is remembered on the device, not just in this render", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await movementWithHistory(window, "Test Pct Dead", 140, 3);
   turnKeyOn(window);
 
@@ -111,7 +113,7 @@ test("the chosen increment is remembered on the device, not just in this render"
 });
 
 test("a movement with no 1RM shows NOTHING - not a surface full of zeros", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   turnKeyOn(window);
   // A brand-new movement, selected by addMovement, with no sets logged.
   await window.addMovement("Test Pct Virgin", "Squat");
@@ -126,7 +128,7 @@ test("a movement with no 1RM shows NOTHING - not a surface full of zeros", async
 });
 
 test("a hold has no 1RM to take a percentage of, so it gets no chips either", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   await movementWithHistory(window, "Test Pct Hold Mov", 60, 5);
   turnKeyOn(window);
   assert.ok(chips(window).length > 0, "reps mode on a movement with history does show them");
@@ -138,7 +140,7 @@ test("a hold has no 1RM to take a percentage of, so it gets no chips either", as
 });
 
 test("the chips say what they are computed from, in the words the table uses", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   const movement = await movementWithHistory(window, "Test Pct Honest", 100, 5);
   turnKeyOn(window);
 

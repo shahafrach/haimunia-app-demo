@@ -169,8 +169,10 @@ test("the sink count is pinned, so a new sink is a deliberate decision", () => {
   // place, paintMoment(), and prepareMomentShare()'s third write went with the prepared image.
   // 40 -> 39 (BL-106): the medals are a page in #content, so the achievements sheet's own write is gone.
   // 39 -> 38 (BL-107): the calendar's month stat tiles (#calMonthStats) are gone.
-  assert.equal(count, 38,
-    `app.js has ${count} innerHTML/outerHTML sinks, expected 38. If you added one, verify its interpolations are escaped and update this number; if you removed one, just update it.`);
+  // 38 -> 40 (BL-127): the desktop side rail (#sideRail, renderSideRail: esc'd labels, fixed icons)
+  // and a lift's page beside the records list (#liftPageArea, renderLiftPage's own escaped markup).
+  assert.equal(count, 40,
+    `app.js has ${count} innerHTML/outerHTML sinks, expected 40. If you added one, verify its interpolations are escaped and update this number; if you removed one, just update it.`);
 });
 
 test("esc() is a single shared definition, so there is one escaping rule and not several", () => {

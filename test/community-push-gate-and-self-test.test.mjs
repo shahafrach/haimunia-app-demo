@@ -28,6 +28,9 @@ import assert from "node:assert";
 import fs from "node:fs";
 import { bootCommunity, waitFor, notifPrefControl, pickNotifPref } from "./helpers/boot.mjs";
 import { createMockSupabase } from "./helpers/mockSupabase.mjs";
+// BL-127: the app opens on היום, whose render checks push status at boot, before a test stubs the
+// Push API. These tests stub it after boot and model landing on Me later, so they open on the log.
+const OPEN_ON_LOG = "https://example.test/?tab=add";
 
 const VERIFIED = new Date().toISOString();
 const PUSH_ON = { "haimunia-demo:notifPushFlag": "1" };
@@ -99,7 +102,7 @@ const choosePush = (window, type = "trained_together") => pickNotifPref(window, 
 
 test("nothing asks for notification permission on first load - the only callers are click handlers", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: PUSH_ON });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: PUSH_ON });
   const calls = stubPush(window);
   await openAccount(window);
   // A full render of the tab the push controls live on, with the API stubbed
@@ -123,7 +126,7 @@ test("nothing asks for notification permission on first load - the only callers 
 
 test("outside the installed app the prompt is refused, with a visible reason instead of a dead control", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: PUSH_ON });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: PUSH_ON });
   const calls = stubPush(window, { standalone: false });
   await openAccount(window);
 
@@ -141,7 +144,7 @@ test("before the first logged workout and before joining the community, the app 
   // construction, so the workout half is what covers everybody else - the
   // training log is the whole app for a member who never joined the club.
   const mock = createMockSupabase({ profiles: [], clubs: [{ id: "club-1", name: "מעגל הדגמה" }], analytics_events: [] });
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: PUSH_ON });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: PUSH_ON });
   stubPush(window, { logged: 0 });
 
   assert.match(window.pushAskGateReason({ userAction: true }), /אחרי האימון הראשון/,
@@ -160,7 +163,7 @@ test("before the first logged workout and before joining the community, the app 
 
 test("a member who has joined the community is earned even with an empty training log", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: PUSH_ON });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: PUSH_ON });
   const calls = stubPush(window, { logged: 0 });
   await openAccount(window);
 
@@ -173,7 +176,7 @@ test("a member who has joined the community is earned even with an empty trainin
 
 test("push_permission records the default bucket from the Account tab without asking anybody anything", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: PUSH_ON });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: PUSH_ON });
   const calls = stubPush(window);
   await openAccount(window);
 
@@ -185,7 +188,7 @@ test("push_permission records the default bucket from the Account tab without as
 
 test("a denial is recorded - the one answer push_opt_in structurally cannot see", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: PUSH_ON });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: PUSH_ON });
   stubPush(window, { deny: true });
   await openAccount(window);
   // The permission the browser reports does not move in this stub, so the
@@ -203,7 +206,7 @@ test("a denial is recorded - the one answer push_opt_in structurally cannot see"
 
 test("a grant is recorded once per distinct status, so a re-render of the panel writes nothing further", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: PUSH_ON });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: PUSH_ON });
   stubPush(window);
   await openAccount(window);
   window.Notification.requestPermission = async () => { window.Notification.permission = "granted"; return "granted"; };
@@ -224,7 +227,7 @@ test("a grant is recorded once per distinct status, so a re-render of the panel 
 
 test("app_opened carries display_mode and platform, once per page load, and never the user agent", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false });
   await waitFor(() => events(mock, "app_opened").length === 1, 4000);
 
   const props = plain(events(mock, "app_opened")[0].props);
@@ -243,7 +246,7 @@ test("app_opened carries display_mode and platform, once per page load, and neve
 
 test("display_mode and platform are coarse enums that answer for every device", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false });
   await waitFor(() => events(mock, "app_opened").length === 1, 4000);
 
   for (const [standalone, expected] of [[true, "standalone"], [false, "browser"]]) {
@@ -263,7 +266,7 @@ test("display_mode and platform are coarse enums that answer for every device", 
 
 test("app_opened is not a WCAM event - opening the app is not participating in the club", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false });
   await waitFor(() => events(mock, "app_opened").length === 1, 4000);
   const a = window.HaimuniaAnalytics;
   for (const name of ["app_opened", "push_permission", "push_self_test"]) {
@@ -291,7 +294,7 @@ test("the iOS install hint says notifications need the installed app, and the Ch
 
 test("the iOS banner renders that line to a member on iOS Safari, and never in the installed app", async () => {
   const mock = seeded();
-  const window = await bootCommunity(mock, { syncEnabled: false });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false });
   Object.defineProperty(window.navigator, "userAgent", {
     value: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_4 like Mac OS X) AppleWebKit/605.1.15", configurable: true,
   });
@@ -345,7 +348,7 @@ async function startSelfTest(window) {
 test("the self-test asks the service worker to show the notification, and the worker's receipt writes the row through the page", async () => {
   const mock = seeded();
   const sw = swHarness();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: PUSH_ON, serviceWorkerStub: sw.stub });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: PUSH_ON, serviceWorkerStub: sw.stub });
   stubPush(window, { permission: "granted" });
   // stubPush replaces navigator.serviceWorker wholesale; put the harness's
   // active worker and ready promise back, since the self-test needs both.
@@ -368,7 +371,7 @@ test("the self-test asks the service worker to show the notification, and the wo
 test("a receipt carrying somebody else's token resolves nothing", async () => {
   const mock = seeded();
   const sw = swHarness();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: PUSH_ON, serviceWorkerStub: sw.stub });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: PUSH_ON, serviceWorkerStub: sw.stub });
   stubPush(window, { permission: "granted" });
   window.navigator.serviceWorker.ready = Promise.resolve(await sw.stub.ready);
   await openAccount(window);
@@ -385,7 +388,7 @@ test("a receipt carrying somebody else's token resolves nothing", async () => {
 test("nothing arriving is a settled answer with its own row, not a spinner", async () => {
   const mock = seeded();
   const sw = swHarness();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: PUSH_ON, serviceWorkerStub: sw.stub });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: PUSH_ON, serviceWorkerStub: sw.stub });
   stubPush(window, { permission: "granted" });
   window.navigator.serviceWorker.ready = Promise.resolve(await sw.stub.ready);
   await openAccount(window);
@@ -402,7 +405,7 @@ test("nothing arriving is a settled answer with its own row, not a spinner", asy
 test("the self-test refuses outside the installed app rather than spending the one prompt", async () => {
   const mock = seeded();
   const sw = swHarness();
-  const window = await bootCommunity(mock, { syncEnabled: false, localStorage: PUSH_ON, serviceWorkerStub: sw.stub });
+  const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, localStorage: PUSH_ON, serviceWorkerStub: sw.stub });
   const calls = stubPush(window, { standalone: false });
   window.navigator.serviceWorker.ready = Promise.resolve(await sw.stub.ready);
   await openAccount(window);

@@ -8,9 +8,11 @@
 import { test } from "node:test";
 import assert from "node:assert";
 import { bootApp } from "./helpers/boot.mjs";
+// BL-127: the app opens on היום; these tests drive the log screen, so they open it by its link.
+const LOG = { url: "https://example.test/?tab=add" };
 
 test("the fixed bottom bar shows the Log tab's save-set action once a movement is chosen, hidden until then (COMM-360)", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   // COMM-360: nothing is pre-selected on a fresh load, so the save action
   // has nothing to name yet - was previously "by default" here, back when
   // selectedId defaulted to a real movement (Back Squat).
@@ -23,7 +25,7 @@ test("the fixed bottom bar shows the Log tab's save-set action once a movement i
 });
 
 test("switching to the WOD tab with a WOD selected pins the save-wod action to the same bottom bar", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   window.document.getElementById("tabWodBtn").click();
   /* BL-115: the WOD library is the tab's first view */
   window.document.querySelector('[data-action="select-benchmark"]').click();
@@ -36,7 +38,7 @@ test("switching to the WOD tab with a WOD selected pins the save-wod action to t
 });
 
 test("the bottom bar hides again on the WOD tab once no WOD is selected (history/benchmarks sub-tabs)", async () => {
-  const window = await bootApp();
+  const window = await bootApp(LOG);
   window.document.getElementById("tabWodBtn").click();
   /* BL-115: the WOD library is the tab's first view */
   window.document.querySelector('[data-action="select-benchmark"]').click();
