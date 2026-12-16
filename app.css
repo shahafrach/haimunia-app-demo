@@ -15,7 +15,7 @@
   /* iOS Dynamic Type sets the root size (BL-90); elsewhere the line is unknown and dropped.
      Every type step is rem, so the member's text size reaches all of it. The family is set below. */
   html{ font:-apple-system-body; }
-  html, body{ margin:0; padding:0; background-color:var(--color-bg); color:var(--color-text); font-family:var(--font-body); overscroll-behavior-y:contain; touch-action:pan-y; width:100%; }
+  html, body{ margin:0; padding:0; background-color:var(--color-bg); color:var(--color-text); font-family:var(--font-body); overscroll-behavior-y:contain; touch-action:manipulation; width:100%; }
   body{ min-height:100svh; background-image:var(--page-art); background-repeat:no-repeat; -webkit-font-smoothing:antialiased; }
   button, input, textarea, select{ font-family:inherit; }
   button{ background:none; border:none; color:inherit; cursor:pointer; padding:0; }

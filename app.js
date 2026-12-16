@@ -1,15 +1,11 @@
-// ---------- Suppress accidental double-tap zoom ----------
-// Deliberate pinch-zoom is left working: blocking it (the previous
-// touchmove/gesturestart handlers plus user-scalable=no) is a WCAG 1.4.4
-// failure and makes the app unusable for low-vision users. Only the
-// double-tap-to-zoom gesture is suppressed, since it fires by accident when
-// tapping the +/- steppers quickly.
-let lastTouchEndTime = 0;
-document.addEventListener("touchend", (e) => {
-  const now = Date.now();
-  if (now - lastTouchEndTime <= 300) e.preventDefault();
-  lastTouchEndTime = now;
-}, false);
+// ---------- Zoom ----------
+// Pinch-zoom works everywhere (WCAG 1.4.4): no user-scalable=no, no gesture
+// handlers. Double-tap-to-zoom, which fired by accident on the +/- steppers,
+// is off through touch-action:manipulation on html and body (app.css), which
+// also drops the 300ms tap delay. BL-134 (audit A-04) replaced pan-y, which
+// blocked pinch-zoom too, and the touchend handler that cancelled any tap
+// within 300ms of the last one, so a quick second tap on a stepper was lost.
+// scripts/browser-check/pinch-zoom.mjs measures all three in Chromium.
 
 let barWeight = 20;
 // Single source of truth for the app version. After bumping this, run
