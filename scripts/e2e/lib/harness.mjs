@@ -71,12 +71,22 @@ export class Person {
     if (typeof target === "string") await this.page.evaluate((sel) => typeof window.openMePageFor === "function" && window.openMePageFor(sel), target).catch(() => {});
     else if (target && typeof target.evaluate === "function") await target.first().evaluate((el) => typeof window.openMePageFor === "function" && window.openMePageFor(el), null, { timeout: 2000 }).catch(() => {});
   }
+  /** BL-128: scroll to a control through a locator that re-resolves. Locator.scrollIntoViewIfNeeded resolves one
+   *  element handle and throws "Element is not attached to the DOM" when the screen is redrawn under it (Me redraws
+   *  when its loaders answer); a fresh resolve after that is the same control, so it is tried again, up to 3 times. */
+  async scrollIntoView(target) {
+    const loc = this.loc(target);
+    for (let attempt = 0; ; attempt++) {
+      try { await loc.waitFor({ state: "visible" }); await loc.scrollIntoViewIfNeeded({ timeout: 5000 }); return; }
+      catch (e) { if (attempt >= 2 || !/not attached to the DOM/i.test(String(e && e.message))) throw e; }
+    }
+  }
   async tap(target, opts = {}) {
     await this.reveal(target);
     const loc = this.loc(target);
     const timeout = opts.timeout || DEFAULT_TIMEOUT;
     await loc.waitFor({ state: "visible", timeout });
-    await loc.scrollIntoViewIfNeeded().catch(() => {});
+    await this.scrollIntoView(loc).catch(() => {});
     let facts = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       facts = await loc.evaluate((el) => {
