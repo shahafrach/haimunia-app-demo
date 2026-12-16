@@ -13,6 +13,9 @@ import { devices } from "playwright";
 import { ANON_KEY, API_URL, FAKE_HOST, PROD_ORIGIN } from "./env.mjs";
 import { httpLine } from "./http-detail.mjs";
 
+// WebKit's refusal of the <style> Playwright's screenshot adds (see wire() below and run.mjs's probe).
+export const SHOT_STYLE_REFUSAL = /^Refused to apply a stylesheet because its hash/;
+
 export const DEVICES = {
   webkit: { browser: "webkit", descriptor: "iPhone 15", label: "WebKit iPhone 15" },
   chromium: { browser: "chromium", descriptor: "Pixel 7", label: "Chromium Pixel 7" },
@@ -48,7 +51,7 @@ export async function openContext(browser, deviceKey, opts) {
     serviceWorkers: opts.sw ? "allow" : "block", acceptDownloads: true,
     permissions: deviceKey === "chromium" ? ["clipboard-read", "clipboard-write"] : [],
   });
-  const log = { forbidden: [], console: [], http: [], probes: [], rpc: [], usage: [], requests: 0, bodies: [] };
+  const log = { forbidden: [], console: [], http: [], probes: [], rpc: [], usage: [], requests: 0, bodies: [], shotCredit: 0 };
 
   if (opts.text === 200) {
     await ctx.addInitScript(() => {
@@ -149,15 +152,21 @@ export async function openContext(browser, deviceKey, opts) {
     // The resource's address, when the message is about one ("Failed to load resource" carries none in its text).
     page.on("console", (m) => {
       if (m.type() !== "error") return;
-      // Playwright's screenshot on WebKit appends <style>body {}</style> to resync animations
-      // (shouldToggleStyleSheetToSyncAnimations); the strict CSP (BL-25) refuses it. That is the harness,
-      // not the app, so the refusal is not counted while a screenshot is being taken (run.mjs sets the window).
-      if ((page.__labShotUntil || 0) > Date.now() && /^Refused to apply a stylesheet because its hash/.test(m.text())) return;
+      // Playwright's screenshot on WebKit appends <style>body {}</style> to every frame to resync animations
+      // (shouldToggleStyleSheetToSyncAnimations), and the strict CSP (BL-25) refuses it. That is the harness,
+      // not the app: the screenshot hook below grants one credit per frame for each shot, and each refusal of
+      // that kind spends one whenever its event arrives (WebKit can deliver it after the shot returns).
+      // Refusals beyond the credits still count. run.mjs's probe shows the refusal on a page with no app code.
+      if (log.shotCredit > 0 && SHOT_STYLE_REFUSAL.test(m.text())) { log.shotCredit--; return; }
       let where = "";
       try { const l = m.location(); if (l && l.url) { const u = new URL(l.url); where = " @ " + u.host + u.pathname; } } catch (e) { /* no location */ }
       log.console.push((m.text() + where).slice(0, 300));
     });
     page.on("pageerror", (e) => log.console.push("pageerror: " + String(e.message).slice(0, 300)));
+    if (d.browser === "webkit") {
+      const shot = page.screenshot.bind(page);
+      page.screenshot = (o) => { log.shotCredit += page.frames().length; return shot(o); };
+    }
   };
   const page = await ctx.newPage();
   wire(page);
