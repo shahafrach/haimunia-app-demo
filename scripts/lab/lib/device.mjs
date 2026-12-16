@@ -149,6 +149,10 @@ export async function openContext(browser, deviceKey, opts) {
     // The resource's address, when the message is about one ("Failed to load resource" carries none in its text).
     page.on("console", (m) => {
       if (m.type() !== "error") return;
+      // Playwright's screenshot on WebKit appends <style>body {}</style> to resync animations
+      // (shouldToggleStyleSheetToSyncAnimations); the strict CSP (BL-25) refuses it. That is the harness,
+      // not the app, so the refusal is not counted while a screenshot is being taken (run.mjs sets the window).
+      if ((page.__labShotUntil || 0) > Date.now() && /^Refused to apply a stylesheet because its hash/.test(m.text())) return;
       let where = "";
       try { const l = m.location(); if (l && l.url) { const u = new URL(l.url); where = " @ " + u.host + u.pathname; } } catch (e) { /* no location */ }
       log.console.push((m.text() + where).slice(0, 300));
