@@ -1690,7 +1690,7 @@ function renderMomentBody(m) {
   // BL-115: the headline says what happened (saved, or a record); the week's target is this sub-line.
   const weeks = m.week.weekJustMet ? `<p class="done-week">היעד השבועי הושג. ${esc(BoxLogProgress.weeksMetLine(weeksMetEver()))}, סך הכול.</p>` : "";
   const medal = m.medalLine ? `<p class="done-medal" role="status">${bidiText(m.medalLine)}</p>` : "";
-  return `<div class="done"><div class="done-tick" aria-hidden="true">${DONE_ICONS.check}</div>
+  return `<div class="done">${illSlot(band ? "barbell" : "box", "done")}<div class="done-tick" aria-hidden="true">${DONE_ICONS.check}</div>
     <h2 class="moment-headline" id="momentTitle" tabindex="-1">${bidiText(title)}</h2>
     <p class="done-sub">${subHtml}</p>${band}${weeks}${medal}</div>${momentState && momentState.shareNote ? `<p class="done-note" role="status" data-done-share-note="1">${esc(momentState.shareNote)}</p>` : ""}${doneCirclesHtml(m)}`;
 }
@@ -3883,7 +3883,10 @@ function applyThemePref() {
   BoxLogTheme.apply(document, { theme: themePref, transparency: transparencyPref, style: stylePref });
   if (window.BoxLogIll) window.BoxLogIll.refresh();
 }
-// BL-132: the illustrations come on demand after the first render (src/illustrations.js).
+// BL-132: a decorative slot, part of the render's own markup; src/illustrations.js (loaded on demand
+// after the first render) draws into its shadow root, so a drawing never changes the page's markup.
+function illSlot(name, kind) { return `<span class="ill-slot ill-slot--${kind}" aria-hidden="true" data-ill-slot="${name}"></span>`; }
+window.illSlot = illSlot;
 let illLoading = false;
 function loadIllustrations() {
   if (illLoading || window.BoxLogIll) return;
@@ -5541,7 +5544,7 @@ function renderLogTab() {
       <div class="scene-page__intro">
         <h1 id="pageTitle-add" class="scene-page__title">${hasLoggedToday ? `<span aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>` : ""}<span>סיכום אימון</span></h1>
         <p class="scene-page__subtitle">${hasLoggedToday ? "עבודה מעולה!" : "מוכנים להתחיל?"}</p>
-      </div>
+      ${illSlot("box", "head")}</div>
       <div class="scene-sheet">
 
     ${storageBannerHtml()}
@@ -5941,7 +5944,7 @@ function renderJournalHeader(h1Id) {
   const signedIn = typeof window.isCommunitySignedIn === "function" && window.isCommunitySignedIn();
   const where = !signedIn ? "ביומן במכשיר הזה" : circles === 0 ? "עוד בלי מעגל" : circles === 1 ? "במעגל אחד" : `ב-<span class="num">${circles}</span> מעגלים`;
   return `<header class="journal-head"><button type="button" class="journal-head__av" data-action="switch-tab" data-tab="me" aria-label="אני: הפרופיל וההגדרות"><span class="av av--lg">${esc(face)}</span></button>
-    <div class="journal-head__text"><h1 id="${h1Id}" class="journal-head__name">${bidiText(name)}</h1><p class="journal-head__sub">${where} · <span class="num">${days}</span> ${days === 1 ? "אימון" : "אימונים"}</p></div></header>`;
+    <div class="journal-head__text"><h1 id="${h1Id}" class="journal-head__name">${bidiText(name)}</h1><p class="journal-head__sub">${where} · <span class="num">${days}</span> ${days === 1 ? "אימון" : "אימונים"}</p></div>${illSlot("kettlebell", "head")}${illSlot("dumbbell", "head")}</header>`;
 }
 
 // ---------- Calendar tab ----------
@@ -7085,7 +7088,7 @@ function renderRecapCardHtml() {
   const r = monthRecapFor(month);
   const name = MONTH_NAMES[Number(month.slice(5, 7)) - 1];
   const line = [countWord(r.workouts, "אימון אחד", "אימונים"), r.prs ? countWord(r.prs, "שיא חדש אחד", "שיאים חדשים") : ""].filter(Boolean).join(" · ");
-  return `<section class="card next-card recap-card" data-recap-card="${esc(month)}" aria-labelledby="recapCardTitle"><span class="next-card__glyph">${HOME_ICONS.cal}</span>
+  return `<section class="card next-card recap-card" data-recap-card="${esc(month)}" aria-labelledby="recapCardTitle"><span class="next-card__glyph">${HOME_ICONS.cal}</span>${illSlot("rower", "spot")}
     <div class="next-card__body"><h2 class="next-card__eyebrow" id="recapCardTitle">החודש שלכם: ${esc(name)}</h2><p class="next-card__text">${bidiText(line)}</p>
     <div class="next-card__actions"><button type="button" class="link-btn" data-action="open-recap" data-month="${esc(month)}">לסיכום החודש</button></div></div>
     <button type="button" class="icon-round recap-card__close" data-action="recap-dismiss" data-month="${esc(month)}" aria-label="${esc("הסתרת הסיכום של " + name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></section>`;
@@ -7131,7 +7134,7 @@ function renderRecapPage() {
   const nav = (dir, m, text, on) => `<button type="button" class="cal-nav-btn" data-action="open-recap" data-month="${esc(m)}" aria-label="${esc(text)}"${on ? "" : " disabled"}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="${dir === "prev" ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"}"/></svg></button>`;
   const head = `<div class="recap-head"><button type="button" class="link-btn recap-back" data-action="switch-tab" data-tab="calendar">${HOME_ICONS.back}חזרה לימים</button></div>
     <div class="card recap-panel" data-recap-page="${esc(month)}">
-      <div class="cal-header">${nav("prev", BoxLogProgress.shiftMonth(month, -1), "החודש הקודם", true)}<h2 class="cal-month recap-title" id="recapTitle">${esc(label)}</h2>${nav("next", next, "החודש הבא", next < now)}</div>
+      <div class="cal-header">${nav("prev", BoxLogProgress.shiftMonth(month, -1), "החודש הקודם", true)}<h2 class="cal-month recap-title" id="recapTitle">${esc(label)}</h2>${nav("next", next, "החודש הבא", next < now)}</div>${illSlot("rower", "recap")}
       ${stats}${share}${note}</div>`;
   return `
     <section class="scene-page ${PAGE_SCENES.calendar.className}" aria-labelledby="pageTitle-calendar">
@@ -7633,7 +7636,7 @@ function render() {
       // the signed-in feed, without changing their forms or auth flow.
       if (!content.includes('class="scene-page ')) {
         content = `<section class="scene-page ${PAGE_SCENES.community.className}" aria-labelledby="pageTitle-community">
-          <div class="scene-page__intro"><h1 id="pageTitle-community" class="scene-page__title">מעגל</h1></div>
+          <div class="scene-page__intro"><h1 id="pageTitle-community" class="scene-page__title">מעגל</h1>${illSlot("rings", "head")}</div>
           <div class="scene-sheet">${content}</div></section>`;
       }
     }

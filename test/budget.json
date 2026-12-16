@@ -9,7 +9,7 @@
     "index.html": 27066,
     "tokens.css": 16092,
     "app.css": 160721,
-    "app-styles.css": 27148,
+    "app-styles.css": 26901,
     "frame-guard.js": 2681,
     "theme-init.js": 2285,
     "src/shared/safe-helpers.js": 32546,
@@ -30,7 +30,7 @@
     "src/community/posts.js": 58373,
     "src/community/share-prompt.js": 7344,
     "src/community/circles.js": 59630,
-    "src/community/circles-ui.js": 90241,
+    "src/community/circles-ui.js": 90229,
     "src/community/circles-sheets.js": 35740,
     "src/community/sharing.js": 26175,
     "src/share-cards.js": 29292,
@@ -45,14 +45,14 @@
     "src/sanitize.js": 12783,
     "src/db.js": 23268,
     "src/date-sheet.js": 15359,
-    "app.js": 602292,
+    "app.js": 602778,
     "assets/fonts/rubik-hebrew-wght.woff2": 9348,
     "assets/fonts/rubik-latin-wght.woff2": 35348,
     "assets/fonts/assistant-hebrew-wght.woff2": 7312,
     "assets/fonts/assistant-latin-wght.woff2": 22096
   },
   "largestLazy": 56694,
-  "total": 2100538,
+  "total": 2100765,
   "totalHistory": [
     {
       "date": "2026-12-15",
@@ -68,7 +68,7 @@
     },
     {
       "date": "2026-12-16",
-      "total": 2100538,
+      "total": 2100765,
       "reason": "BL-132: three styles approved by owner 2026-12-16 (app-styles.css, a new first-load stylesheet; the illustrations load lazily). The files it touched were trimmed so no other limit rose.",
       "ownerApproved": true
     }

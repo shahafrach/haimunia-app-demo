@@ -1,19 +1,9 @@
 // @ts-check
 "use strict";
 // ---- Circles: the screens --------------------------------------------------
-//
-// The three places a member lives, per docs/design/decisions.md: Home, Circle
-// and Me (Me opens from the avatar on Home), plus the gate every one of them
-// sits behind until the member has an account, a profile and a circle. Sheets
-// (create, settings, invite, share) are in circles-sheets.js.
-//
-// Everything here is built from the existing components and tokens
-// (.chart-card, .chip-btn, .save-btn, .subtabbar, .log-row, var(--color-accent)...).
-// No palette, no new colour: the visual redesign is the Design session's.
-//
-// Classic <script>, no IIFE, loaded before cloud.js; it reads state, esc,
-// bidiText, field, sectionHead and the account helpers from the shared scope,
-// from inside function bodies only.
+// Home, Circle and Me (docs/design/decisions.md) and the gate before them; sheets are in
+// circles-sheets.js. Existing components and tokens only. Classic <script>, no IIFE, loaded
+// before cloud.js; it reads the shared scope (state, esc, bidiText...) inside functions only.
 
   const EMOJI_CHOICES = ["🔥", "💪", "🏋️", "🤸", "🏃", "🚴", "🧗", "🥇", "🌟", "🐺", "🦁", "🌿"];
 
@@ -34,10 +24,12 @@
   // One page frame for Home, Circle and Me.
   // `intro`, when given, is the page's own header markup in place of the plain title, and
   // carries the h1 with id pageTitle-<tabKey> itself (Home's greeting, BL-70).
+  /** BL-132: an equipment drawing's slot (app.js illSlot); empty when app.js is not loaded. */
+  function illHtml(name, kind) { return typeof window.illSlot === "function" ? window.illSlot(name, kind) : ""; }
   function circleScene(tabKey, title, inner, intro) {
     return `<section class="scene-page ${(window.PAGE_SCENES[tabKey] || window.PAGE_SCENES.community).className}" aria-labelledby="pageTitle-${tabKey}">
       ${intro || `<div class="scene-page__intro">
-        <h1 id="pageTitle-${tabKey}" class="scene-page__title">${esc(title)}</h1>
+        <h1 id="pageTitle-${tabKey}" class="scene-page__title">${esc(title)}</h1>${illHtml(tabKey === "me" ? "dumbbell" : tabKey === "community" ? "rings" : "rope", "head")}
       </div>`}
       <div class="scene-sheet">
 ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
@@ -436,7 +428,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   // a circle member's new PR, else the lift that has waited longest among the recent ones.
   function homeNextCardHtml(sum) {
     const known = homeCirclesState();
-    const card = (eyebrow, body, actions, attrs) => `<section class="card next-card" aria-label="הבא בתור"${attrs || ""}><span class="next-card__glyph">${HOME_TARGET}</span>
+    const card = (eyebrow, body, actions, attrs) => `<section class="card next-card" aria-label="הבא בתור"${attrs || ""}><span class="next-card__glyph">${HOME_TARGET}</span>${attrs ? illHtml("rope", "spot") : ""}
       <div class="next-card__body"><p class="next-card__eyebrow">${eyebrow}</p><p class="next-card__text">${body}</p><div class="next-card__actions">${actions}</div></div></section>`;
     if (configured && (known === "none" || known === "signed-out")) {
       const here = known === "none";
@@ -474,7 +466,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     return `<header class="home-intro"${signedIn ? ' id="communityHead"' : ' data-home-head="1"'}>
       <div class="home-intro__top"><p class="home-intro__date">${bidiText(date)}</p>
         <div class="home-intro__actions"></div></div>
-      <h1 id="pageTitle-home" class="home-intro__greeting"><button class="home-greet" ${toMe}>${esc(hello)}${name ? `, <bdi>${esc(name)}</bdi>` : ""}</button></h1>
+      <h1 id="pageTitle-home" class="home-intro__greeting"><button class="home-greet" ${toMe}>${esc(hello)}${name ? `, <bdi>${esc(name)}</bdi>` : ""}</button></h1>${illHtml("barbell", "head")}
     </header>`;
   }
 
@@ -747,7 +739,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       ? `<button class="cswitch" data-community-action="c-switch-open" aria-haspopup="dialog" aria-label="${esc(`מעגל: ${c.name}. ${many ? "החלפת מעגל" : "המעגלים שלי"}`)}"><span class="t"><bdi>${esc(c.name)}</bdi></span>${C4_ICONS.down}</button>`
       : `<span class="t">מעגלים</span>`;
     const gear = c ? `<button class="c4-gear" data-community-action="c-gear-open" data-id="${esc(c.id)}" aria-haspopup="dialog" aria-label="הגדרות המעגל והזמנה">${C4_ICONS.gear}</button>` : "";
-    return `<div class="scene-page__intro c4-head"${c ? ' id="communityHead"' : ""}><h1 id="pageTitle-community" class="scene-page__title">${title}</h1>${gear}</div>`;
+    return `<div class="scene-page__intro c4-head"${c ? ' id="communityHead"' : ""}><h1 id="pageTitle-community" class="scene-page__title">${title}</h1>${gear}${illHtml(c ? "pullup" : "rings", "head")}</div>`;
   }
   function c4SubHtml(c) {
     const roster = state.circles.members[c.id];
@@ -786,7 +778,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
   // No circle: my own week in the same card, then one card to start or join a circle.
   function c4NoCircleHtml(extra) {
-    return c4OursHtml(null) + `<section class="card c4-invite" data-circles-empty="1" aria-labelledby="c4InviteTitle"><div class="c4-art" aria-hidden="true"><span></span><span></span></div>
+    return c4OursHtml(null) + `<section class="card c4-invite" data-circles-empty="1" aria-labelledby="c4InviteTitle"><div class="c4-art" aria-hidden="true"><span></span><span></span>${illHtml("rings", "art")}</div>
       <h2 id="c4InviteTitle">יחד זה קל יותר</h2><p class="c4-invite__text">${bidiText("מעגל הוא זוג או כמה חברים. רואים מי התאמן השבוע, מגיבים, וממשיכים יחד. בלי טבלאות ובלי ניקוד.")}</p>
       ${extra || `<div class="c4-btns"><button class="primary-btn" data-community-action="c-create-open">יצירת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button></div>`}</section>
       <p class="c4-foot">${bidiText("הרישום עובד גם לבד. הכול נשמר אצלכם.")}</p>`;

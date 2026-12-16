@@ -41,28 +41,23 @@
 .ill .i-ta{ fill:none; stroke:var(--ill-accent); stroke-width:6px; }
 .ill .i-tr{ fill:none; stroke:var(--ill-rope); stroke-width:6px; }
 .ill .i-tw{ fill:none; stroke:var(--ill-line); stroke-width:6px; stroke-dasharray:1.5 6; stroke-linecap:butt; opacity:.45; }
-.ill-slot{ display:block; pointer-events:none; }
+.ill-slot{ display:grid; place-items:center; pointer-events:none; }
 .ill-slot--head{ display:none; }
 
 /* ---- Spots, in every style: a drawing on a soft disc where the screen is quiet or proud ---- */
 .next-card:has(> .ill-slot--spot){ align-items:center; }
 .next-card:has(> .ill-slot--spot) > .next-card__glyph{ display:none; }
-.ill-slot--spot{ order:2; flex:none; display:grid; place-items:center; inline-size:76px; block-size:76px; border-radius:var(--radius-pill); background:var(--spot-bg); }
-.ill-slot--spot .ill{ inline-size:64px; }
+.ill-slot--spot{ order:2; flex:none; inline-size:76px; block-size:76px; padding:6px; border-radius:var(--radius-pill); background:var(--spot-bg); }
 .recap-card > .ill-slot--spot{ margin-inline-end:36px; }
-.ill-slot--recap{ display:grid; place-items:center; inline-size:96px; block-size:96px; margin:var(--space-sm) auto; border-radius:var(--radius-pill); background:var(--spot-bg); }
-.ill-slot--recap .ill{ inline-size:82px; }
-.c4-art:has(.ill) > span:not(.ill-slot){ display:none; }
-.c4-art:has(.ill-slot){ inline-size:150px; block-size:112px; }
-.ill-slot--art{ position:absolute; inset:0; display:grid; place-items:center; border-radius:var(--radius-pill); background:var(--spot-bg); }
-.ill-slot--art .ill{ inline-size:118px; }
-.ill-slot--done{ display:grid; place-items:center; inline-size:120px; block-size:120px; margin:4px auto 10px; border-radius:var(--radius-pill); background:var(--spot-bg); }
-.ill-slot--done:empty{ display:none; }
-.ill-slot--done .ill{ inline-size:104px; }
-.done:has(> .ill-slot--done > .ill) > .done-tick{ display:none; }
+.ill-slot--recap{ inline-size:96px; block-size:96px; padding:7px; margin:var(--space-sm) auto; border-radius:var(--radius-pill); background:var(--spot-bg); }
+.c4-art:has(> .ill-slot) > span:not(.ill-slot){ display:none; }
+.c4-art:has(> .ill-slot){ inline-size:150px; block-size:112px; }
+.c4-art > .ill-slot--art{ position:absolute; inset:0; inline-size:auto; block-size:auto; padding:8px 16px; border-radius:var(--radius-pill); background:var(--spot-bg); }
+.ill-slot--done{ inline-size:120px; block-size:120px; padding:8px; margin:4px auto 10px; border-radius:var(--radius-pill); background:var(--spot-bg); }
+.ill-slot--done:not(.is-drawn){ display:none; }
+.done:has(> .ill-slot--done.is-drawn) > .done-tick{ display:none; }
 @media (prefers-reduced-motion: no-preference){
-  #momentOverlay.open .ill-slot--done .i-a{ animation:ill-load var(--motion-celebrate) var(--ease-spring) both; }
-  #momentOverlay.open .ill-slot--done .i-f{ animation:ill-load var(--motion-celebrate) var(--ease-spring) 120ms both; }
+  #momentOverlay.open .ill-slot--done.is-drawn{ animation:ill-load var(--motion-celebrate) var(--ease-spring) both; }
 }
 @keyframes ill-load{ from{ translate:0 -14px; opacity:0; } to{ translate:0 0; opacity:1; } }
 
@@ -100,7 +95,8 @@
 :root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > * > :is(.journal-head__av, .c4-gear){ flex:none; }
 /* A circle's name shares its row with the gear: it keeps a whole line's room before the drawing does. */
 :root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > .c4-head > h1{ flex-basis:12rem; }
-:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > * > .ill-slot--head{ display:block; flex:none; align-self:flex-end; inline-size:104px; }
+/* A drawing is 4:3; its box is reserved before it arrives, so nothing moves when it does. */
+:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > * > .ill-slot--head{ display:grid; flex:none; align-self:flex-end; inline-size:104px; aspect-ratio:4 / 3; }
 :root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > * > .ill-slot--head:first-of-type{ margin-inline-start:auto; }
 :root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > * > .ill-slot--head + .ill-slot--head{ inline-size:84px; margin-inline-start:-4px; }
 :root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > .journal-head > .ill-slot--head:first-of-type{ inline-size:76px; }
@@ -211,7 +207,7 @@
 :root[data-style="poster"] #content > .scene-page > * > .ill-slot--head + .ill-slot--head{ inline-size:96px; rotate:10deg; margin-inline-start:-14px; }
 :root[data-style="poster"] #content > .scene-page > .journal-head > .ill-slot--head:first-of-type{ inline-size:84px; margin-inline-end:0; rotate:10deg; }
 @media (prefers-reduced-motion: no-preference){
-  :root[data-style="poster"] #content > .scene-page > * > .ill-slot--head .ill{ animation:post-in var(--motion-slow) var(--ease-enter) both; }
+  :root[data-style="poster"] #content > .scene-page > * > .ill-slot--head{ animation:post-in var(--motion-slow) var(--ease-enter) both; }
 }
 @keyframes post-in{ from{ translate:-24px 0; opacity:0; } to{ translate:0 0; opacity:1; } }
 
@@ -241,8 +237,7 @@
 :root[data-style="poster"] #momentOverlay .done > .moment-headline{ color:var(--post-hot); font-size:2rem; line-height:1.05; }
 :root[data-style="poster"] #momentOverlay .done > :is(.done-sub, .done-week, .done-medal){ color:var(--post-ink); }
 :root[data-style="poster"] #momentOverlay .done > .done-tick{ background:var(--post-hot); color:var(--post-on-hot); }
-:root[data-style="poster"] #momentOverlay .ill-slot--done{ inline-size:170px; block-size:130px; rotate:-6deg; }
-:root[data-style="poster"] #momentOverlay .ill-slot--done .ill{ inline-size:170px; }
+:root[data-style="poster"] #momentOverlay .ill-slot--done{ inline-size:170px; block-size:130px; padding:0; rotate:-6deg; }
 @media (prefers-reduced-motion: no-preference){
   :root[data-style="poster"] #momentOverlay.open .ill-slot--done{ animation:post-slam var(--motion-celebrate) var(--ease-spring) both; }
 }
