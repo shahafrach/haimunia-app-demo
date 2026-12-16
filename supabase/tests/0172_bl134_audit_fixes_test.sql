@@ -56,5 +56,12 @@ select lives_ok($$ update public.profiles set display_name = 'BL134' where id = 
   'a name update names only granted columns');
 select tests.clear_auth();
 
+-- 3. Trigger functions --------------------------------------------------------------------------------
+select is_empty($$
+  select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.prosecdef and p.prorettype = 'trigger'::regtype
+     and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute')) $$,
+  'no SECURITY DEFINER trigger function is executable by authenticated or anon');
+
 select * from finish();
 rollback;
