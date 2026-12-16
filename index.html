@@ -5,9 +5,7 @@
 <script src="./frame-guard.js"></script>
 <script src="./theme-init.js"></script>
 
-<!-- SEC-004: script-src and frame-src add one pinned host, Cloudflare Turnstile (the captcha for
-     anonymous sign-up), a deliberate narrowing of SEC-015. connect-src is NOT widened, so neither
-     host can exfiltrate a token. -->
+<!-- SEC-004: Turnstile is the one pinned host in script-src and frame-src; connect-src is not widened. -->
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'self';
   script-src 'self' https://challenges.cloudflare.com;
@@ -42,8 +40,7 @@
 </head>
 <body>
 <a class="skip-link" href="#main">דילוג לתוכן</a>
-<!-- BL-21: the live region is the wrapper, not the button. role="status" on the <button> replaced its
-     button role, and a status takes no name from its text, so axe reported a nameless button (button-name). -->
+<!-- BL-21: the live region is the wrapper; role=status on the button would erase its name (axe button-name). -->
 <div id="updateBannerLive" role="status">
 <button type="button" id="updateBanner" data-action="reload-app" class="u-d-none u-position-fixed u-top-0 u-inset-inline-0 u-z-index-60 u-bg-accent-fill u-c-on-accent u-ta-center u-p-calc-max-safetop-28-16-20-16 u-w-100pct u-sh-shadow-2">
   <div class="u-fw-800 u-fs-16 u-mb-3">עדכון חדש זמין</div>

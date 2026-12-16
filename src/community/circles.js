@@ -1,21 +1,9 @@
 // @ts-check
 "use strict";
 // ---- Circles: data and actions --------------------------------------------
-//
-// What the client does with the Circles RPCs (docs/circles/rpcs.md): load my
-// circles, join through an invite, create and run a circle, post a workout day
-// to the circles the member chose, read a circle's feed and week, react, tag
-// and confirm "trained together", log the benchmark of the month, and keep the
-// member's own target, pause and per-circle share settings.
-//
-// Classic <script>, no IIFE, loaded before cloud.js; it reads state, client,
-// rerender, setMessage, communityRpc and friends from the shared scope, from
-// inside function bodies only. The pure rules (what leaves the device, what a
-// status means in Hebrew) are in circles-core.js and are tested alone.
-//
-// NO SQL IS WRITTEN HERE. Every server function this file calls is listed in
-// docs/circles/rpcs.md. The ones the client must not assume exist are named
-// in the PR.
+// The client side of the Circles RPCs (docs/circles/rpcs.md): circles, invites, day posts, feed, week,
+// reactions, trained together, benchmark, target and share settings. Classic <script>, no IIFE, before
+// cloud.js, shared scope read inside function bodies only. Pure rules: circles-core.js. No SQL here.
 
   const CIRCLES = window.CirclesCore;
   const CIRCLE_CURRENT_KEY = "haimunia-demo:currentCircle";
@@ -764,7 +752,7 @@
     if (state.circles.sheet !== sheet) return;
     sheet.loading = false;
     sheet.posted = posted || [];
-    // BL-31: the personal line already on the day (the same on every circle it went to) fills the field.
+    // BL-31: the line already on the day fills the field.
     const had = sheet.posted.find((p) => p.body);
     sheet.body = sheet.bodyStart = had ? had.body : "";
     const have = new Set(sheet.posted.map((p) => p.club_id));
@@ -797,8 +785,7 @@
     // defaults would not: they asked for this one. Weights still follow
     // show_weights, which is never overridden.
     const rows = adds.map((c) => CIRCLES.workoutPostRow(summary, c, Object.assign({}, CIRCLES.effectiveDefaults(c), { share_workouts: true }), state.user.id)).filter(Boolean);
-    // BL-31: the optional personal line rides on the day's post in every picked circle. Sent when there is
-    // one or when it changed (an emptied field removes it); an untouched empty field leaves body alone.
+    // BL-31: the line rides on every picked circle's day post; an emptied line removes it, an untouched empty one is left.
     const line = cleanPostBody(s.body).slice(0, SHARE_LINE_MAX);
     if (line || line !== cleanPostBody(s.bodyStart)) for (const r of rows) r.body = line || null;
     let problem = null;
@@ -822,12 +809,8 @@
   }
   window.openCircleShareSheet = openShareSheet;
 
-  // ---- The done screen's circle pick (BL-103) ------------------------------------
-  // Which circles will see this day: the member's own settings and skips, the same rule
-  // postWorkoutToCircles() uses. A tap moves one circle in or out, through the same skips and
-  // the same post writes and deletes as the share sheet (applySharePick above).
-  // Circles the member ticked by hand on the done screen this session, per day: they stay ticked
-  // even where the circle's own settings would not send the day (the share sheet's rule).
+  // ---- The done screen's circle pick (BL-103): postWorkoutToCircles()'s rule, the share sheet's skips and writes.
+  // Circles ticked by hand here stay ticked for the day, even where the circle's settings would not send it.
   const doneForced = {};
   // Circles ticked by hand where the DAY could not be written (a day post the member removed
   // earlier stays removed: the chip never restores it, BL-109 decision (b); or the write failed): the

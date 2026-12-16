@@ -61,7 +61,7 @@ const repsStepperGone = await page.evaluate(() => !document.querySelector("[data
 check("duration mode hides the reps stepper", repsStepperGone);
 
 await selectMovement(page, "Weighted Plank");
-const exerciseName = (await page.textContent(".exercise-select span")).trim();
+const exerciseName = await page.evaluate(() => { const s = document.querySelector(".exercise-select span"); return s ? (s.dataset.nameEn || s.textContent).trim() : ""; });
 check("selected the intended exercise", exerciseName.includes("Weighted Plank"), `got "${exerciseName}"`);
 // Picking a fresh exercise resets entry type from its own history (none
 // yet), not from the previous exercise's mode — switch back to duration

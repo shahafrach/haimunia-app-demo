@@ -39,7 +39,7 @@ await page.waitForSelector("#app", { state: "visible" });
 await dismissWelcomeModal(page);
 
 await selectMovement(page, "Strict");
-const exerciseName = (await page.textContent(".exercise-select span")).trim();
+const exerciseName = await page.evaluate(() => { const s = document.querySelector(".exercise-select span"); return s ? (s.dataset.nameEn || s.textContent).trim() : ""; });
 check("selected the intended exercise", exerciseName === "Strict Press", `got "${exerciseName}"`);
 
 await page.click("[data-action='toggle-ladder-mode']");

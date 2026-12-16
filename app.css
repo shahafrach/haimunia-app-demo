@@ -392,16 +392,9 @@
 
 /* ---- Bottom stack: save bar, tab bar, toast, install dock ------------------- */
   #bottomNavWrap{ position:fixed; inset-inline:0; bottom:0; z-index:30; }
-  /* Installed phone (BL-129, the model of the owner's Home app). The document is the scroller, as in a browser
-     tab, and the stack is fixed to bottom:0; the tab bar's own padding covers the home-indicator inset.
-     BL-01/BL-126 locked html and body to height:100% with overflow:hidden and scrolled a fixed #appShell instead.
-     On iOS 26 an installed web view sizes the document from an initial containing block that leaves out the
-     59 pt status-bar inset (852 - 59 = 793 on a 393x852 iPhone), so the locked document ended 59 pt above the
-     screen's bottom, the layout viewport could not grow past it, nothing painted below (the band, in the web
-     view's theme-colored under-page area) and the bar stopped there. A document at least the screen's height
-     (100lvh, which iOS reports as the full 852) lets the layout viewport reach the bottom, as Home's does.
-     The one shift kept is Home's keyboard fix: when iOS leaves the layout viewport offset after the keyboard,
-     app.js (syncVisibleViewport) sets :root[data-vv] and --vv-bottom, and the bottom chrome moves by it. */
+  /* Installed phone (BL-129, as the owner's Home app): the document scrolls, the stack is fixed to bottom:0.
+     iOS 26 sizes a locked document 59 pt short (status-bar inset), so the document is at least 100lvh tall.
+     Keyboard: app.js syncVisibleViewport sets :root[data-vv] and --vv-bottom, and the bottom chrome moves by it. */
   @media (display-mode: standalone){
     body{ min-height:100vh; min-height:100lvh; }
   }
@@ -1327,14 +1320,8 @@
     }
   }
 
-/* ---- Former inline styles (BL-25) ----------------------------------------
-   Strict CSP: style-src has no 'unsafe-inline', so no element carries a style="" attribute.
-   Each one-off declaration that used to sit in a style attribute is a u-* class here, one
-   declaration per class. The two :not(#_) raise each rule to (2,1,0) so it outranks every
-   selector above the way the style attribute did (the most specific selector above has one id).
-   JS that sets el.style.x still wins over these, as it did over the attribute. Shorthands come
-   before longhands so "margin:0; margin-top:8px" keeps its meaning. Prefer a component class
-   for new work; add a u-* class only for a true one-off. */
+/* ---- Former inline styles (BL-25): strict CSP, so one-off declarations are u-* classes, one declaration each;
+   :not(#_) twice makes each outrank the selectors above as the style attribute did. Prefer component classes. */
 /* Components that held a computed style="" before BL-25. Same rank as the u-* rules below. */
 .pct-chip:not(#_):not(#_){ background:var(--color-surface-sunken); border:1px solid var(--color-border); border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:700; color:var(--color-text-muted); min-height:44px; cursor:pointer; }
 /* Plate sizes per side, heaviest first (PLATE_DEFS in src/constants.js names the ids). */

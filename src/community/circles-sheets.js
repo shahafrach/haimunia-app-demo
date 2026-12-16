@@ -1,18 +1,8 @@
 // @ts-check
 "use strict";
 // ---- Circles: sheets, the post-save bar, and the click vocabulary ------------
-//
-// The dialogs a circle needs (create, owner settings, invite, the circles-for-
-// this-workout picker, the medal picker), the small bar that confirms a
-// workout was shared, and handleCirclesAction(): every data-community-action
-// that starts with "c-" lands here, so cloud.js's big dispatcher gains one
-// line instead of forty.
-//
-// One sheet is open at a time (state.circles.sheet) and it is one entry in
-// cloud.js's CLOUD_DIALOGS, so the focus trap, Escape and backdrop-tap come
-// from the machinery every other dialog already uses.
-//
-// Classic <script>, no IIFE, loaded before cloud.js.
+// The circle dialogs, the shared bar, and handleCirclesAction() for every "c-" action. One sheet at a time
+// (state.circles.sheet), one CLOUD_DIALOGS entry: focus trap, Escape, backdrop. Classic <script>, before cloud.js.
 
   function sheetFrame(titleId, title, inner) {
     return `<div class="u-ai-flex-end u-p-0 modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="${titleId}" data-cloud-dialog="circleSheet">
@@ -72,13 +62,8 @@
     </form>`);
   }
 
-  // ---- The gear sheet (BL-105, proto "pageCircleSettings"; BL-12b's invite) --------------------
-  // Invite code and QR, my weekly target, the members, the owner's settings, leave. The invite
-  // is made on a tap: a code and a short link (#j=CODE, 202612080001), shown once, as large type
-  // and as a QR of the link. Closing the sheet forgets them.
-  // BL-124: vendor/qrcode.js (57 KB) is not loaded at boot. It comes on demand, the first time an
-  // invite section is drawn, and stays in sw.js OPTIONAL_ASSETS so it works offline. A QR asked for
-  // before it arrives is a hidden placeholder, swapped for the SVG once the script loads.
+  // ---- The gear sheet (BL-105; BL-12b's invite): code and QR made on a tap (#j=CODE), shown once, forgotten on
+  // close; target, members, owner settings, leave. BL-124: vendor/qrcode.js loads on demand (sw.js OPTIONAL_ASSETS).
   let qrLibPromise = null;
   function loadQrLib() {
     if (typeof (/** @type {any} */ (window).qrcode) === "function") return Promise.resolve();
@@ -145,9 +130,7 @@
         <form id="circleInvite"><details class="c4-more"><summary>כמה אנשים יכולים להצטרף</summary>${field("circleInvite", "max_uses", "מספר בין 1 ל-20 (אופציונלי)", `<input class="text-input" name="max_uses" inputmode="numeric" dir="ltr" maxlength="2" placeholder="${c.type === "couple" ? "1" : "5"}" value="${esc(uiDraft("circleInvite.max_uses", ""))}" data-draft="circleInvite.max_uses"/>`)}</details>
         <button class="primary-btn" type="submit"${state.circles.busy.invite ? " disabled" : ""}>${C4_ICONS.qr}${state.circles.busy.invite ? "יוצרים…" : "יצירת קוד הזמנה"}</button></form></div>`;
     }
-    // BL-116: "שליחת הזמנה" is the one primary action, the phone's share sheet (shareInvite falls back
-    // to the copy where there is none); the copy is the quiet second. No raw link field: the code and
-    // the QR are what a person types or scans.
+    // BL-116: "שליחת הזמנה" (share sheet, copy as fallback) is primary; copy is second; no raw link field.
     return `<div class="card c4-invite-card" data-invite-ready="1" data-invite-link="${esc(sheet.link)}">${err}<p class="c4-eyebrow">קוד הזמנה</p>
       ${sheet.code ? `<p class="c4-code" dir="ltr" data-invite-code="1">${esc(CirclesCore.formatJoinCode(sheet.code))}</p>` : ""}${c4QrSvg(sheet.link)}
       <button class="primary-btn" data-community-action="c-invite-share">${C4_ICONS.share}שליחת הזמנה</button>
@@ -189,8 +172,7 @@
   }
 
   function founderSheetHtml(sheet) {
-    // BL-116: the same order as the invite: "שליחת הקישור" (the share sheet, the copy where there is
-    // none) first, the copy second. The link field stays: a founder link has no code to type instead.
+    // BL-116: as the invite: share first, copy second; the link field stays (a founder link has no code).
     const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
     const intro = `<div class="u-c-text-muted u-fs-13 u-lh-1_6 u-mb-10">${bidiText(FOUNDER_EXPLAIN_TEXT)}</div>`;
     const err = sheet.error ? `<div class="u-mb-10 field-error" role="alert" data-founder-error="1">${esc(sheet.error)}</div>` : "";
@@ -205,7 +187,7 @@
     return sheetFrame("circleFounderTitle", "קישור לחבר שרוצה מעגל משלו", intro + err + body);
   }
 
-  // BL-31: "משהו להוסיף?", one optional line on the day's post. The counter shows near the limit only.
+  // BL-31: "משהו להוסיף?", one optional line on the day's post; the counter shows near the limit.
   const SHARE_LINE_WARN = 110;
   function shareLineCountText(n) { return n >= SHARE_LINE_WARN ? `${n}/${window.communityShareLineMax || 140}` : ""; }
   function shareLineFieldHtml(sheet) {
@@ -423,8 +405,7 @@
     else if (form.id === "circleInvite") { event.preventDefault(); createInvite(form); }
     else if (form.id === "circleBenchmark") { event.preventDefault(); logBenchmark(form); }
   });
-  // Me's "עריכה" card (BL-106) stays open across re-renders: <details> keeps no state of its own
-  // once the page is rebuilt, so its open state lives in state.ui. toggle does not bubble: capture.
+  // Me's "עריכה" <details> (BL-106) keeps its open state in state.ui across re-renders (toggle: capture).
   document.addEventListener("toggle", (e) => {
     const t = e.target;
     if (t && t.dataset && t.dataset.meEdit) state.ui.meEditOpen = t.open;
@@ -463,9 +444,7 @@
     }
   });
 
-// F-008 (2026-11-15): the read-only link fields select their text on focus. This was an inline
-// onfocus handler calling this.select(), which script-src 'self' (no 'unsafe-inline') already blocked;
-// one delegated listener does it without inline script.
+// F-008: read-only link fields select their text on focus, by one delegated listener (no inline handler).
 document.addEventListener("focusin", (e) => {
   const t = e.target;
   if (t && t.matches && t.matches("input[data-select-on-focus]")) { try { t.select(); } catch (err) { /* nothing to select */ } }

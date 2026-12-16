@@ -291,7 +291,7 @@ export async function shareSetting(s, p, circleName, key, on) {
 
 // ---- logging -----------------------------------------------------------------------------------
 async function selectedLiftName(p) {
-  return p.page.evaluate(() => (document.querySelector(".exercise-select span")?.textContent || "").trim());
+  return p.page.evaluate(() => { const s = document.querySelector(".exercise-select span"); return s ? (s.dataset.nameEn || s.textContent).trim() : ""; });
 }
 
 /** Pick a lift the way a member would: the recent-lift chip if there is one, else the picker. */

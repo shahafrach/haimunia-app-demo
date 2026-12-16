@@ -112,56 +112,8 @@ let lastJournalTab = TAB_GROUP[tab] === "journal" ? tab : "calendar";
 // (cloud.js has already read the token from the URL fragment by now).
 if (typeof window.communityInviteFlowPending === "function" && window.communityInviteFlowPending()) tab = "community";
 
-// Single source of truth for the app's primary navigation, consumed by
-// renderNavMenuList() below (the mobile nav-menu overlay) and, later, a
-// desktop sidebar - nothing about which tabs exist or what they're called
-// is hardcoded a second time anywhere else. A function, not a top-level
-// const array, for the same reason fieldMax() below is one: it references
-// ICONS, which isn't defined until much later in this file - a function
-// body doesn't run until called, well after the whole script has loaded,
-// so the forward reference is safe the same way fieldMax's is.
-// COMM-327 originally kept `main: true` to the 4 offline training-log tabs
-// only, leaving Community as the hamburger-only 5th item - reasoned as
-// "Community needs a full-page sub-nav of its own once signed in, not a
-// single tap target." Revisited: that reasoning doesn't actually hold once
-// you notice the WOD tab already carries its own sub-nav (Log/History/
-// Benchmarks) while living in the bottom bar - "has sub-screens" was never
-// really disqualifying. Community is now `main: true` too, exactly the
-// same footing as WOD: one tap from anywhere, its own on-screen subtabbar
-// (cloud.js's `.subtabbar`, `setCommunityTab`) handles Feed/Boards/Coach/
-// Account navigation once you're on the tab, same as WOD's own subtabbar
-// handles Log/History/Benchmarks. `.tabbtn{flex:1}` (index.html) has no
-// hardcoded child count, so a 5th icon costs each ~20% width, nothing more.
-// The mobile hamburger's Community row and its `.subnav` preview
-// (renderNavRows' onlyOther branch below) naturally stop appearing there
-// once this flips - onlyOther now returns nothing to show, and the on-
-// screen subtabbar is real Community navigation now, not a fallback for a
-// preview that's gone. The desktop sidebar (onlyOther=false) is unaffected,
-// since it already showed every item including the preview regardless.
-// Immersive club redesign (2026-09-08 handoff, IMPLEMENTATION_SPEC.md §3).
-// One source of truth for which real `tab` value gets the full-bleed scene
-// treatment and which photo/sheet-tone it takes - render() reads this to
-// stamp #app[data-scene], and every scene modifier class + photo URL lives
-// only in CSS (index.html), never here, so this object never grows past a
-// lookup table. Keyed by this app's REAL tab ids (confirmed against
-// getNavItems() below), not the spec sample's illustrative names:
-// "calendar" is the reference's "History" screen (month grid + day list),
-// "history" is the reference's "Progress" screen (already labelled
-// "התקדמות" and already the PR/chart tab) - see CHANGES.md for the mapping
-// reasoning. "wod" (Library) and Settings are intentionally absent: Library
-// gets its own scene once implemented, Settings stays a solid surface per
-// IMPLEMENTATION_SPEC.md §8's own instruction not to immerse it.
-// ONLY list a tab here once its render function actually returns the
-// .scene-page/.scene-sheet markup. body[data-scene]'s CSS (header goes
-// transparent/absolute, brand-stripe hides, bottom bar goes dark) applies
-// unconditionally the moment a tab's key is a member of this object -
-// registering a tab before its content is restructured breaks that tab's
-// EXISTING layout instead of leaving it untouched (found live: registering
-// "community" here before Community had scene markup floated its header
-// over ordinary dialog content and blocked a real button underneath it -
-// community-recap-classmates.mjs's browser-check scenario caught this
-// exact failure). Add tabs here in the same commit as their render-function
-// restructure, never ahead of it.
+// The app's primary navigation, one list (renderNavMenuList and the side rail read it), and which tabs get
+// the full-bleed scene: a tab is listed only once its render function returns the scene markup.
 const PAGE_SCENES = Object.freeze({
   add: { className: "scene-page--add" },
   calendar: { className: "scene-page--history" },
@@ -5600,7 +5552,7 @@ function renderLogTab() {
       ${movementExplicitlyChosen ? `
       <div class="flex items-center gap-8">
         <div class="dot ${bgClass(catColor(selected.category))}"></div>
-        <span class="u-fw-800 u-fs-16">${bidiText(movementHeName(selected))}</span>
+        <span class="u-fw-800 u-fs-16" data-name-en="${esc(selected.name)}">${bidiText(movementHeName(selected))}</span>
       </div>
       <span class="u-c-text-muted u-fs-12 u-fw-600 flex items-center gap-6">שינוי${ICONS.chevronsLeft}</span>` : `
       <span class="pick-hero-title">מה עשינו היום?</span>
@@ -7859,35 +7811,7 @@ function render() {
     // cloud overlay and can show on any tab, so their focus management runs
     // after every render, not only Community's.
     if (tab !== "community" && tab !== "home" && tab !== "me" && typeof window.syncCloudDialogFocus === "function") window.syncCloudDialogFocus();
-    // browser-check audit (dialog-back-button.mjs) found a real gap in the
-    // history/back-button fix above APP_DIALOGS: the boot-time loop that
-    // attaches a MutationObserver to each registered overlay
-    // (`for (const key in APP_DIALOGS) { const el = document.getElementById(...)... }`)
-    // only ever finds an overlay that is a PERMANENT node already in
-    // index.html at that point (navMenu, settings, picker, achievements,
-    // etc). appConfirmOverlay is not one of those - renderAppConfirmSheet()
-    // is generated fresh and concatenated into #content's innerHTML on
-    // every render, only while a confirm is open (see this function, a few
-    // lines above: `... + renderAppConfirmSheet()`) - so at boot time
-    // document.getElementById("appConfirmOverlay") is null, `if (el)`
-    // is false, and NO observer is ever attached for it. The practical
-    // effect measured in a real browser: opening the destructive-delete
-    // confirm sheet pushed NO history entry, so a back-press while it was
-    // open did not consume a reserved entry - it fell through to whatever
-    // real entry preceded this app's own page, which on a fresh tab is the
-    // browser's own initial about:blank, navigating the PWA away entirely.
-    // That is a worse outcome than the original bug (silently doing
-    // nothing): the single most safety-critical dialog in the app (it
-    // gates deleting a logged set - the one thing in this app that cannot
-    // be recreated) had no back-button protection at all, and a back-press
-    // on it could look like the app crashing to a blank screen.
-    // syncAppDialogHistoryState() itself is shape-agnostic (it reads
-    // currentAppDialog(), not any one overlay's node) - calling it here,
-    // after every render, the same call-based hook cloud.js's
-    // syncCloudDialogFocus() above already relies on for its OWN
-    // dynamically-rendered dialogs, closes the gap for appConfirm without
-    // requiring every future dynamically-rendered dialog to remember to
-    // reserve a permanent DOM node just to be observable.
+    // dialog-back-button.mjs: overlays rendered after boot get their history state here, after every render.
     if (typeof syncAppDialogHistoryState === "function") syncAppDialogHistoryState();
   } catch (err) {
     console.error("post-render error:", err);
