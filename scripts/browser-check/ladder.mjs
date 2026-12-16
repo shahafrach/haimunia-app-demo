@@ -100,7 +100,7 @@ await page.click("#editSheetOverlay button[data-action='delete-entry']");
 const dialog = await readAppConfirm(page);
 check(
   "deleting a round asks first, and the question names the set it will destroy",
-  dialog.title.includes("מחיקת סט") && dialog.message.includes("Strict Press"),
+  dialog.title.includes("מחיקת סט") && dialog.message.includes("לחיצת כתפיים"),
   `${dialog.title} | ${dialog.message.slice(0, 90)}`,
 );
 check("the confirm button is styled as destructive, not a bare OK", dialog.destructive);

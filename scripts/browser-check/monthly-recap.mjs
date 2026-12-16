@@ -85,7 +85,7 @@ for (const [width, theme, scale] of RUNS) {
   });
   check(`${label}: workouts are training days`, /^3 ?אימונים/.test(r.workouts || ""), String(r.workouts));
   check(`${label}: PRs once per lift per day`, /^2 ?שיאים חדשים/.test(r.prs || ""), String(r.prs));
-  check(`${label}: the lift done most`, /Back Squat/.test(r.top || "") && /2 ימים/.test(r.top || ""), String(r.top));
+  check(`${label}: the lift done most`, /סקוואט אחורי/.test(r.top || "") && /2 ימים/.test(r.top || ""), String(r.top));
   check(`${label}: in a circle the together number shows`, r.together !== null, String(r.together));
   check(`${label}: weeks met shows with a target`, r.weeks !== null, String(r.weeks));
   check(`${label}: the share image is drawn before the tap`, r.share === "ready", r.share);

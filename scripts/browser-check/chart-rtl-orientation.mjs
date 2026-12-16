@@ -97,7 +97,7 @@ for (const { date, weight } of session) {
 // them and appears once it is picked.
 await switchTab(page, "tabHistoryBtn");
 await page.waitForTimeout(300);
-await page.click(`.li[data-action='select-history']:has-text("Strict Press")`);
+await page.click(`.li[data-action='select-history'][data-id='strict-press']`);
 await page.waitForTimeout(300);
 // BL-107: the lift page's S4 chart (renderLiftChart), inside the hero card.
 await page.waitForSelector("#historyListArea .lift-card svg.lift-chart circle", { timeout: 5000 });
