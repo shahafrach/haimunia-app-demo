@@ -79,7 +79,7 @@ for (const width of [390, 320]) {
 
   await page.click('[data-community-action="c-next-react"]');
   await page.waitForFunction(() => !document.querySelector('[data-next-up="pr"]'), null, { timeout: 5000 });
-  check(`${width}: after the cheer the next card is the lift that waited longest, still one card`, JSON.stringify(await cards(page)) === '["lift"]' && /Deadlift/.test(await page.textContent('[data-next-up="lift"]')), JSON.stringify(await cards(page)));
+  check(`${width}: after the cheer the next card is the lift that waited longest, still one card`, JSON.stringify(await cards(page)) === '["lift"]' && /דדליפט/.test(await page.textContent('[data-next-up="lift"]')), JSON.stringify(await cards(page)));
   const liftBtns = await buttons(page, '[data-next-up="lift"]');
   for (const b of liftBtns) check(`${width}: "${b.t}" is a 44px target`, b.h >= 44 && b.w >= 44 && b.l >= -1 && b.r <= width + 1, JSON.stringify(b));
 
@@ -102,7 +102,7 @@ for (const width of [390, 320]) {
   await page.waitForSelector('[data-next-up="lift"]', { timeout: 8000 });
   await page.click('[data-next-up="lift"] [data-action="home-ex"]');
   await page.waitForSelector('[data-home-composer="num"]', { timeout: 5000 });
-  check("לפתוח ברישום opens the lift in the card", /Deadlift/.test(await page.textContent('[data-home-composer="num"]')));
+  check("לפתוח ברישום opens the lift in the card", /דדליפט/.test(await page.textContent('[data-home-composer="num"]')));
   await page.close();
 }
 await browser.close();

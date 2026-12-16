@@ -39,7 +39,7 @@ test("the delete question and its undo keep the name and the set apart (bidi iso
   const id = (await window.dbLoadAll()).find((e) => e.weight === 55).id;
   window.askDeleteEntry(id);
   const text = window.document.getElementById("appConfirmOverlay").textContent;
-  assert.match(text, /Bench Press/);
+  assert.match(text, /לחיצת חזה/);
   assert.match(text, /55 ק״ג · 3×5/);
   assert.ok(!/@/.test(text), "no \"@\" form");
 });

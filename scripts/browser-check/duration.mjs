@@ -61,7 +61,7 @@ const repsStepperGone = await page.evaluate(() => !document.querySelector("[data
 check("duration mode hides the reps stepper", repsStepperGone);
 
 await selectMovement(page, "Weighted Plank");
-const exerciseName = (await page.textContent(".exercise-select span")).trim();
+const exerciseName = await page.evaluate(() => { const s = document.querySelector(".exercise-select span"); return s ? (s.dataset.nameEn || s.textContent).trim() : ""; });
 check("selected the intended exercise", exerciseName.includes("Weighted Plank"), `got "${exerciseName}"`);
 // Picking a fresh exercise resets entry type from its own history (none
 // yet), not from the previous exercise's mode — switch back to duration
@@ -112,7 +112,7 @@ for (const [daysBack, seconds] of [[2, 30], [4, 20]]) {
 // History tab: duration-mode chart renders (an SVG, not the reps rep-table).
 await switchTab(page, "tabHistoryBtn");
 await page.waitForTimeout(200);
-await page.click(`.li[data-action='select-history']:has-text("Weighted Plank")`);
+await page.click(`.li[data-action='select-history'][data-id='weighted-plank']`);
 await page.waitForTimeout(200);
 const historyHasSvg = await page.evaluate(() => !!document.querySelector("#historyListArea .lift-card svg.lift-chart"));
 const historyHasBestHold = (await page.evaluate(() => document.querySelector("#historyListArea .lift-card")?.textContent || "")).includes("ההחזקה הכי ארוכה");

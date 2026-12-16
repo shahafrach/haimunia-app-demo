@@ -5,9 +5,7 @@
 <script src="./frame-guard.js"></script>
 <script src="./theme-init.js"></script>
 
-<!-- SEC-004: script-src and frame-src add one pinned host, Cloudflare Turnstile (the captcha for
-     anonymous sign-up), a deliberate narrowing of SEC-015. connect-src is NOT widened, so neither
-     host can exfiltrate a token. -->
+<!-- SEC-004: Turnstile is the one pinned host in script-src and frame-src; connect-src is not widened. -->
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'self';
   script-src 'self' https://challenges.cloudflare.com;
@@ -42,8 +40,7 @@
 </head>
 <body>
 <a class="skip-link" href="#main">דילוג לתוכן</a>
-<!-- BL-21: the live region is the wrapper, not the button. role="status" on the <button> replaced its
-     button role, and a status takes no name from its text, so axe reported a nameless button (button-name). -->
+<!-- BL-21: the live region is the wrapper; role=status on the button would erase its name (axe button-name). -->
 <div id="updateBannerLive" role="status">
 <button type="button" id="updateBanner" data-action="reload-app" class="u-d-none u-position-fixed u-top-0 u-inset-inline-0 u-z-index-60 u-bg-accent-fill u-c-on-accent u-ta-center u-p-calc-max-safetop-28-16-20-16 u-w-100pct u-sh-shadow-2">
   <div class="u-fw-800 u-fs-16 u-mb-3">עדכון חדש זמין</div>
@@ -316,6 +313,7 @@
       <button type="button" class="date-field" id="welcomeBoxStartInput" value="" data-date-field data-max="" data-clearable data-empty="לא נבחר תאריך" data-label="מתי התחלתם להתאמן?" aria-haspopup="dialog" aria-label="מתי התחלתם להתאמן?: לא נבחר תאריך"><span class="date-field__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span><span class="date-field__text">לא נבחר תאריך</span></button>
       <button data-action="save-user-name" class="save-btn welcome-go"><span id="welcomeSaveLabel">יאללה, נתחיל</span></button>
       <button id="welcomeSkipBtn" data-action="skip-user-name" class="chip-btn ghost welcome-skip">דילוג</button>
+      <button type="button" id="welcomeImportBtn" data-action="import-data" class="chip-btn ghost welcome-import">יש לכם אימונים קודמים? טעינת קובץ גיבוי</button>
     </div>
   </div>
 </div>

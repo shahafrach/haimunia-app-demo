@@ -74,8 +74,10 @@ async function logLastSet(wantQuery) {
   // "שוב כמו בפעם הקודמת" saves the last lift in one tap; a recent lift's chip, then save.
   await page.waitForSelector("[data-week-ring]", { timeout: 8000 }).catch(() => {});
   const before0 = await page.evaluate(() => (typeof entries !== "undefined" ? entries.length : -1));
-  const repeat = page.locator("[data-action='home-repeat']", { hasText: wantQuery });
-  const homeChip = page.locator("[data-action='home-ex']", { hasText: wantQuery });
+  // BL-71: Home names a lift in Hebrew; the picker search still takes the English name.
+  const he = await page.evaluate((q) => { const m = window.movementById(q.toLowerCase().replace(/ /g, "-")); return m ? window.movementHeName(m) : q; }, wantQuery);
+  const repeat = page.locator("[data-action='home-repeat']", { hasText: he });
+  const homeChip = page.locator("[data-action='home-ex']", { hasText: he });
   let viaHome = true;
   if (await repeat.count()) await repeat.first().click();
   else if (await homeChip.count()) { await homeChip.first().click(); await page.click("[data-action='home-save']"); }
@@ -87,7 +89,7 @@ async function logLastSet(wantQuery) {
   await switchTab(page, "tabAddBtn");
   await page.waitForTimeout(120);
   // Is the wanted lift already the selected one? Read the chosen name.
-  const chosen = async () => page.evaluate(() => { const s = document.querySelector(".exercise-select span"); return s ? s.textContent : ""; });
+  const chosen = async () => page.evaluate(() => { const s = document.querySelector(".exercise-select span"); return s ? (s.dataset.nameEn || s.textContent) : ""; });
   if (!(await saveVisible()) || !(await chosen()).includes(wantQuery)) {
     const chip = page.locator(`[data-action='pick-recent-lift']`, { hasText: wantQuery });
     if (await chip.count()) await chip.first().click();

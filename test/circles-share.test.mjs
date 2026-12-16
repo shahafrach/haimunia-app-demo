@@ -457,3 +457,36 @@ test("sharing an offline medal from the log posts a text via post_create with p_
   assert.match(call.body, /השיא הראשון/);
   assert.ok(!("visibility" in call) && !("media" in call) && !("links" in call), "post_create lost visibility, media and links");
 });
+
+// BL-31: "משהו להוסיף?" in the share sheet. The line goes on the day's post in every picked circle, the
+// counter shows only near the 140 limit, and the sheet opens with the line already there.
+test("the share sheet's personal line rides on the day's post, and comes back filled", async () => {
+  const mock = createCirclesMock({ circles: [FRIENDS(), COUPLE()] });
+  const upserts = spyOnPosts(mock);
+  const window = await ready(mock);
+  await window.addMovement("Line Deadlift", "Deadlift");
+  await logSet(window, 100);
+  await waitFor(() => upserts.length === 2, 4000);
+  await clearDecks(window);
+  const day = window.todayISO();
+  await window.openCircleShareSheet(day);
+  await waitFor(() => !!window.document.querySelector("[data-share-line]"), 4000);
+  const field = window.document.querySelector("[data-share-line]");
+  assert.equal(field.maxLength, 140);
+  assert.equal(window.document.querySelector("[data-share-line-count]").textContent, "", "no counter far from the limit");
+  field.value = "כבד היום, אבל עבר";
+  field.dispatchEvent(new window.Event("input", { bubbles: true }));
+  const before = upserts.length;
+  click(window, '[data-community-action="c-share-apply"]');
+  await waitFor(() => upserts.length >= before + 2, 4000);
+  assert.ok(upserts.slice(before).every((u) => u.payload.body === "כבד היום, אבל עבר"), "the line goes to both circles");
+  const rows = mock.db.workout_posts.filter((r) => r.source_record_id === "day:" + day);
+  assert.ok(rows.length === 2 && rows.every((r) => r.body === "כבד היום, אבל עבר"));
+  await window.openCircleShareSheet(day);
+  await waitFor(() => !!window.document.querySelector("[data-share-line]"), 4000);
+  assert.equal(window.document.querySelector("[data-share-line]").value, "כבד היום, אבל עבר", "the sheet opens with the line on the post");
+  const long = window.document.querySelector("[data-share-line]");
+  long.value = "א".repeat(120);
+  long.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(window.document.querySelector("[data-share-line-count]").textContent, "120/140");
+});
