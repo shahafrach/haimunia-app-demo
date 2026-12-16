@@ -32,5 +32,29 @@ select ok((public.self_export_account() ? 'passkeys') and (public.self_export_ac
   'passkeys and account activity have their keys');
 select tests.clear_auth();
 
+-- 2. Grants -------------------------------------------------------------------------------------------
+select ok(not has_table_privilege('authenticated', 'public.achievement_definitions', 'insert')
+      and not has_table_privilege('authenticated', 'public.achievement_definitions', 'update')
+      and not has_table_privilege('authenticated', 'public.achievement_definitions', 'delete'),
+  'authenticated has no write grant on achievement_definitions');
+select ok(has_table_privilege('authenticated', 'public.achievement_definitions', 'select'), 'it still reads them');
+select ok(not has_table_privilege('authenticated', 'public.analytics_events', 'select'), 'analytics_events is write-only');
+select ok(has_table_privilege('authenticated', 'public.analytics_events', 'insert'), 'and still takes an insert');
+select ok(has_column_privilege('authenticated', 'public.profiles', 'display_name', 'update')
+      and has_column_privilege('authenticated', 'public.profiles', 'emoji', 'update'),
+  'a member still edits name and emoji');
+select ok(not has_column_privilege('authenticated', 'public.profiles', 'deleted_at', 'update')
+      and not has_column_privilege('authenticated', 'public.profiles', 'created_at', 'update')
+      and not has_column_privilege('authenticated', 'public.profiles', 'recovery_verified_at', 'update'),
+  'deleted_at, created_at and recovery_verified_at are not client-updatable');
+
+update public.profiles set deleted_at = now() where id = tests.uid('m2');
+select tests.set_auth(tests.uid('m2'));
+select throws_ok($$ update public.profiles set deleted_at = null where id = tests.uid('m2') $$, '42501', null,
+  'a member who asked for deletion cannot clear deleted_at');
+select lives_ok($$ update public.profiles set display_name = 'BL134' where id = tests.uid('m1') $$,
+  'a name update names only granted columns');
+select tests.clear_auth();
+
 select * from finish();
 rollback;

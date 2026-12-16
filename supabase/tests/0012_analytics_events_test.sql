@@ -55,12 +55,15 @@ select tests.clear_auth();
 
 -- --- read boundary ----------------------------------------
 select tests.set_auth(tests.uid('m1'));
-select is_empty(
+-- BL-134 (202612160001): no select grant at all, not only no select policy.
+select throws_ok(
   $$ select 1 from public.analytics_events $$,
+  '42501', null,
   'the member who wrote the rows cannot read them back');
 select tests.set_auth(tests.uid('admin'));
-select is_empty(
+select throws_ok(
   $$ select 1 from public.analytics_events $$,
+  '42501', null,
   'nor can any other account: the table is write-only from the client');
 
 -- --- 4 KB props cap --------------------------------------

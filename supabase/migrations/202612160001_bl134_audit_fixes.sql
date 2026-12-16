@@ -86,3 +86,9 @@ revoke all on function public.self_export_account() from public, anon;
 grant execute on function public.self_export_account() to authenticated;
 comment on function public.self_export_account() is
   'BL-134 (202612160001): the caller''s own rows in server-only tables, for the "download my data" file. Dates, counts and names only: never an HMAC, salt, token, code hash, credential or secret.';
+
+-- ---------------------------------------------------------------- 2. narrower grants
+revoke insert, update, delete on public.achievement_definitions from authenticated;
+revoke select on public.analytics_events from authenticated;
+revoke update on public.profiles from authenticated;
+grant update (id, handle, display_name, emoji) on public.profiles to authenticated;
