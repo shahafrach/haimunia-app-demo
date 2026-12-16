@@ -1,0 +1,110 @@
+/* Direction B · "Gym poster". Big Rubik type, a solid poster block at the top of every tab with an
+   oversized piece of equipment breaking out of it, hazard tape, and a second, hotter accent
+   (chalk orange) for the one action and the record. Cards are flat with an ink edge, like
+   printed stock. Cobalt stays for links and the week; orange is energy only. */
+
+/* tokens:start (poster) */
+:root{
+  --b-block:light-dark(#1D1915, #2A241D);
+  --b-block-ink:#F6F1EA;
+  --b-block-ink-2:#CFC6BA;
+  --b-hot:light-dark(#FF5A1F, #FF7A45);
+  --b-on-hot:#15130F;
+}
+/* tokens:end */
+
+.dir-b{ --ill-accent:var(--b-hot); --card-radius:14px; --card-shadow:none; --btn-radius:12px; }
+.dir-b h1, .dir-b h2{ font-weight:800; letter-spacing:-.015em; }
+
+/* ---- The poster block -------------------------------------------------------- */
+.poster{ position:relative; margin-inline:calc(-1 * var(--page-inline)); margin-block-end:var(--space-lg); padding:44px var(--page-inline) 30px; min-block-size:316px; background:var(--b-block); color:var(--b-block-ink); overflow:hidden; isolation:isolate;
+  --ill-line:var(--b-block-ink); --ill-fill:color-mix(in srgb, var(--b-block-ink) 22%, var(--b-block)); --ill-deep:color-mix(in srgb, var(--b-block-ink) 45%, var(--b-block)); --ill-soft:color-mix(in srgb, var(--b-block-ink) 70%, var(--b-block)); --ill-accent:var(--b-hot); --ill-shine:var(--b-block); --ill-ground:transparent; --ill-rope:var(--b-hot); --ill-stroke:2.2px; }
+.poster-row{ display:flex; align-items:center; gap:var(--space-sm); position:relative; z-index:2; }
+.kicker{ flex:1; font-size:var(--text-label); font-weight:700; color:var(--b-block-ink-2); }
+.poster .avatar, .poster-btn{ inline-size:44px; block-size:44px; display:grid; place-items:center; border-radius:50%; background:color-mix(in srgb, var(--b-block-ink) 14%, var(--b-block)); color:var(--b-block-ink); box-shadow:none; }
+.poster h1{ position:relative; z-index:2; margin-block-start:var(--space-md); font-size:3.25rem; line-height:.98; font-weight:800; max-inline-size:62%; }
+.poster h1 span{ display:block; }
+.poster h1 .hl{ color:var(--b-hot); }
+.poster-stat{ max-inline-size:60%; position:relative; z-index:2; display:flex; align-items:baseline; gap:var(--space-sm); margin-block-start:var(--space-md); }
+.poster-stat b{ font-size:var(--text-number-md); font-weight:800; line-height:1; color:var(--b-hot); }
+.poster-stat span{ font-weight:700; color:var(--b-block-ink-2); max-inline-size:8em; line-height:1.2; }
+.poster-art{ position:absolute; z-index:1; inset-inline-end:-64px; inset-block-end:18px; inline-size:250px; rotate:-8deg; }
+.s-circles .poster-art, .s-empty .poster-art{ inset-block-end:-10px; rotate:0deg; inline-size:230px; inset-inline-end:-30px; }
+.s-journal .poster-art{ inline-size:220px; inset-inline-end:-30px; rotate:10deg; }
+.tape{ position:absolute; inset-inline:0; inset-block-end:0; block-size:14px; z-index:3; background:repeating-linear-gradient(-45deg, var(--b-hot) 0 12px, var(--b-block) 12px 24px); }
+
+/* ---- Printed-stock cards --------------------------------------------------------- */
+.dir-b .card{ border:2px solid var(--color-text); }
+.dir-b .card.soft{ border:2px dashed var(--color-line); }
+.dir-b .card-head h2, .dir-b .card h2{ font-weight:800; }
+.dir-b .card-head h2 b{ font-size:1.5rem; }
+.dir-b .log h2{ font-size:var(--text-headline); }
+.dir-b .seg{ background:transparent; border:2px solid var(--color-text); padding:3px; }
+.dir-b .seg > button[aria-pressed="true"]{ background:var(--color-text); color:var(--color-bg); box-shadow:none; }
+.dir-b .repeat{ background:var(--b-hot); color:var(--b-on-hot); border-radius:12px; }
+.dir-b .repeat-text b{ font-size:1.375rem; font-weight:800; }
+.dir-b .repeat-go{ background:var(--b-on-hot); color:var(--b-hot); border-radius:10px; }
+.dir-b .chip{ background:transparent; border:2px solid var(--color-text); border-radius:12px; }
+.dir-b .chip b{ font-weight:800; }
+.dir-b .chip-other{ border-style:dashed; border-color:var(--color-line); }
+.dir-b .day .d{ border-radius:10px; border-width:2px; }
+.dir-b .day.done .d{ background:var(--color-text); border-color:var(--color-text); color:var(--color-bg); }
+.dir-b .day.today .d{ border-color:var(--b-hot); border-width:3px; }
+.dir-b .btn.primary{ background:var(--b-hot); color:var(--b-on-hot); }
+.dir-b .btn.secondary{ border:2px solid var(--color-text); }
+.dir-b .next{ border-color:var(--color-text); }
+.dir-b .next h2{ font-size:2.25rem; line-height:1; }
+.dir-b .badge.pr{ background:var(--b-hot); color:var(--b-on-hot); border-radius:6px; }
+.dir-b .stats3 dd{ font-size:2.25rem; font-weight:800; }
+.dir-b .stats3 > div{ border-inline-start:3px solid var(--b-hot); padding-inline-start:8px; }
+.dir-b .cal-d{ border-radius:8px; }
+.dir-b .cal-d.on{ background:var(--color-text); color:var(--color-bg); }
+.dir-b .cal-d.today{ box-shadow:inset 0 0 0 3px var(--b-hot); }
+.dir-b .ow-stack{ border-radius:10px; border-width:2px; border-color:var(--color-border); }
+.dir-b .ow-col.today .ow-stack{ border-color:var(--b-hot); border-width:3px; }
+.dir-b .ow-col.today .ow-d{ color:var(--color-text); }
+.dir-b .reacts button{ border-radius:10px; }
+.dir-b .reacts button[aria-pressed="true"]{ background:var(--color-text); color:var(--color-bg); box-shadow:none; }
+.dir-b .profile{ display:none; }
+.dir-b .recap{ background:var(--color-tint-sun); }
+.dir-b .recap h2, .dir-b .recap .eyebrow, .dir-b .recap dt{ color:var(--color-tint-sun-ink); }
+.dir-b .recap dd{ color:var(--color-text); }
+.dir-b .es-art{ inline-size:220px; margin-block:-8px -4px; }
+.dir-b .emptystate h2{ font-size:2rem; line-height:1.05; }
+.dir-b .sec{ font-weight:800; font-size:1.375rem; }
+
+/* ---- Done: the whole screen is the poster ---------------------------------------- */
+.dir-b .s-done{ background:var(--b-block); color:var(--b-block-ink); border-block-end-color:var(--b-hot);
+  --ill-line:var(--b-block-ink); --ill-fill:color-mix(in srgb, var(--b-block-ink) 22%, var(--b-block)); --ill-deep:color-mix(in srgb, var(--b-block-ink) 45%, var(--b-block)); --ill-soft:color-mix(in srgb, var(--b-block-ink) 70%, var(--b-block)); --ill-accent:var(--b-hot); --ill-shine:var(--b-block); --ill-ground:color-mix(in srgb, var(--b-block-ink) 18%, transparent); }
+.dir-b .s-done::before, .dir-b .s-done::after{ content:""; position:absolute; inset-inline:0; block-size:14px; background:repeating-linear-gradient(-45deg, var(--b-hot) 0 12px, var(--b-block) 12px 24px); }
+.dir-b .s-done::before{ inset-block-start:0; } .dir-b .s-done::after{ inset-block-end:0; }
+.dir-b .donebox h1{ font-size:3rem; line-height:1; font-weight:800; color:var(--b-hot); }
+.dir-b .done-ok, .dir-b .goal .ico{ color:var(--b-block-ink); }
+.dir-b .done-art{ inline-size:280px; margin-block-end:-12px; }
+.dir-b .done-bar{ rotate:-6deg; }
+.dir-b .pr-num{ background:transparent; color:var(--b-block-ink); padding-block:0; }
+.dir-b .pr-value b{ font-size:var(--text-number-xl); font-weight:800; color:var(--b-block-ink); }
+.dir-b .pr-delta{ color:var(--b-block-ink); background:color-mix(in srgb, var(--b-block-ink) 14%, var(--b-block)); padding:2px 10px; border-radius:6px; }
+.dir-b .s-done .eyebrow{ color:var(--b-block-ink-2); }
+.dir-b .s-done .aud-chips button{ border:2px solid var(--b-block-ink-2); color:var(--b-block-ink); }
+.dir-b .s-done .aud-chips button[aria-pressed="true"]{ background:var(--b-block-ink); color:var(--b-block); border-color:var(--b-block-ink); }
+.dir-b .s-done .btn.secondary{ border-color:var(--b-block-ink); color:var(--b-block-ink); }
+.dir-b .s-done .undo{ color:var(--b-block-ink); text-decoration:underline; }
+.dir-b .done-bar{ animation:b-slam var(--motion-celebrate) var(--ease-spring) both; }
+@keyframes b-slam{ from{ translate:0 -30px; rotate:-14deg; } to{ translate:0 0; rotate:-6deg; } }
+.dir-b .poster-art .ill{ animation:b-in var(--motion-slow) var(--ease-enter) both; }
+@keyframes b-in{ from{ translate:-24px 0; opacity:0; } to{ translate:0 0; opacity:1; } }
+
+/* ---- Tab bar: an ink strip, the current tab is the hot pill ---------------------------- */
+.dir-b .tabs{ background:var(--b-block); border:0; }
+.dir-b .tab{ color:var(--b-block-ink-2); border-radius:12px; }
+.dir-b .tab[aria-current="page"]{ background:var(--b-hot); color:var(--b-on-hot); font-weight:800; }
+.dir-b .tab:focus-visible{ outline-color:var(--b-hot); }
+
+@media (min-width:1000px){
+  .poster{ margin-inline:-48px; padding-inline:48px; min-block-size:340px; }
+  .poster h1{ font-size:4.5rem; max-inline-size:none; }
+  .poster-art{ inline-size:460px; inset-inline-end:40px; inset-block-end:-20px; }
+  .dir-b .me-dot{ background:color-mix(in srgb, var(--b-block-ink) 14%, var(--b-block)); }
+  .dir-b .tab-me .tab-me-label{ color:var(--b-block-ink-2); }
+}

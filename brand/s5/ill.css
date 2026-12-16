@@ -1,0 +1,31 @@
+/* BOX-LOG S5 illustration set. Eight inline SVGs (ill/*.svg) drawn with classes only:
+   no fill or stroke values in the files, so every color comes from the tokens below and
+   follows light, dark and the accent. A direction overrides the --ill-* handles. */
+:root{
+  --ill-line:color-mix(in srgb, var(--color-text) 88%, var(--color-bg));
+  --ill-fill:color-mix(in srgb, var(--color-text) 16%, var(--color-surface));
+  --ill-deep:color-mix(in srgb, var(--color-text) 38%, var(--color-surface));
+  --ill-soft:var(--color-surface-2);
+  --ill-accent:var(--color-accent-fill);
+  --ill-accent-2:var(--color-tint-sun-ink);
+  --ill-shine:var(--color-surface);
+  --ill-rope:var(--color-tint-sun);
+  --ill-ground:color-mix(in srgb, var(--color-text) 12%, transparent);
+  --ill-stroke:2.5px;
+}
+.ill{ display:block; overflow:visible; stroke-linecap:round; stroke-linejoin:round; stroke-width:var(--ill-stroke); }
+.ill .i-f{ fill:var(--ill-fill); stroke:var(--ill-line); }
+.ill .i-d{ fill:var(--ill-deep); stroke:var(--ill-line); }
+.ill .i-s{ fill:var(--ill-soft); stroke:var(--ill-line); }
+.ill .i-a{ fill:var(--ill-accent); stroke:var(--ill-line); }
+.ill .i-c{ fill:var(--ill-line); stroke:none; }
+.ill .i-o{ fill:none; stroke:var(--ill-line); }
+.ill .i-g{ fill:var(--ill-ground); stroke:none; }
+.ill .i-g2{ fill:var(--ill-ground); stroke:none; }
+.ill .i-h{ fill:none; stroke:var(--ill-shine); stroke-width:calc(var(--ill-stroke) * .9); }
+.ill circle.i-h{ fill:var(--ill-shine); stroke:none; }
+.ill .i-tl{ fill:none; stroke:var(--ill-line); stroke-width:11px; }
+.ill .i-tf{ fill:none; stroke:var(--ill-fill); stroke-width:6px; }
+.ill .i-ta{ fill:none; stroke:var(--ill-accent); stroke-width:6px; }
+.ill .i-tr{ fill:none; stroke:var(--ill-rope); stroke-width:6px; }
+.ill .i-tw{ fill:none; stroke:var(--ill-line); stroke-width:6px; stroke-dasharray:1.5 6; stroke-linecap:butt; opacity:.45; }

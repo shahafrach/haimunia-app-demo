@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" class="ill" data-ill="rings" aria-hidden="true" focusable="false">
+<ellipse class="i-g" cx="80" cy="110" rx="50" ry="4"/>
+<rect class="i-d" x="16" y="2" width="128" height="7" rx="3.5"/>
+<rect class="i-a" x="45" y="8" width="8" height="50" rx="2"/>
+<rect class="i-s" x="43" y="44" width="12" height="9" rx="2"/>
+<path class="i-f" fill-rule="evenodd" d="M30 78a19 19 0 1 0 38 0a19 19 0 1 0-38 0zM37 78a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"/>
+<g transform="rotate(7 111 6)">
+<rect class="i-a" x="107" y="8" width="8" height="50" rx="2"/>
+<rect class="i-s" x="105" y="44" width="12" height="9" rx="2"/>
+<path class="i-f" fill-rule="evenodd" d="M92 78a19 19 0 1 0 38 0a19 19 0 1 0-38 0zM99 78a12 12 0 1 0 24 0a12 12 0 1 0-24 0z"/>
+<path class="i-h" d="M97 70a15 15 0 0 1 8-8"/>
+</g>
+<path class="i-h" d="M35 70a15 15 0 0 1 8-8"/>
+</svg>

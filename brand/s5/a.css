@@ -1,0 +1,89 @@
+/* Direction A · "Home-like living sky". The header of every tab is a sky that follows the time of
+   day (data-phase, set from the clock as in Home), with the tab's own equipment standing on the
+   horizon. Below it, warm layered cards with a tint per kind and a faint equipment watermark.
+   The one block with color literals is the sky, below; every other rule reads tokens. */
+
+/* tokens:start (sky) — each phase is one light-dark() pair, like tokens.css */
+[data-phase="morning"]{ --sky-a:light-dark(#F6D9A8, #3B2E25); --sky-b:light-dark(#C9E2EE, #1D3341); --sky-ink:light-dark(#1D1915, #F6EEE4); --sky-ink-2:light-dark(#463B30, #DDD1C2); --sun:light-dark(#F2A93B, #E9B45A); }
+[data-phase="noon"]{ --sky-a:light-dark(#8CC6EA, #17344D); --sky-b:light-dark(#DDEFF8, #22303D); --sky-ink:light-dark(#10242B, #EAF3FA); --sky-ink-2:light-dark(#2B4652, #C2D5E3); --sun:light-dark(#FFD45E, #F2D27A); }
+[data-phase="evening"], .dir-a .s-done{ --sky-a:light-dark(#F0B27F, #4A2B2B); --sky-b:light-dark(#CC939C, #2B2136); --sky-ink:light-dark(#2B1D22, #F8E9EC); --sky-ink-2:light-dark(#47303A, #E3CAD2); --sun:light-dark(#F4723B, #F08A5E); }
+[data-phase="night"]{ --sky-a:light-dark(#16233F, #0E1626); --sky-b:light-dark(#2D3E66, #1D2A48); --sky-ink:#EEF2FF; --sky-ink-2:#C3CCEA; --sun:#F2EEDC; }
+/* tokens:end */
+
+.dir-a{ --card-radius:22px; --card-shadow:var(--shadow-2); }
+
+/* ---- The sky header ------------------------------------------------------- */
+.sky{ position:relative; display:grid; grid-template-columns:1fr auto; grid-template-rows:auto 1fr auto; min-block-size:290px; margin-inline:calc(-1 * var(--page-inline)); margin-block-end:calc(-1 * var(--space-lg)); padding:44px var(--page-inline) 0; color:var(--sky-ink); background:linear-gradient(170deg, var(--sky-a), var(--sky-b)); overflow:hidden; isolation:isolate;
+  --ill-line:var(--sky-ink); --ill-fill:color-mix(in srgb, var(--sky-ink) 22%, var(--sky-b)); --ill-deep:color-mix(in srgb, var(--sky-ink) 45%, var(--sky-b)); --ill-soft:color-mix(in srgb, var(--sky-a) 55%, var(--color-surface)); --ill-shine:color-mix(in srgb, var(--color-surface) 80%, transparent); --ill-ground:color-mix(in srgb, var(--sky-ink) 22%, transparent); --ill-rope:var(--color-tint-sun); }
+.sky-row{ grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; position:relative; z-index:2; }
+.sky .when{ color:var(--sky-ink-2); }
+.sky .avatar{ background:color-mix(in srgb, var(--color-surface) 75%, transparent); }
+.sky-text{ grid-column:1 / -1; grid-row:2; position:relative; z-index:2; padding-block-start:var(--space-md); }
+.sky h1{ font-size:2.125rem; font-weight:700; line-height:1.12; letter-spacing:-.01em; }
+.sky-sub{ margin-block-start:6px; color:var(--sky-ink-2); font-weight:600; }
+.sky-btn{ margin-block-start:var(--space-sm); inline-size:44px; block-size:44px; display:grid; place-items:center; border-radius:50%; background:color-mix(in srgb, var(--color-surface) 70%, transparent); color:var(--color-text); }
+.sky-art{ grid-column:2; grid-row:3; align-self:end; position:relative; z-index:1; inline-size:160px; margin-block:-6px 26px; }
+.sky-art-2{ grid-column:1; grid-row:3; justify-self:end; inline-size:100px; margin-inline-end:-8px; }
+.s-journal .sky-art-1{ inline-size:116px; }
+.horizon{ grid-column:1 / -1; grid-row:3; align-self:end; block-size:56px; margin-inline:calc(-1 * var(--page-inline)); background:linear-gradient(180deg, transparent, var(--color-bg) 85%); z-index:0; }
+.orb{ position:absolute; inset-inline-end:150px; inset-block-start:150px; inline-size:46px; block-size:46px; border-radius:50%; background:var(--sun); box-shadow:0 0 36px 10px color-mix(in srgb, var(--sun) 45%, transparent); z-index:0; animation:a-float 9s ease-in-out infinite alternate; }
+[data-phase="morning"] .orb{ inset-block-start:104px; inset-inline-end:56px; }
+[data-phase="evening"] .orb{ inset-block-start:200px; inset-inline-end:170px; }
+[data-phase="noon"] .orb{ inset-block-start:120px; inset-inline-end:40px; }
+[data-phase="night"] .orb{ inset-block-start:104px; inset-inline-end:130px; inline-size:34px; block-size:34px; box-shadow:0 0 24px 4px color-mix(in srgb, var(--sun) 30%, transparent); }
+.stars{ display:none; }
+[data-phase="night"] .stars{ display:block; position:absolute; inset:0; z-index:0; opacity:.8;
+  background-image:radial-gradient(circle at 12% 30%, var(--sky-ink) 0 1px, transparent 1.6px), radial-gradient(circle at 26% 62%, var(--sky-ink) 0 1px, transparent 1.6px), radial-gradient(circle at 44% 18%, var(--sky-ink) 0 1.2px, transparent 1.8px), radial-gradient(circle at 62% 40%, var(--sky-ink) 0 1px, transparent 1.6px), radial-gradient(circle at 80% 22%, var(--sky-ink) 0 1px, transparent 1.6px), radial-gradient(circle at 90% 55%, var(--sky-ink) 0 1.2px, transparent 1.8px); }
+@keyframes a-float{ from{ translate:0 0; } to{ translate:0 -10px; } }
+
+/* ---- Cards: warm layers, a tint per kind, a watermark ----------------------- */
+.dir-a .card{ animation:a-rise var(--motion-slow) var(--ease-enter) both; }
+.dir-a .col > :nth-child(2){ animation-delay:60ms; } .dir-a .col > :nth-child(3){ animation-delay:120ms; }
+@keyframes a-rise{ from{ translate:0 12px; opacity:0; } to{ translate:0 0; opacity:1; } }
+.dir-a .grid{ position:relative; z-index:3; }
+.dir-a .log h2{ font-size:var(--text-headline); }
+.dir-a .repeat{ background:var(--color-accent-fill); color:var(--color-on-accent); box-shadow:var(--shadow-1); }
+.dir-a .chip{ min-block-size:76px; }
+.k-sun{ background:var(--color-tint-sun); } .k-sun b, .k-sun span{ color:var(--color-tint-sun-ink); }
+.k-sage{ background:var(--color-tint-sage); } .k-sage b, .k-sage span{ color:var(--color-tint-sage-ink); }
+.k-sky{ background:var(--color-tint-sky); } .k-sky b, .k-sky span{ color:var(--color-tint-sky-ink); }
+.dir-a .wm{ display:block; position:absolute; inset-inline-end:-14px; inset-block-end:-22px; inline-size:84px; opacity:.16; pointer-events:none; --ill-line:currentColor; --ill-fill:transparent; --ill-deep:currentColor; --ill-soft:transparent; --ill-accent:currentColor; --ill-shine:transparent; --ill-ground:transparent; }
+.k-sun .wm{ color:var(--color-tint-sun-ink); } .k-sage .wm{ color:var(--color-tint-sage-ink); } .k-sky .wm{ color:var(--color-tint-sky-ink); }
+.dir-a .chip b, .dir-a .chip span:not(.wm){ position:relative; }
+.dir-a .next{ background:linear-gradient(160deg, var(--color-tint-sage), var(--card-bg) 70%); padding-inline-end:110px; min-block-size:176px; }
+.dir-a .next .eyebrow, .dir-a .next h2{ color:var(--color-tint-sage-ink); }
+.wm-big{ display:block; position:absolute; inset-inline-end:4px; inset-block-start:16px; inline-size:104px; --ill-line:var(--color-tint-sage-ink); --ill-fill:var(--color-tint-sage); --ill-deep:color-mix(in srgb, var(--color-tint-sage-ink) 40%, var(--color-tint-sage)); --ill-soft:var(--color-surface); }
+.dir-a .day.done .d{ box-shadow:0 4px 10px color-mix(in srgb, var(--color-accent-fill) 30%, transparent); }
+.dir-a .recap{ background:linear-gradient(160deg, var(--color-tint-sky), var(--card-bg) 70%); }
+.dir-a .recap h2, .dir-a .recap .eyebrow{ color:var(--color-tint-sky-ink); }
+.dir-a .recap-art{ display:block; inline-size:120px; margin-block:-4px -10px; --ill-line:var(--color-tint-sky-ink); --ill-fill:var(--color-tint-sky); --ill-deep:color-mix(in srgb, var(--color-tint-sky-ink) 40%, var(--color-tint-sky)); --ill-soft:var(--color-surface); }
+.dir-a .profile{ display:none; }
+.dir-a .ow-av.m1{ background:var(--color-tint-sun); }
+.dir-a .ourweek{ background:linear-gradient(180deg, var(--color-tint-sun), var(--card-bg) 40%); }
+.dir-a .emptystate{ padding-block-start:var(--space-xl); }
+
+/* ---- Done: the whole screen is the evening sky ------------------------------ */
+.dir-a .s-done{ background:linear-gradient(170deg, var(--sky-a), var(--sky-b)); color:var(--sky-ink); --ill-line:var(--sky-ink); --ill-fill:color-mix(in srgb, var(--sky-ink) 22%, var(--sky-b)); --ill-deep:color-mix(in srgb, var(--sky-ink) 45%, var(--sky-b)); --ill-soft:color-mix(in srgb, var(--sky-a) 55%, var(--color-surface)); --ill-ground:color-mix(in srgb, var(--sky-ink) 22%, transparent); }
+.dir-a .s-done .done-ok{ color:var(--sky-ink); }
+.dir-a .s-done .done-lift, .dir-a .s-done .goal, .dir-a .s-done .goal .ico, .dir-a .s-done .eyebrow{ color:var(--sky-ink); }
+.dir-a .s-done .pr-num{ background:var(--color-surface); box-shadow:var(--shadow-2); }
+.dir-a .s-done .aud-chips button{ background:color-mix(in srgb, var(--color-surface) 70%, transparent); border-color:transparent; color:var(--color-text); }
+.dir-a .s-done .aud-chips button[aria-pressed="true"]{ background:var(--color-surface); color:var(--color-accent-soft-ink); }
+.dir-a .s-done .btn.secondary{ background:color-mix(in srgb, var(--color-surface) 75%, transparent); border-color:transparent; color:var(--color-text); }
+.dir-a .s-done .undo{ color:var(--sky-ink); text-decoration:underline; }
+.dir-a .done-art{ inline-size:220px; }
+.dir-a .done-bar .i-a{ animation:a-plate var(--motion-celebrate) var(--ease-spring) both; }
+@keyframes a-plate{ from{ translate:0 -18px; } to{ translate:0 0; } }
+
+/* ---- Floating tab bar, as in Home ------------------------------------------- */
+.dir-a .tabs{ margin:0 12px 18px; padding:6px; border:0; border-radius:28px; background:var(--color-glass-bar); box-shadow:var(--shadow-2); backdrop-filter:blur(14px); }
+.dir-a .s-home .scroll, .dir-a .s-journal .scroll{ padding-block-end:var(--space-md); }
+
+@media (min-width:1000px){
+  .sky{ margin-inline:-48px; padding-inline:48px; min-block-size:300px; }
+  .sky-art{ inline-size:200px; }
+  .orb{ inset-inline-end:260px; }
+  .sky h1{ font-size:2.75rem; }
+  .horizon{ margin-inline:-48px; }
+  .dir-a .tabs{ margin:16px 0 16px 0; margin-inline-start:16px; border-radius:28px; block-size:calc(100% - 32px); }
+}
