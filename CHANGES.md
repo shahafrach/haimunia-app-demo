@@ -1,3 +1,13 @@
+## 5.6.0: wave G, audit fixes, Hebrew lift names, faster boot — 2026-12-16
+
+Wave G of the BOX-LOG plan (`QUEUE.md` on branch `coord-boxlog`). App version **5.5.0 → 5.6.0**. Branches: #297 (BL-134), #296 (BL-133), #295 (BL-136), #298 (BL-135), merged together in #299, and this release. Migration: 202612160001 (BL-134).
+
+- **Pre-1.0 audit fixes (BL-134, #297):** your server data download now includes memberships, targets, benchmark results, reminders, owned circles and account records. The privacy page says what the app stores today, including passkeys, recovery code hashes and the data region (Frankfurt, EU). Pinch-zoom works, and quick taps on the steppers all count. The installed app turns with the phone. A measure named like body weight stays on the device. The privacy and terms pages open offline. Table grants match what the client uses, and old contact texts and invite attempts are deleted on a schedule (BOX-LOG reports after 12 months, invite attempts after 30 days).
+- **Queue leftovers (BL-133, #296):** lift names in Hebrew on every screen. The lift page shows a month ago, a year ago and today. Me: "בדיקת עדכון" checks for a new version on demand. Sharing a day to circles takes an optional personal line. First run: load a backup file of earlier workouts.
+- **Flakes (BL-136, #295):** Me no longer rebuilds itself up to four times as its settings load. The lab and e2e stacks pin PostgREST v16.8.
+- **Faster boot (BL-135, #298):** the head's files load in parallel and boot runs as short tasks.
+- **Integration (#299):** in the sky and poster styles, your avatar no longer covers the sun or the tab's drawing.
+
 ## 5.5.0: three app styles — 2026-12-16
 
 App version **5.4.0 → 5.5.0**. Branches: #292 (BL-132), and this release. No migration.
