@@ -205,6 +205,16 @@
     return sheetFrame("circleFounderTitle", "קישור לחבר שרוצה מעגל משלו", intro + err + body);
   }
 
+  // BL-31: "משהו להוסיף?", one optional line on the day's post. The counter shows near the limit only.
+  const SHARE_LINE_WARN = 110;
+  function shareLineCountText(n) { return n >= SHARE_LINE_WARN ? `${n}/${window.communityShareLineMax || 140}` : ""; }
+  function shareLineFieldHtml(sheet) {
+    const max = window.communityShareLineMax || 140;
+    const n = String(sheet.body || "").length;
+    return `<label class="u-mt-14 field share-line"><span class="field-label">משהו להוסיף? (לא חובה)</span>
+      <textarea class="text-input" data-share-line maxlength="${max}" rows="2" dir="auto" aria-describedby="shareLineCount">${esc(sheet.body || "")}</textarea>
+      <span class="share-line__count" id="shareLineCount" aria-live="polite" data-share-line-count>${shareLineCountText(n)}</span></label>`;
+  }
   function shareSheetHtml(sheet) {
     const day = sheet.day;
     const list = sheet.loading || !sheet.picked
@@ -215,6 +225,7 @@
       });
     return sheetFrame("circleShareTitle", "לאילו מעגלים האימון הזה?", `<div class="u-c-text-muted u-fs-13 u-lh-1_6">${bidiText("האימון של " + shortHebDate(day) + ". מעגל שמבטלים בו נמחק ממנו הפוסט של האימון הזה, ושום דבר אחר לא משתנה. מעגל שמסמנים מקבל את כל האימון של היום, גם אם הוסר ממנו קודם.")}</div>
       ${list}
+      ${sheet.loading ? "" : shareLineFieldHtml(sheet)}
       ${sheet.error ? `<div class="u-mt-8 field-error" role="alert">${esc(sheet.error)}</div>` : ""}
       <button class="u-mt-14 save-btn" data-community-action="c-share-apply"${sheet.saving || sheet.loading ? " disabled" : ""}>${sheet.saving ? "שומרים…" : "שמירה"}</button>`);
   }
@@ -423,6 +434,11 @@
     if (!t || !t.dataset) return;
     if (t.dataset.draft) state.circles.drafts[t.dataset.draft] = t.type === "checkbox" ? t.checked : t.value;
     if ("circleJoinDraft" in t.dataset) state.circles.join.draft = t.value;
+    if ("shareLine" in t.dataset && state.circles.sheet && state.circles.sheet.kind === "share") {
+      state.circles.sheet.body = t.value;
+      const count = document.querySelector("[data-share-line-count]");
+      if (count) count.textContent = shareLineCountText(t.value.length);
+    }
   });
   document.addEventListener("change", (e) => {
     const t = e.target;

@@ -657,10 +657,10 @@
 
   // Which circles already hold a post for this day (mine, in circles I am in).
   async function postedCircleIds(day) {
-    const { data, error } = await client.from("workout_posts").select("id,club_id")
+    const { data, error } = await client.from("workout_posts").select("id,club_id,body")
       .eq("author_id", state.user.id).eq("source_record_id", "day:" + day).is("deleted_at", null);
     if (error) return null;
-    return (data || []).map((r) => ({ id: r.id, club_id: r.club_id }));
+    return (data || []).map((r) => ({ id: r.id, club_id: r.club_id, body: r.body || "" }));
   }
 
   // opts.restore: an explicit re-tick, which may bring back a day post the member removed (BL-109).
@@ -757,13 +757,16 @@
   async function openShareSheet(day) {
     if (!day || !inCircles()) return;
     state.circles.shareBar = null;
-    const sheet = { kind: "share", day: day, picked: null, loading: true, saving: false, error: "", posted: [] };
+    const sheet = { kind: "share", day: day, picked: null, loading: true, saving: false, error: "", posted: [], body: "", bodyStart: "" };
     state.circles.sheet = sheet;
     rerender();
     const posted = client && state.user ? await postedCircleIds(day) : null;
     if (state.circles.sheet !== sheet) return;
     sheet.loading = false;
     sheet.posted = posted || [];
+    // BL-31: the personal line already on the day (the same on every circle it went to) fills the field.
+    const had = sheet.posted.find((p) => p.body);
+    sheet.body = sheet.bodyStart = had ? had.body : "";
     const have = new Set(sheet.posted.map((p) => p.club_id));
     // Ticked: where the day already is, or where the member's settings would send it.
     const auto = new Set(CIRCLES.defaultWorkoutCircles(state.circles.list, skipsFor(day)).map((c) => c.id));
@@ -777,6 +780,8 @@
     if (at >= 0) s.picked.splice(at, 1); else s.picked.push(clubId);
     rerender();
   }
+  const SHARE_LINE_MAX = 140;
+  window.communityShareLineMax = SHARE_LINE_MAX;
   async function applySharePick() {
     const s = state.circles.sheet;
     if (!s || s.kind !== "share" || s.saving || !s.picked) return;
@@ -792,6 +797,10 @@
     // defaults would not: they asked for this one. Weights still follow
     // show_weights, which is never overridden.
     const rows = adds.map((c) => CIRCLES.workoutPostRow(summary, c, Object.assign({}, CIRCLES.effectiveDefaults(c), { share_workouts: true }), state.user.id)).filter(Boolean);
+    // BL-31: the optional personal line rides on the day's post in every picked circle. Sent when there is
+    // one or when it changed (an emptied field removes it); an untouched empty field leaves body alone.
+    const line = cleanPostBody(s.body).slice(0, SHARE_LINE_MAX);
+    if (line || line !== cleanPostBody(s.bodyStart)) for (const r of rows) r.body = line || null;
     let problem = null;
     const written = await writeDayRows(rows, { restore: true });
     if (written.error) problem = written.error;
