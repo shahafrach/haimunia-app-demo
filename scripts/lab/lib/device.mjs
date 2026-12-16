@@ -52,8 +52,11 @@ export async function openContext(browser, deviceKey, opts) {
 
   if (opts.text === 200) {
     await ctx.addInitScript(() => {
-      const add = () => { const s = document.createElement("style"); s.setAttribute("data-lab", "text"); s.textContent = "html{font-size:200% !important}"; (document.head || document.documentElement).appendChild(s); };
-      if (document.documentElement) add(); else document.addEventListener("DOMContentLoaded", add);
+      // BL-25: a constructed sheet (CSSOM). The strict CSP (style-src 'self') blocks an injected <style>,
+      // which left the 200% runs at 100% and logged a CSP error on every page.
+      const s = new CSSStyleSheet();
+      s.replaceSync("html{font-size:200% !important}");
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
     });
   }
   // Q-75 (2): the app sets its invite cookie with Secure, as on the live https site. WebKit refuses a Secure cookie on

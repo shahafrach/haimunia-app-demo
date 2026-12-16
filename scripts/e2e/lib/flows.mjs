@@ -320,6 +320,29 @@ async function setField(p, field, value) {
   }
 }
 
+// BL-22: a date field is a button that opens the in-app date sheet. A person taps a chip for a
+// recent day, or "תאריך אחר" and the month grid for an older one; the script does the same.
+export async function pickDate(s, p, field, date) {
+  await p.tap(field);
+  await p.waitVisible("#dateSheetOverlay", 5000);
+  const chip = `#dateSheetOverlay .date-chip[data-ds-pick="${date}"]`;
+  if (await p.page.locator(chip).first().isVisible().catch(() => false)) {
+    await p.tap(chip);
+  } else {
+    // The grid opens by itself when the field already holds an older day; "תאריך אחר" is then hidden.
+    if (await p.page.locator("#dateSheetOverlay .date-sheet__grid").first().isHidden().catch(() => true)) await p.tap("#dateSheetOverlay [data-ds-other]");
+    const day = `#dateSheetOverlay .date-grid__day[data-ds-pick="${date}"]`;
+    for (let i = 0; i < 36 && !(await p.page.locator(day).count()); i++) {
+      const shown = await p.page.locator("#dateSheetOverlay .date-grid__day[data-ds-pick]").first().getAttribute("data-ds-pick");
+      await p.tap(`#dateSheetOverlay [data-ds-nav="${shown && shown.slice(0, 7) > date.slice(0, 7) ? "-1" : "1"}"]`);
+    }
+    await p.tap(day);
+  }
+  await p.page.waitForFunction(() => !document.getElementById("dateSheetOverlay"), null, { timeout: 5000 }).catch(() => {});
+  const now = await p.page.locator(field).first().getAttribute("value").catch(() => "");
+  s.check(now === date, `the date sheet set ${field} to ${date}`, String(now));
+}
+
 /**
  * Log one set. Returns what the save led to: the checks happen in the caller.
  * { how, sanity, arrival, moment, prompt, flash }
@@ -329,7 +352,7 @@ export async function logSet(s, p, { id, name, weight, reps, date }) {
   await goLog(p);
   await p.waitVisible("[data-action='open-picker']", 8000);
   const how = await pickLift(s, p, { id, name });
-  if (date) await p.type("#logDateInput", date);
+  if (date) await pickDate(s, p, "#logDateInput", date);
   await setField(p, "weight", weight);
   await setField(p, "reps", reps);
   await p.tap("#bottomBarBtn");
