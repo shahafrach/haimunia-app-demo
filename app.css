@@ -439,6 +439,8 @@
 
 /* ---- Overlays, sheets, dialogs ---------------------------------------------- */
   .modal-overlay{ position:fixed; inset:0; background:var(--color-scrim); z-index:50; display:none; align-items:flex-end; overflow:hidden; }
+  /* BL-23: the manual update check under the version. */
+  .me-foot__check{ margin-top:10px; min-height:44px; }
   #appConfirmOverlay{ z-index:55; }
   .modal-overlay.open{ display:flex; }
   /* BL-30: the first run paints before the scripts (theme-init.js sets data-first-run). */

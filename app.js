@@ -382,7 +382,28 @@ function renderNavSettingsRow() {
 function renderMeFooter() {
   return `<div class="me-foot"><p class="me-foot__credit"><span class="bl-wm"><svg class="bl-mark" viewBox="0 0 64 64" width="18" height="18" aria-hidden="true"><use href="#boxlogMark"/></svg>${esc(brandName())}</span></p>
     <p class="me-foot__credit" dir="ltr">&copy; Shahaf Rachmany, all rights reserved</p>
-    <p class="me-foot__version"><bdi>${esc("גרסה " + APP_VERSION)}</bdi></p></div>`;
+    <p class="me-foot__version"><bdi>${esc("גרסה " + APP_VERSION)}</bdi></p>
+    <button type="button" class="chip-btn ghost me-foot__check" data-action="check-update">בדיקת עדכון</button></div>`;
+}
+// BL-23: the manual update check in Me's foot. The same registration.update() the app runs on every
+// return to the foreground; a version found goes through offerUpdate() (the banner), nothing found
+// says so. Never swaps by itself: the banner stays the one way in.
+async function checkForUpdate(btn) {
+  if (!("serviceWorker" in navigator)) { showToast("בדיקת עדכון לא זמינה בדפדפן הזה"); render(); return; }
+  if (btn) { btn.disabled = true; btn.textContent = "בודקים…"; }
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) { showToast("בדיקת עדכון לא זמינה כרגע"); return; }
+    await reg.update();
+    if (reg.waiting && navigator.serviceWorker.controller) { offerUpdate(reg.waiting); return; }
+    if (reg.installing) { showToast("נמצאה גרסה חדשה. היא יורדת, וההודעה תופיע בעוד רגע"); return; }
+    showToast(`זו הגרסה האחרונה (${APP_VERSION})`);
+  } catch (e) {
+    showToast("בדיקת העדכון נכשלה. נסו שוב כשיש חיבור");
+  } finally {
+    // showToast() only records the toast; render() draws it (and redraws the button as it was).
+    render();
+  }
 }
 // S4 rows (brand/s4/proto.html "pageMe"): a group heading over one card of rows. A row is an icon
 // tile, a title and a quiet line, and a chevron, a switch or a control at its end.
@@ -9542,6 +9563,7 @@ document.addEventListener("click", (e) => {
     if (document.getElementById("supportOverlay").classList.contains("open")) closeSupport();
     if (settingsOpen) closeSettings();
     window.switchAppTab("me");
+  else if (action === "check-update") { checkForUpdate(el); }
   }
   else if (action === "close-support") {
     // THE BACKDROP GUARD, missing when this shipped and reported from a real
