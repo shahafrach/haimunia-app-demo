@@ -24,7 +24,7 @@ import { cloudSource } from "./helpers/community-src.mjs";
 // Every pattern below is unchanged.
 const cloudJs = cloudSource();
 const appJs = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-const indexHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const indexHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8") + "\n" + readFileSync(new URL("../app.css", import.meta.url), "utf8"); // BL-25: the app CSS is app.css
 
 // Slice one function body: from its signature to the next declaration at the
 // same (two-space) indentation. Everything in cloud.js lives inside one IIFE,
@@ -49,8 +49,9 @@ test("no dialog overlay pins its card to the top of the screen", () => {
   let withAlign = 0;
   let centred = 0;
   for (const [name, src] of files) {
-    for (const [tag] of src.matchAll(/<div class="modal-overlay[^"]*"[^>]*>/g)) {
-      const align = /align-items:\s*([a-z-]+)/.exec(tag);
+    for (const [tag] of src.matchAll(/<div class="[^"]*\bmodal-overlay\b[^"]*"[^>]*>/g)) {
+      // BL-25: the alignment is a u-ai-* class now, not a style attribute.
+      const align = /\bu-ai-([a-z-]+)/.exec(tag);
       if (!align) continue; // inherits the bottom-sheet default, which is fine
       withAlign++;
       if (align[1] === "center") centred++;

@@ -8,7 +8,7 @@ import assert from "node:assert";
 import fs from "node:fs";
 import { bootApp } from "./helpers/boot.mjs";
 
-const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8") + "\n" + fs.readFileSync(new URL("../app.css", import.meta.url), "utf8"); // BL-25: the app CSS is app.css
 const appJs = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
 
 // ===== COMM-339 ============================================================
@@ -52,7 +52,7 @@ test("BL-01/BL-129: the viewport meta has no interactive-widget, and installed t
   assert.doesNotMatch(viewportTag[0], /interactive-widget/);
   assert.match(viewportTag[0], /viewport-fit=cover/);
   assert.match(indexHtml, /<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" \/>/);
-  assert.match(indexHtml, /#bottomNavWrap\{ position:fixed; left:0; right:0; bottom:0;/);
+  assert.match(indexHtml, /#bottomNavWrap\{ position:fixed; inset-inline:0; bottom:0;/); // BL-26: logical
   const standalone = indexHtml.match(/@media \(display-mode: standalone\)\{\n\s+body\{ min-height:100vh; min-height:100lvh; \}\n\s+\}/);
   assert.ok(standalone, "installed, the document is at least the screen's height");
   // The BL-01 lock is what left the 59 pt band on iOS 26 (BL-129): no rule may lock the document or fix the shell.

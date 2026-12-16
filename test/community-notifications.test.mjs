@@ -138,7 +138,7 @@ test("empty, loading and error states each render", async () => {
   window.openMePageFor('[data-community-action="feed-notifications"]');
   window.document.querySelector('[data-community-action="feed-notifications"]').focus();
   window.document.querySelector('[data-community-action="feed-notifications"]').click();
-  await waitFor(() => /לא ניתן לטעון התראות/.test(centerText(window)), 4000);
+  await waitFor(() => /טעינת ההתראות נכשלה/.test(centerText(window)), 4000);
   assert.ok(window.document.querySelector('[data-community-action="notif-retry"]'), "a retry control is offered");
 });
 

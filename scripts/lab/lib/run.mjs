@@ -112,7 +112,9 @@ export class Run {
         }
       }
       if (axe.error) rec.error = axe.error; else rec.axe = axe.violations;
+      page.__labShotUntil = Infinity; // see device.mjs: WebKit's screenshot style is refused by the CSP
       await page.screenshot({ path: path.join(this.outDir, file), animations: "disabled", caret: "hide" }).catch(() => { rec.file = null; });
+      page.__labShotUntil = Date.now() + 1000;
       if (tabbar) {
         // BL-40 (coordinator, 2026-12-08): no sideways scroll at 320, 375 and 390 px wide too, not only the device's width.
         rec.narrow = await sidewaysAtWidths(page, NARROW_WIDTHS);

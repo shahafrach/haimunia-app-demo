@@ -55,7 +55,7 @@
     const { error } = await client.from("reminder_prefs").upsert(payload, { onConflict: "user_id" });
     r.saving = false;
     if (error) { r.row = prev; setMessage("לא ניתן לשמור את התזמון"); return; }
-    rerender();
+    setMessage("התזמון נשמר");
   }
 
   function reminderToggleDay(kind, day) {
@@ -83,16 +83,16 @@
     const busy = reminderState().saving ? " disabled" : "";
     const dayLabel = k.multi ? "ימים" : "יום";
     const chips = REMINDER_DAY_SHORT.map((s, d) =>
-      `<button type="button" class="chip-btn" data-community-action="reminder-day" data-kind="${kind}" data-day="${d}" aria-pressed="${days.includes(d)}" aria-label="${esc(REMINDER_DAY_NAME[d])}" style="min-width:44px;min-height:44px;"${busy}>${s}</button>`).join("");
+      `<button type="button" class="u-minw-44 u-minh-44 chip-btn" data-community-action="reminder-day" data-kind="${kind}" data-day="${d}" aria-pressed="${days.includes(d)}" aria-label="${esc(REMINDER_DAY_NAME[d])}"${busy}>${s}</button>`).join("");
     const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}"${h === hour ? " selected" : ""}>${String(h).padStart(2, "0")}</option>`).join("");
     const mins = REMINDER_MINUTES.map((m) => `<option value="${m}"${m === minute ? " selected" : ""}>${String(m).padStart(2, "0")}</option>`).join("");
-    const none = k.multi && !days.length ? `<div role="status" style="color:var(--color-text-muted);font-size:12px;margin-top:6px;">בחרו לפחות יום אחד, אחרת לא תגיע תזכורת.</div>` : "";
-    return `<div data-reminder-schedule="${kind}" style="padding:4px 0 10px;">
-      <div role="group" aria-label="${dayLabel}" class="chip-row" style="gap:6px;flex-wrap:wrap;">${chips}</div>
-      <div style="display:flex;align-items:center;gap:8px;margin-top:8px;" dir="ltr">
-        <select data-reminder-field="hour" data-kind="${kind}" aria-label="שעה" class="text-input" style="min-height:44px;width:auto;"${busy}>${hours}</select>
+    const none = k.multi && !days.length ? `<div role="status" class="u-c-text-muted u-fs-12 u-mt-6">בחרו לפחות יום אחד, אחרת לא תגיע תזכורת.</div>` : "";
+    return `<div data-reminder-schedule="${kind}" class="u-p-4-0-10">
+      <div role="group" aria-label="${dayLabel}" class="u-gap-6 u-fwr-wrap chip-row">${chips}</div>
+      <div class="u-d-flex u-ai-center u-gap-8 u-mt-8" dir="ltr">
+        <select data-reminder-field="hour" data-kind="${kind}" aria-label="שעה" class="u-minh-44 u-w-auto text-input"${busy}>${hours}</select>
         <span aria-hidden="true">:</span>
-        <select data-reminder-field="minute" data-kind="${kind}" aria-label="דקות" class="text-input" style="min-height:44px;width:auto;"${busy}>${mins}</select>
+        <select data-reminder-field="minute" data-kind="${kind}" aria-label="דקות" class="u-minh-44 u-w-auto text-input"${busy}>${mins}</select>
       </div>${none}</div>`;
   }
 

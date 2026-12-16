@@ -82,7 +82,7 @@ async function satisfyInstallGate(page) {
   await page.click("#bottomBarBtn");                 // one saved entry
   await dismissFirstLogArrival(page);                // §1.2 S4's card
   await page.evaluate(async () => {
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const yesterday = window.localISODate(new Date(Date.now() - 86400000)); // BL-131: the local day
     await dbSetSetting("haimunia-demo:firstOpenDate", yesterday);
     await loadFirstOpenDate();
     render();                                        // the gate is re-checked per render

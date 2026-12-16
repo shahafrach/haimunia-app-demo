@@ -1,0 +1,69 @@
+{
+  "_rules": [
+    "Bytes on disk, as committed. test/perf-budget.test.mjs fails when a file is over its limit.",
+    "firstLoad: every file a cold start of index.html loads (its scripts, tokens.css, the fonts tokens.css names). A first-load limit never rises: a file that grows is cut back first.",
+    "largestLazy: the largest file loaded after the start (sw.js, scripts added on demand such as vendor/qrcode.js). It never rises either.",
+    "total: the first-load sum. It rises only with a new totalHistory entry that gives the new total, the reason, and ownerApproved true."
+  ],
+  "firstLoad": {
+    "index.html": 27434,
+    "tokens.css": 16326,
+    "app.css": 160721,
+    "frame-guard.js": 2681,
+    "theme-init.js": 2457,
+    "src/shared/safe-helpers.js": 32546,
+    "src/theme.js": 6147,
+    "src/progress.js": 26257,
+    "vendor/supabase.js": 218252,
+    "cloud-config.js": 8810,
+    "src/eventbus.js": 6659,
+    "src/analytics.js": 42484,
+    "src/dormancy.js": 5111,
+    "src/outbox.js": 17263,
+    "src/community/circles-core.js": 23461,
+    "src/community/sharing-core.js": 11125,
+    "src/community/achievements.js": 17258,
+    "src/community/notifications.js": 60061,
+    "src/community/reactions.js": 3662,
+    "src/community/privacy.js": 3660,
+    "src/community/posts.js": 58373,
+    "src/community/share-prompt.js": 7344,
+    "src/community/circles.js": 59630,
+    "src/community/circles-ui.js": 90241,
+    "src/community/circles-sheets.js": 35740,
+    "src/community/sharing.js": 26175,
+    "src/share-cards.js": 29292,
+    "src/community/auth.js": 64383,
+    "src/community/recovery.js": 17648,
+    "src/community/passkey.js": 22203,
+    "src/community/mfa.js": 17866,
+    "src/community/reminders.js": 6182,
+    "cloud.js": 184866,
+    "src/constants.js": 30870,
+    "src/format.js": 3361,
+    "src/sanitize.js": 12783,
+    "src/db.js": 23268,
+    "src/date-sheet.js": 15359,
+    "app.js": 603398,
+    "assets/fonts/rubik-hebrew-wght.woff2": 9348,
+    "assets/fonts/rubik-latin-wght.woff2": 35348,
+    "assets/fonts/assistant-hebrew-wght.woff2": 7312,
+    "assets/fonts/assistant-latin-wght.woff2": 22096
+  },
+  "largestLazy": 56694,
+  "total": 2075461,
+  "totalHistory": [
+    {
+      "date": "2026-12-15",
+      "total": 2021448,
+      "reason": "BL-32 baseline: the sizes after BL-30 (HTML comments moved out of index.html, first-run sheet in the markup).",
+      "ownerApproved": true
+    },
+    {
+      "date": "2026-12-16",
+      "total": 2075461,
+      "reason": "wave F integration: recap, date sheet, a11y, CSP split (app.css now a first-load file; limits set to the post-merge sizes in Release 5.4.0).",
+      "ownerApproved": true
+    }
+  ]
+}

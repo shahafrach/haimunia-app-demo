@@ -320,6 +320,29 @@ async function setField(p, field, value) {
   }
 }
 
+// BL-22: a date field is a button that opens the in-app date sheet. A person taps a chip for a
+// recent day, or "תאריך אחר" and the month grid for an older one; the script does the same.
+export async function pickDate(s, p, field, date) {
+  await p.tap(field);
+  await p.waitVisible("#dateSheetOverlay", 5000);
+  const chip = `#dateSheetOverlay .date-chip[data-ds-pick="${date}"]`;
+  if (await p.page.locator(chip).first().isVisible().catch(() => false)) {
+    await p.tap(chip);
+  } else {
+    // The grid opens by itself when the field already holds an older day; "תאריך אחר" is then hidden.
+    if (await p.page.locator("#dateSheetOverlay .date-sheet__grid").first().isHidden().catch(() => true)) await p.tap("#dateSheetOverlay [data-ds-other]");
+    const day = `#dateSheetOverlay .date-grid__day[data-ds-pick="${date}"]`;
+    for (let i = 0; i < 36 && !(await p.page.locator(day).count()); i++) {
+      const shown = await p.page.locator("#dateSheetOverlay .date-grid__day[data-ds-pick]").first().getAttribute("data-ds-pick");
+      await p.tap(`#dateSheetOverlay [data-ds-nav="${shown && shown.slice(0, 7) > date.slice(0, 7) ? "-1" : "1"}"]`);
+    }
+    await p.tap(day);
+  }
+  await p.page.waitForFunction(() => !document.getElementById("dateSheetOverlay"), null, { timeout: 5000 }).catch(() => {});
+  const now = await p.page.locator(field).first().getAttribute("value").catch(() => "");
+  s.check(now === date, `the date sheet set ${field} to ${date}`, String(now));
+}
+
 /**
  * Log one set. Returns what the save led to: the checks happen in the caller.
  * { how, sanity, arrival, moment, prompt, flash }
@@ -329,7 +352,7 @@ export async function logSet(s, p, { id, name, weight, reps, date }) {
   await goLog(p);
   await p.waitVisible("[data-action='open-picker']", 8000);
   const how = await pickLift(s, p, { id, name });
-  if (date) await p.type("#logDateInput", date);
+  if (date) await pickDate(s, p, "#logDateInput", date);
   await setField(p, "weight", weight);
   await setField(p, "reps", reps);
   await p.tap("#bottomBarBtn");
@@ -340,9 +363,20 @@ export async function logSet(s, p, { id, name, weight, reps, date }) {
   return { how, ...out };
 }
 
+/**
+ * A baseline set that is not a record can still open the done screen: with real dates (BL-22's sheet)
+ * the third day of the week meets a weekly target of 3. A person closes it with סיום; so does the script.
+ */
+export async function closeWeekMoment(s, p, r) {
+  if (!r.moment || r.pr) return;
+  s.note("The done screen opened for the weekly target (no record); closed it with סיום.");
+  await p.tap('#momentOverlay [data-action="close-moment"]');
+  await p.page.waitForFunction(() => !document.getElementById("momentOverlay")?.classList.contains("open"), null, { timeout: 5000 }).catch(() => {});
+}
+
 /** After the save button: answer the sanity dialog, note the first-log card, wait for the moment or the quiet check. */
 export async function afterSave(s, p, { timeout = 6000 } = {}) {
-  const out = { sanity: false, arrival: "", moment: false, prompt: false, flash: false };
+  const out = { sanity: false, arrival: "", moment: false, pr: false, prompt: false, flash: false };
   const t0 = Date.now();
   while (Date.now() - t0 < timeout) {
     const st = await p.page.evaluate(() => ({
@@ -350,6 +384,8 @@ export async function afterSave(s, p, { timeout = 6000 } = {}) {
       celebration: !!document.getElementById("celebrationOverlay")?.classList.contains("open"),
       celebrationText: (document.getElementById("celebrationOverlay")?.innerText || "").replace(/\s+/g, " ").trim(),
       moment: !!document.getElementById("momentOverlay")?.classList.contains("open"),
+      // The done screen opens for a record (it carries #momentPrNum) or for the week's target just met.
+      pr: !!document.querySelector("#momentOverlay.open #momentPrNum"),
       prompt: !!document.querySelector('[data-cloud-dialog="prPrompt"]'),
       saved: !!document.getElementById("bottomBarBtn")?.classList.contains("is-saved"),
     }));
@@ -364,12 +400,13 @@ export async function afterSave(s, p, { timeout = 6000 } = {}) {
       await p.page.waitForFunction(() => !document.getElementById("celebrationOverlay")?.classList.contains("open"), null, { timeout: 5000 }).catch(() => {});
       return out;
     }
-    if (st.moment) { out.moment = true; out.prompt = st.prompt; return out; }
+    if (st.moment) { out.moment = true; out.pr = st.pr; out.prompt = st.prompt; return out; }
     if (st.prompt) { out.prompt = true; return out; }
     if (st.saved) {
       // The quiet check can show a beat before the post-workout moment opens: give the moment a moment.
       await sleep(900);
       out.moment = await p.page.evaluate(() => !!document.getElementById("momentOverlay")?.classList.contains("open"));
+      out.pr = await p.page.evaluate(() => !!document.querySelector("#momentOverlay.open #momentPrNum"));
       out.prompt = await p.has('[data-cloud-dialog="prPrompt"]');
       out.flash = !out.moment;
       return out;

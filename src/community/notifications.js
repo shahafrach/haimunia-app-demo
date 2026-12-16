@@ -23,7 +23,7 @@
   const BELL_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6.5-2 6.5h16S18 14 18 9Z"/><path d="M10.4 19a2 2 0 0 0 3.2 0"/></svg>';
   function renderNotificationBell() {
     const unread = state.notif.unreadLoaded ? (Number(state.notif.unread) || 0) : 0;
-    return `<button class="chip-btn" data-community-action="feed-notifications" aria-label="התראות${unread ? (unread === 1 ? ", התראה אחת חדשה" : `, ${unread} חדשות`) : ""}" aria-haspopup="dialog" style="position:relative;">${BELL_ICON}${unread ? `<span class="tab-badge" aria-hidden="true">${unread}</span>` : ""}</button>`;
+    return `<button class="u-position-relative chip-btn" data-community-action="feed-notifications" aria-label="התראות${unread ? (unread === 1 ? ", התראה אחת חדשה" : `, ${unread} חדשות`) : ""}" aria-haspopup="dialog">${BELL_ICON}${unread ? `<span class="tab-badge" aria-hidden="true">${unread}</span>` : ""}</button>`;
   }
 
   // ==== notifications ===================================================
@@ -636,7 +636,8 @@
       setMessage("לא ניתן לשמור העדפה זו");
       return;
     }
-    rerender();
+    // BL-27: say it landed, unless a line about this same tap (why it is bell-only) is already up.
+    if (state.ui.message) rerender(); else setMessage("ההעדפה נשמרה");
   }
 
   // --- COMM-140 the centre: open, page, mark read --------------------
@@ -862,13 +863,13 @@
     // whatever the server wrote; the server's body carries the names. r.title
     // remains the last resort for a type this client does not know.
     const title = esc(def.title || r.title || "");
-    const bodyHtml = r.body ? `<span style="display:block;color:var(--color-text-muted);font-size:12.5px;margin-top:2px;">${esc(r.body)}</span>` : "";
-    return `<button class="log-row" data-community-action="notif-open" data-id="${esc(r.id)}" style="width:100%;text-align:right;background:none;border:0;border-inline-start:3px solid ${emphasise ? "var(--color-accent-fill)" : "transparent"};padding:8px 10px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;">
-      <span aria-hidden="true" style="font-size:18px;line-height:1.2;">${esc(def.icon)}</span>
-      <span style="flex:1;min-width:0;">
-        <span style="display:block;font-weight:${emphasise ? "800" : "600"};font-size:13px;">${title}</span>
+    const bodyHtml = r.body ? `<span class="u-d-block u-c-text-muted u-fs-12_5 u-mt-2">${esc(r.body)}</span>` : "";
+    return `<button class="log-row notif-row${emphasise ? " is-unread" : ""}" data-community-action="notif-open" data-id="${esc(r.id)}">
+      <span aria-hidden="true" class="u-fs-18 u-lh-1_2">${esc(def.icon)}</span>
+      <span class="u-flex-1 u-minw-0">
+        <span class="u-d-block u-fs-13 ${emphasise ? "u-fw-800" : "u-fw-600"}">${title}</span>
         ${bodyHtml}
-        <span style="display:block;color:var(--color-text-muted);font-size:11px;margin-top:3px;">${esc(relativeTime(r.created_at))}</span>
+        <span class="u-d-block u-c-text-muted u-fs-11 u-mt-3">${esc(relativeTime(r.created_at))}</span>
       </span>
     </button>`;
   }
@@ -886,23 +887,23 @@
     if (!c) return "";
     let body;
     if (c.loading && !c.rows.length) {
-      body = `<div class="log-list" aria-busy="true">${`<div class="log-row" aria-hidden="true"><span style="height:12px;width:70%;background:var(--color-border);border-radius:6px;display:inline-block;"></span></div>`.repeat(5)}</div>`;
+      body = `<div class="log-list" aria-busy="true">${`<div class="log-row" aria-hidden="true"><span class="u-h-12 u-w-70pct u-bg-border u-r-6 u-d-inline-block"></span></div>`.repeat(5)}</div>`;
     } else if (c.error && !c.rows.length) {
-      body = `<div class="empty">לא ניתן לטעון התראות.<div class="chip-row" style="justify-content:center;"><button class="chip-btn primary" data-community-action="notif-retry">ניסיון חוזר</button></div></div>`;
+      body = `<div class="empty" role="alert" data-load-failed="notifications">טעינת ההתראות נכשלה.<div class="u-jc-center chip-row"><button class="chip-btn primary" data-community-action="notif-retry">נסו שוב</button></div></div>`;
     } else if (!c.rows.length) {
       body = `<div class="empty">אין עדיין התראות.</div>`;
     } else {
       body = NOTIF_CATEGORIES.map((cat) => {
         const rows = c.rows.filter((r) => notifRowCategory(r) === cat.id);
         if (!rows.length) return "";
-        return `<div class="ach-section" style="margin-top:14px;">${sectionHead("var(--color-info)", cat.label)}<div class="log-list">${renderNotifCategoryRows(rows)}</div></div>`;
+        return `<div class="u-mt-14 ach-section">${sectionHead("var(--color-info)", cat.label)}<div class="log-list">${renderNotifCategoryRows(rows)}</div></div>`;
       }).join("");
     }
     const moreHtml = c.rows.length && !c.end
-      ? `<div class="chip-row" style="justify-content:center;margin-top:10px;"><button class="chip-btn" data-community-action="notif-load-more"${c.loadingMore ? " disabled" : ""}>${c.loadingMore ? "טוען…" : c.moreError ? "ניסיון חוזר" : "טעינת עוד"}</button></div>`
+      ? `${c.moreError ? `<p class="u-ta-center u-mt-10 field-error" role="alert" data-load-failed="notif-more">טעינת ההתראות הקודמות נכשלה.</p>` : ""}<div class="u-jc-center u-mt-10 chip-row"><button class="chip-btn" data-community-action="notif-load-more"${c.loadingMore ? " disabled" : ""}>${c.loadingMore ? "טוען…" : c.moreError ? "נסו שוב" : "טעינת עוד"}</button></div>`
       : "";
     const olderHtml = c.end && c.hasOlder && !c.showOlder
-      ? `<div class="chip-row" style="justify-content:center;margin-top:6px;"><button class="link-btn" data-community-action="notif-show-older">הצגת התראות ישנות יותר</button></div>`
+      ? `<div class="u-jc-center u-mt-6 chip-row"><button class="link-btn" data-community-action="notif-show-older">הצגת התראות ישנות יותר</button></div>`
       : "";
     // Real device report (2026-09-15): tapped on a phone, nothing happened,
     // reported as broken. `disabled` was correct - every loaded row already
@@ -917,13 +918,13 @@
     // 36px text link, and an empty list showed two empty-state lines. Now the
     // standard sheet header (index.html's .modal-head: h2 plus an icon close
     // button), and the mark-all row only when there is a list to mark.
-    const markRow = !c.rows.length ? "" : `<div class="chip-row" style="margin-top:0;margin-bottom:4px;">${canMarkAll
+    const markRow = !c.rows.length ? "" : `<div class="u-mt-0 u-mb-4 chip-row">${canMarkAll
             ? `<button class="link-btn" data-community-action="notif-mark-all">סימון הכול כנקרא</button>`
-            : `<span class="footer-note" style="margin:0;">הכול כבר סומן כנקרא.</span>`}</div>`;
-    return `<div class="modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="notifCenterTitle" data-notif-center data-cloud-dialog="notifCenter" style="align-items:center;padding:20px 12px;">
-      <div class="modal-sheet" style="border-radius:20px;max-height:88vh;overflow:auto;width:100%;max-width:520px;">
-        <div style="padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 16px);">
-          <div class="modal-head" style="padding:0 0 6px;">
+            : `<span class="u-m-0 footer-note">הכול כבר סומן כנקרא.</span>`}</div>`;
+    return `<div class="u-ai-center u-p-20-12 modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="notifCenterTitle" data-notif-center data-cloud-dialog="notifCenter">
+      <div class="u-r-20 u-maxh-88vh u-overflow-auto u-w-100pct u-maxw-520 modal-sheet">
+        <div class="u-p-18-18-calc-safebottom-16">
+          <div class="u-p-0-0-6 modal-head">
             <h2 id="notifCenterTitle" class="modal-title">התראות</h2>
             ${sheetCloseBtnHtml("notif-close")}
           </div>
@@ -956,14 +957,14 @@
     };
     const rows = state.notif.prefsLoaded
       ? NOTIF_PREF_TYPES.map(rowFor).join("")
-      : `<div class="s4-row" aria-hidden="true"><span class="skeleton-block" style="height:12px;width:60%;display:inline-block;"></span></div>`.repeat(NOTIF_PREF_TYPES.length);
+      : `<div class="s4-row" aria-hidden="true"><span class="u-h-12 u-w-60pct u-d-inline-block skeleton-block"></span></div>`.repeat(NOTIF_PREF_TYPES.length);
     // A PushSubscription is per browser/device, so "turn push off" is a single
     // action here rather than one per row.
     const deviceStatusHtml = (pushOn && state.notif.pushSub)
-      ? `<div class="chip-row" style="margin-top:0;margin-bottom:8px;align-items:center;"><span style="font-size:12px;color:var(--color-text-muted);">התראות דחיפה פעילות במכשיר זה.</span><button type="button" class="link-btn" data-community-action="notif-push-disable">כיבוי במכשיר זה</button></div>`
+      ? `<div class="u-mt-0 u-mb-8 u-ai-center chip-row"><span class="u-fs-12 u-c-text-muted">התראות דחיפה פעילות במכשיר זה.</span><button type="button" class="link-btn" data-community-action="notif-push-disable">כיבוי במכשיר זה</button></div>`
       : "";
     const reasonHtml = pushReason
-      ? `<div data-notif-push-reason style="color:var(--color-text-muted);font-size:12px;line-height:1.6;margin-bottom:8px;">${esc(pushReason)} ההתראות יופיעו בפעמון.</div>` : "";
+      ? `<div data-notif-push-reason class="u-c-text-muted u-fs-12 u-lh-1_6 u-mb-8">${esc(pushReason)} ההתראות יופיעו בפעמון.</div>` : "";
     const introHtml = "כל ההתראות כבויות עד שתדליקו אותן, חוץ מעידוד על פוסט שלכם. מקבלים התראה רק על מעגל שעדיין חברים בו, ואף פעם לא ממי שחסמתם. עידוד על אותו פוסט מגיע לכל היותר פעם בשעה.";
     return `<section class="s4-group" id="notifPrefs"><h2 class="s4-group__h">התראות</h2>
       ${reasonHtml}
@@ -994,13 +995,13 @@
   // place, instead of asking the member to scroll back up past the failure.
   function pushPermissionHelpHtml() {
     const line = (device, steps) =>
-      `<div style="margin-top:6px;"><b style="color:var(--color-text);">${device}</b><div>${steps}</div></div>`;
-    return `<div data-push-permission-help="1" style="color:var(--color-text-muted);font-size:12px;line-height:1.6;margin-top:8px;border-top:1px solid var(--color-border);padding-top:8px;">
-      <div style="font-weight:700;color:var(--color-text);">איך מאשרים התראות</div>
+      `<div class="u-mt-6"><b class="u-c-text">${device}</b><div>${steps}</div></div>`;
+    return `<div data-push-permission-help="1" class="u-c-text-muted u-fs-12 u-lh-1_6 u-mt-8 u-border-top-1-solid-border u-pt-8">
+      <div class="u-fw-700 u-c-text">איך מאשרים התראות</div>
       ${line("אייפון", "קודם מוסיפים את האפליקציה למסך הבית: בספארי, כפתור השיתוף ← „הוספה למסך הבית”. אחר כך פותחים אותה משם, ובהגדרות המכשיר: הגדרות ← התראות ← BOX-LOG ← „אפשר התראות”.")}
       ${line("אנדרואיד", "הגדרות ← אפליקציות ← BOX-LOG ← התראות ← מפעילים „הצג התראות”. בכרום אפשר גם: ⋮ ← הגדרות אתר ← התראות.")}
-      <div class="chip-row" style="margin-top:8px;">
-        <button type="button" class="chip-btn" data-community-action="notif-push-self-test">ניסיון חוזר</button>
+      <div class="u-mt-8 chip-row">
+        <button type="button" class="chip-btn" data-community-action="notif-push-self-test">נסו שוב</button>
       </div>
     </div>`;
   }
@@ -1023,19 +1024,19 @@
     // the next step.
     let resultHtml = "";
     if (st.status === "received") {
-      resultHtml = `<div role="status" style="color:var(--color-success);font-size:12px;margin-top:6px;">התראה התקבלה במכשיר הזה.</div>`;
+      resultHtml = `<div role="status" class="u-c-success u-fs-12 u-mt-6">התראה התקבלה במכשיר הזה.</div>`;
     } else if (st.status === "not_received") {
-      resultHtml = `<div role="status" style="color:var(--color-text-muted);font-size:12px;margin-top:6px;">לא התקבלה התראה. בדקו שהתראות מהאפליקציה מאושרות בהגדרות המכשיר, ושהאפליקציה פתוחה מהמסך הבית ולא מהדפדפן.</div>${pushPermissionHelpHtml()}`;
+      resultHtml = `<div role="status" class="u-c-text-muted u-fs-12 u-mt-6">לא התקבלה התראה. בדקו שהתראות מהאפליקציה מאושרות בהגדרות המכשיר, ושהאפליקציה פתוחה מהמסך הבית ולא מהדפדפן.</div>${pushPermissionHelpHtml()}`;
     } else if (st.status === "failed") {
-      resultHtml = `<div role="alert" style="color:var(--color-text-muted);font-size:12px;margin-top:6px;">${esc(st.reason || "לא ניתן היה לשלוח התראת בדיקה.")}</div>`
+      resultHtml = `<div role="alert" class="u-c-text-muted u-fs-12 u-mt-6">${esc(st.reason || "לא ניתן היה לשלוח התראת בדיקה.")}</div>`
         + (st.reason === NOTIF_PERMISSION_DENIED_TEXT ? pushPermissionHelpHtml() : "");
     } else if (busy) {
-      resultHtml = `<div role="status" style="color:var(--color-text-muted);font-size:12px;margin-top:6px;">ממתינים להתראה…</div>`;
+      resultHtml = `<div role="status" class="u-c-text-muted u-fs-12 u-mt-6">ממתינים להתראה…</div>`;
     }
-    return `<div class="chart-card" style="margin-top:10px;" data-push-self-test="${esc(st.status)}">
-      <div style="font-weight:800;font-size:13px;">בדיקת התראות במכשיר הזה</div>
-      <div style="color:var(--color-text-muted);font-size:12px;line-height:1.6;margin-top:4px;">שליחת התראת בדיקה למכשיר הזה בלבד. הבדיקה מוודאת שההרשאה ניתנה ושהאפליקציה יכולה להציג התראה. היא לא בודקת התראות שנשלחות מהשרת.</div>
-      <div class="chip-row" style="margin-top:8px;">
+    return `<div class="u-mt-10 chart-card" data-push-self-test="${esc(st.status)}">
+      <div class="u-fw-800 u-fs-13">בדיקת התראות במכשיר הזה</div>
+      <div class="u-c-text-muted u-fs-12 u-lh-1_6 u-mt-4">שליחת התראת בדיקה למכשיר הזה בלבד. הבדיקה מוודאת שההרשאה ניתנה ושהאפליקציה יכולה להציג התראה. היא לא בודקת התראות שנשלחות מהשרת.</div>
+      <div class="u-mt-8 chip-row">
         <button type="button" class="chip-btn primary" data-community-action="notif-push-self-test"${busy ? " disabled" : ""}>${busy ? "שולח…" : "שליחת התראת בדיקה"}</button>
       </div>
       ${resultHtml}

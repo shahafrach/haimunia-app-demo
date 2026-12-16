@@ -29,7 +29,7 @@ import { cloudSource } from "./helpers/community-src.mjs";
 // members' data, and that surface is fourteen files now — a guard still
 // naming one of them would pass while covering a fraction of what it claims.
 const src = cloudSource();
-const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8") + "\n" + fs.readFileSync(new URL("../app.css", import.meta.url), "utf8"); // BL-25: the app CSS is app.css
 const V = new Date().toISOString();
 
 // A feed carrying every score type and both efforts, so the marker rules
@@ -213,7 +213,7 @@ test("TIER 3: the sheet explains the term, offers the full glossary, and is a bo
   // the screen means, so covering the screen it is on answers the question in
   // the one place they cannot check it against.
   assert.ok(sheet.querySelector(".modal-sheet"));
-  assert.match(sheet.getAttribute("style") || "", /align-items:flex-end/);
+  assert.ok(sheet.classList.contains("u-ai-flex-end"), "aligned to the bottom (BL-25: a class, not a style attribute)");
   // The title is a real heading - it is the aria-labelledby target of a
   // role="dialog", so it has to appear in heading navigation.
   assert.equal(sheet.getAttribute("aria-labelledby"), "termSheetTitle");

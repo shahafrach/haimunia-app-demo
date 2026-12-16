@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const index = fs.readFileSync(path.join(root, "index.html"), "utf8") + "\n" + fs.readFileSync(path.join(root, "app.css"), "utf8"); // BL-25: the app CSS is app.css
 const start = app.indexOf("const VV_SLACK");
 const end = app.indexOf("if (isStandalone()) {\n  syncVisibleViewport();");
 assert.ok(start > -1 && end > start, "the BL-129 block is in app.js");
@@ -25,9 +25,10 @@ function fakeRoot() {
     hasAttribute: (k) => attrs.has(k), setAttribute: (k, v) => attrs.set(k, v), removeAttribute: (k) => attrs.delete(k),
   };
 }
-function harness({ innerHeight, vv, standalone = true, focused = false }) {
+function harness({ innerHeight, vv, standalone = true, focused = false, scrollY = 0, scrollHeight = 2000 }) {
   const rootEl = fakeRoot();
-  const win = { innerHeight, visualViewport: vv };
+  rootEl.scrollHeight = scrollHeight;
+  const win = { innerHeight, visualViewport: vv, scrollY };
   const calls = { reset: 0, frames: [], timers: [] };
   const focus = { on: focused };
   const make = new Function("window", "document", "isStandalone", "keyboardLikelyOpen", "resetLayoutViewport", "requestAnimationFrame", "setTimeout", "clearTimeout",
@@ -107,9 +108,28 @@ test("no visualViewport (older engines): nothing measured", () => {
 
 test("app.js listens where iOS changes the visible area, and the CSS reads the pin with translate only", () => {
   const wiring = app.slice(end, app.indexOf("// The last open sheet closing", end));
-  for (const ev of ['vvEl.addEventListener("resize"', 'vvEl.addEventListener("scroll"', '"resize", queueVisibleViewport', '"orientationchange"', '"pageshow"', '"visibilitychange"', '"focusout"'])
+  assert.doesNotMatch(wiring, /addEventListener\("scroll"/, "BL-130: a scroll never measures, pins or nudges");
+  for (const ev of ['vvEl.addEventListener("resize"', '"resize", queueVisibleViewport', '"orientationchange"', '"pageshow"', '"visibilitychange"', '"focusout"'])
     assert.ok(wiring.includes(ev), ev);
   assert.match(index, /:root\[data-vv\] :is\(#bottomNavWrap, \[data-dock\], \.modal-overlay\)\{ translate:0 var\(--vv-bottom, 0px\); \}/);
   assert.match(index, /:root\[data-vv\] body::before\{ translate:0 var\(--vv-top, 0px\); \}/);
   assert.doesNotMatch(index, /--vv-lift|:root\[data-vv\] #appShell/);
+});
+
+test("BL-130: the iOS rubber-band bounce at either edge never pins or nudges", () => {
+  // Top edge: the document pulled 60 px past the top, the visual viewport's offset moving with the bounce.
+  const top = harness({ innerHeight: 852, vv: { height: 852, offsetTop: 0, scale: 1 }, scrollY: -60 });
+  for (const off of [-60, -35, -12, 8, -3]) { top.win.visualViewport.offsetTop = off; top.api.syncVisibleViewport(); }
+  assert.equal(top.rootEl.attrs.has("data-vv"), false, "top bounce: no pin");
+  assert.equal(top.rootEl.props.size, 0);
+  assert.equal(top.calls.reset, 0, "top bounce: no nudge");
+  // Bottom edge: scrolled 40 px past the end of a 2000 px document.
+  const bottom = harness({ innerHeight: 852, vv: { height: 852, offsetTop: 0, scale: 1 }, scrollY: 2000 - 852 + 40 });
+  for (const off of [40, 22, 9, -4, 1]) { bottom.win.visualViewport.offsetTop = off; bottom.api.syncVisibleViewport(); }
+  assert.equal(bottom.rootEl.attrs.has("data-vv"), false, "bottom bounce: no pin");
+  assert.equal(bottom.calls.reset, 0, "bottom bounce: no nudge");
+  // Back inside the page with a real stuck offset, the pin works as before.
+  bottom.win.scrollY = 500; bottom.win.visualViewport.offsetTop = 310;
+  bottom.api.syncVisibleViewport();
+  assert.ok(bottom.rootEl.attrs.has("data-vv"));
 });

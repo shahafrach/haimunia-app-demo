@@ -97,6 +97,8 @@ Two owner findings from the live app.
 
 **Drop:** all gym, staff, coach, Arbox and gym-display features; text comments, mentions, saved and hidden posts, pins, announcements, member of the week, monthly recaps, search, follows and friends, absolute leaderboards, feed ranking and weights, reports and posting restrictions, events, the `post-photos` and `avatar-photos` buckets, `sanitize_upload`, `training_log_usage`.
 
+**Monthly recap returns, personal only (2026-12-15, BL-75, owner's plan).** The dropped monthly recaps were the gym's, about the club. BL-75 brings back one about me: from the 1st, Home shows a card about the month before until the member hides it (kept on the device), and יומן opens any past month. Training days, new PRs once per lift per day, the lift done on most days, days trained together (circle members only, from the feeds already loaded), weeks met (the weeks that end in that month). Counted on the device; nothing new is sent. No comparison, ranking or streak. Shared only as an image the member chooses to send.
+
 **Keep:** reactions, private records, per-user achievements, notifications and push subscriptions, account deletion, self-export, rate limits, request idempotency, `client_error`.
 
 ## Infrastructure
@@ -110,7 +112,7 @@ Two owner findings from the live app.
 
 - **Body weight never leaves the device.** It is excluded from the `private_records` backup in the client (`isBackupRecordType`, `src/constants.js`). Migration `202610280001` deletes existing bodyweight rows and the CHECK on `private_records.record_type` refuses the type. The rest of the private log is backed up after consent and can be turned off and deleted.
 - **hCaptcha is not used.** Turnstile is the only captcha and the only third-party script. The CSP names only the Turnstile host.
-- **`analytics_events` stays**: first-party, purged at 90 days, disclosed on the privacy pages. Counts only since 2026-12-08 (BL-15, 202612080002): no column links an event to a person (`user_id` dropped), and nobody reads the stream through the API.
+- **`analytics_events` stays**: first-party, purged at 90 days, disclosed on the privacy pages. Counts only since 2026-12-08 (BL-15, 202612080002): no column links an event to a person (`user_id` emptied in BL-15, dropped with its trigger in BL-15b, 202612150003), and nobody reads the stream through the API.
 
 ## Haimunia club (2026-11-11)
 

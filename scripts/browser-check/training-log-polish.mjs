@@ -59,6 +59,7 @@
 //   TARGET_URL=<url> node training-log-polish.mjs # a deployed site
 import { chromium } from "playwright";
 import { resolveTarget } from "./lib/target.mjs";
+import { localISO } from "./lib/clock.mjs";
 import {
   dismissWelcomeModal,
   selectMovement,
@@ -80,15 +81,16 @@ const VIEWPORT = { width: 390, height: 844 };
 // A stylesheet override that can be put back, so a control is one call.
 async function withPatchedCss(page, css, fn) {
   await page.evaluate((text) => {
-    const el = document.createElement("style");
-    el.id = "__controlPatch";
-    el.textContent = text;
-    document.head.appendChild(el);
+    // BL-25: a constructed sheet (CSSOM); the strict CSP blocks an injected <style>.
+    const el = new CSSStyleSheet();
+    el.replaceSync(text);
+    window.__controlPatch = el;
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, el];
   }, css);
   try {
     return await fn();
   } finally {
-    await page.evaluate(() => document.getElementById("__controlPatch")?.remove());
+    await page.evaluate(() => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== window.__controlPatch); });
   }
 }
 
@@ -136,12 +138,12 @@ const PINNED_NOW = new Date("2026-09-15T09:00:00+03:00");
 const isoDaysAgo = (n) => {
   const d = new Date(PINNED_NOW);
   d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
+  return localISO(d); // BL-131: the local day
 };
 
 async function logSet(page, { date, weight, reps }) {
-  await page.fill("#logDateInput", date);
-  await page.dispatchEvent("#logDateInput", "change");
+  // BL-22: the date field is a button carrying its value; this is what the sheet does on a pick.
+  await page.evaluate((v) => { const el = document.getElementById("logDateInput"); el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); }, date);
   await page.evaluate(({ weight, reps }) => {
     applyFieldValue("step", "weight", weight);
     applyFieldValue("step", "reps", reps);

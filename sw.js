@@ -2,7 +2,7 @@
 // Version is the single source of truth for the cache name — bumping
 // APP_VERSION in app.js is what ships an update. Don't edit SW_VERSION by
 // hand: run `npm run sync-version` (see app.js) to copy it here.
-const SW_VERSION = "5.3.1";
+const SW_VERSION = "5.4.0";
 // "haimunia-demo-v..." — deliberately distinct from the production app's
 // own "haimunia-v..." cache prefix. Both service workers were once scoped
 // to one origin (a shared GitHub Pages host, before the move to Cloudflare Pages
@@ -32,6 +32,7 @@ const REQUIRED_ASSETS = [
   "./frame-guard.js",
   "./theme-init.js",
   "./tokens.css",
+  "./app.css",
   "./src/theme.js",
   "./src/progress.js",
   "./src/shared/safe-helpers.js",
@@ -39,6 +40,7 @@ const REQUIRED_ASSETS = [
   "./src/format.js",
   "./src/sanitize.js",
   "./src/db.js",
+  "./src/date-sheet.js",
   // Required, not optional: app.js calls applyDesktopLayout() on every
   // render. A miss would leave a staff laptop on the phone layout with
   // no signal that anything had gone wrong.
@@ -84,6 +86,7 @@ const OPTIONAL_ASSETS = [
   // (or failed) offline.
   "./privacy.html",
   "./terms.html",
+  "./legal.css",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",

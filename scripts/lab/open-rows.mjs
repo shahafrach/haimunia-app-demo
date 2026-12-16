@@ -4,10 +4,9 @@
 //
 // WHEN A ROW MERGES, DELETE ITS LINE. From then on the same failure is a FAIL, and the lab goes red on it.
 // Merged, so their failures are FAIL now: BL-01 (tab bar, PR 215), BL-16 (two tabs, analytics_events, PR 228),
-// BL-11 (Face ID, PR 233; persona N runs).
-//   axe       an axe-core WCAG 2.2 AA violation (BL-21)
-//   small     a control under 44x44 px (BL-21; BL-20 lays the ground)
-//   sideways  sideways scroll (BL-21)
+// BL-11 (Face ID, PR 233; persona N runs), BL-21 (axe, controls under 44x44 px and sideways scroll: the last lab
+// finding, the update banner's button-name, is fixed and scripts/browser-check/a11y-axe-scan.mjs gates every screen).
+// The kinds a row can own: tabbar, axe, small (a control under 44x44 px), sideways (sideways scroll).
 // Console lines a row owns, by pattern: [RegExp, "BL-xx"]. Empty now: BL-01 (merged 2026-12-08, PR 215) dropped the
 // interactive-widget viewport key whose "not recognized" line WebKit logged on every BOX-LOG page.
 // BL-61 (PR 242) and BL-62 fixed the two-tab 401 on invite_redemptions at its source (no request without the
@@ -25,8 +24,4 @@ export const OPEN_CONSOLE = Object.freeze([
   [INVITE_REDEMPTIONS_401, "BL-64", only303OnInviteRedemptions],
 ]);
 
-export const OPEN_ROWS = Object.freeze({
-  axe: "BL-21",
-  small: "BL-21",
-  sideways: "BL-21",
-});
+export const OPEN_ROWS = Object.freeze({});

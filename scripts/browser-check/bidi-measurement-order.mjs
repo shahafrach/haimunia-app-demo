@@ -39,6 +39,7 @@
 //   TARGET_URL=<url> node bidi-measurement-order.mjs # a deployed site
 import { chromium } from "playwright";
 import { resolveTarget } from "./lib/target.mjs";
+import { localISO } from "./lib/clock.mjs";
 import {
   dismissWelcomeModal,
   selectMovement,
@@ -147,12 +148,12 @@ async function checkPair(page, label, selector, text, tokens) {
 const isoDaysAgo = (n) => {
   const d = new Date();
   d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
+  return localISO(d); // BL-131: the local day
 };
 
 async function logSet(page, { date, weight, reps }) {
-  await page.fill("#logDateInput", date);
-  await page.dispatchEvent("#logDateInput", "change");
+  // BL-22: the date field is a button carrying its value; this is what the sheet does on a pick.
+  await page.evaluate((v) => { const el = document.getElementById("logDateInput"); el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); }, date);
   await page.evaluate(({ weight, reps }) => {
     applyFieldValue("step", "weight", weight);
     applyFieldValue("step", "reps", reps);

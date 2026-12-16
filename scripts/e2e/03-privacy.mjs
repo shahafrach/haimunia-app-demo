@@ -10,7 +10,7 @@ import { startWorld } from "./lib/harness.mjs";
 import { sql } from "./lib/db.mjs";
 import {
   uname, until, bootstrapToken, passWelcome, landOnInvite, clearIncidentals, goHome, goCircle, goProgress, openMe, section,
-  fillCredentials, fillProfile, createCircle, makeInvite, shareSetting, logSet, acceptBackup, waitSynced,
+  fillCredentials, fillProfile, createCircle, makeInvite, shareSetting, logSet, closeWeekMoment, acceptBackup, waitSynced,
   seeInFeed, feedCards, weekHero, openGear, closeSheet, pickCircle, circleNames, one, q, userId, memberId, count, sleep,
 } from "./lib/flows.mjs";
 
@@ -127,7 +127,8 @@ async function fourSets(s, lift, base, pr, id) {
       const backup = await acceptBackup(s, noa);
       s.check(backup, "the backup question appears after the first entry");
     }
-    s.check(!r.moment, `set ${i + 1} of ${lift.name} is not a PR`);
+    s.check(!r.pr, `set ${i + 1} of ${lift.name} is not a PR`);
+    await closeWeekMoment(s, noa, r);
   }
   prSeen = await logSet(s, noa, { ...lift, weight: pr, reps: 5 });
   s.check(prSeen.moment, `a heavier ${lift.name} set opens the post-workout moment`);

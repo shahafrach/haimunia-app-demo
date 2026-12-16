@@ -415,12 +415,13 @@
   // configure covers every later sign-out and sign-in without a second
   // call - and a second call would only replace the bus bridge anyway,
   // never stack it.
-  // BL-16. analytics_events.user_id references profiles(id). A guest's first
+  // BL-16. analytics_events.user_id referenced profiles(id). A guest's first
   // saved set creates an ANONYMOUS session with no profile row, so stamping
   // its id is a foreign-key refusal (PostgREST: 409 Conflict), and the old
   // code then queued the refused row, so every tab's outbox flush asked
   // again. The id is stamped only once loadProfile() has found the row.
-  // BL-15 (202612080002): nothing is stamped any more; the answer below only
+  // BL-15 (202612080002): nothing is stamped any more, and BL-15b
+  // (202612150003) dropped the column; the answer below only
   // gates when a row is sent (no session: drop; profile unknown: hold).
   // Keyed on the user id, so a later sign-in never inherits the answer.
   let analyticsProfileCheckedFor = null;
@@ -664,7 +665,8 @@
     let hash = 0;
     for (let i = 0; i < label.length; i++) hash = (hash * 31 + label.charCodeAt(i)) >>> 0;
     const color = AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
-    return `<span aria-hidden="true" class="avatar-badge" style="width:${px}px;height:${px}px;font-size:${Math.round(px * 0.42)}px;background:${color};">${esc(initial)}</span>`;
+    // BL-25: size, letter size and colour are classes (strict CSP); 36 and 40 are the two sizes.
+    return `<span aria-hidden="true" class="avatar-badge avatar-badge--${px === 36 ? "36" : "40"} avatar-badge--initial ${bgClass(color)}">${esc(initial)}</span>`;
   }
   // display_name is Hebrew and renders fine on its own; the "@handle"
   // fallback is a Latin run with a leading neutral "@" - in this app's RTL
@@ -1037,7 +1039,7 @@
   // WHAT TO DO WHEN THE PASSWORD IS GONE. There is no email reset and there
   // never will be (no email, no SMTP), and the staff reset is gone with the
   // staff. The login screen says so rather than leaving a dead end.
-  const LOGIN_RECOVERY_NOTE = `<div class="footer-note" style="margin-top:14px;"><button class="gate-alt" data-community-action="recovery-open">שכחתי סיסמה</button><div style="margin-top:6px;">${bidiText("יש לכם קוד שחזור? הוא מאפס את הסיסמה. אין קוד? בעל/ת האפליקציה יכול/ה לתת קוד איפוס חד־פעמי.")}</div></div>`;
+  const LOGIN_RECOVERY_NOTE = `<div class="u-mt-14 footer-note"><button class="gate-alt" data-community-action="recovery-open">שכחתי סיסמה</button><div class="u-mt-6">${bidiText("יש לכם קוד שחזור? הוא מאפס את הסיסמה. אין קוד? בעל/ת האפליקציה יכול/ה לתת קוד איפוס חד־פעמי.")}</div></div>`;
 
 
 
@@ -1830,7 +1832,7 @@
   // near-copy of this markup somewhere else is exactly the sibling drift
   // this file keeps paying for.
   function sectionHead(color, title, adminTag, trailing) {
-    return `<div class="ach-section-head"><span class="ach-section-dot" style="background:${color};"></span><h2 class="ach-section-title">${title}</h2>${adminTag ? `<span class="admin-tag">ניהול</span>` : ""}${trailing || ""}</div>`;
+    return `<div class="ach-section-head"><span class="ach-section-dot ${bgClass(color)}"></span><h2 class="ach-section-title">${title}</h2>${adminTag ? `<span class="admin-tag">ניהול</span>` : ""}${trailing || ""}</div>`;
   }
 
 
@@ -1892,7 +1894,7 @@
   // would have left five, so all six call this, and this is the only
   // definition. Listed in the PR.
   function sheetCloseBtnHtml(action) {
-    return `<button class="icon-btn" data-community-action="${esc(action)}" aria-label="סגירה" style="color:var(--color-text-muted);">`
+    return `<button class="u-c-text-muted icon-btn" data-community-action="${esc(action)}" aria-label="סגירה">`
       + `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>`
       + `</button>`;
   }
@@ -1916,12 +1918,12 @@
   // CLOUD_DIALOGS. There is no confirm button: nothing here is a decision.
   function renderTermGlossaryPage() {
     const items = TERM_GLOSSARY.map((t) => `<div class="term-glossary-item">
-      <div style="font-weight:800;font-size:15px;color:var(--color-text);"><bdi>${esc(t.term)}</bdi></div>
-      <div style="font-size:13px;color:var(--color-text-muted);margin-top:2px;line-height:1.4;">${bidiText(t.gloss)}</div>
+      <div class="u-fw-800 u-fs-15 u-c-text"><bdi>${esc(t.term)}</bdi></div>
+      <div class="u-fs-13 u-c-text-muted u-mt-2 u-lh-1_4">${bidiText(t.gloss)}</div>
     </div>`).join("");
     return `<button class="gate-back" data-community-action="term-glossary-back" aria-label="חזרה"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-      <h2 id="termSheetTitle" style="margin-top:0;margin-bottom:4px;color:var(--color-text);font-weight:800;font-size:18px;">כל המונחים</h2>
-      <div style="max-height:52vh;overflow-y:auto;margin-top:8px;">${items}</div>`;
+      <h2 id="termSheetTitle" class="u-mt-0 u-mb-4 u-c-text u-fw-800 u-fs-18">כל המונחים</h2>
+      <div class="u-maxh-52vh u-overflow-y-auto u-mt-8">${items}</div>`;
   }
   function renderTermSheet() {
     const open = state.ui.termSheet;
@@ -1935,7 +1937,7 @@
     // sheet's content down and make this a design change as well as a
     // semantic one.
     const page = state.ui.termGlossaryOpen ? renderTermGlossaryPage() : `
-      <h2 class="term-sheet-term" id="termSheetTitle" style="margin-top:0;margin-bottom:0;"><bdi>${esc(t.term)}</bdi></h2>
+      <h2 class="u-mt-0 u-mb-0 term-sheet-term" id="termSheetTitle"><bdi>${esc(t.term)}</bdi></h2>
       <div class="term-sheet-gloss">${bidiText(t.gloss)}</div>
       <div class="term-sheet-body">${bidiText(t.body)}</div>
       <button class="term-glossary-row" data-community-action="term-glossary">
@@ -1945,13 +1947,13 @@
     // handled generically off data-cloud-dialog (and only fires when the
     // overlay IS the event target), so putting an action here as well would
     // make every click INSIDE the sheet bubble up and close it.
-    return `<div class="modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="termSheetTitle" data-cloud-dialog="termSheet" style="align-items:flex-end;padding:0;">
-      <div class="modal-sheet" data-term-sheet style="max-height:none;">
+    return `<div class="u-ai-flex-end u-p-0 modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="termSheetTitle" data-cloud-dialog="termSheet">
+      <div class="u-maxh-none modal-sheet" data-term-sheet>
         <div class="modal-head">
-          <span class="modal-title" style="font-size:13px;color:var(--color-text-muted);">${state.ui.termGlossaryOpen ? "מונחים" : "מה זה?"}</span>
+          <span class="u-fs-13 u-c-text-muted modal-title">${state.ui.termGlossaryOpen ? "מונחים" : "מה זה?"}</span>
           ${sheetCloseBtnHtml("term-close")}
         </div>
-        <div style="padding:4px 18px calc(env(safe-area-inset-bottom,0px) + 22px);">${page}</div>
+        <div class="u-p-4-18-calc-safebottom-22">${page}</div>
       </div>
     </div>`;
   }
@@ -2008,20 +2010,20 @@
     if (!pending && !failed.length) return "";
     let html = "";
     if (pending) {
-      html += `<div class="chart-card" role="status" style="margin-bottom:10px;border-color:var(--color-accent);">
-        <div class="flex items-center gap-8"><span class="icon-chip icon-chip-brass" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg></span><div style="font-weight:800;font-size:13.5px;">${pending} ${pending === 1 ? "פעולה ממתינה" : "פעולות ממתינות"} לשליחה</div></div>
-        <div style="color:var(--color-text-muted);font-size:12.5px;margin-top:4px;">יישלחו אוטומטית כשהחיבור יחזור.</div>
+      html += `<div class="u-mb-10 u-border-color-accent chart-card" role="status">
+        <div class="flex items-center gap-8"><span class="icon-chip icon-chip-brass" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg></span><div class="u-fw-800 u-fs-13_5">${pending} ${pending === 1 ? "פעולה ממתינה" : "פעולות ממתינות"} לשליחה</div></div>
+        <div class="u-c-text-muted u-fs-12_5 u-mt-4">יישלחו אוטומטית כשהחיבור יחזור.</div>
       </div>`;
     }
     if (failed.length) {
-      html += `<div class="chart-card" role="alert" style="margin-bottom:10px;border-color:var(--color-danger);">
-        <div class="flex items-center gap-8" style="margin-bottom:2px;"><span class="icon-chip" style="background:color-mix(in srgb, var(--color-danger) 16%, transparent);color:var(--color-danger);" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></span><div style="font-weight:800;font-size:13.5px;color:var(--color-danger);">${failed.length} ${failed.length === 1 ? "פעולה נכשלה" : "פעולות נכשלו"}</div></div>
-        <div style="color:var(--color-text-muted);font-size:12.5px;margin:4px 0 8px;">${failed.some((r) => serverErrorIsRetryable(r.lastError)) ? "אפשר לנסות שוב או להסיר מהתור." : "אף אחת מהן לא תעבור בניסיון חוזר. הסבר לכל פעולה למטה."}</div>
-        ${failed.map((r) => `<div style="border-top:1px solid var(--color-border);padding-top:8px;margin-top:8px;">
-          <div style="font-weight:700;font-size:12.5px;">${bidiText(outboxActionLabel(r.action))}</div>
-          <div style="color:var(--color-text-muted);font-size:12px;margin-top:2px;">${bidiText(serverErrorText(r.lastError))}</div>
-          <div class="chip-row" style="margin-top:6px;">
-            ${serverErrorIsRetryable(r.lastError) ? `<button class="chip-btn" data-community-action="outbox-retry" data-id="${esc(r.id)}">ניסיון חוזר</button>` : ""}
+      html += `<div class="u-mb-10 u-border-color-danger chart-card" role="alert">
+        <div class="u-mb-2 flex items-center gap-8"><span class="u-bg-color-mix-in-srgb-danger-16pct-transparent u-c-danger icon-chip" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></span><div class="u-fw-800 u-fs-13_5 u-c-danger">${failed.length} ${failed.length === 1 ? "פעולה נכשלה" : "פעולות נכשלו"}</div></div>
+        <div class="u-c-text-muted u-fs-12_5 u-m-4-0-8">${failed.some((r) => serverErrorIsRetryable(r.lastError)) ? "אפשר לנסות שוב או להסיר מהתור." : "אף אחת מהן לא תעבור בניסיון חוזר. הסבר לכל פעולה למטה."}</div>
+        ${failed.map((r) => `<div class="u-border-top-1-solid-border u-pt-8 u-mt-8">
+          <div class="u-fw-700 u-fs-12_5">${bidiText(outboxActionLabel(r.action))}</div>
+          <div class="u-c-text-muted u-fs-12 u-mt-2">${bidiText(serverErrorText(r.lastError))}</div>
+          <div class="u-mt-6 chip-row">
+            ${serverErrorIsRetryable(r.lastError) ? `<button class="chip-btn" data-community-action="outbox-retry" data-id="${esc(r.id)}">נסו שוב</button>` : ""}
             <button class="chip-btn danger" data-community-action="outbox-discard" data-id="${esc(r.id)}">הסרה</button>
           </div>
         </div>`).join("")}
@@ -2157,9 +2159,9 @@
       return `<button class="s4-danger danger" data-community-action="backup-delete">${typeof S4_ROW_ICONS === "object" ? S4_ROW_ICONS.trash : ""}מחיקת הגיבוי מהענן</button>`;
     }
     const alsoProfile = state.profile ? " גם הפרופיל והשיתופים במעגלים יוסרו מיד." : "";
-    return `<div class="s4-card s4-card--pad footer-note" role="group" aria-labelledby="backupDeleteTitle" style="margin-top:12px;">
-      <h2 id="backupDeleteTitle" style="margin-top:0;margin-bottom:4px;font-size:13.5px;font-weight:800;">מחיקת הגיבוי מהענן</h2>
-      <div style="margin-bottom:10px;">כל מה שגובה לענן, יחד עם החשבון שנפתח לגיבוי, יימחק לצמיתות בתוך 30 יום.${esc(alsoProfile)} האימונים שבמכשיר הזה נשארים, והגיבוי האוטומטי ייכבה כדי שהשמירה הבאה לא תפתח גיבוי חדש.</div>
+    return `<div class="u-mt-12 s4-card s4-card--pad footer-note" role="group" aria-labelledby="backupDeleteTitle">
+      <h2 id="backupDeleteTitle" class="u-mt-0 u-mb-4 u-fs-13_5 u-fw-800">מחיקת הגיבוי מהענן</h2>
+      <div class="u-mb-10">כל מה שגובה לענן, יחד עם החשבון שנפתח לגיבוי, יימחק לצמיתות בתוך 30 יום.${esc(alsoProfile)} האימונים שבמכשיר הזה נשארים, והגיבוי האוטומטי ייכבה כדי שהשמירה הבאה לא תפתח גיבוי חדש.</div>
       <span class="s4-btns">
         <button class="s4-btn" data-community-action="backup-delete-cancel">ביטול</button>
         <button class="s4-danger danger" data-community-action="backup-delete-confirm">מחיקה</button>
@@ -2197,10 +2199,10 @@
       });
     })();
     const unreachableWarning = backupRisk.level === "urgent"
-      ? `<div class="footer-note" role="status" style="margin:0 0 10px;padding:10px;border-radius:8px;border:1px solid var(--color-danger);color:var(--color-danger);">האימונים שלכם מגובים לחשבון אנונימי. אין אליו שם משתמש או סיסמה, והדרך היחידה אליו היא הדפדפן הזה. אם תנקו את נתוני האתר, תחליפו מכשיר או תאבדו את הטלפון, הגיבוי יישאר בשרת ולא תוכלו להגיע אליו. אף אחד לא ימחק אותו. פשוט לא תוכלו לפתוח אותו.<div style="margin-top:8px;"><button class="chip-btn" data-community-action="backup-download-copy">הורדת עותק עכשיו</button></div></div>`
+      ? `<div class="u-m-0-0-10 u-p-10 u-r-8 u-bd-1-solid-danger u-c-danger footer-note" role="status">האימונים שלכם מגובים לחשבון אנונימי. אין אליו שם משתמש או סיסמה, והדרך היחידה אליו היא הדפדפן הזה. אם תנקו את נתוני האתר, תחליפו מכשיר או תאבדו את הטלפון, הגיבוי יישאר בשרת ולא תוכלו להגיע אליו. אף אחד לא ימחק אותו. פשוט לא תוכלו לפתוח אותו.<div class="u-mt-8"><button class="chip-btn" data-community-action="backup-download-copy">הורדת עותק עכשיו</button></div></div>`
       : "";
     const credentialsCta = state.user.is_anonymous
-      ? `<div class="s4-card s4-card--pad s4-rows--gap">${unreachableWarning}<div class="footer-note" style="margin-bottom:6px;">${backupRisk.level === "urgent" ? "הפתרון הקבוע: שם לכניסה וסיסמה. אחריהם אפשר להיכנס לאותם נתונים מכל מכשיר." : "גישה לאותם נתונים ממכשיר אחר דורשת שם לכניסה וסיסמה."}</div><form id="backupCredentials">${field("backupCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" data-live-validate="username" data-live-validate-form="backupCredentials" required/>`)}${field("backupCredentials", "password", "סיסמה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT, ' data-live-validate="password" data-live-validate-form="backupCredentials"'))}<button class="chip-btn primary" type="submit" style="margin-top:6px;">שמירת גישה ממכשיר אחר</button></form></div>`
+      ? `<div class="s4-card s4-card--pad s4-rows--gap">${unreachableWarning}<div class="u-mb-6 footer-note">${backupRisk.level === "urgent" ? "הפתרון הקבוע: שם לכניסה וסיסמה. אחריהם אפשר להיכנס לאותם נתונים מכל מכשיר." : "גישה לאותם נתונים ממכשיר אחר דורשת שם לכניסה וסיסמה."}</div><form id="backupCredentials">${field("backupCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" data-live-validate="username" data-live-validate-form="backupCredentials" required/>`)}${field("backupCredentials", "password", "סיסמה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT, ' data-live-validate="password" data-live-validate-form="backupCredentials"'))}<button class="u-mt-6 chip-btn primary" type="submit">שמירת גישה ממכשיר אחר</button></form></div>`
       : "";
     return `${backupSwitchRow(!!state.syncEnabled, state.syncEnabled ? "פעיל. כל שמירה מגובה לענן ברקע, ורק אתם רואים אותה." : "עוד לא פעיל.")}${credentialsCta}${backupMessageHtml()}`;
   };
@@ -2372,7 +2374,8 @@
     )).filter(function (n) {
       return !n.disabled
         && n.getAttribute("aria-hidden") !== "true"
-        && !/display:\s*none/.test(n.getAttribute("style") || "");
+        // BL-25: hidden either by el.style (CSSOM) or by the u-d-none class it starts with.
+        && n.style.display !== "none" && !(n.classList.contains("u-d-none") && !n.style.display);
     });
   }
   function currentCloudDialog() {
@@ -2715,6 +2718,7 @@
     // 202609220005 "התאמנו יחד".
     else if (action === "post-tag-partners") openTrainingPartners(el.dataset.id);
     else if (action === "partners-cancel") closeTrainingPartners();
+    else if (action === "partners-retry") { const p = state.posts.partnersPanel; if (p) openTrainingPartners(p.postId); }
     else if (action === "partners-save") saveTrainingPartners();
     else if (action === "partner-untag-self") removeOwnTrainingPartnerTag(el.dataset.id);
     // #40's copy, kept: deletion is undoable for a few seconds now, and the

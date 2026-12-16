@@ -11,7 +11,7 @@
 import { startWorld } from "./lib/harness.mjs";
 import {
   uname, until, bootstrapToken, passWelcome, clearIncidentals, goHome, goCircle, goLog,
-  openMe, section, fillCredentials, signOutToLogin, recoverWithCode, logInAs, PASSWORD, fillProfile, createCircle, logSet, acceptBackup, waitSynced, weekHero, openGear, closeSheet,
+  openMe, section, fillCredentials, signOutToLogin, recoverWithCode, logInAs, PASSWORD, fillProfile, createCircle, logSet, closeWeekMoment, acceptBackup, waitSynced, weekHero, openGear, closeSheet,
   one, q, userId, memberId, count, sleep,
 } from "./lib/flows.mjs";
 
@@ -129,7 +129,8 @@ await world.step(dana, "baseline-sets", "Log the same lift twice more", async (s
   for (let i = 0; i < 2; i++) {
     const r = await logSet(s, dana, { id: "back-squat", name: "Back Squat", weight: 60, reps: 5, date: isoDaysAgo(2 - i) });
     s.note(`set ${i + 2}: ${JSON.stringify(r)}`);
-    s.check(!r.moment, `set ${i + 2} is not a PR and gets only the quiet check`);
+    s.check(!r.pr, `set ${i + 2} is not a PR`);
+    await closeWeekMoment(s, dana, r);
   }
   await clearIncidentals(s, dana);
   const synced = await waitSynced(USER, 3);

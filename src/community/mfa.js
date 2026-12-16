@@ -219,16 +219,16 @@
     const m = mfaUi();
     if (m.recover) {
       return gateCard(`<button class="gate-back" data-community-action="mfa-recover-close" aria-label="חזרה"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-        <div style="font-weight:800;font-size:20px;margin:6px 0 8px;">אין גישה לאפליקציית האימות</div>
-        <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:14px;">${bidiText("מקלידים את קוד השחזור ששמרתם. האימות הדו-שלבי יכבה, ותקבלו קוד שחזור חדש. אחר כך אפשר להפעיל אימות דו-שלבי מחדש ב״אני״.")}</div>
+        <div class="u-fw-800 u-fs-20 u-m-6-0-8">אין גישה לאפליקציית האימות</div>
+        <div class="u-c-text-muted u-fs-14 u-lh-1_6 u-mb-14">${bidiText("מקלידים את קוד השחזור ששמרתם. האימות הדו-שלבי יכבה, ותקבלו קוד שחזור חדש. אחר כך אפשר להפעיל אימות דו-שלבי מחדש ב״אני״.")}</div>
         <form id="communityMfaRecover">${field("communityMfaRecover", "code", "קוד שחזור", `<input class="text-input" name="code" dir="ltr" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required/>`)}
         <button class="save-btn" type="submit"${m.busy ? " disabled" : ""}>${m.busy ? "בודקים…" : "כיבוי האימות הדו-שלבי"}</button></form>`);
     }
-    return gateCard(`<div style="font-weight:800;font-size:20px;margin-bottom:8px;">אימות דו-שלבי</div>
-      <div style="color:var(--color-text-muted);font-size:14px;line-height:1.6;margin-bottom:14px;">${bidiText("פותחים את אפליקציית האימות ומקלידים את הקוד בן 6 הספרות של " + brandName() + ".")}</div>
+    return gateCard(`<div class="u-fw-800 u-fs-20 u-mb-8">אימות דו-שלבי</div>
+      <div class="u-c-text-muted u-fs-14 u-lh-1_6 u-mb-14">${bidiText("פותחים את אפליקציית האימות ומקלידים את הקוד בן 6 הספרות של " + brandName() + ".")}</div>
       <form id="communityMfaChallenge">${field("communityMfaChallenge", "code", "קוד מהאפליקציה", MFA_CODE_INPUT)}
       <button class="save-btn" type="submit"${m.busy ? " disabled" : ""}>${m.busy ? "בודקים…" : "אישור"}</button></form>
-      <div style="display:flex;justify-content:center;gap:16px;flex-wrap:wrap;margin-top:14px;">
+      <div class="u-d-flex u-jc-center u-gap-16 u-fwr-wrap u-mt-14">
         <button class="gate-alt" data-community-action="mfa-recover-open">אין לי גישה לאפליקציה</button>
         <button class="gate-alt" data-community-action="mfa-cancel-login">חזרה להתחברות</button>
       </div>`);
@@ -241,33 +241,33 @@
     if (m.has == null) return "";
     let body;
     if (m.enroll) {
-      body = `<div style="font-size:13.5px;line-height:1.7;">${bidiText("1. פותחים אפליקציית אימות (Google Authenticator, Microsoft Authenticator, Authy…) וסורקים את הקוד. אם אי אפשר לסרוק, מקלידים את המפתח.")}</div>
-        <div style="display:flex;justify-content:center;margin:12px 0;"><img src="${esc(m.enroll.qr)}" alt="קוד QR לאפליקציית האימות" width="176" height="176" style="border-radius:12px;"/></div>
-        <div style="font-size:12px;color:var(--color-text-muted);">מפתח להקלדה</div>
-        <code dir="ltr" data-mfa-secret="1" class="mono" style="display:block;word-break:break-all;margin:4px 0 12px;user-select:all;">${esc(m.enroll.secret)}</code>
-        <div style="font-size:13.5px;line-height:1.7;margin-bottom:6px;">${bidiText("2. מקלידים את הקוד שהאפליקציה מציגה כדי לאשר.")}</div>
+      body = `<div class="u-fs-13_5 u-lh-1_7">${bidiText("1. פותחים אפליקציית אימות (Google Authenticator, Microsoft Authenticator, Authy…) וסורקים את הקוד. אם אי אפשר לסרוק, מקלידים את המפתח.")}</div>
+        <div class="u-d-flex u-jc-center u-m-12-0"><img src="${esc(m.enroll.qr)}" alt="קוד QR לאפליקציית האימות" width="176" height="176" class="u-r-12"/></div>
+        <div class="u-fs-12 u-c-text-muted">מפתח להקלדה</div>
+        <code dir="ltr" data-mfa-secret="1" class="u-d-block u-wb-break-all u-m-4-0-12 u-user-select-all mono">${esc(m.enroll.secret)}</code>
+        <div class="u-fs-13_5 u-lh-1_7 u-mb-6">${bidiText("2. מקלידים את הקוד שהאפליקציה מציגה כדי לאשר.")}</div>
         <form id="communityMfaEnroll">${field("communityMfaEnroll", "code", "קוד מהאפליקציה", MFA_CODE_INPUT)}
-        <div style="display:flex;gap:10px;flex-wrap:wrap;"><button class="save-btn" type="submit"${m.busy ? " disabled" : ""}>${m.busy ? "בודקים…" : "הפעלה"}</button>
+        <div class="u-d-flex u-gap-10 u-fwr-wrap"><button class="save-btn" type="submit"${m.busy ? " disabled" : ""}>${m.busy ? "בודקים…" : "הפעלה"}</button>
         <button class="chip-btn" type="button" data-community-action="mfa-enroll-cancel">ביטול</button></div></form>`;
     } else if (m.has && m.disableOpen) {
       body = `<form id="communityMfaDisable">${field("communityMfaDisable", "code", "הקוד הנוכחי מהאפליקציה, לאישור הכיבוי", MFA_CODE_INPUT)}
-        <div style="display:flex;gap:10px;flex-wrap:wrap;"><button class="save-btn" type="submit"${m.busy ? " disabled" : ""}>כיבוי</button>
+        <div class="u-d-flex u-gap-10 u-fwr-wrap"><button class="save-btn" type="submit"${m.busy ? " disabled" : ""}>כיבוי</button>
         <button class="chip-btn" type="button" data-community-action="mfa-disable-cancel">ביטול</button></div></form>`;
     } else if (m.has) {
-      body = `<div style="font-size:13.5px;line-height:1.7;">${bidiText("האימות הדו-שלבי פעיל. בכל כניסה צריך סיסמה וגם קוד מהאפליקציה.")}</div>
-        <button class="chip-btn" data-community-action="mfa-disable-open" style="margin-top:8px;">כיבוי אימות דו-שלבי</button>`;
+      body = `<div class="u-fs-13_5 u-lh-1_7">${bidiText("האימות הדו-שלבי פעיל. בכל כניסה צריך סיסמה וגם קוד מהאפליקציה.")}</div>
+        <button class="u-mt-8 chip-btn" data-community-action="mfa-disable-open">כיבוי אימות דו-שלבי</button>`;
     } else {
-      body = `<div style="font-size:13.5px;line-height:1.7;">${bidiText("שכבת הגנה נוספת לחשבון: אחרי הסיסמה מקלידים קוד מאפליקציית אימות בטלפון. אופציונלי.")}</div>
-        <button class="chip-btn primary" data-community-action="mfa-enroll-start"${m.busy ? " disabled" : ""} style="margin-top:8px;">הפעלת אימות דו-שלבי</button>`;
+      body = `<div class="u-fs-13_5 u-lh-1_7">${bidiText("שכבת הגנה נוספת לחשבון: אחרי הסיסמה מקלידים קוד מאפליקציית אימות בטלפון. אופציונלי.")}</div>
+        <button class="u-mt-8 chip-btn primary" data-community-action="mfa-enroll-start"${m.busy ? " disabled" : ""}>הפעלת אימות דו-שלבי</button>`;
     }
     const signOutAll = m.signOutAllOpen
-      ? `<div style="margin-top:14px;font-size:13.5px;line-height:1.7;">${bidiText("יוצאים מהחשבון בכל המכשירים, כולל זה. בכניסה הבאה צריך שם כניסה וסיסמה.")}</div>
-         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;"><button class="save-btn" data-community-action="mfa-signout-all"${m.busy ? " disabled" : ""}>יציאה מכל המכשירים</button>
+      ? `<div class="u-mt-14 u-fs-13_5 u-lh-1_7">${bidiText("יוצאים מהחשבון בכל המכשירים, כולל זה. בכניסה הבאה צריך שם כניסה וסיסמה.")}</div>
+         <div class="u-d-flex u-gap-10 u-fwr-wrap u-mt-8"><button class="save-btn" data-community-action="mfa-signout-all"${m.busy ? " disabled" : ""}>יציאה מכל המכשירים</button>
          <button class="chip-btn" data-community-action="mfa-signout-all-cancel">ביטול</button></div>`
-      : `<button class="chip-btn" data-community-action="mfa-signout-all-open" style="margin-top:14px;">יציאה מכל המכשירים</button>`;
-    return `<div class="ach-section" id="mfaPanel" data-mfa-has="${m.has ? "1" : "0"}" style="margin-top:18px;">${sectionHead("var(--color-accent)", "אבטחת חשבון")}
+      : `<button class="u-mt-14 chip-btn" data-community-action="mfa-signout-all-open">יציאה מכל המכשירים</button>`;
+    return `<div class="u-mt-18 ach-section" id="mfaPanel" data-mfa-has="${m.has ? "1" : "0"}">${sectionHead("var(--color-accent)", "אבטחת חשבון")}
       <div class="chart-card">${body}
-      ${m.error ? `<div class="field-error" role="alert" style="margin-top:8px;">${esc(m.error)}</div>` : ""}
+      ${m.error ? `<div class="u-mt-8 field-error" role="alert">${esc(m.error)}</div>` : ""}
       ${m.enroll ? "" : signOutAll}</div></div>`;
   }
 

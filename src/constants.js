@@ -428,14 +428,15 @@ const WOD_DESC_HE = Object.freeze({
   "hansen": "5 סבבים: 30 קטלבל סווינג, 30 בטן ב-GHD, 30 סקוואט אחורי",
   "glen": "30 קלין וג'רק, ריצת מייל, 100 ברפי, ריצת מייל, 30 מאסל-אפ",
 });
+// BL-25: each plate's size and colour live in app.css as .plate--<id> (strict CSP, no style attribute).
 const PLATE_DEFS = [
-  { kg: 25, color: "var(--plate-25)", w: 15, h: 78 },
-  { kg: 20, color: "var(--plate-20)", w: 15, h: 70 },
-  { kg: 15, color: "var(--plate-15)", w: 13, h: 62 },
-  { kg: 10, color: "var(--plate-10)", w: 11, h: 54 },
-  { kg: 5, color: "var(--plate-5)", w: 9, h: 44 },
-  { kg: 2.5, color: "var(--plate-2)", w: 7, h: 34 },
-  { kg: 1.25, color: "var(--plate-2)", w: 6, h: 26 },
+  { kg: 25, id: "25" },
+  { kg: 20, id: "20" },
+  { kg: 15, id: "15" },
+  { kg: 10, id: "10" },
+  { kg: 5, id: "5" },
+  { kg: 2.5, id: "2-5" },
+  { kg: 1.25, id: "1-25" },
 ];
 
 // ---------- Safety helpers ----------

@@ -54,16 +54,16 @@
       ? `<div class="log-list">${rows.map((r) => {
           const meta = CirclesCore.REACTION_META[r.kind] || { emoji: "", label: "" };
           return `<div class="log-row" data-reactor-user="${esc(r.id)}">
-            <span style="display:flex;gap:10px;align-items:center;"><span aria-hidden="true">${esc(r.emoji)}</span><span style="font-weight:700;">${bidiText(r.name || "חבר/ה")}</span></span>
+            <span class="u-d-flex u-gap-10 u-ai-center"><span aria-hidden="true">${esc(r.emoji)}</span><span class="u-fw-700">${bidiText(r.name || "חבר/ה")}</span></span>
             <span aria-label="${esc(meta.label)}">${meta.emoji}</span>
           </div>`;
         }).join("")}</div>`
       : `<div class="empty">אין עדיין תגובות</div>`;
-    return `<div class="modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="reactorsTitle" data-cloud-dialog="reactors" style="align-items:flex-end;padding:0;">
-      <div class="modal-sheet" style="border-radius:20px 20px 0 0;max-height:70vh;overflow:auto;width:100%;">
-        <div style="padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 16px);">
-          <div class="flex" style="justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h2 id="reactorsTitle" style="margin-top:0;font-weight:800;font-size:16px;margin-bottom:0;">מי הגיב</h2>
+    return `<div class="u-ai-flex-end u-p-0 modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="reactorsTitle" data-cloud-dialog="reactors">
+      <div class="u-r-20-20-0-0 u-maxh-70vh u-overflow-auto u-w-100pct modal-sheet">
+        <div class="u-p-18-18-calc-safebottom-16">
+          <div class="u-jc-space-between u-ai-center u-mb-12 flex">
+            <h2 id="reactorsTitle" class="u-mt-0 u-fw-800 u-fs-16 u-mb-0">מי הגיב</h2>
             ${sheetCloseBtnHtml("reactors-close")}
           </div>
           ${body}

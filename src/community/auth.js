@@ -244,10 +244,10 @@
   // themselves are in src/community/circles-ui.js.
   const JOIN_STEPS = ["הזמנה", "חשבון", "פרופיל"];
   function renderJoinProgress(idx) {
-    const dots = JOIN_STEPS.map((_, i) => `<span style="display:inline-block;height:6px;width:${i === idx ? "20px" : "6px"};border-radius:3px;background:${i <= idx ? "var(--color-accent)" : "var(--color-border)"};transition:width .2s;"></span>`).join(" ");
-    return `<div style="margin-bottom:14px;">
-      <div style="display:flex;gap:5px;align-items:center;margin-bottom:6px;">${dots}</div>
-      <div class="footer-note" style="margin:0;">${esc(`שלב ${idx + 1} מתוך ${JOIN_STEPS.length} · ${JOIN_STEPS[idx]}`)}</div>
+    const dots = JOIN_STEPS.map((_, i) => `<span class="join-dot${i === idx ? " is-current" : ""}${i <= idx ? " is-reached" : ""}"></span>`).join(" ");
+    return `<div class="u-mb-14">
+      <div class="u-d-flex u-gap-5 u-ai-center u-mb-6">${dots}</div>
+      <div class="u-m-0 footer-note">${esc(`שלב ${idx + 1} מתוך ${JOIN_STEPS.length} · ${JOIN_STEPS[idx]}`)}</div>
     </div>`;
   }
   // COMM-017. A stable per-client identifier the invite throttle keys on

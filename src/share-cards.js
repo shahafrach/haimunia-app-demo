@@ -224,6 +224,39 @@
       columns,
     };
   }
+  // ---- Layout: month card (BL-75) -------------------------------------------
+  /**
+   * @typedef {Object} MonthData
+   * @property {string} monthLabel           "נובמבר 2026"
+   * @property {string} [memberName]
+   * @property {string} [memberEmoji]
+   * @property {number} workouts             training days
+   * @property {number} prs                  new PRs, once per lift per day
+   * @property {string} [topLift]            the lift done on the most days
+   * @property {number} [topLiftDays]
+   * @property {number|null} [together]      days trained together; null outside a circle
+   * @property {number|null} [weeksMet]      weeks met; null with no target
+   */
+  /** The member's own month, never beside anyone else's: no ranking, no comparison, no weight. @param {MonthData} data */
+  function buildMonthLayout(data) {
+    const d = data || /** @type {MonthData} */ ({});
+    const n = (/** @type {unknown} */ v) => Math.max(0, Math.floor(Number(v) || 0));
+    const tiles = [
+      { value: n(d.workouts), label: n(d.workouts) === 1 ? "אימון" : "אימונים" },
+      { value: n(d.prs), label: n(d.prs) === 1 ? "שיא חדש" : "שיאים חדשים" },
+    ];
+    if (d.together != null) tiles.push({ value: n(d.together), label: n(d.together) === 1 ? "יום יחד" : "ימים יחד" });
+    if (d.weeksMet != null) tiles.push({ value: n(d.weeksMet), label: n(d.weeksMet) === 1 ? "שבוע ביעד" : "שבועות ביעד" });
+    const days = n(d.topLiftDays);
+    return {
+      kind: "month",
+      chip: truncate(d.monthLabel, 24),
+      member: { name: truncate(d.memberName, NAME_MAX), emoji: truncate(d.memberEmoji, 2) },
+      tiles,
+      topLift: d.topLift ? truncate(d.topLift, 28) : "",
+      topLiftLine: d.topLift ? (days === 1 ? "יום אחד" : `${days} ימים`) : "",
+    };
+  }
   /** @param {WeekMember} m */
   function buildMemberRow(m) {
     // BL-107b: the week card says who trained, never who trained more: no percent, no bar, no weeks
@@ -488,6 +521,68 @@
     return canvas;
   }
 
+  // ---- renderMonthCard (BL-75) --------------------------------------------
+  /** @param {MonthData} data @returns {HTMLCanvasElement} */
+  function renderMonthCard(data) {
+    const L = buildMonthLayout(data);
+    const c = readColors();
+    const { canvas, ctx } = newCanvas();
+    const { WIDTH: W, PAD } = CARD;
+    const cx = W / 2, maxW = W - PAD * 2;
+    drawFrame(ctx, c, L.chip);
+
+    ctx.textAlign = "center";
+    let y = 300;
+    if (L.member.emoji) {
+      ctx.font = `400 100px ${FONT_SANS}`;
+      ctx.fillStyle = c.text;
+      ctx.fillText(L.member.emoji, cx, y + 40);
+      y += 110;
+    }
+    ctx.fillStyle = c.text;
+    ctx.font = `800 58px ${FONT_SANS}`;
+    ctx.fillText(fitText(ctx, isolate(L.member.name || "החודש שלי"), maxW), cx, y + 30);
+    if (L.member.name) {
+      ctx.fillStyle = c.muted;
+      ctx.font = `600 36px ${FONT_SANS}`;
+      ctx.fillText("החודש שלי", cx, y + 84);
+    }
+
+    // Two tiles a row, the first on the right (RTL).
+    const gap = 32, tileW = (maxW - gap) / 2, tileH = 200;
+    const top = y + 130;
+    L.tiles.forEach((t, i) => {
+      const row = Math.floor(i / 2), col = i % 2;
+      const right = W - PAD - col * (tileW + gap);
+      const tx = right - tileW, ty = top + row * (tileH + gap);
+      ctx.fillStyle = c.surface;
+      roundRect(ctx, tx, ty, tileW, tileH, 32);
+      ctx.fill();
+      ctx.textAlign = "center";
+      ctx.fillStyle = t.value > 0 ? c.accent : c.muted;
+      ctx.font = `600 104px ${FONT_MONO}`;
+      ctx.fillText(t.value > 0 ? ltr(String(t.value)) : "—", tx + tileW / 2, ty + 116);
+      ctx.fillStyle = c.muted;
+      ctx.font = `600 36px ${FONT_SANS}`;
+      ctx.fillText(fitText(ctx, t.label, tileW - 32), tx + tileW / 2, ty + 172);
+    });
+    if (L.topLift) {
+      const rows = Math.ceil(L.tiles.length / 2);
+      const ly = top + rows * (tileH + gap) + 60;
+      ctx.textAlign = "center";
+      ctx.fillStyle = c.muted;
+      ctx.font = `600 36px ${FONT_SANS}`;
+      ctx.fillText("התרגיל של החודש", cx, ly);
+      ctx.fillStyle = c.text;
+      ctx.font = `800 60px ${FONT_SANS}`;
+      ctx.fillText(fitText(ctx, isolate(L.topLift), maxW), cx, ly + 72);
+      ctx.fillStyle = c.muted;
+      ctx.font = `600 36px ${FONT_SANS}`;
+      ctx.fillText(L.topLiftLine, cx, ly + 124);
+    }
+    return canvas;
+  }
+
   // ---- shareCard ----------------------------------------------------------
   /** @param {any} canvas @returns {Promise<Blob>} */
   function canvasToBlob(canvas) {
@@ -554,12 +649,12 @@
     try { await Promise.all(faces.map((f) => document.fonts.load(f, "אב0123"))); } catch (e) { /* fallback face */ }
   }
 
-  const api = { renderPrCard, renderWeekCard, shareCard };
+  const api = { renderPrCard, renderWeekCard, renderMonthCard, shareCard };
   if (typeof window !== "undefined") {
     /** @type {any} */ (window).boxlogShareCards = Object.assign({}, api, { canvasToFile, ensureFonts });
   }
   // Node (tests): the pure layout half, no canvas needed.
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { buildPrLayout, buildWeekLayout, truncate, formatNumber, formatImprovement, formatPercent, formatDate, weeksMetText, readColors, CARD };
+    module.exports = { buildPrLayout, buildWeekLayout, buildMonthLayout, truncate, formatNumber, formatImprovement, formatPercent, formatDate, weeksMetText, readColors, CARD };
   }
 })();

@@ -37,6 +37,9 @@ const CASES = {
   "week-couple": ["renderWeekCard", { circleName: "אנחנו", circleEmoji: "💑", type: "couple", weeks: [
     { label: "השבוע", members: [{ name: "דנה", emoji: "🔥", percent: 80, weeksMet: 4 }, { name: "רון", emoji: "🏋️", percent: 120, weeksMet: 7 }] },
     { label: "שבוע שעבר", members: [{ name: "דנה", emoji: "🔥", percent: 100, weeksMet: 3 }, { name: "רון", emoji: "🏋️", percent: 60, paused: false, weeksMet: 6 }] }] }],
+  // BL-75: the month card, in a circle with a target, and alone with neither.
+  "month-circle": ["renderMonthCard", { monthLabel: "נובמבר 2026", memberName: "דנה כהן", memberEmoji: "🔥", workouts: 14, prs: 3, topLift: "Back Squat", topLiftDays: 6, together: 4, weeksMet: 3 }],
+  "month-alone": ["renderMonthCard", { monthLabel: "אוקטובר 2026", memberName: "", workouts: 1, prs: 0, topLift: "Deadlift", topLiftDays: 1, together: null, weeksMet: null }],
 };
 
 await page.evaluate(() => window.boxlogShareCards.ensureFonts());

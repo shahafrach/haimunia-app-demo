@@ -12,7 +12,7 @@ import assert from "node:assert";
 import fs from "node:fs";
 import { cloudSource } from "./helpers/community-src.mjs";
 const appJs = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
-const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8") + "\n" + fs.readFileSync(new URL("../app.css", import.meta.url), "utf8"); // BL-25: the app CSS is app.css
 
 // The community layer, not one file of it: cloud.js is being split into
 // src/community/*.js, and what this test asserts is a property of the layer.
@@ -60,9 +60,10 @@ test("the WOD-builder call to action uses the text-safe accent, not the fill", (
   for (const label of ["+ הוספת תרגיל/סקילס חדש", "+ הוספת תרגיל חדש"]) {
     const at = appJs.indexOf(label);
     assert.ok(at > 0, label);
-    assert.match(appJs.slice(at - 120, at), /font-size:14px; color:var\(--color-accent\);/, `${label}: the CTA uses the text token`);
+    assert.match(appJs.slice(at - 120, at), /u-fs-14 u-c-accent">$/, `${label}: the CTA uses the text token`);
   }
-  assert.ok(!/font-size:14px; color:var\(--color-accent-fill\);/.test(appJs),
+  // BL-25: the old style attributes are u-* classes now.
+  assert.ok(!/u-fs-14 u-c-accent-fill\b/.test(appJs),
     "no small text may sit on the raw fill colour");
 });
 

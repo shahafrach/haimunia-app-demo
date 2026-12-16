@@ -12,6 +12,7 @@ import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
 import { consoleErrorCollector, dismissWelcomeModal } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
+import { checkNow, pageOptions, pinClock } from "./lib/clock.mjs";
 
 let failed = false;
 function check(label, ok, detail = "") {
@@ -21,7 +22,11 @@ function check(label, ok, detail = "") {
 const VIEWPORT = { width: 390, height: 844 };
 const ME = "11111111-1111-4111-8111-111111111111";
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const VERIFIED = new Date().toISOString();
+// BL-131: the clock is pinned to a Tuesday. The circles case expects "עוד 2 השבוע" (target 3, one
+// workout this week): the sets 3 days back fall in the previous Sunday-to-Saturday week only on a
+// Monday or a Tuesday, so on the real clock this failed from Wednesday to Saturday.
+const PIN = new Date("2026-12-08T12:00:00");
+const VERIFIED = checkNow(PIN).toISOString();
 const club = { id: A, name: "החבר'ה", type: "friends", emoji: "🔥", mode: "together", benchmark_enabled: false, invite_policy: "owner", welcome_line: "", benchmark: null, benchmark_month: null, created_by: ME };
 const seed = (circles) => ({
   profiles: [{ id: ME, handle: "member_me", display_name: "אני", emoji: "💪", recovery_verified_at: VERIFIED }],
@@ -41,7 +46,8 @@ function rpcs() {
   m.onRpc("mark_recovery_verified", ok(true));
 }
 async function open(browser, tables, user, feed) {
-  const page = await browser.newPage({ viewport: VIEWPORT });
+  const page = await browser.newPage(pageOptions({ viewport: VIEWPORT }));
+  await pinClock(page, PIN);
   const errors = await consoleErrorCollector(page);
   await installMockCloud(page, tables, user ? { user } : {});
   await page.addInitScript({ content: `window.__feed = ${JSON.stringify(feed || [])};` });
@@ -51,7 +57,7 @@ async function open(browser, tables, user, feed) {
   await dismissWelcomeModal(page);
   // A week of training in the device's own log.
   await page.evaluate(async () => {
-    const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+    const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return window.localISODate(d); }; // BL-131: the local day
     const rows = [[60, 14], [60, 10], [60, 7], [70, 0]];
     let i = 0;
     for (const [weight, ago] of rows) {

@@ -29,6 +29,7 @@ import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
 import { switchTab, consoleErrorCollector, dismissWelcomeModal } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
+import { localDaysAgo } from "./lib/clock.mjs";
 
 let failed = false;
 function check(label, ok, detail = "") {
@@ -37,7 +38,7 @@ function check(label, ok, detail = "") {
 }
 
 const VERIFIED = new Date().toISOString();
-const TODAY = new Date().toISOString().slice(0, 10);
+const TODAY = localDaysAgo(0); // BL-131: the local day, as the app reads "today"
 
 // u1 authors. u2 and u3 trained the same day and are taggable. u4 trained
 // that day with allow_mentions off, so the server must skip them and the
@@ -137,7 +138,7 @@ check("the server holds exactly the tags that were saved", JSON.stringify(tagged
 const geom = await page.evaluate(() => {
   const line = document.querySelector('[data-post-partners="ready"]');
   const card = line.closest(".post-card");
-  const names = Array.from(line.querySelectorAll('span[style*="font-weight:700"]'));
+  const names = Array.from(line.querySelectorAll("span.u-fw-700") /* BL-25 */);
   const r = (el) => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width }; };
   return {
     line: r(line),
