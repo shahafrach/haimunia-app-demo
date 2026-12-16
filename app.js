@@ -1673,7 +1673,7 @@ function renderMomentBody(m) {
   const pr = m.donePr || null;
   const title = m.wodPr ? `שיא חדש ב-⁨${m.wodPr.name}⁩` : pr ? "שיא אישי חדש" : m.prs[0] ? "שיא אישי חדש" : momentState && momentState.manual ? "סיכום האימון" : "האימון נשמר";
   // The name and the numbers each keep their own direction inside the Hebrew line (S4 "describe").
-  const subHtml = e && mov ? `<bdi>${esc(mov.name)}</bdi> · <span class="num">${bidiUnit(setText(e))}</span>`
+  const subHtml = e && mov ? `<bdi>${esc(movementHeName(mov))}</bdi> · <span class="num">${bidiUnit(setText(e))}</span>`
     : m.wodPr ? `<span class="num">${esc(m.wodPr.result)}</span>` : `${esc(fmtDate(m.date))}${m.sets ? ` · ${esc(String(m.sets))} סטים` : ""}`;
   let band = "";
   if (pr) {
@@ -1700,7 +1700,7 @@ function renderDoneShare(m) {
   const mov = e ? movementById(e.exerciseId) : null;
   const name = shownMemberName();
   const emoji = typeof window.communityProfileEmoji === "function" ? window.communityProfileEmoji() : "";
-  const whatHtml = e && mov ? `<bdi>${esc(mov.name)}</bdi> · <span class="num">${bidiUnit(setText(e))}</span>` : m.prs[0] ? `<bdi>${esc(m.prs[0].name)}</bdi>` : "";
+  const whatHtml = e && mov ? `<bdi>${esc(movementHeName(mov))}</bdi> · <span class="num">${bidiUnit(setText(e))}</span>` : m.prs[0] ? `<bdi>${esc(m.prs[0].name)}</bdi>` : "";
   const line = momentState.line || "";
   return `<div class="done-share"><div class="done-share__head"><h2 class="moment-headline" id="momentTitle" tabindex="-1">שיתוף בוואטסאפ</h2>
       <button type="button" class="icon-round" data-action="done-share-back" aria-label="חזרה">${DONE_ICONS.close}</button></div>
@@ -2577,7 +2577,7 @@ async function saveSet(sanityConfirmed) {
     const reference = heaviestLoggedWeightFor(selectedId, editId);
     const mov = movementById(selectedId);
     if (!sanityConfirmed && weightNeedsSanityCheck(weight, reference, firstSetWeightCeiling(mov && mov.category))) {
-      const movSuffix = mov ? "-\u2068" + mov.name + "\u2069" : "תרגיל הזה";
+      const movSuffix = mov ? "-\u2068" + movementHeName(mov) + "\u2069" : "תרגיל הזה";
       askAppConfirm({
         title: `${weight} ק״ג, לוודא?`,
         // Two references, one question. With history the honest comparison is
@@ -2696,14 +2696,14 @@ async function saveSet(sanityConfirmed) {
     // the "decided before the render" property back at the mercy of whatever
     // runs in between.
     if (isFirstLogArrival) {
-      celebrateFirstLog(mov ? `\u2068${mov.name}\u2069: ${celebrationLabel}` : celebrationLabel);
+      celebrateFirstLog(mov ? `\u2068${movementHeName(mov)}\u2069: ${celebrationLabel}` : celebrationLabel);
     } else {
       // The moment opens first, so a badge earned by the same save waits behind it
       // (showCelebration defers while a blocking dialog is open). A save that earns
       // neither gets the quiet check and the toast, nothing more.
       const loud = momentAfterSet(entry, !!existing);
       if (!loud) flashSaved();
-      celebrateAfterSave(null, loud ? null : (mov ? `נשמר: \u2068${mov.name}\u2069, ${celebrationLabel}` : "נשמר"), existing ? null : () => deleteEntry(entry.id));
+      celebrateAfterSave(null, loud ? null : (mov ? `נשמר: \u2068${movementHeName(mov)}\u2069, ${celebrationLabel}` : "נשמר"), existing ? null : () => deleteEntry(entry.id));
     }
     if (emitPR && prDetail) emitCommunityPrCreated(entry, mov, prDetail);
     // THE FEED FILLS ITSELF FROM REAL TRAINING. Last, deliberately, and after
@@ -3290,7 +3290,7 @@ function renderEditSheet() {
   return `<div class="modal-overlay open confirm-overlay" id="editSheetOverlay" data-action="close-edit-sheet" role="dialog" aria-modal="true" aria-labelledby="editSheetTitle">
       <div class="modal-sheet confirm-sheet edit-sheet">
         <h2 id="editSheetTitle" class="confirm-sheet__title">עריכת אימון</h2>
-        <p class="confirm-sheet__body"><b><bdi>${esc(mov ? mov.name : "?")}</bdi></b> · ${esc(fmtDate(e.date))}</p>
+        <p class="confirm-sheet__body"><b><bdi>${esc(mov ? movementHeName(mov) : "?")}</bdi></b> · ${esc(fmtDate(e.date))}</p>
         ${nums}
         <div class="edit-sheet__btns">
           <button type="button" class="chip-btn primary" data-action="save-edit-sheet">שמירת שינויים</button>
@@ -3305,7 +3305,7 @@ function askDeleteEntry(id) {
   const mov = movementById(entry.exerciseId);
   askAppConfirm({
     title: "מחיקת סט",
-    message: `\u2068${mov ? mov.name : "הסט"}\u2069: ${setText(entry)}, ${fmtDate(entry.date)}. הסט יימחק מהמכשיר; אפשר יהיה לבטל למשך כמה שניות.`,
+    message: `\u2068${mov ? movementHeName(mov) : "הסט"}\u2069: ${setText(entry)}, ${fmtDate(entry.date)}. הסט יימחק מהמכשיר; אפשר יהיה לבטל למשך כמה שניות.`,
     confirmLabel: "מחיקה", destructive: true,
     action: "delete-entry", payload: { id },
     opener: { action: "delete-entry", id },
@@ -3319,7 +3319,7 @@ async function deleteEntry(id) {
   try { await dbDelete(id); } catch (e) { noteStorageError(e); }
   if (removed) {
     const mov = movementById(removed.exerciseId);
-    offerUndo(`נמחק: \u2068${mov ? mov.name : "הסט"}\u2069, ${setText(removed)}`, () => restoreEntry(removed));
+    offerUndo(`נמחק: \u2068${mov ? movementHeName(mov) : "הסט"}\u2069, ${setText(removed)}`, () => restoreEntry(removed));
     refreshCommunityWorkoutDay(removed.date);
   }
   render();
@@ -5454,7 +5454,7 @@ function renderChart(data) {
 // each round is legible on its own — a plain single-exercise ladder omits
 // it, matching the existing compact "reps×weight" style.
 function ladderRoundSummary(r, showExercise) {
-  const prefix = showExercise ? `${movementById(r.exerciseId) ? movementById(r.exerciseId).name : "?"}: ` : "";
+  const prefix = showExercise ? `${movementById(r.exerciseId) ? movementHeName(movementById(r.exerciseId)) : "?"}: ` : "";
   return `${prefix}${setText(Object.assign({}, r, { sets: 1 }))}`;
 }
 
@@ -5575,7 +5575,7 @@ function renderLogTab() {
       ${movementExplicitlyChosen ? `
       <div class="flex items-center gap-8">
         <div class="dot ${bgClass(catColor(selected.category))}"></div>
-        <span class="u-fw-800 u-fs-16">${bidiText(selected.name)}</span>
+        <span class="u-fw-800 u-fs-16">${bidiText(movementHeName(selected))}</span>
       </div>
       <span class="u-c-text-muted u-fs-12 u-fw-600 flex items-center gap-6">שינוי${ICONS.chevronsLeft}</span>` : `
       <span class="pick-hero-title">מה עשינו היום?</span>
@@ -5588,7 +5588,7 @@ function renderLogTab() {
       // One tap to switch lifts, prefilled from that lift's last session.
       const ids = recentLiftIds(6).filter((id) => !(movementExplicitlyChosen && id === selectedId));
       if (!ids.length || ladderMode || editingEntryId) return "";
-      return `<div class="u-m-n4-0-12 chip-row" role="group" aria-label="תרגילים אחרונים">${ids.map((id) => `<button type="button" class="chip-btn" data-action="pick-recent-lift" data-id="${esc(id)}">${bidiText(movementById(id).name)}</button>`).join("")}</div>`;
+      return `<div class="u-m-n4-0-12 chip-row" role="group" aria-label="תרגילים אחרונים">${ids.map((id) => `<button type="button" class="chip-btn" data-action="pick-recent-lift" data-id="${esc(id)}">${bidiText(movementHeName(movementById(id)))}</button>`).join("")}</div>`;
     })()}
 
     ${renderTourCard()}
@@ -5722,8 +5722,8 @@ function renderLogTab() {
           const primary = movementById(ladderPrimaryId);
           return `
         <div class="u-mb-10 flex items-center gap-8" role="radiogroup" aria-label="תרגיל נוכחי בסופרסט">
-          <button class="u-p-8-10 u-fs-12_5 format-chip ${selectedId === ladderPrimaryId ? "active" : ""}" data-action="ladder-switch-exercise" data-id="${esc(ladderPrimaryId)}" role="radio" aria-checked="${selectedId === ladderPrimaryId}">${bidiText(primary ? primary.name : "?")}</button>
-          <button class="u-p-8-10 u-fs-12_5 format-chip ${selectedId === ladderPartnerId ? "active" : ""}" data-action="ladder-switch-exercise" data-id="${esc(ladderPartnerId)}" role="radio" aria-checked="${selectedId === ladderPartnerId}">${bidiText(partner.name)}</button>
+          <button class="u-p-8-10 u-fs-12_5 format-chip ${selectedId === ladderPrimaryId ? "active" : ""}" data-action="ladder-switch-exercise" data-id="${esc(ladderPrimaryId)}" role="radio" aria-checked="${selectedId === ladderPrimaryId}">${bidiText(primary ? movementHeName(primary) : "?")}</button>
+          <button class="u-p-8-10 u-fs-12_5 format-chip ${selectedId === ladderPartnerId ? "active" : ""}" data-action="ladder-switch-exercise" data-id="${esc(ladderPartnerId)}" role="radio" aria-checked="${selectedId === ladderPartnerId}">${bidiText(movementHeName(partner))}</button>
         </div>`;
         })() : `
         <button data-action="open-picker" data-target="partner" class="u-d-block u-mb-10 u-fs-12_5 link-btn link-btn--tap">${ICONS.repeat} הוספת תרגיל שני (סופרסט)</button>`}
@@ -5833,7 +5833,7 @@ function renderRecordRow(m, byExercise, current) {
   const g = liftGain(list);
   if (!g) {
     const hold = bestDurationFor(m.id, undefined, byExercise);
-    return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"${cur}><span class="grow"><span class="t"><bdi>${esc(m.name)}</bdi></span><span class="s">הכי טוב: ${hold ? `<span class="num">${esc(formatDuration(hold))}</span>` : "—"}</span></span>${JOURNAL_CHEV}</button>`;
+    return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"${cur}><span class="grow"><span class="t"><bdi>${esc(movementHeName(m))}</bdi></span><span class="s">הכי טוב: ${hold ? `<span class="num">${esc(formatDuration(hold))}</span>` : "—"}</span></span>${JOURNAL_CHEV}</button>`;
   }
   const top = bestLiftedSetFor(m.id, undefined, byExercise);
   const one = g.ests.length === 1;
@@ -5843,7 +5843,7 @@ function renderRecordRow(m, byExercise, current) {
   // BL-120: the same rounding as the number on screen, and no leading ". ".
   const said = `${EST_SHORT} ${estKgText(est > 0 ? est : g.best)} ק״ג${one ? ", רישום ראשון" : g.pct > 0.05 ? `, עלייה של ${Math.round(g.pct)}% מהרישום הראשון` : ""}`;
   return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"${cur}>
-    <span class="grow"><span class="t"><bdi>${esc(m.name)}</bdi></span><span class="s">הכי טוב: ${top ? `<span class="mono">${bidiUnit(setText(top))}</span>` : "—"}</span></span>
+    <span class="grow"><span class="t"><bdi>${esc(movementHeName(m))}</bdi></span><span class="s">הכי טוב: ${top ? `<span class="mono">${bidiUnit(setText(top))}</span>` : "—"}</span></span>
     ${sparkSvg(g.ests.map((x) => x.v))}<span class="end" aria-hidden="true"><span class="num">${esc(estKgText(g.best))}</span><small>${gainHtml}</small></span><span class="sr-only">${esc(said)}</span>${JOURNAL_CHEV}</button>`;
 }
 // The lift's page (S4 "pageLift"): the best estimate with the gain since the first entry, the
@@ -5908,7 +5908,7 @@ function renderRepMaxRow(m) {
 function renderLiftPage(m, byExercise) {
   const list = entriesFor(m.id);
   const g = liftGain(list);
-  const back = `<div class="phead"><button type="button" class="icon-round" data-action="select-history" data-id="${esc(m.id)}" aria-label="חזרה לשיאים">${HOME_ICONS.back}</button><h2 class="phead__title"><bdi>${esc(m.name)}</bdi></h2></div>`;
+  const back = `<div class="phead"><button type="button" class="icon-round" data-action="select-history" data-id="${esc(m.id)}" aria-label="חזרה לשיאים">${HOME_ICONS.back}</button><h2 class="phead__title"><bdi>${esc(movementHeName(m))}</bdi></h2></div>`;
   let summary = "";
   let lead = "";
   if (g) {
@@ -5930,7 +5930,7 @@ function renderLiftPage(m, byExercise) {
   const rows = sets.map((e) => `<button class="row" data-action="edit-entry" data-id="${esc(e.id)}"><span class="row__main"><b><span class="num">${bidiUnit(setText(e))}</span>${isFlameworthyEntry(e, celebratableIds) ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${esc(fmtDate(e.date))}</span>${e.type !== "duration" && e.weight > 0 ? ` · ${EST_SHORT} <span class="num">${esc(estKgText(Number(e.est1RM) || estimate1RM(e.weight, e.reps)))}</span>` : ""}</span></span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("");
   return `<div class="lift-page" data-lift-page="${esc(m.id)}">${back}${lead}${renderRepMaxRow(m)}${summary}
     <p class="day-h">כל הסטים</p><div class="rows">${rows}</div>
-    <button type="button" class="secondary-btn lift-page__log" data-action="home-ex" data-id="${esc(m.id)}">רישום <bdi>${esc(m.name)}</bdi> היום</button></div>`;
+    <button type="button" class="secondary-btn lift-page__log" data-action="home-ex" data-id="${esc(m.id)}">רישום <bdi>${esc(movementHeName(m))}</bdi> היום</button></div>`;
 }
 // The יומן header (BL-104, from S2): the big avatar on its tint (a tap opens Me), the name, how
 // many circles and how many training days. The h1 keeps each screen's id.
@@ -6144,7 +6144,7 @@ function renderDayEntriesListHtml(dayEntries, dayWods) {
   // Live bug hunt (2026-09-11): see isFlameworthyEntry()'s comment.
   const celebratableIds = celebratablePrEntryIds();
   const tag = '<span class="tag">שיא</span>';
-  const nameOf = (id) => (movementById(id) ? movementById(id).name : "?");
+  const nameOf = (id) => (movementById(id) ? movementHeName(movementById(id)) : "?");
   // BL-107 (S4 journal days): one card of rows per day; a row opens the edit sheet. A ladder or a
   // superset is one row per round, under its name, so every rung stays individually correctable.
   const rows = groupDayEntries(dayEntries).map((group) => {
@@ -6571,7 +6571,7 @@ function prItems() {
     const prs = BoxLogProgress.repMaxPrs(entriesFor(id), { minPrior: MIN_ENTRIES_BEFORE_PR });
     if (!prs.length) continue;
     const m = movementById(id);
-    items.push({ id, name: m ? m.name : id, pr: prs[prs.length - 1], count: prs.length });
+    items.push({ id, name: m ? movementHeName(m) : id, pr: prs[prs.length - 1], count: prs.length });
   }
   return items.sort((a, b) => b.pr.date.localeCompare(a.pr.date) || b.pr.ts - a.pr.ts);
 }
@@ -6593,7 +6593,7 @@ window.homeSummary = function () {
   const prText = (it) => setText({ weight: it.pr.weight, reps: it.pr.reps, sets: 1 });
   return {
     hasData: entries.length > 0 || wodEntries.length > 0,
-    last: last && m ? { id: last.exerciseId, name: m.name, text: setText(last), date: last.date } : null,
+    last: last && m ? { id: last.exerciseId, name: movementHeName(m), text: setText(last), date: last.date } : null,
     pr: pr ? { name: pr.name, text: prText(pr), pct: pr.pr.pct } : null,
     prs: items.slice(0, 3).map((it) => ({ id: it.id, name: it.name, text: prText(it), pct: it.pr.pct, date: it.pr.date })),
     weeksMet: BoxLogProgress.weeksMetEver(days, target, todayISO()),
@@ -6623,7 +6623,7 @@ function homeWeekAndBoard() {
       const m = movementById(e.exerciseId);
       if (!m) continue;
       let row = out.find((r) => r.id === e.exerciseId);
-      if (!row) { row = { id: e.exerciseId, name: m.name, sets: 0, text: "" }; out.push(row); }
+      if (!row) { row = { id: e.exerciseId, name: movementHeName(m), sets: 0, text: "" }; out.push(row); }
       row.sets += Math.max(1, e.sets || 1);
       row.text = setText(e);
     }
@@ -6930,7 +6930,7 @@ function renderHomeComposer() {
     if (list.length) {
       const m = movementById(c.ex);
       return `<section class="composer" data-home-composer="sets" aria-labelledby="composerTitle">
-      <div class="composer__head"><button type="button" class="icon-round" data-action="home-done" aria-label="סיום התרגיל">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(m.name)}</bdi></h2></div>
+      <div class="composer__head"><button type="button" class="icon-round" data-action="home-done" aria-label="סיום התרגיל">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(movementHeName(m))}</bdi></h2></div>
       ${homeSetListHtml(list)}${restTimerHtml()}
       <button type="button" class="primary-btn" data-action="home-add-set">${HOME_ICONS.plus}עוד סט</button>
       ${sessionNoteLineHtml(list[0].date)}
@@ -6947,7 +6947,7 @@ function renderHomeComposer() {
     const hit = best > 0 && est > best + 0.01;
     const estText = `${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג`;
     return `<section class="composer" data-home-composer="num" aria-labelledby="composerTitle">
-      <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="${done.length ? "חזרה לסטים" : "חזרה לבחירה"}">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(m.name)}</bdi></h2></div>
+      <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="${done.length ? "חזרה לסטים" : "חזרה לבחירה"}">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(movementHeName(m))}</bdi></h2></div>
       ${done.length ? homeSetListHtml(done) : `<p class="composer__last">${last ? `בפעם הקודמת: <span class="num">${bidiUnit(setText(last))}</span> · ${esc(fmtDate(last.date))}` : "תרגיל חדש ביומן"}</p>`}
       <div class="steppers">${homeStepper("w", "משקל · ק״ג", kgText(weight), !!last && weight > last.weight)}
         <div class="steppers__pair">${homeStepper("r", "חזרות", reps)}${homeStepper("s", "סטים", sets)}</div></div>
@@ -6965,7 +6965,7 @@ function renderHomeComposer() {
   } else {
     const last = homeLastLift();
     const lastM = last && movementById(last.exerciseId);
-    const repeat = last && lastM ? `<button type="button" class="repeat" data-action="home-repeat">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<b><bdi>${esc(lastM.name)}</bdi></b><span class="num">${bidiUnit(setText(last))}</span></span><span class="repeat__go">רישום</span></button>` : "";
+    const repeat = last && lastM ? `<button type="button" class="repeat" data-action="home-repeat">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<b><bdi>${esc(movementHeName(lastM))}</bdi></b><span class="num">${bidiUnit(setText(last))}</span></span><span class="repeat__go">רישום</span></button>` : "";
     // BL-120: a chip equal to the repeat card above it is the same tap twice, so it steps aside.
     const repeatId = repeat ? last.exerciseId : "";
     const recentIds = homeRecentLiftIds(4).filter((id) => id !== repeatId).slice(0, 3);
@@ -6976,7 +6976,7 @@ function renderHomeComposer() {
       const m = movementById(id);
       if (firstRun) return `<button type="button" class="chip" data-action="home-ex" data-id="${esc(id)}" data-home-first-lift="1"><b><bdi>${esc(movementHeName(m))}</bdi></b><span lang="en" dir="ltr">${esc(m.name)}</span></button>`;
       const l = lastSetFor(id, false);
-      return `<button type="button" class="chip" data-action="home-ex" data-id="${esc(id)}"><b><bdi>${esc(m.name)}</bdi></b><span>${l ? `<span class="num">${bidiUnit(setText(l))}</span><span class="chip__when">${esc(fmtDate(l.date))}</span>` : "תרגיל"}</span></button>`;
+      return `<button type="button" class="chip" data-action="home-ex" data-id="${esc(id)}"><b><bdi>${esc(movementHeName(m))}</bdi></b><span>${l ? `<span class="num">${bidiUnit(setText(l))}</span><span class="chip__when">${esc(fmtDate(l.date))}</span>` : "תרגיל"}</span></button>`;
     }).join("");
     body = `${repeat}<div class="chips">${chips}<button type="button" class="chip chip--ghost" data-action="home-other"><b>תרגיל אחר</b><span>חיפוש ברשימה</span></button></div>`;
     if (firstRun) return `<section class="composer" data-home-composer="pick" data-home-composer-first="1" aria-labelledby="composerTitle"><h2 id="composerTitle">רשמו את הסט הראשון</h2>${seg}${body}</section>`;
@@ -7009,7 +7009,7 @@ function renderHomeToday() {
     const best = e.type === "duration" ? e : g.list.reduce((b, x) => (x.weight !== b.weight ? (x.weight > b.weight ? x : b) : (x.reps > b.reps ? x : b)));
     const tag = g.list.some((x) => isFlameworthyEntry(x, celebratableIds)) ? ' <span class="tag">שיא</span>' : "";
     const count = g.list.length > 1 ? ` · ${n} סטים` : "";
-    return `<div class="row" data-home-today-row="set" data-home-today-sets="${g.list.length}"><div class="row__main"><b><bdi>${esc(m.name)}</bdi>${tag}</b><span><span class="num">${bidiUnit(setText(g.list.length > 1 ? { ...best, sets: 1 } : best))}</span>${count}</span></div>
+    return `<div class="row" data-home-today-row="set" data-home-today-sets="${g.list.length}"><div class="row__main"><b><bdi>${esc(movementHeName(m))}</bdi>${tag}</b><span><span class="num">${bidiUnit(setText(g.list.length > 1 ? { ...best, sets: 1 } : best))}</span>${count}</span></div>
       ${e.type === "duration" ? "" : `<button type="button" class="icon-round" data-action="home-again" data-id="${esc(e.id)}" aria-label="${esc("עוד אחד כזה: " + m.name)}">${HOME_ICONS.repeat}</button>`}${shareBtn(m.name)}</div>`;
   }).concat(wods.map((w) => `<div class="row" data-home-today-row="wod"><div class="row__main"><b><bdi>${esc(wodById(w.wodId).name)}</bdi></b><span>WOD</span></div>${shareBtn(wodById(w.wodId).name)}</div>`));
   // BL-115 (S4 Today): a share icon on each entry and "שיתוף היום" under them, both opening the
@@ -7030,7 +7030,7 @@ window.homeNextLift = function () {
   }
   if (!pick) return null;
   const when = pick.days === 7 ? "לפני שבוע" : pick.days < 7 ? `לפני ${pick.days} ימים` : `ב-${fmtDate(pick.last.date)}`;
-  return { id: pick.id, name: movementById(pick.id).name, text: setText(pick.last), when };
+  return { id: pick.id, name: movementHeName(movementById(pick.id)), text: setText(pick.last), when };
 };
 window.renderHomeComposer = renderHomeComposer;
 window.renderHomeToday = renderHomeToday;
@@ -7073,7 +7073,7 @@ function recapMonthLabel(month) {
 }
 function monthRecapFor(month) {
   const sets = entries.filter((e) => e.date && e.date.startsWith(month) && movementById(e.exerciseId))
-    .map((e) => ({ date: e.date, id: e.exerciseId, name: movementById(e.exerciseId).name, sets: e.sets }));
+    .map((e) => ({ date: e.date, id: e.exerciseId, name: movementHeName(movementById(e.exerciseId)), sets: e.sets }));
   const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
   const together = typeof window.communityTogetherDays === "function" ? window.communityTogetherDays(month) : null;
   return BoxLogProgress.monthRecap({ month, sets, days, prs: monthPrEvents(month), target: weeklyTargetForRing(), together });
@@ -7606,7 +7606,7 @@ function render() {
       if (selected && movementExplicitlyChosen) {
         const prefix = editingEntryId ? "עדכון סט: " : ladderMode ? `הוספת סט ${currentLadderRounds().length + 1} ל${ladderPartnerId ? "סופרסט" : "סולם"}: ` : "רישום סט: ";
         document.getElementById("bottomBarBtn").dataset.action = "save-set";
-        document.getElementById("saveBtnLabel").textContent = editingEntryId || ladderMode ? prefix + selected.name : "שמירת אימון";
+        document.getElementById("saveBtnLabel").textContent = editingEntryId || ladderMode ? prefix + movementHeName(selected) : "שמירת אימון";
       } else {
         // The bar is hidden in this state (see the display rule below), but
         // #bottomBarBtn/#saveBtnLabel are long-lived DOM nodes that survive

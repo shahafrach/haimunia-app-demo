@@ -116,7 +116,7 @@ test("Home: the card about November, its numbers on the recap page, and a dismis
   const stat = (k) => $(window, `[data-recap-stat="${k}"]`);
   assert.equal(stat("workouts").querySelector("b").textContent.trim(), "4", "Nov 3, 10, 17 and the WOD on 24");
   assert.equal(stat("prs").querySelector("b").textContent.trim(), "3", "three rising sets on one day are one PR");
-  assert.match(stat("top-lift").textContent, /Back Squat/);
+  assert.match(stat("top-lift").textContent, /סקוואט אחורי/);
   assert.match(stat("top-lift").textContent, /2 ימים/);
   assert.equal(stat("weeks-met").querySelector("b").textContent.trim(), "4");
   assert.equal(stat("together"), null, "not in a circle: no together number");

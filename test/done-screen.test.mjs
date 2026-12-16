@@ -39,7 +39,7 @@ test("a record from Home's card: the done screen with the new estimated 1RM and 
   const window = await boot([[90, 21], [95, 14], [100, 7]]);
   await saveFromCard(window, 1); // 102.5 x 5
   assert.match($(window, "#momentTitle").textContent, /שיא אישי חדש/);
-  assert.match($(window, ".done-sub").textContent, /Back Squat/);
+  assert.match($(window, ".done-sub").textContent, /סקוואט אחורי/);
   const num = $(window, "#momentPrNum");
   assert.ok(num, "the record band");
   assert.equal(num.dataset.to, String(Math.round(102.5 * (1 + 5 / 30) * 10) / 10), "the new estimate (102.5 x 5)");
