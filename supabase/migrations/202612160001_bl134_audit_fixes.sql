@@ -17,7 +17,7 @@
 --        so a member who asked for deletion cannot clear deleted_at during the 30-day window.
 --   3. A-08. Every SECURITY DEFINER trigger function in public loses EXECUTE for authenticated, anon and PUBLIC.
 --      Postgres never lets a client call a trigger function directly, and triggers still fire.
---   4. A-09 (retention). retention_purge_reports_and_attempts(), daily: bug reports (the free text of פנייה)
+--   4. A-09 (retention). retention_purge_reports_and_attempts(), daily: BOX-LOG bug reports (the free text of פנייה)
 --      older than 12 months and invite attempt counters idle for 30 days. privacy.html states both periods.
 --
 -- NOT CHANGED. A-06: job_health_status() keeps its anon grant (the keepalive and scheduled-job-alert workflows ask
@@ -39,16 +39,23 @@ begin
   if v_uid is null then raise exception 'not authorized' using errcode = 'P0001'; end if;
   if not public.aal_satisfied() then raise exception 'not authorized' using errcode = 'P0001'; end if;
 
-  -- Auth tables differ between Supabase versions, so each is read only where it exists.
+  -- Auth tables differ between Supabase versions: each is read only where it exists, and in its own block, so a
+  -- renamed column leaves that section empty instead of failing the whole export.
   if to_regclass('auth.webauthn_credentials') is not null then
-    execute $q$select coalesce(jsonb_agg(jsonb_build_object('friendly_name', w.friendly_name, 'created_at', w.created_at,
-                 'last_used_at', w.last_used_at) order by w.created_at), '[]'::jsonb)
-               from auth.webauthn_credentials w where w.user_id = $1$q$ into v_passkeys using v_uid;
+    begin
+      execute $q$select coalesce(jsonb_agg(jsonb_build_object('friendly_name', w.friendly_name, 'created_at', w.created_at,
+                   'last_used_at', w.last_used_at) order by w.created_at), '[]'::jsonb)
+                 from auth.webauthn_credentials w where w.user_id = $1$q$ into v_passkeys using v_uid;
+    exception when others then v_passkeys := '[]'::jsonb;
+    end;
   end if;
   if to_regclass('auth.mfa_factors') is not null then
-    execute $q$select coalesce(jsonb_agg(jsonb_build_object('factor_type', f.factor_type, 'friendly_name', f.friendly_name,
-                 'status', f.status, 'created_at', f.created_at) order by f.created_at), '[]'::jsonb)
-               from auth.mfa_factors f where f.user_id = $1$q$ into v_factors using v_uid;
+    begin
+      execute $q$select coalesce(jsonb_agg(jsonb_build_object('factor_type', f.factor_type, 'friendly_name', f.friendly_name,
+                   'status', f.status, 'created_at', f.created_at) order by f.created_at), '[]'::jsonb)
+                 from auth.mfa_factors f where f.user_id = $1$q$ into v_factors using v_uid;
+    exception when others then v_factors := '[]'::jsonb;
+    end;
   end if;
 
   select jsonb_build_object(
@@ -112,7 +119,7 @@ create or replace function public.retention_purge_reports_and_attempts()
 returns integer language plpgsql security definer set search_path = '' as $$
 declare v_total integer := 0; v_n integer;
 begin
-  delete from public.bug_reports where created_at < now() - interval '12 months';
+  delete from public.bug_reports where app = 'box-log' and created_at < now() - interval '12 months';
   get diagnostics v_n = row_count; v_total := v_total + v_n;
   delete from public.invite_attempts where last_attempt_at < now() - interval '30 days';
   get diagnostics v_n = row_count; v_total := v_total + v_n;

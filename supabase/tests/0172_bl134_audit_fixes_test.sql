@@ -28,9 +28,16 @@ select ok((public.self_export_account() -> 'rate_limits') @> '[{"action": "bl134
 select ok(not (public.self_export_account()::text like '%bl134_other%'), 'another member''s row is not');
 select ok(jsonb_array_length(public.self_export_account() -> 'recovery_codes') >= 1, 'the recovery code is listed');
 select ok(not (public.self_export_account()::text like '%bl134-secret-hmac%'), 'its HMAC is not');
-select ok((public.self_export_account() ? 'passkeys') and (public.self_export_account() ? 'account_activity'),
-  'passkeys and account activity have their keys');
+select ok((select bool_and(public.self_export_account() ? k) from unnest(array['account_activity', 'recovery_codes',
+    'reset_request', 'rate_limits', 'invite_attempts', 'request_idempotency', 'circle_invites_created', 'invites',
+    'passkeys', 'sign_in_factors']) k), 'every export section has its key');
+select ok(jsonb_typeof(public.self_export_account() -> 'passkeys') = 'array'
+      and jsonb_typeof(public.self_export_account() -> 'sign_in_factors') = 'array', 'the auth sections are arrays');
 select tests.clear_auth();
+-- A failed auth-table read (a renamed column) empties only its own section, never the whole export.
+select is((select array_length(regexp_split_to_array(p.prosrc, 'exception when others'), 1) - 1
+             from pg_proc p where p.oid = 'public.self_export_account()'::regprocedure), 2,
+  'each auth-table read has its own exception block');
 
 -- 2. Grants -------------------------------------------------------------------------------------------
 select ok(not has_table_privilege('authenticated', 'public.achievement_definitions', 'insert')
@@ -65,14 +72,16 @@ select is_empty($$
 
 -- 4. Retention ----------------------------------------------------------------------------------------
 delete from public.invite_attempts where user_id in (tests.uid('m1'), tests.uid('m2'));
-insert into public.bug_reports (reporter_id, body, created_at) values
-  (tests.uid('m1'), 'bl134 old', now() - interval '13 months'),
-  (tests.uid('m1'), 'bl134 new', now() - interval '11 months');
+insert into public.bug_reports (reporter_id, body, created_at, app) values
+  (tests.uid('m1'), 'bl134 old', now() - interval '13 months', 'box-log'),
+  (tests.uid('m1'), 'bl134 new', now() - interval '11 months', 'box-log'),
+  (tests.uid('m1'), 'bl134 club', now() - interval '13 months', 'club');
 insert into public.invite_attempts (user_id, actor_key_hash, window_started_at, last_attempt_at) values
   (tests.uid('m1'), repeat('e', 64), now() - interval '31 days', now() - interval '31 days'),
   (tests.uid('m2'), repeat('f', 64), now() - interval '1 day', now() - interval '1 day');
 select ok(public.retention_purge_reports_and_attempts() >= 2, 'the purge deletes the old report and the idle attempt');
-select is((select count(*)::int from public.bug_reports where body like 'bl134 %'), 1, 'the report under 12 months stays');
+select is((select count(*)::int from public.bug_reports where body like 'bl134 %' and app = 'box-log'), 1, 'the report under 12 months stays');
+select is((select count(*)::int from public.bug_reports where body = 'bl134 club'), 1, 'a club report is not purged');
 select is((select count(*)::int from public.invite_attempts where user_id = tests.uid('m2')), 1, 'the recent attempt stays');
 select ok(exists (select 1 from cron.job where jobname = 'reports-and-attempts-purge'), 'the purge is scheduled');
 select ok(not has_function_privilege('authenticated', 'public.retention_purge_reports_and_attempts()', 'execute'),
