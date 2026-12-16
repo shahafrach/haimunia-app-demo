@@ -363,9 +363,20 @@ export async function logSet(s, p, { id, name, weight, reps, date }) {
   return { how, ...out };
 }
 
+/**
+ * A baseline set that is not a record can still open the done screen: with real dates (BL-22's sheet)
+ * the third day of the week meets a weekly target of 3. A person closes it with סיום; so does the script.
+ */
+export async function closeWeekMoment(s, p, r) {
+  if (!r.moment || r.pr) return;
+  s.note("The done screen opened for the weekly target (no record); closed it with סיום.");
+  await p.tap('#momentOverlay [data-action="close-moment"]');
+  await p.page.waitForFunction(() => !document.getElementById("momentOverlay")?.classList.contains("open"), null, { timeout: 5000 }).catch(() => {});
+}
+
 /** After the save button: answer the sanity dialog, note the first-log card, wait for the moment or the quiet check. */
 export async function afterSave(s, p, { timeout = 6000 } = {}) {
-  const out = { sanity: false, arrival: "", moment: false, prompt: false, flash: false };
+  const out = { sanity: false, arrival: "", moment: false, pr: false, prompt: false, flash: false };
   const t0 = Date.now();
   while (Date.now() - t0 < timeout) {
     const st = await p.page.evaluate(() => ({
@@ -373,6 +384,8 @@ export async function afterSave(s, p, { timeout = 6000 } = {}) {
       celebration: !!document.getElementById("celebrationOverlay")?.classList.contains("open"),
       celebrationText: (document.getElementById("celebrationOverlay")?.innerText || "").replace(/\s+/g, " ").trim(),
       moment: !!document.getElementById("momentOverlay")?.classList.contains("open"),
+      // The done screen opens for a record (it carries #momentPrNum) or for the week's target just met.
+      pr: !!document.querySelector("#momentOverlay.open #momentPrNum"),
       prompt: !!document.querySelector('[data-cloud-dialog="prPrompt"]'),
       saved: !!document.getElementById("bottomBarBtn")?.classList.contains("is-saved"),
     }));
@@ -387,12 +400,13 @@ export async function afterSave(s, p, { timeout = 6000 } = {}) {
       await p.page.waitForFunction(() => !document.getElementById("celebrationOverlay")?.classList.contains("open"), null, { timeout: 5000 }).catch(() => {});
       return out;
     }
-    if (st.moment) { out.moment = true; out.prompt = st.prompt; return out; }
+    if (st.moment) { out.moment = true; out.pr = st.pr; out.prompt = st.prompt; return out; }
     if (st.prompt) { out.prompt = true; return out; }
     if (st.saved) {
       // The quiet check can show a beat before the post-workout moment opens: give the moment a moment.
       await sleep(900);
       out.moment = await p.page.evaluate(() => !!document.getElementById("momentOverlay")?.classList.contains("open"));
+      out.pr = await p.page.evaluate(() => !!document.querySelector("#momentOverlay.open #momentPrNum"));
       out.prompt = await p.has('[data-cloud-dialog="prPrompt"]');
       out.flash = !out.moment;
       return out;
