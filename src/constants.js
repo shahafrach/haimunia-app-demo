@@ -8,26 +8,10 @@
 // what app.js, src/format.js, src/sanitize.js and src/db.js all resolve to,
 // exactly the way LIMITS below already works.
 //
-// `var`, not `const`, on purpose: a top-level `var` in a classic script also
-// publishes onto the global object, which is precisely what the `function
-// esc() {}` / `function bag() {}` declarations these replace did implicitly.
-// The jsdom test harness reaches every app-level function that way
-// (window.esc, window.bag, window.cleanISODate in test/sanitizers.test.mjs,
-// alongside window.sanitizeEntry and friends), so keeping them on window is
-// the no-behavior-change choice, not an accident. There is still exactly one
-// implementation of each — these are bindings to it, not copies of it.
-//
-// safe-helpers.js is the FIRST script index.html loads, so window.BoxLogSafe
-// is always populated by the time this line runs. cloud.js declares esc,
-// cssSel and cleanStr itself, off window.BoxLogSafe directly, because it is
-// evaluated before this file and its own code runs at that point. It used to
-// be able to use `const` for them, being its own IIFE; it gave that wrapper
-// up so src/community/*.js could share its scope, which put those three names
-// in the same global lexical environment as these — so they are `var` there
-// too, for the same reason the paragraph above gives for them being `var`
-// here. `var` plus `var` is legal and binds the identical function twice;
-// `const` plus `var` would be a redeclaration SyntaxError that killed
-// whichever script loaded second.
+// `var`, not `const`, on purpose: a top-level `var` publishes onto window,
+// which the jsdom tests rely on (window.esc, window.bag...), and cloud.js
+// declares esc, cssSel and cleanStr as `var` too, off window.BoxLogSafe:
+// `const` plus `var` would be a redeclaration SyntaxError.
 const SAFE = window.BoxLogSafe;
 var esc = SAFE.esc, cssSel = SAFE.cssSel, bag = SAFE.bag;
 var cleanStr = SAFE.cleanStr, cleanMultilineStr = SAFE.cleanMultilineStr, cleanNum = SAFE.cleanNum, cleanId = SAFE.cleanId;
@@ -458,10 +442,7 @@ const WOD_SCORE_TYPES = ["time", "amrap", "load", "emom"];
 // private_records for backup goes through isBackupRecordType().
 const DEVICE_ONLY_RECORD_TYPES = Object.freeze(["bodyweight"]);
 function isBackupRecordType(recordType) { return !DEVICE_ONLY_RECORD_TYPES.includes(recordType); }
-// BL-134 (audit A-10): measures are free text, so a member could name one
-// "משקל" and send body weight to the backup. A weight-like name is refused
-// when the measure is added (app.js addMeasureType), and any such measure
-// made before stays on the device (app.js isDeviceOnlyRecord).
+// BL-134: a measure named like body weight is body weight (app.js).
 const BODYWEIGHT_MEASURE_NAME = /משקל|weight|ק[״"]ג|קילו|\bkg\b|\bbmi\b/i;
 function isBodyweightMeasureName(name) { return BODYWEIGHT_MEASURE_NAME.test(String(name || "")); }
 

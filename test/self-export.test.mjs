@@ -109,11 +109,28 @@ function exportSpecs() {
   const block = cloudJs.slice(start, cloudJs.indexOf("]);", start));
   return [...block.matchAll(/table: "(\w+)", owner: "(\w+)"/g)].map((m) => `${m[1]}.${m[2]}`);
 }
-function notRead() {
-  const start = cloudJs.indexOf("const SELF_EXPORT_NOT_READ");
-  const block = cloudJs.slice(start, cloudJs.indexOf("});", start));
-  return new Map([...block.matchAll(/"(\w+\.\w+)": "([^"]+)"/g)].map((m) => [m[1], m[2]]));
-}
+// Every member column in the schema that SELF_EXPORT_TABLES (cloud.js) does
+// not read directly, and why. Kept here, not in cloud.js: nothing at run time
+// needs it, and every byte of cloud.js loads at start (test/budget.json).
+const SELF_EXPORT_NOT_READ = Object.freeze({
+  "clubs.created_by": "owned_circles: read by role owner in circle_members",
+  "bug_reports.reporter_id": "bug_reports: bug_report_list_mine, without admin_note",
+  "bug_reports.handled_by": "staff column: who handled a report",
+  "blocks.blocked_id": "who blocked the member is never shown to them",
+  "notifications.actor_id": "rows that belong to the other members who were notified",
+  "club_staff_actions.actor_id": "the circle's staff audit, no client role reads it",
+  "account_activity.user_id": "account: self_export_account",
+  "recovery_codes.user_id": "account: self_export_account, dates only",
+  "reset_requests.user_id": "account: self_export_account, dates only",
+  "rate_limits.user_id": "account: self_export_account",
+  "invite_attempts.user_id": "account: self_export_account, without the hashed key",
+  "request_idempotency.user_id": "account: self_export_account, action and time only",
+  "circle_invites.created_by": "account: self_export_account, without the code or token hash",
+  "invites.created_by": "account: self_export_account, without the code hash",
+  "invites.redeemed_by": "account: self_export_account",
+  "invites.revoked_by": "account: self_export_account",
+});
+function notRead() { return new Map(Object.entries(SELF_EXPORT_NOT_READ)); }
 
 test("every member column in the schema is exported or excluded with a reason", () => {
   const tables = currentPublicTables();

@@ -9,9 +9,8 @@
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   h1, h2, h3{ margin:0; font:inherit; }
   h1, h2, h3, .modal-title, .settings-block-title, .who-name{ font-family:var(--font-display); }
-/* No overflow-x:hidden on html/body: a non-visible overflow-x turns the element
-   into a scroll container and breaks position:sticky and the fixed bottom stack.
-   #app clips its own content instead. */
+/* No overflow-x:hidden on html/body: it makes a scroll container and breaks
+   position:sticky and the fixed bottom stack. #app clips its own content. */
   /* iOS Dynamic Type sets the root size (BL-90); elsewhere the line is unknown and dropped.
      Every type step is rem, so the member's text size reaches all of it. The family is set below. */
   html{ font:-apple-system-body; }

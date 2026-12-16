@@ -1,11 +1,5 @@
-// ---------- Zoom ----------
-// Pinch-zoom works everywhere (WCAG 1.4.4): no user-scalable=no, no gesture
-// handlers. Double-tap-to-zoom, which fired by accident on the +/- steppers,
-// is off through touch-action:manipulation on html and body (app.css), which
-// also drops the 300ms tap delay. BL-134 (audit A-04) replaced pan-y, which
-// blocked pinch-zoom too, and the touchend handler that cancelled any tap
-// within 300ms of the last one, so a quick second tap on a stepper was lost.
-// scripts/browser-check/pinch-zoom.mjs measures all three in Chromium.
+// Zoom: pinch works (WCAG 1.4.4). touch-action:manipulation (app.css) turns
+// off double-tap zoom and the tap delay; scripts/browser-check/pinch-zoom.mjs.
 
 let barWeight = 20;
 // Single source of truth for the app version. After bumping this, run
@@ -116,24 +110,8 @@ if (typeof window.communityInviteFlowPending === "function" && window.communityI
 // ICONS, which isn't defined until much later in this file - a function
 // body doesn't run until called, well after the whole script has loaded,
 // so the forward reference is safe the same way fieldMax's is.
-// COMM-327 originally kept `main: true` to the 4 offline training-log tabs
-// only, leaving Community as the hamburger-only 5th item - reasoned as
-// "Community needs a full-page sub-nav of its own once signed in, not a
-// single tap target." Revisited: that reasoning doesn't actually hold once
-// you notice the WOD tab already carries its own sub-nav (Log/History/
-// Benchmarks) while living in the bottom bar - "has sub-screens" was never
-// really disqualifying. Community is now `main: true` too, exactly the
-// same footing as WOD: one tap from anywhere, its own on-screen subtabbar
-// (cloud.js's `.subtabbar`, `setCommunityTab`) handles Feed/Boards/Coach/
-// Account navigation once you're on the tab, same as WOD's own subtabbar
-// handles Log/History/Benchmarks. `.tabbtn{flex:1}` (index.html) has no
-// hardcoded child count, so a 5th icon costs each ~20% width, nothing more.
-// The mobile hamburger's Community row and its `.subnav` preview
-// (renderNavRows' onlyOther branch below) naturally stop appearing there
-// once this flips - onlyOther now returns nothing to show, and the on-
-// screen subtabbar is real Community navigation now, not a fallback for a
-// preview that's gone. The desktop sidebar (onlyOther=false) is unaffected,
-// since it already showed every item including the preview regardless.
+// COMM-327: Community is `main: true` like WOD, one tap from anywhere, with
+// its own on-screen sub-navigation once you are on the tab.
 // Immersive club redesign (2026-09-08 handoff, IMPLEMENTATION_SPEC.md §3).
 // One source of truth for which real `tab` value gets the full-bleed scene
 // treatment and which photo/sheet-tone it takes - render() reads this to
@@ -2762,9 +2740,7 @@ function endLadder() {
 // backup gap, not just a redundant echo-back of the record that just
 // arrived (which is the one case this guard is actually for).
 const syncApplyingRemote = new Set();
-// Body weight never leaves the device: the bodyweight record type, and a
-// measure named like body weight with its measurements (BL-134, A-10).
-// cloud.js's outbox flush asks the same question before it uploads a row.
+// Body weight never leaves the device, nor a measure named like it (BL-134).
 function isDeviceOnlyRecord(recordType, record) {
   if (!isBackupRecordType(recordType)) return true;
   if (recordType === "measure_type") return isBodyweightMeasureName(record && record.name);

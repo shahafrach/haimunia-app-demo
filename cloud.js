@@ -1572,27 +1572,13 @@
     await client.auth.signOut();
   }
   // ---- S16: "download my data" ------------------------------------------
-  //
-  // Everything the server holds about the signed-in member, as one JSON
-  // file, read with the member's OWN client - so RLS, not this list, is what
-  // decides what can be read. This list decides only what is LEFT OUT of
-  // what RLS already allows:
-  // - every select names its columns (no "*"), and none of them is a staff
-  //   column: profiles.is_admin/assigned_coach_id, post_comments.deleted_by,
-  //   challenge_progress.entered_by/note, member_of_week.published_by,
-  //   weekly_recaps.classmates, push_subscriptions.keys/endpoint;
-  // - every read is filtered to the member's own id on the column that
-  //   makes the row theirs, because several policies (reactions, follows,
-  //   blocks, challenge_participants, member_of_week...) also return other
-  //   members' rows, and "who blocked you" is one of them;
-  // - tables a member cannot read, or that are staff records about them,
-  //   are not attempted: reports, analytics_events, coach_congratulations,
-  //   coach_tasks, member_contact_log, pins, training_log_usage (no user).
-  //   bug_reports and posting_restrictions go through their existing
-  //   own-data RPCs, which already strip admin_note/moderator_id.
-  // One failed read never sinks the file: the section records the failure
-  // and the rest is still delivered, because a partial copy the member can
-  // see is labelled beats no copy at all. No migration: this is read-only.
+  // Everything the server holds about the member, read with their own client,
+  // so RLS decides what is readable; this list only leaves things out. Every
+  // select names its columns (no staff column, no push keys) and filters to
+  // the member's own id, since some policies also return other members' rows.
+  // Server-only tables come through self_export_account (BL-134), dates and
+  // counts only. test/self-export.test.mjs ties every member column in the
+  // schema to this list. A failed read is listed, the rest still delivered.
   const SELF_EXPORT_LIMIT = 20000;
   const SELF_EXPORT_TABLES = Object.freeze([
     { section: "profile", table: "profiles", owner: "id", cols: "id,handle,display_name,emoji,recovery_verified_at,deleted_at,created_at,updated_at" },
@@ -1609,7 +1595,6 @@
     { section: "tagged_as_training_partner", table: "post_training_partners", owner: "tagged_user_id", cols: "post_id,club_id,created_at,confirmed_at" },
     { section: "training_partners_you_tagged", table: "post_training_partners", owner: "tagged_by", cols: "post_id,club_id,tagged_user_id,created_at,confirmed_at" },
     { section: "invite_redemption", table: "invite_redemptions", owner: "user_id", cols: "role,redeemed_at" },
-    // BL-134 (audit A-02): memberships, targets, results and reminders.
     { section: "circle_memberships", table: "circle_members", owner: "user_id", cols: "club_id,role,joined_at,share_defaults" },
     { section: "circle_targets", table: "circle_targets", owner: "user_id", cols: "club_id,weekly_target,updated_at" },
     { section: "member_targets", table: "member_targets", owner: "user_id", cols: "paused_until,updated_at" },
@@ -1619,36 +1604,10 @@
   ]);
   const SELF_EXPORT_RPCS = Object.freeze([
     { rpc: "bug_report_list_mine", section: "bug_reports" },
-    // BL-134: server-only tables (account activity, recovery code and reset
-    // request dates, passkeys, rate limits, invites), dates and counts only.
     { rpc: "self_export_account", section: "account" },
   ]);
-  // The circles the member owns, with their settings. Read after the
-  // memberships, by role, because ownership passes on: created_by names who
-  // opened a circle, not who owns it now, and RLS hides a circle you left.
+  // Owned circles by role: ownership passes on, so created_by is not it.
   const SELF_EXPORT_OWNED_CIRCLE_COLS = "id,name,type,emoji,mode,benchmark_enabled,benchmark,benchmark_month,invite_policy,welcome_line,created_at";
-  // Every member column in the schema that SELF_EXPORT_TABLES does not read
-  // directly, and why. test/self-export.test.mjs replays the migrations and
-  // fails when a table gains a member column that is in neither list, so a
-  // new table cannot be left out of the export again.
-  const SELF_EXPORT_NOT_READ = Object.freeze({
-    "clubs.created_by": "owned_circles: read by role owner in circle_members",
-    "bug_reports.reporter_id": "bug_reports: bug_report_list_mine, without admin_note",
-    "bug_reports.handled_by": "staff column: who handled a report",
-    "blocks.blocked_id": "who blocked the member is never shown to them",
-    "notifications.actor_id": "rows that belong to the other members who were notified",
-    "club_staff_actions.actor_id": "the circle's staff audit, no client role reads it",
-    "account_activity.user_id": "account: self_export_account",
-    "recovery_codes.user_id": "account: self_export_account, dates only",
-    "reset_requests.user_id": "account: self_export_account, dates only",
-    "rate_limits.user_id": "account: self_export_account",
-    "invite_attempts.user_id": "account: self_export_account, without the hashed key",
-    "request_idempotency.user_id": "account: self_export_account, action and time only",
-    "circle_invites.created_by": "account: self_export_account, without the code or token hash",
-    "invites.created_by": "account: self_export_account, without the code hash",
-    "invites.redeemed_by": "account: self_export_account",
-    "invites.revoked_by": "account: self_export_account",
-  });
   // Belt and braces: each row is cut down to the columns its select named,
   // so a server that ever returns more (a "*" regression, a view that grows)
   // still cannot widen the file.
@@ -1691,9 +1650,7 @@
     for (const key of Object.keys(sections).sort()) ordered[key] = sections[key];
     return {
       kind: "box-log-account-export",
-      // 2 (BL-134): memberships, targets, results, reminders, owned circles,
-      // announcements, tags you made and the server-only "account" section.
-      // Body weight is still not here: it never leaves the device.
+      // 2: BL-134 added memberships, targets, results, owned circles, account.
       format_version: 2,
       exported_at: new Date().toISOString(),
       user_id: uid,
@@ -1730,33 +1687,11 @@
   };
 
 
-  // A single in-app confirm dialog, replacing three different patterns
-  // that used to exist for comparably serious actions: the native browser
-  // confirm dialog (broke out of the app's entire custom visual language), an inline
-  // footer swap (app.js's clear-all-data), and no confirmation at all
-  // (publishing to the community feed, which — unlike blocking someone —
-  // used to fire immediately). Every destructive or broadcast-to-others
-  // action now goes through this same path.
-  //
-  // ---- WHO the action is about (five-persona UX audit, defect 2) ---------
-  //
-  // "הגבלת פרסום קבועה" / "לחסום את המשתמש?" named no one. Every one of these
-  // dialogs is opened from a LIST, which is exactly how the wrong row gets
-  // actioned - the admin reads a name in the roster, taps, and then confirms
-  // a sentence that could be about anybody.
-  //
-  // The earlier pass (commit 05e1ee5) concluded askConfirm() "structurally
-  // cannot carry a name that mixes Latin and Hebrew" and built a dedicated
-  // sheet instead. That conclusion was about the MESSAGE field only: it is
-  // rendered with esc() as one flat run, so a name spliced into the string
-  // before it reaches here would indeed be reordered against the Hebrew
-  // sentence around it (and could not be <bdi>-isolated, since esc() would
-  // turn the tag into literal text). The fix is to stop splicing: the
-  // message carries a TOKEN, the name travels beside it as `subject`, and
-  // the sheet joins the escaped sentence fragments around a bidiText()-
-  // isolated name. esc() still runs over both halves - nothing is bypassed -
-  // and every existing call site is fixed at once instead of growing a
-  // fourth dialog. CLOUD_DIALOGS stays at 13.
+  // One in-app confirm dialog for every destructive or broadcast action.
+  // A dialog about a person names them: the message carries a {subject}
+  // token and the name travels beside it, joined as a bidiText()-isolated
+  // run, so a mixed Latin and Hebrew name is never reordered (esc() still
+  // runs over both). CLOUD_DIALOGS stays at 13.
   const CONFIRM_SUBJECT_TOKEN = "{subject}";
   // Single source, so the degraded wording cannot drift between call sites:
   // used only when a subject could not be resolved at all (a stale list, an
@@ -2667,36 +2602,10 @@
     else if (action === "backup-optout") {
       localStorage.setItem(BACKUP_OPTOUT_KEY, "1");
       if (state.syncEnabled) { state.syncEnabled = false; localStorage.setItem("haimunia-demo:cloudSyncEnabled", "0"); }
-      // Five-persona UX audit: an admin reported that turning cloud backup
-      // off "didn't appear to take effect". It always did - the flag flips,
-      // it persists, and the panel re-renders to the opted-out state - but
-      // the tap produced NO acknowledgement of any kind. The panel is three
-      // lines of small grey text near the bottom of a long settings screen,
-      // so the one thing that changed was the thing least likely to be in
-      // view at the moment of the tap. The member is left tapping a control
-      // that answers by rearranging text they cannot see.
-      //
-      // showToast() is app.js's existing rail (bottom-anchored, role=status,
-      // 5s), reached through window the same cross-file way this file
-      // already calls renderTabHeader() and communityShareCandidateFor().
-      // Guarded on typeof because cloud.js is loaded BEFORE app.js and a
-      // handler that fires before app.js has executed must not throw.
-      //
-      // Short by design: the toast confirms the STATE CHANGE and the one
-      // fact that answers "so where are my workouts now". The two things a
-      // member wrongly assumes an opt-out also does - deleting what is
-      // already uploaded, closing the account - are in BACKUP_OPTOUT_TRUTHS
-      // on the card itself, because those need to outlive five seconds and
-      // be re-readable. A toast is the wrong place to disclose something
-      // someone may want to act on.
-      //
-      // This button was inert from 8ab7ca6 until ffb786e: app.js's delegation
-      // only dispatched [data-community-action] when the click had no
-      // [data-action] ancestor, and #settingsOverlay carries
-      // data-action="close-settings", so every community control inside
-      // Settings was dropped before reaching this handler. It now dispatches
-      // unconditionally. test/community-error-copy.test.mjs covers it with a
-      // real DOM click.
+      // The tap must answer (an admin thought the opt-out "didn't take"): a
+      // toast confirms the change. What an opt-out does NOT do stays on the
+      // card (BACKUP_OPTOUT_TRUTHS), re-readable. showToast is guarded on
+      // typeof since cloud.js loads before app.js.
       //
       // Set BEFORE rerender(), not after: showToast() only stores the
       // pending toast and schedules its expiry - it never paints on its own,
