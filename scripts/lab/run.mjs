@@ -42,17 +42,23 @@ const browser = await (DEVICES[deviceKey].browser === "webkit" ? webkit : chromi
 // Probe (WebKit): a page with the app's strict style-src and no app code at all, screenshotted the way
 // run.screen does. The refusals it logs are Playwright's own screenshot <style>; device.mjs discounts them.
 if (DEVICES[deviceKey].browser === "webkit") {
+  // Port 4199 is served by the route only (port 9, tried first, is on WebKit's blocked-port list). The probe is a
+  // note: it never fails the lab.
   const pctx = await browser.newContext();
-  const ppage = await pctx.newPage();
-  const seen = [];
-  ppage.on("console", (m) => { if (m.type() === "error") seen.push(m.text()); });
-  await ppage.route("http://localhost:9/probe", (r) => r.fulfill({ contentType: "text/html", body: `<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'"></head><body><p>probe</p><input></body></html>` }));
-  await ppage.goto("http://localhost:9/probe");
-  const before = seen.length;
-  await ppage.screenshot({ animations: "disabled", caret: "hide" });
-  await ppage.waitForTimeout(1500);
-  const refused = seen.slice(before).filter((t) => SHOT_STYLE_REFUSAL.test(t)).length;
-  console.log(`NOTE probe: a screenshot of a page with no app code logged ${refused} style refusal(s) (${seen.length - before} console errors in all); before it: ${before}.`);
+  try {
+    const ppage = await pctx.newPage();
+    const seen = [];
+    ppage.on("console", (m) => { if (m.type() === "error") seen.push(m.text()); });
+    await ppage.route("http://localhost:4199/probe", (r) => r.fulfill({ contentType: "text/html", body: `<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'"></head><body><p>probe</p><input></body></html>` }));
+    await ppage.goto("http://localhost:4199/probe", { timeout: 15000 });
+    const before = seen.length;
+    await ppage.screenshot({ animations: "disabled", caret: "hide" });
+    await ppage.waitForTimeout(1500);
+    const refused = seen.slice(before).filter((t) => SHOT_STYLE_REFUSAL.test(t)).length;
+    console.log(`NOTE probe: a screenshot of a page with no app code logged ${refused} style refusal(s) (${seen.length - before} console errors in all); before it: ${before}.`);
+  } catch (e) {
+    console.log(`NOTE probe: could not run (${String((e && e.message) || e).split("\n")[0].slice(0, 160)}).`);
+  }
   await pctx.close();
 }
 const COMBOS = [{ text: 100, theme: "light" }, { text: 100, theme: "dark" }, { text: 200, theme: "light" }, { text: 200, theme: "dark" }];
