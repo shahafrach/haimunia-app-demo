@@ -65,6 +65,7 @@ const FILES = [
   path.join(root, "tokens.css"),
   // BL-25: the app stylesheet and the legal and 404 pages' rules left their inline <style> blocks.
   path.join(root, "app.css"),
+  path.join(root, "app-styles.css"),
   path.join(root, "legal.css"),
   path.join(root, "not-found.css"),
   path.join(root, "privacy.html"),
@@ -76,6 +77,8 @@ const FILES = [
   path.join(root, "sw.js"),
   path.join(root, "frame-guard.js"),
   ...walk(path.join(root, "src")).filter((f) => f.endsWith(".js")),
+  // BL-132: the illustrations carry classes only; app-styles.css colors them.
+  ...walk(path.join(root, "assets/ill")).filter((f) => f.endsWith(".svg")),
 ];
 
 test("no color literal outside the token block", () => {

@@ -1690,7 +1690,7 @@ function renderMomentBody(m) {
   // BL-115: the headline says what happened (saved, or a record); the week's target is this sub-line.
   const weeks = m.week.weekJustMet ? `<p class="done-week">היעד השבועי הושג. ${esc(BoxLogProgress.weeksMetLine(weeksMetEver()))}, סך הכול.</p>` : "";
   const medal = m.medalLine ? `<p class="done-medal" role="status">${bidiText(m.medalLine)}</p>` : "";
-  return `<div class="done"><div class="done-tick" aria-hidden="true">${DONE_ICONS.check}</div>
+  return `<div class="done">${illSlot(band ? "barbell" : "box", "done")}<div class="done-tick" aria-hidden="true">${DONE_ICONS.check}</div>
     <h2 class="moment-headline" id="momentTitle" tabindex="-1">${bidiText(title)}</h2>
     <p class="done-sub">${subHtml}</p>${band}${weeks}${medal}</div>${momentState && momentState.shareNote ? `<p class="done-note" role="status" data-done-share-note="1">${esc(momentState.shareNote)}</p>` : ""}${doneCirclesHtml(m)}`;
 }
@@ -3867,22 +3867,40 @@ function setPctIncrement(inc) {
 // ---- Appearance: theme, transparency ------------------------------------
 // The two choices live in localStorage, not IndexedDB: theme-init.js reads
 // them synchronously before first paint, they are not training data, and
-// "clear all data" leaves them alone. src/theme.js owns the keys, the
-// allowed values and the attribute stamping; this file only holds the state
-// and draws the controls. Every color is a token (tokens.css), so choosing a
-// theme is one attribute and the whole app re-resolves at once. One brand,
-// One brand (S4, BL-100): the palette picker retired in BL-90; light, dark and system stay.
+// "clear all data" leaves them alone. src/theme.js owns keys, values and stamping; this file
+// holds the state and draws the controls (theme, transparency, and the BL-132 style).
 const THEME_KEY = BoxLogTheme.KEYS.theme;
 let themePref = BoxLogTheme.DEFAULTS.theme;
 let transparencyPref = BoxLogTheme.DEFAULTS.transparency;
+let stylePref = BoxLogTheme.DEFAULTS.style;
 function loadThemePref() {
   const stored = BoxLogTheme.read(localStorage);
-  themePref = stored.theme; transparencyPref = stored.transparency;
+  themePref = stored.theme; transparencyPref = stored.transparency; stylePref = stored.style;
 }
 function resolvedTheme() { return BoxLogTheme.resolveTheme(themePref); }
 function syncThemeColorMeta() { BoxLogTheme.syncChromeColor(document); }
 function applyThemePref() {
-  BoxLogTheme.apply(document, { theme: themePref, transparency: transparencyPref });
+  BoxLogTheme.apply(document, { theme: themePref, transparency: transparencyPref, style: stylePref });
+  if (window.BoxLogIll) window.BoxLogIll.refresh();
+}
+// BL-132: a decorative slot, part of the render's own markup; src/illustrations.js (loaded on demand
+// after the first render) draws into its shadow root, so a drawing never changes the page's markup.
+function illSlot(name, kind) { return `<span class="ill-slot ill-slot--${kind}" aria-hidden="true" data-ill-slot="${name}"></span>`; }
+window.illSlot = illSlot;
+let illLoading = false;
+function loadIllustrations() {
+  if (illLoading || window.BoxLogIll) return;
+  illLoading = true;
+  const s = document.createElement("script");
+  s.src = "./src/illustrations.js";
+  s.onerror = () => { illLoading = false; s.remove(); };
+  document.head.appendChild(s);
+}
+function setStylePref(v) {
+  stylePref = BoxLogTheme.normalizeStyle(v);
+  BoxLogTheme.write("style", stylePref, localStorage);
+  applyThemePref();
+  refreshAppearanceFields();
 }
 // The whole Appearance field is replaced, in every place it is drawn (the
 // settings sheet and Me), and focus goes back to the control that was used.
@@ -3925,6 +3943,10 @@ function renderAppearanceSection(scope) {
     : "כרטיסים ופסים שקופים למחצה, עם טשטוש של מה שמאחוריהם.";
   const radio = (action, val, label, on, disabled) => `<button class="segmented-opt" data-action="${action}" data-pref="${val}" role="radio" aria-checked="${on}"${disabled ? " disabled" : ""}>${label}</button>`;
   return `<div id="appearanceField${sx}" data-appearance-root="${esc(scope || "")}">
+    <div id="styleRowLabel${sx}" class="appearance-label">סגנון</div>
+    <div id="styleRow${sx}" class="segmented" role="radiogroup" aria-labelledby="styleRowLabel${sx}">
+      ${BoxLogTheme.STYLES.map((t) => radio("set-style", t.id, t.name, stylePref === t.id, false)).join("")}
+    </div>
     <div id="themeRowLabel${sx}" class="appearance-label">ערכת נושא</div>
     <div id="themeRow${sx}" class="segmented" role="radiogroup" aria-labelledby="themeRowLabel${sx}">
       ${BoxLogTheme.THEMES.map((t) => radio("set-theme", t.id, t.name, themePref === t.id, false)).join("")}
@@ -3966,17 +3988,8 @@ function daysSinceLastExport() {
 const BACKUP_APP_ID = "box-log";
 const BACKUP_VERSION = 1;
 
-// Live bug hunt, round 9 (2026-09-11): session notes (saveSessionNote(),
-// stored as sessionNote:<date> rows in the settings store) were never in
-// this payload at all - confirmed live, a real hand-typed training note
-// survived on disk but was absent from every backup, including the
-// auto-downloaded safety backup clearAllData() takes right before wiping
-// everything. The Settings screen's own copy frames export as "the full
-// training log", and a member's free-text reflections on a session are
-// training-log content by any reasonable reading of that, unlike the
-// name/box-start-date exclusion (which IS explicitly disclosed in that
-// same copy). Now async: dbGetAllSettings() is the only way to read every
-// sessionNote:* row without knowing every date in advance.
+// Bug hunt 9 (2026-09-11): session notes (sessionNote:<date> settings rows) are training-log
+// content, so the backup carries them. Async: dbGetAllSettings() reads every such row.
 async function buildBackupPayload() {
   const settingsRows = await dbGetAllSettings().catch(() => []);
   const sessionNotes = bag();
@@ -5531,7 +5544,7 @@ function renderLogTab() {
       <div class="scene-page__intro">
         <h1 id="pageTitle-add" class="scene-page__title">${hasLoggedToday ? `<span aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>` : ""}<span>סיכום אימון</span></h1>
         <p class="scene-page__subtitle">${hasLoggedToday ? "עבודה מעולה!" : "מוכנים להתחיל?"}</p>
-      </div>
+      ${illSlot("box", "head")}</div>
       <div class="scene-sheet">
 
     ${storageBannerHtml()}
@@ -5931,7 +5944,7 @@ function renderJournalHeader(h1Id) {
   const signedIn = typeof window.isCommunitySignedIn === "function" && window.isCommunitySignedIn();
   const where = !signedIn ? "ביומן במכשיר הזה" : circles === 0 ? "עוד בלי מעגל" : circles === 1 ? "במעגל אחד" : `ב-<span class="num">${circles}</span> מעגלים`;
   return `<header class="journal-head"><button type="button" class="journal-head__av" data-action="switch-tab" data-tab="me" aria-label="אני: הפרופיל וההגדרות"><span class="av av--lg">${esc(face)}</span></button>
-    <div class="journal-head__text"><h1 id="${h1Id}" class="journal-head__name">${bidiText(name)}</h1><p class="journal-head__sub">${where} · <span class="num">${days}</span> ${days === 1 ? "אימון" : "אימונים"}</p></div></header>`;
+    <div class="journal-head__text"><h1 id="${h1Id}" class="journal-head__name">${bidiText(name)}</h1><p class="journal-head__sub">${where} · <span class="num">${days}</span> ${days === 1 ? "אימון" : "אימונים"}</p></div>${illSlot("kettlebell", "head")}${illSlot("dumbbell", "head")}</header>`;
 }
 
 // ---------- Calendar tab ----------
@@ -7075,7 +7088,7 @@ function renderRecapCardHtml() {
   const r = monthRecapFor(month);
   const name = MONTH_NAMES[Number(month.slice(5, 7)) - 1];
   const line = [countWord(r.workouts, "אימון אחד", "אימונים"), r.prs ? countWord(r.prs, "שיא חדש אחד", "שיאים חדשים") : ""].filter(Boolean).join(" · ");
-  return `<section class="card next-card recap-card" data-recap-card="${esc(month)}" aria-labelledby="recapCardTitle"><span class="next-card__glyph">${HOME_ICONS.cal}</span>
+  return `<section class="card next-card recap-card" data-recap-card="${esc(month)}" aria-labelledby="recapCardTitle"><span class="next-card__glyph">${HOME_ICONS.cal}</span>${illSlot("rower", "spot")}
     <div class="next-card__body"><h2 class="next-card__eyebrow" id="recapCardTitle">החודש שלכם: ${esc(name)}</h2><p class="next-card__text">${bidiText(line)}</p>
     <div class="next-card__actions"><button type="button" class="link-btn" data-action="open-recap" data-month="${esc(month)}">לסיכום החודש</button></div></div>
     <button type="button" class="icon-round recap-card__close" data-action="recap-dismiss" data-month="${esc(month)}" aria-label="${esc("הסתרת הסיכום של " + name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></section>`;
@@ -7121,7 +7134,7 @@ function renderRecapPage() {
   const nav = (dir, m, text, on) => `<button type="button" class="cal-nav-btn" data-action="open-recap" data-month="${esc(m)}" aria-label="${esc(text)}"${on ? "" : " disabled"}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="${dir === "prev" ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"}"/></svg></button>`;
   const head = `<div class="recap-head"><button type="button" class="link-btn recap-back" data-action="switch-tab" data-tab="calendar">${HOME_ICONS.back}חזרה לימים</button></div>
     <div class="card recap-panel" data-recap-page="${esc(month)}">
-      <div class="cal-header">${nav("prev", BoxLogProgress.shiftMonth(month, -1), "החודש הקודם", true)}<h2 class="cal-month recap-title" id="recapTitle">${esc(label)}</h2>${nav("next", next, "החודש הבא", next < now)}</div>
+      <div class="cal-header">${nav("prev", BoxLogProgress.shiftMonth(month, -1), "החודש הקודם", true)}<h2 class="cal-month recap-title" id="recapTitle">${esc(label)}</h2>${nav("next", next, "החודש הבא", next < now)}</div>${illSlot("rower", "recap")}
       ${stats}${share}${note}</div>`;
   return `
     <section class="scene-page ${PAGE_SCENES.calendar.className}" aria-labelledby="pageTitle-calendar">
@@ -7623,7 +7636,7 @@ function render() {
       // the signed-in feed, without changing their forms or auth flow.
       if (!content.includes('class="scene-page ')) {
         content = `<section class="scene-page ${PAGE_SCENES.community.className}" aria-labelledby="pageTitle-community">
-          <div class="scene-page__intro"><h1 id="pageTitle-community" class="scene-page__title">מעגל</h1></div>
+          <div class="scene-page__intro"><h1 id="pageTitle-community" class="scene-page__title">מעגל</h1>${illSlot("rings", "head")}</div>
           <div class="scene-sheet">${content}</div></section>`;
       }
     }
@@ -8210,29 +8223,9 @@ function renderWodHistorySection() {
 // other drill-in row in the app shows (ICONS.chevronsLeft, and the settings
 // navrow's scaleX(-1) chevron) - "forward" is leftward here, same rule the
 // calendar's cal-next arrow follows.
-// Grouped by Girls/Heroes (the only two categories WOD_LIBRARY actually
-// uses) with the same .cat-group/.cat-head pattern the exercise/strength
-// pickers already use, instead of one flat undifferentiated list. Hebrew
-// labels are local to the WOD library, not catLabel()'s CATEGORY_LABELS
-// table - that table is scoped to strength MOVEMENT categories
-// (Squat/Deadlift/…) and mixing WOD-library categories into it would blur two
-// different classification systems that happen to share the word "category".
-//
-// ONE TABLE, BOTH SCREENS, which is the part that was missing. Reported from
-// a real phone: "the same benchmark category is called בנות in the library
-// and GIRLS in the workout picker". Both are right about their own screen and
-// the app was wrong overall - the catalogue read this table and the picker
-// read catLabel(), where Girls/Heroes are identity entries, so one group had
-// two names three taps apart.
-//
-// The fix is to give the picker this table too (wodCatLabel below), NOT to
-// put Hebrew into CATEGORY_LABELS. test/community-term-disclosure.test.mjs
-// pins that map as an identity map on an explicit product decision - "Back
-// Squat" and "Fran" are what the coach says on the floor, and translating
-// the movement vocabulary would put the picker, the progress panel, the
-// calendar and the achievement headers into a different language from the
-// whiteboard. A benchmark GROUP heading is not movement vocabulary; the six
-// movement categories are, and they are untouched.
+// Girls/Heroes grouped like the pickers, with Hebrew labels local to the WOD library. ONE TABLE,
+// BOTH SCREENS: the picker reads it too (wodCatLabel), so a group has one name. CATEGORY_LABELS
+// stays an identity map for movement vocabulary (test/community-term-disclosure.test.mjs).
 const WOD_LIBRARY_CATEGORY_LABELS = { Girls: "בנות", Heroes: "גיבורים" };
 // The WOD picker also lists Custom, which is not a benchmark group
 // and has no Hebrew name of its own - they fall through to catLabel(), so
@@ -9302,6 +9295,7 @@ document.addEventListener("click", (e) => {
   else if (action === "save-set") { saveSet(); }
   else if (action === "set-bar-weight") { setBarWeight(+el.dataset.kg); }
   else if (action === "set-theme") { setThemePref(el.dataset.pref); }
+  else if (action === "set-style") { setStylePref(el.dataset.pref); }
   else if (action === "close-moment") {
     // "סיום" confirms the chips: a record held for this save goes to the ticked circles (BL-103).
     // Any other way out (back, Escape) shares nothing, as the old prompt's dismiss did.
@@ -9807,13 +9801,11 @@ async function init() {
   // which a duplicate credential field is live in the document.
   setSettingsInert(true);
   renderUserGreeting();
-  // The live desktop switch (src/desktop-layout.js). Registered BEFORE the
-  // first render so <html> already carries its attributes when the first
-  // screen is painted - otherwise a staff laptop paints the phone layout and
-  // snaps a frame later. render() is the callback, because which columns
-  // exist is a render-level question, not only a stylesheet one.
   render();
   maybeShowIOSInstallBanner();
+  loadIllustrations();
+  // The sky follows the clock: the phase is stamped again whenever the app comes back to the front.
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") applyThemePref(); });
 
   // No hard guarantee, but real-world reports say it measurably reduces
   // iOS's odds of evicting IndexedDB under storage pressure. Best-effort:

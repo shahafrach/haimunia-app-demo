@@ -29,7 +29,10 @@ const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const MIN = 44;
 const ONLY = process.env.A11Y_ONLY || ""; // "phone", "200%" or "desktop": one pass while working
-const SHOTS = process.env.A11Y_SHOTS || ""; // a folder: one screenshot per screen and pass
+const SHOTS = process.env.A11Y_SHOTS || ""; // a folder: one screenshot per screen and pass (light, and dark where axe runs)
+// BL-132: the app has three styles (data-style). Each runs the whole sweep; a11y-axe-scan-poster.mjs and
+// a11y-axe-scan-calm.mjs set this for the other two, so each style has run-all's full time limit.
+const STYLE = process.env.A11Y_STYLE || "sky";
 
 let failed = false;
 function check(label, ok, detail = "") {
@@ -148,7 +151,11 @@ function auditor(pass) {
     for (const w of pass.widths || [pass.width]) {
       if (w !== pass.width) { await page.setViewportSize({ width: w, height: pass.height || 844 }); await page.waitForTimeout(120); }
       const at = pass.widths ? `${name} at ${w}` : name;
-      if (SHOTS) await page.screenshot({ path: `${SHOTS}/${pass.name.replace(/\W+/g, "-")}-${w}-${String(++shot).padStart(2, "0")}.png` });
+      if (SHOTS) {
+        const base = `${SHOTS}/${pass.name.replace(/\W+/g, "-")}-${w}-${String(++shot).padStart(2, "0")}`;
+        await page.screenshot({ path: `${base}-light.png` });
+        if (pass.axe) { await setTheme(page, "dark"); await page.screenshot({ path: `${base}-dark.png` }); await setTheme(page, "light"); }
+      }
       const over = await sideways(page);
       check(`${at}: no sideways scroll`, over <= 1, `${over}px`);
       const overlaps = await textOverlaps(page);
@@ -206,6 +213,7 @@ async function open(browser, pass, { user, circles = "one", hash = "" } = {}) {
   const ctx = await browser.newContext({ viewport: { width: pass.width, height: pass.height || 844 }, reducedMotion: "reduce" });
   const page = await ctx.newPage();
   const errors = await consoleErrorCollector(page);
+  await page.addInitScript({ content: `try{localStorage.setItem("haimunia-demo:style",${JSON.stringify(STYLE)})}catch(e){}` });
   await installMockCloud(page, seed(circles), user ? { user } : { user: null });
   await page.addInitScript({ content: `(${rpcs.toString()})();` });
   if (pass.scale > 1) await page.addInitScript({ content: `document.addEventListener("DOMContentLoaded", () => { const st = new CSSStyleSheet(); st.replaceSync("html{font-size:${pass.scale * 100}% !important}"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, st]; }); /* BL-25: a constructed sheet, since the CSP blocks an injected <style> */` });
@@ -258,6 +266,12 @@ async function walkSignedIn(browser, pass, audit) {
   await page.evaluate(() => window.switchAppTab("home"));
   await page.waitForSelector('[data-action="home-ex"][data-id="back-squat"]', { timeout: 10000 });
   await audit(page, "Home (היום) with sets");
+  if (await page.locator('[data-recap-card] [data-action="open-recap"]').count()) {
+    await click(page, '[data-recap-card] [data-action="open-recap"]', ".recap-title");
+    await audit(page, "monthly recap");
+    await page.evaluate(() => window.switchAppTab("home"));
+    await page.waitForSelector('[data-action="home-ex"][data-id="back-squat"]', { timeout: 10000 });
+  }
   await click(page, '[data-action="home-ex"][data-id="back-squat"]', '[data-home-composer="num"]');
   await audit(page, "Home logging card, number step");
   await click(page, '[data-action="home-save"]', "#momentOverlay.open");
@@ -355,12 +369,12 @@ const PASSES = [
 ].filter((p) => !ONLY || p.name.includes(ONLY));
 
 const target = await resolveLocalOnlyTarget();
-console.log(`Target: ${target.url} (local static server, mocked backend — see lib/mockCloud.mjs)`);
+console.log(`Target: ${target.url} (local static server, mocked backend — see lib/mockCloud.mjs), style ${STYLE}`);
 const browser = await chromium.launch();
 // The passes run side by side, each in its own contexts, so the whole sweep stays well inside run-all's limit.
 await Promise.all(PASSES.map(async (pass) => {
   const t0 = Date.now();
-  const audit = auditor(pass);
+  const audit = auditor({ ...pass, name: `${STYLE} ${pass.name}` });
   await walkSignedOut(browser, pass, audit);
   await walkSignedIn(browser, pass, audit);
   console.log(`      ${pass.name}: ${Math.round((Date.now() - t0) / 1000)}s`);

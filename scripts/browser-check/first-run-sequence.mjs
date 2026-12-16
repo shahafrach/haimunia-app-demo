@@ -56,6 +56,8 @@ const page = await browser.newPage({
 });
 const errors = await consoleErrorCollector(page);
 await installMockCloud(page);
+// BL-132: the app style (sky by default). FIRST_RUN_STYLE=poster or calm walks the same sequence in another.
+if (process.env.FIRST_RUN_STYLE) await page.addInitScript({ content: `try{localStorage.setItem("haimunia-demo:style",${JSON.stringify(process.env.FIRST_RUN_STYLE)})}catch(e){}` });
 
 // Every tap a member makes is counted, so the headline number this whole
 // section exists to move cannot regress silently.

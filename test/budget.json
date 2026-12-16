@@ -6,13 +6,14 @@
     "total: the first-load sum. It rises only with a new totalHistory entry that gives the new total, the reason, and ownerApproved true."
   ],
   "firstLoad": {
-    "index.html": 27434,
-    "tokens.css": 16326,
+    "index.html": 27066,
+    "tokens.css": 16092,
     "app.css": 160721,
+    "app-styles.css": 26901,
     "frame-guard.js": 2681,
-    "theme-init.js": 2457,
+    "theme-init.js": 2285,
     "src/shared/safe-helpers.js": 32546,
-    "src/theme.js": 6147,
+    "src/theme.js": 5956,
     "src/progress.js": 26257,
     "vendor/supabase.js": 218252,
     "cloud-config.js": 8810,
@@ -29,7 +30,7 @@
     "src/community/posts.js": 58373,
     "src/community/share-prompt.js": 7344,
     "src/community/circles.js": 59630,
-    "src/community/circles-ui.js": 90241,
+    "src/community/circles-ui.js": 90229,
     "src/community/circles-sheets.js": 35740,
     "src/community/sharing.js": 26175,
     "src/share-cards.js": 29292,
@@ -44,14 +45,14 @@
     "src/sanitize.js": 12783,
     "src/db.js": 23268,
     "src/date-sheet.js": 15359,
-    "app.js": 603398,
+    "app.js": 602778,
     "assets/fonts/rubik-hebrew-wght.woff2": 9348,
     "assets/fonts/rubik-latin-wght.woff2": 35348,
     "assets/fonts/assistant-hebrew-wght.woff2": 7312,
     "assets/fonts/assistant-latin-wght.woff2": 22096
   },
   "largestLazy": 56694,
-  "total": 2075461,
+  "total": 2100765,
   "totalHistory": [
     {
       "date": "2026-12-15",
@@ -63,6 +64,12 @@
       "date": "2026-12-16",
       "total": 2075461,
       "reason": "wave F integration: recap, date sheet, a11y, CSP split (app.css now a first-load file; limits set to the post-merge sizes in Release 5.4.0).",
+      "ownerApproved": true
+    },
+    {
+      "date": "2026-12-16",
+      "total": 2100765,
+      "reason": "BL-132: three styles approved by owner 2026-12-16 (app-styles.css, a new first-load stylesheet; the illustrations load lazily). The files it touched were trimmed so no other limit rose.",
       "ownerApproved": true
     }
   ]

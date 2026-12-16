@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" class="ill" data-ill="barbell" aria-hidden="true" focusable="false">
+<ellipse class="i-g" cx="80" cy="106" rx="70" ry="6"/>
+<rect class="i-s" x="12" y="62" width="136" height="7" rx="3.5"/>
+<path class="i-h" d="M66 65.5h28"/>
+<path class="i-o" d="M68 63v5M72 63v5M76 63v5M84 63v5M88 63v5M92 63v5"/>
+<rect class="i-a" x="22" y="30" width="16" height="72" rx="7"/>
+<rect class="i-f" x="38" y="40" width="10" height="52" rx="4.5"/>
+<rect class="i-d" x="48" y="58" width="6" height="15" rx="2"/>
+<rect class="i-a" x="122" y="30" width="16" height="72" rx="7"/>
+<rect class="i-f" x="112" y="40" width="10" height="52" rx="4.5"/>
+<rect class="i-d" x="106" y="58" width="6" height="15" rx="2"/>
+<path class="i-h" d="M27 38v20M127 38v20M42 47v10M116 47v10"/>
+</svg>
