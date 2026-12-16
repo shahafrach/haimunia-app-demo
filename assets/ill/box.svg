@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" class="ill" data-ill="box" aria-hidden="true" focusable="false">
+<ellipse class="i-g" cx="82" cy="106" rx="58" ry="6"/>
+<path class="i-s" d="M34 40l48-16 44 16-48 17z"/>
+<path class="i-f" d="M34 40l44 17v46L34 86z"/>
+<path class="i-d" d="M78 57l48-17v46l-48 17z"/>
+<path class="i-a" d="M34 60l44 17v7L34 67z"/>
+<path class="i-h" d="M40 50l30 12M40 92l30 11"/>
+<path class="i-c" d="M96 64l18-6.5a3.5 3.5 0 0 1 2.4 6.6L98.4 70.6a3.5 3.5 0 0 1-2.4-6.6z"/>
+<path class="i-h" d="M62 33l40 13"/>
+</svg>

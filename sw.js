@@ -33,6 +33,7 @@ const REQUIRED_ASSETS = [
   "./theme-init.js",
   "./tokens.css",
   "./app.css",
+  "./app-styles.css",
   "./src/theme.js",
   "./src/progress.js",
   "./src/shared/safe-helpers.js",
@@ -78,6 +79,16 @@ const OPTIONAL_ASSETS = [
   "./src/dormancy.js",
   "./src/outbox.js",
   "./vendor/supabase.js",
+  // BL-132: loaded on demand after the first render (app.js loadIllustrations), with its drawings.
+  "./src/illustrations.js",
+  "./assets/ill/barbell.svg",
+  "./assets/ill/box.svg",
+  "./assets/ill/dumbbell.svg",
+  "./assets/ill/kettlebell.svg",
+  "./assets/ill/pullup.svg",
+  "./assets/ill/rings.svg",
+  "./assets/ill/rope.svg",
+  "./assets/ill/rower.svg",
   // Loaded on demand by the invite QR (circles-sheets.js loadQrLib), not at boot (BL-124).
   "./vendor/qrcode.js",
   // Settings links to these two styled pages (app.js), not the raw .md

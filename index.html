@@ -5,15 +5,9 @@
 <script src="./frame-guard.js"></script>
 <script src="./theme-init.js"></script>
 
-<!-- Launch-readiness audit, SEC-004. script-src and frame-src carry exactly
-     one extra host: Cloudflare Turnstile, the only captcha provider. This is a real, deliberate
-     narrowing of SEC-015's mitigation (a strict `script-src 'self'` is
-     what stops an injected script loading remote code), traded for bot
-     protection on free anonymous account creation, which SEC-004 rates the
-     larger risk once anonymous sign-in is enabled. Both are single,
-     well-known, pinned hosts - not a wildcard and not a general CDN - and
-     `connect-src` is deliberately NOT widened, so neither host can be used
-     to exfiltrate a stolen token. -->
+<!-- SEC-004: script-src and frame-src add one pinned host, Cloudflare Turnstile (the captcha for
+     anonymous sign-up), a deliberate narrowing of SEC-015. connect-src is NOT widened, so neither
+     host can exfiltrate a token. -->
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'self';
   script-src 'self' https://challenges.cloudflare.com;
@@ -44,6 +38,7 @@
 <link rel="icon" href="./icon-192.png" type="image/png" />
 <link rel="stylesheet" href="./tokens.css" />
 <link rel="stylesheet" href="./app.css" />
+<link rel="stylesheet" href="./app-styles.css" />
 </head>
 <body>
 <a class="skip-link" href="#main">דילוג לתוכן</a>
