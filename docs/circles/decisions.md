@@ -78,6 +78,7 @@ private circles for friends. It is not a gym app and not a product.
 
 - Every `SECURITY DEFINER` function: empty `search_path`, execute revoked from `public` and `anon`, listed in a reviewed-functions table checked by a pgTAP guard over `pg_proc`.
 - Every circle table has a cross-circle leak test.
+- Three definer functions keep EXECUTE for `anon` on purpose (BL-45 finding A-06, reviewed 2026-12-16, BL-134): `job_health_status()` (the keepalive and scheduled-job-alert workflows ask it yes or no with the publishable key; no arguments, returns ok, failing_count and last_checked_at), and `client_error_report` / `feedback_submit` (the club app's anonymous channels, insert-only into tables no client reads, rate-limited per day and per IP). Each has its reason in `supabase/tests/0135_definer_guard_test.sql`. What would reverse it: the workflows get a secret key, or the club app is retired.
 - The `post-photos` and `avatar-photos` buckets are dropped, and the `sanitize_upload` edge function with them. `purge_abandoned_profiles` and `notif_push_send` stay. No third-party scripts.
 - Short docs: a security procedure, a database definition (Israel Privacy Protection Law, Amendment 13), and a Hebrew privacy page.
 
