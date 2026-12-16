@@ -439,11 +439,11 @@
   .me-foot__credit{ font-size:0.875rem; font-weight:600; color:var(--color-text-muted); }
   .me-foot__credit .bl-wm{ gap:8px; font-size:0.9375rem; }
   .me-foot__version{ margin-top:4px !important; font-size:0.8125rem; font-weight:600; color:var(--color-text-muted); }
+  /* BL-23: the manual update check under the version. */
+  .me-foot__check{ margin-top:10px; min-height:44px; }
 
 /* ---- Overlays, sheets, dialogs ---------------------------------------------- */
   .modal-overlay{ position:fixed; inset:0; background:var(--color-scrim); z-index:50; display:none; align-items:flex-end; overflow:hidden; }
-  /* BL-23: the manual update check under the version. */
-  .me-foot__check{ margin-top:10px; min-height:44px; }
   #appConfirmOverlay{ z-index:55; }
   .modal-overlay.open{ display:flex; }
   /* BL-30: the first run paints before the scripts (theme-init.js sets data-first-run). */
@@ -1171,6 +1171,8 @@
   .welcome-form .text-input{ min-height:50px; border-radius:14px; font-size:1.0625rem; }
   .welcome-go{ max-width:none; margin-top:22px; }
   .welcome-skip{ align-self:center; margin-top:8px; }
+  /* BL-13: the backup import on the first run, under דילוג, quiet and wrapping at 200% text. */
+  .welcome-import{ align-self:center; margin-top:4px; min-height:44px; white-space:normal; text-align:center; }
   .empty:not(.cal-cell){ padding:22px 16px; border:1.5px dashed var(--color-hair); border-radius:var(--radius-card); font-weight:600; font-size:0.9375rem; color:var(--color-text-muted); text-align:center; }
   .empty--error{ margin:var(--space-lg) 0; }
   .empty__title{ margin:0 0 4px; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; color:var(--color-text); }
@@ -1222,6 +1224,9 @@
   .rm{ flex:1 1 5.5rem; min-width:0; padding:10px 12px; border-radius:14px; background:var(--card-bg); box-shadow:var(--card-shadow); text-align:center; }
   .rm small{ display:block; font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); }
   .rm b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; overflow-wrap:anywhere; }
+  /* BL-74: then and now on the lift page: the rep-max cells, with the date and the change under the number. */
+  .lift-then .rm b + small{ margin-top:2px; font-weight:600; }
+  .lift-then__delta{ color:var(--color-text); }
 /* ---- Home and יומן fixes (BL-115, 5.2.0 review) ----------------------------------------------
    A recent chip says its set and, under it, its date (no dangling "·"). At 320 px with 200% text the
    repeat bar wraps as a block, not a word per line, and the week's days keep their 34 px circles. */
@@ -1229,9 +1234,6 @@
   .scene-page--progress .section-label{ margin:22px 4px 10px; }
   .wod-top{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-bottom:var(--space-md); }
   .wod-new-top{ flex:1 1 100%; margin-top:0; }
-  /* BL-74: then and now on the lift page: the rep-max cells, with the date and the change under the number. */
-  .lift-then .rm b + small{ margin-top:2px; font-weight:600; }
-  .lift-then__delta{ color:var(--color-text); }
   .wod-new-top svg{ width:22px; height:22px; }
   .wod-view-link, .wod-back{ min-height:44px; display:inline-flex; align-items:center; gap:4px; color:var(--color-accent); font-weight:700; text-decoration:none; }
   .home-share-day{ width:100%; margin-top:10px; }

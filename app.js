@@ -3643,6 +3643,10 @@ function openWelcomeModal(editing) {
   // tapping through two identical buttons in a row is why the first run read
   // as a screen that had not advanced rather than as two separate steps.
   if (saveLabel) saveLabel.textContent = welcomeEditing ? "שמירה" : "יאללה, נתחיל";
+  // BL-13: "יש לכם אימונים קודמים?" on the first run only: the same backup import as Me, one quiet tap
+  // that adds no step to the 4-tap first set (first-run-sequence.mjs). Editing a profile hides it.
+  const importBtn = document.getElementById("welcomeImportBtn");
+  if (importBtn) importBtn.hidden = !!welcomeEditing;
   if (skipBtn) {
     skipBtn.textContent = welcomeEditing ? "ביטול" : "דילוג";
     skipBtn.dataset.action = welcomeEditing ? "cancel-welcome-name" : "skip-user-name";
@@ -5926,6 +5930,22 @@ function renderRepMaxRow(m) {
   // BL-120: "5 חזרות", not "5RM".
   return `<p class="day-h">הכי כבד לפי מספר חזרות</p><ul class="rm-row">${cells.map((c) => `<li class="rm"><small>${c.r === 1 ? "חזרה אחת" : `${c.r} חזרות`}</small><b class="num">${bidiUnit(`${kgText(c.rec)} ק״ג`)}</b></li>`).join("")}</ul>`;
 }
+// BL-74: then and now, from the local log. The best estimate of the latest training day, and of the last
+// training day on or before a month ago and a year ago (each with its date). Same estimate and rounding as
+// the card above it; drawn in the rep-max cells so every app style dresses it the same way.
+function liftThenNowHtml(list) {
+  const days = bestPerDay(list.filter((e) => e.type !== "duration"), (e) => Number(e.est1RM) || estimate1RM(e.weight, e.reps));
+  if (days.length < 2) return "";
+  const est = (e) => Number(e.est1RM) || estimate1RM(e.weight, e.reps);
+  const last = days[days.length - 1];
+  const at = (n) => { const cut = localISODateDaysAgo(n); let hit = null; for (const d of days) if (d.date <= cut && d !== last) hit = d; return hit; };
+  const cells = [["לפני שנה", at(365)], ["לפני חודש", at(30)]].filter((c) => c[1]);
+  if (!cells.length) return "";
+  const nowV = est(last);
+  const cell = (label, d, delta) => `<li class="rm" data-lift-then="${esc(label)}"><small>${label}</small><b class="num">${bidiUnit(`${estKgText(est(d))} ק״ג`)}</b><small>${esc(fmtDate(d.date))}</small>${delta ? `<small class="lift-then__delta">${delta}</small>` : ""}</li>`;
+  const change = (d) => { const diff = Math.round((nowV - est(d)) * 2) / 2; return diff === 0 ? "ללא שינוי" : `<bdi>${diff > 0 ? "+" : "−"}${esc(halfKg(Math.abs(diff)))}</bdi> ק״ג עד היום`; };
+  return `<p class="day-h">אז והיום, ${EST_SHORT}</p><ul class="rm-row lift-then" data-lift-then-now="1">${cells.map((c) => cell(c[0], c[1], change(c[1]))).join("")}${cell("היום", last, "")}</ul>`;
+}
 function renderLiftPage(m, byExercise) {
   const list = entriesFor(m.id);
   const g = liftGain(list);
@@ -5951,22 +5971,6 @@ function renderLiftPage(m, byExercise) {
   const rows = sets.map((e) => `<button class="row" data-action="edit-entry" data-id="${esc(e.id)}"><span class="row__main"><b><span class="num">${bidiUnit(setText(e))}</span>${isFlameworthyEntry(e, celebratableIds) ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${esc(fmtDate(e.date))}</span>${e.type !== "duration" && e.weight > 0 ? ` · ${EST_SHORT} <span class="num">${esc(estKgText(Number(e.est1RM) || estimate1RM(e.weight, e.reps)))}</span>` : ""}</span></span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("");
   return `<div class="lift-page" data-lift-page="${esc(m.id)}">${back}${lead}${renderRepMaxRow(m)}${summary}${g ? liftThenNowHtml(list) : ""}
     <p class="day-h">כל הסטים</p><div class="rows">${rows}</div>
-// BL-74: then and now, from the local log. The best estimate of the latest training day, and of the last
-// training day on or before a month ago and a year ago (each with its date). Same estimate and rounding as
-// the card above it; drawn in the rep-max cells so every app style dresses it the same way.
-function liftThenNowHtml(list) {
-  const days = bestPerDay(list.filter((e) => e.type !== "duration"), (e) => Number(e.est1RM) || estimate1RM(e.weight, e.reps));
-  if (days.length < 2) return "";
-  const est = (e) => Number(e.est1RM) || estimate1RM(e.weight, e.reps);
-  const last = days[days.length - 1];
-  const at = (n) => { const cut = localISODateDaysAgo(n); let hit = null; for (const d of days) if (d.date <= cut && d !== last) hit = d; return hit; };
-  const cells = [["לפני שנה", at(365)], ["לפני חודש", at(30)]].filter((c) => c[1]);
-  if (!cells.length) return "";
-  const nowV = est(last);
-  const cell = (label, d, delta) => `<li class="rm" data-lift-then="${esc(label)}"><small>${label}</small><b class="num">${bidiUnit(`${estKgText(est(d))} ק״ג`)}</b><small>${esc(fmtDate(d.date))}</small>${delta ? `<small class="lift-then__delta">${delta}</small>` : ""}</li>`;
-  const change = (d) => { const diff = Math.round((nowV - est(d)) * 2) / 2; return diff === 0 ? "ללא שינוי" : `<bdi>${diff > 0 ? "+" : "−"}${esc(halfKg(Math.abs(diff)))}</bdi> ק״ג עד היום`; };
-  return `<p class="day-h">אז והיום, ${EST_SHORT}</p><ul class="rm-row lift-then" data-lift-then-now="1">${cells.map((c) => cell(c[0], c[1], change(c[1]))).join("")}${cell("היום", last, "")}</ul>`;
-}
     <button type="button" class="secondary-btn lift-page__log" data-action="home-ex" data-id="${esc(m.id)}">רישום <bdi>${esc(movementHeName(m))}</bdi> היום</button></div>`;
 }
 // The יומן header (BL-104, from S2): the big avatar on its tint (a tap opens Me), the name, how
@@ -9559,11 +9563,11 @@ document.addEventListener("click", (e) => {
     showToast(`מולא: ${setText({ weight: w, reps: r, sets: st })}`);
   }
   else if (action === "open-support") { openSupport(); }
+  else if (action === "check-update") { checkForUpdate(el); }
   else if (action === "open-me") {
     if (document.getElementById("supportOverlay").classList.contains("open")) closeSupport();
     if (settingsOpen) closeSettings();
     window.switchAppTab("me");
-  else if (action === "check-update") { checkForUpdate(el); }
   }
   else if (action === "close-support") {
     // THE BACKDROP GUARD, missing when this shipped and reported from a real
