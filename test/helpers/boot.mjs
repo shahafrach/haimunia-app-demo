@@ -184,6 +184,8 @@ export async function bootApp(opts = {}) {
   window.eval(readAppSrc());
 
   await waitFor(() => window.document.getElementById("loading").style.display === "none", 5000);
+  // BL-135: init() opens the first sheet a task after the first render; boot is over at data-boot.
+  await waitFor(() => window.document.documentElement.getAttribute("data-boot") === "done", 5000);
   return window;
 }
 
@@ -256,6 +258,8 @@ export async function bootCommunity(mock, opts = {}) {
   window.eval(readAppSrc());
 
   await waitFor(() => window.document.getElementById("loading").style.display === "none", 5000);
+  // BL-135: init() opens the first sheet a task after the first render; boot is over at data-boot.
+  await waitFor(() => window.document.documentElement.getAttribute("data-boot") === "done", 5000);
   return window;
 }
 

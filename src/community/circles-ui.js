@@ -1,9 +1,8 @@
 // @ts-check
 "use strict";
 // ---- Circles: the screens --------------------------------------------------
-// Home, Circle and Me (docs/design/decisions.md) and the gate before them; sheets are in
-// circles-sheets.js. Existing components and tokens only. Classic <script>, no IIFE, loaded
-// before cloud.js; it reads the shared scope (state, esc, bidiText...) inside functions only.
+// Home, Circle, Me and their gate (docs/design/decisions.md); sheets: circles-sheets.js. Classic
+// <script> before cloud.js; reads the shared scope (state, esc...) inside functions only.
 
   const EMOJI_CHOICES = ["🔥", "💪", "🏋️", "🤸", "🏃", "🚴", "🧗", "🥇", "🌟", "🐺", "🦁", "🌿"];
 
@@ -21,9 +20,8 @@
       ? `<div role="status" aria-live="polite" data-dock="1" class="toast-rail toast-rail--float"><div class="toast-card"><span class="toast-card__text">${esc(state.ui.message)}</span></div></div>`
       : "";
   }
-  // One page frame for Home, Circle and Me.
-  // `intro`, when given, is the page's own header markup in place of the plain title, and
-  // carries the h1 with id pageTitle-<tabKey> itself (Home's greeting, BL-70).
+  // One page frame for Home, Circle and Me. `intro`: the page's own header in place of the title,
+  // carrying the h1 pageTitle-<tabKey> itself (Home's greeting, BL-70).
   /** BL-132: an equipment drawing's slot (app.js illSlot); empty when app.js is not loaded. */
   function illHtml(name, kind) { return typeof window.illSlot === "function" ? window.illSlot(name, kind) : ""; }
   function circleScene(tabKey, title, inner, intro) {
@@ -87,8 +85,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     if (inApp && !state.circles.list.length) return inApp;
     const j = state.circles.join;
     const inAny = state.circles.list.length > 0;
-    // BL-07 (club Q-79): until the stored session is read, the device does not know who is here. A member must not
-    // see the sign-up pitch ("יש לי קישור הזמנה") flash on Circle or Me while their session loads.
+    // BL-07 (club Q-79): until the stored session is read, no sign-up pitch flashes on Circle or Me.
     if (client && !state.sessionChecked) {
       return gateCard(`<div data-gate-pending="1" class="u-fw-800 u-fs-18 u-mb-6">טוענים את המעגלים…</div><div class="u-c-text-muted u-fs-13">שנייה אחת.</div>`);
     }
@@ -138,8 +135,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // Me needs no circle: a member who has left their last one must still be
     // able to reach sign-out, export and account deletion.
     const meWithoutCircle = !!(opts && opts.allowNoCircle && !state.user.is_anonymous && state.profile && String(state.profile.display_name || "").trim());
-    // A member with an account who is in no circle and has no first-owner code (one who left their
-    // last circle): my week, and one card to join with a code (BL-105). The sign-up path keeps the step.
+    // An account in no circle with no first-owner code (left the last one): my week and a join card
+    // (BL-105). The sign-up path keeps the step.
     if (!inAny && !state.redemption && !j.token && !state.user.is_anonymous && state.profile && String(state.profile.display_name || "").trim() && state.profile.recovery_verified_at && !(opts && opts.allowNoCircle)) return renderNoCircleJoin();
     // BL-121: someone who tapped "יצירת מעגל" skips the invite step; anyone signed up may create a circle.
     if (!inAny && !state.redemption && !meWithoutCircle && !state.circles.createIntent) return renderJoinStep();
@@ -203,9 +200,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       ? `<button class="gate-alt" data-community-action="c-open-me">הפרופיל וההגדרות שלי</button>` : "";
   }
 
-  // A friend who arrived with a founder link (or the owner's first-circle link), or someone who tapped
-  // "יצירת מעגל" before signing up (BL-121), lands on the create-circle sheet, once. Closing it leaves
-  // the button.
+  // A founder (or first-circle) link, or "יצירת מעגל" tapped before sign-up (BL-121), lands on the
+  // create-circle sheet once; closing it leaves the button.
   function landOnCreateOnce() {
     if (!state.circles.founderLanding && !state.circles.createIntent) return;
     state.circles.founderLanding = false;
@@ -389,7 +385,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const live = known === "list";
     const c = live ? currentCircle() : hinted && hinted.length ? hinted[0] : null;
     const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
-    const done = CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(new Date()));
+    // BL-135: no days, no Jerusalem date (Intl, slow at boot).
+    const done = days.length ? CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(new Date())) : 0;
     const paused = homeSignedIn() && isPausedNow();
     const line = paused ? "השבוע בהפסקה" : window.BoxLogProgress.weekNextLine(done, sum.target, new Date().getDay());
     const marks = homeWeekMarks(live ? c : null, sum.week);
@@ -459,7 +456,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const localName = typeof userName !== "undefined" && userName ? String(userName) : "";
     const name = String((signedIn ? p.display_name : localName) || "").trim();
     const now = new Date();
-    const date = now.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" });
+    // BL-135: toLocaleDateString("he-IL")'s words, without Intl at boot.
+    const date = typeof MONTH_NAMES !== "undefined" ? `יום ${WEEKDAYS[now.getDay()]}, ${now.getDate()} ב${MONTH_NAMES[now.getMonth()]}` : now.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" });
     const hello = window.BoxLogProgress.greetingFor(now.getHours());
     // The avatar that opens Me is in the header on every tab (BL-101), not here.
     const toMe = signedIn ? 'data-community-action="c-open-me"' : 'data-action="switch-tab" data-tab="me"';
@@ -668,7 +666,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
   function c4StatsHtml(c, week, people) {
     const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
-    const done = CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(new Date()));
+    // BL-135: no days, no Jerusalem date (Intl, slow at boot).
+    const done = days.length ? CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(new Date())) : 0;
     // BL-117: with no target chosen, nothing is measured against the default (no x/3, no weeks met).
     // Alone in a circle the week card is "mine" (c null), and the target is still the shown circle's.
     const tc = c || currentCircle();
