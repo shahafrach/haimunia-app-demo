@@ -67,8 +67,15 @@
     if (svg && slot.classList.contains("ill-slot--done")) slot.classList.add("is-drawn");
   }
 
+  // BL-135: one slot a task, so drawing a screen's slots is never one long task at boot.
   function fillAll() {
-    document.querySelectorAll("[data-ill-slot]").forEach((s) => { fill(/** @type {HTMLElement} */ (s)); });
+    const slots = /** @type {HTMLElement[]} */ (Array.from(document.querySelectorAll("[data-ill-slot]")));
+    let i = 0;
+    const step = () => {
+      for (const end = Math.min(i + 1, slots.length); i < end; i++) fill(slots[i]);
+      if (i < slots.length) setTimeout(step, 0);
+    };
+    step();
   }
   let queued = false;
   function schedule() {

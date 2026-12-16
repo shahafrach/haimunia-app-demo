@@ -462,6 +462,8 @@ test("app.js's own serviceWorker message listener reaches communityHandlePushDee
   const window = await bootCommunity(mock, { url: OPEN_ON_LOG, syncEnabled: false, serviceWorkerStub });
   window.document.getElementById("tabAddBtn").click();
 
+  // BL-135: init() registers it after the first render's task, not inside it.
+  await waitFor(() => messageHandlers.length > 0, 4000);
   assert.ok(messageHandlers.length > 0, "app.js registered its own serviceWorker message listener");
   for (const cb of messageHandlers) cb({ data: { type: "PUSH_NOTIFICATION_CLICK", deepLink: "/circles?c=club-1&post=p11" } });
 

@@ -9708,7 +9708,15 @@ function bootSetting(key) {
   if (bootSettings && bootSettings.has(key)) return Promise.resolve(bootSettings.get(key));
   return dbGetSetting(key);
 }
+// BL-135: boot runs as short tasks, not one long one (Total Blocking Time); between them the browser
+// paints and answers taps. scheduler.yield() where there is one, else a zero timeout.
+function bootYield() {
+  try { if (window.scheduler && typeof window.scheduler.yield === "function") return window.scheduler.yield(); } catch (e) { /* fall through */ }
+  return new Promise((r) => setTimeout(r, 0));
+}
 async function init() {
+  // The script's own evaluation is one task; the boot work starts in the next one.
+  await bootYield();
   loadThemePref();
   applyThemePref();
   loadTextScalePref();
@@ -9794,6 +9802,13 @@ async function init() {
     dbSetSetting(FIRST_LOG_CELEBRATED_KEY, true).catch(() => {});
   }
 
+  // BL-135: the first Asia/Jerusalem date builds an Intl formatter, the slowest call at boot. A device
+  // with a log pays it here, in a task of its own; a fresh install never needs it for the first screen.
+  if (!isFreshInstall && window.CirclesCore && typeof window.CirclesCore.jerusalemDay === "function") {
+    try { window.CirclesCore.jerusalemDay(new Date()); } catch (e) { /* the render computes it itself */ }
+  }
+  await bootYield();
+
   document.getElementById("loading").style.display = "none";
   document.getElementById("app").style.display = "block";
   // The settings sheet starts closed, so it starts inert - established before
@@ -9802,6 +9817,10 @@ async function init() {
   setSettingsInert(true);
   renderUserGreeting();
   render();
+  // BL-135: the first screen is drawn; the rest (sheets, drawings, service worker) waits a turn.
+  // Whether there is a service worker to register is read before it, as it was read before.
+  const swSupported = "serviceWorker" in navigator;
+  await bootYield();
   maybeShowIOSInstallBanner();
   loadIllustrations();
   // The sky follows the clock: the phase is stamped again whenever the app comes back to the front.
@@ -9814,38 +9833,21 @@ async function init() {
     navigator.storage.persist().catch(() => {});
   }
 
-  // render() above already calls updateNotificationsBadge() on every pass
-  // (fresh-eyes audit) - no separate call needed here any more.
+  // render() above already updates the notifications badge on every pass.
   //
-  // Live bug hunt, round 9 (2026-09-11): this checked only userName ===
-  // null, not isFreshInstall - unlike every other first-run flag bootstrapped
-  // above, which all correctly grandfather a device with real history. A
-  // returning member with years of real entries but no stored name (a
-  // device that predates the naming step) got the exact same "welcome, new
-  // user" sheet a brand-new install gets, and - because of the
-  // if/else-if - the release-notes catch-up was silently skipped for that
-  // boot too. isFreshInstall already excludes anyone with real data; a
-  // grandfathered member can still set a name any time via Settings' edit
-  // icon (openWelcomeModal(true)).
-  // NOT WHILE AN INVITATION IS ON SCREEN. Live bug hunt, fresh round 9
-  // (2026-09-16): cloud.js is deferred ahead of this file, so by now it may
-  // already have captured an invite deep link and routed the app to the
-  // invite-code screen. Opening this focus-trapping full-screen sheet on top
-  // of that screen intercepted the taps meant for the invite form's own
-  // submit button - the very first thing a member arriving from a shared link
-  // or QR code would have hit, and a gate about something entirely unrelated
-  // to the invitation they just accepted.
-  //
-  // Not merely deferred: community signup asks for a display name of its own,
-  // and cloud.js now hands it to adoptCommunityDisplayName() below when the
-  // profile is saved. So this question is not postponed, it is answered - and
-  // a member who joins by invite is never asked their name twice.
+  // The welcome sheet is for a fresh install only (round 9, 2026-09-11): a returning member with
+  // history but no stored name is grandfathered and can set a name in Settings. And never while an
+  // invitation is on screen (fresh round 9, 2026-09-16): cloud.js may already have routed an invite
+  // deep link to the invite-code screen, and this focus-trapping sheet would take the taps meant for
+  // its submit button. Community signup asks for a display name of its own and hands it to
+  // adoptCommunityDisplayName(), so a member who joins by invite is never asked twice.
   const invitePending = typeof window.communityInviteFlowPending === "function" && window.communityInviteFlowPending();
   if (userName === null && isFreshInstall && !invitePending) openWelcomeModal();
   else openNotifications({ onlyIfUnseen: true });
   finishBootFirstRun();
+  await bootYield();
 
-  if ("serviceWorker" in navigator) {
+  if (swSupported) {
     // The SW no longer calls skipWaiting() on install, so a new version parks
     // in "waiting" until offerUpdate() applies it (see the update handshake
     // above) — either right away if the page isn't currently visible, or via
@@ -9877,29 +9879,13 @@ async function init() {
     // Read once, before any controllerchange can fire.
     const hadControllerAtBoot = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      // ANOTHER TAB APPLIED THE UPDATE. Live bug hunt, fresh round 5
-      // (2026-09-15). sw.js's activate handler calls self.clients.claim(),
-      // which reassigns the controller of EVERY open tab - not just the one
-      // that tapped the banner. So this fires here with swapRequested still
-      // false, and returning was right (we must not reload out from under an
-      // active session) but INCOMPLETE: the swap had already happened, and
-      // nothing recorded that.
-      //
-      // The consequence was a permanently dead control. This tab's own banner
-      // stayed up, and tapping it posted SKIP_WAITING to a worker that had
-      // already activated - a no-op - and then waited for a controllerchange
-      // that could never fire again, because the controller had already
-      // changed once, here, silently. The banner could not be applied or
-      // dismissed for the life of the tab, while the tab ran old app.js code
-      // against the new worker's cache: precisely the inconsistent state the
-      // "never swap out from under an active session" rule exists to avoid.
-      // ONLY a genuine swap, never the first-ever claim. A page with no prior
-      // controller gets one controllerchange the moment the first worker
-      // claims it; treating that as "already swapped" made applyUpdate()
-      // reload WITHOUT posting SKIP_WAITING, so the waiting worker never
-      // activated and the reload served the old version again - caught
-      // immediately by update-flow.mjs's "banner does NOT show while hidden".
-      // hadControllerAtBoot is what tells the two apart.
+      // ANOTHER TAB APPLIED THE UPDATE (fresh round 5, 2026-09-15). sw.js's clients.claim() moves
+      // every open tab to the new worker, so this fires here with swapRequested false. Returning is
+      // right (never reload under an active session), but the swap must be recorded: otherwise this
+      // tab's banner posts SKIP_WAITING to a worker already active and waits forever for a second
+      // controllerchange. Only a genuine swap counts, never the first-ever claim of a page that had no
+      // controller (that made applyUpdate() reload without SKIP_WAITING, update-flow.mjs):
+      // hadControllerAtBoot tells the two apart.
       if (hadControllerAtBoot) controllerAlreadySwapped = true;
       if (!swapRequested) return; // e.g. the first-ever clients.claim() — nothing to reload for
       if (reloading) return;
