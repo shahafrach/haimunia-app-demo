@@ -1,17 +1,8 @@
-/* app-styles.css (BL-132): the three app styles the member picks in Me > תצוגה > סגנון, kept on
-   the device and stamped on <html> as data-style by theme-init.js before first paint:
-     sky     שמיים חיים  (the default) the top of every tab is a sky that follows the clock
-                         (data-phase), with the tab's own equipment on the horizon; warm, deeper
-                         cards; a floating tab bar.
-     poster  פוסטר       a dark poster block heads every tab, heavy type, hazard tape, a second
-                         accent (blaze orange) for the main action and the record; flat cards
-                         with an ink edge.
-     calm    רגוע        the S4 look as it was, plus the spot illustrations.
-   One structure, three skins: no screen, order or text changes between them, only tokens and the
-   rules below. Every color is a token (tokens.css holds the primitives; this file uses var() only),
-   logical properties only, and test/design-contrast-styles.test.mjs checks every pair below in
-   both themes. The illustrations (assets/ill/*.svg) are filled in by src/illustrations.js after
-   the first render; their slots are decorative (aria-hidden) and every fact they sit by is text. */
+/* app-styles.css (BL-132): the three styles of Me > תצוגה > סגנון, stamped on <html> as data-style by
+   theme-init.js: sky שמיים חיים (default, a clock-driven sky over each tab), poster פוסטר (a dark block,
+   heavy type, hazard tape), calm רגוע (S4 plus spots). Skins only: tokens via var(), logical
+   properties, pairs checked by test/design-contrast-styles.test.mjs. Drawings (assets/ill/*.svg,
+   src/illustrations.js) are aria-hidden; every fact beside them is text. */
 
 /* ---- Illustration handles: the drawings carry classes only, these color them ------------ */
 :root{
@@ -106,7 +97,6 @@
   padding:var(--app-top) var(--page-inline) 18px;
   background:linear-gradient(180deg, transparent calc(100% - 18px), var(--color-bg)), linear-gradient(170deg, var(--sky-a), var(--sky-b));
 }
-:root[data-style="sky"] #content > .scene-page > .scene-page__intro{ padding-inline-end:calc(var(--page-inline) + 56px); }
 :root[data-style="sky"][data-phase="night"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro){
   background:linear-gradient(180deg, transparent calc(100% - 18px), var(--color-bg)),
     radial-gradient(circle at 12% 22%, var(--sky-ink) 0 1px, transparent 1.6px), radial-gradient(circle at 30% 48%, var(--sky-ink) 0 1px, transparent 1.6px),
@@ -118,11 +108,11 @@
 :root[data-style="sky"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro) :is(.home-intro__date, .journal-head__sub, .scene-page__subtitle){ color:var(--sky-ink-2); }
 /* The sun (or the moon) over the drawing, never over a word, floating slowly when motion is welcome. */
 :root[data-style="sky"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::before{
-  content:""; position:absolute; z-index:-1; inset-block-end:58px; inset-inline-end:calc(var(--page-inline) + 58px); inline-size:34px; block-size:34px; border-radius:var(--radius-pill);
+  content:""; position:absolute; z-index:-1; inset-block-end:58px; inset-inline-end:calc(var(--page-inline) + var(--sun-shift, 0px) + 58px); inline-size:34px; block-size:34px; border-radius:var(--radius-pill);
   background:var(--sun); box-shadow:0 0 28px 8px color-mix(in srgb, var(--sun) 45%, transparent);
 }
-:root[data-style="sky"][data-phase="morning"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::before{ inset-inline-end:calc(var(--page-inline) + 78px); inset-block-end:46px; }
-:root[data-style="sky"][data-phase="evening"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::before{ inset-inline-end:calc(var(--page-inline) + 36px); inset-block-end:34px; }
+:root[data-style="sky"][data-phase="morning"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::before{ inset-inline-end:calc(var(--page-inline) + var(--sun-shift, 0px) + 78px); inset-block-end:46px; }
+:root[data-style="sky"][data-phase="evening"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::before{ inset-inline-end:calc(var(--page-inline) + var(--sun-shift, 0px) + 36px); inset-block-end:34px; }
 :root[data-style="sky"][data-phase="night"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::before{ inline-size:26px; block-size:26px; inset-block-end:66px; box-shadow:0 0 22px 4px color-mix(in srgb, var(--sun) 30%, transparent); }
 @media (prefers-reduced-motion: no-preference){
   :root[data-style="sky"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::before{ animation:sky-float 9s ease-in-out infinite alternate; }
@@ -190,10 +180,14 @@
 
 /* ---- The poster block, on every tab ------------------------------------------------------------ */
 :root[data-style="poster"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro){ padding:var(--app-top) var(--page-inline) 18px; background:var(--post-block); color:var(--post-ink); }
-:root[data-style="poster"] #content > .scene-page > .scene-page__intro{ padding-inline-end:calc(var(--page-inline) + 56px); }
 :root[data-style="poster"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::after{ content:""; position:absolute; z-index:1; inset-inline:0; inset-block-end:0; block-size:12px; background:var(--tape); }
 :root[data-style="poster"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro) :is(h1, .home-greet, .journal-head__name, .scene-page__title, .cswitch, .cswitch svg){ color:var(--post-ink); }
 :root[data-style="poster"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro) :is(.home-intro__date, .journal-head__sub, .scene-page__subtitle){ color:var(--post-ink-2); }
+/* The avatar (app.css --av-room) keeps its corner: no drawing or sun under it. */
+:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > :is(.home-intro, .scene-page__intro){ --sun-shift:var(--av-room); }
+:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > .scene-page__intro{ padding-inline-end:calc(var(--page-inline) + var(--av-room)); }
+:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > .scene-page__intro > .ill-slot--head:last-of-type{ margin-inline-end:0; }
+:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > .home-intro > .ill-slot--head:last-of-type{ margin-inline-end:var(--av-room); }
 /* Bigger than the S4 title on a phone, never smaller than it, so the member's text size still reaches it. */
 :root[data-style="poster"] #content > .scene-page > * :is(.home-intro__greeting, .scene-page__title){ font-size:max(var(--text-display), min(2.25rem, 10.5vw)); line-height:1.04; }
 :root[data-style="poster"] #content > .scene-page > * .journal-head__name{ font-size:max(1.625rem, min(2rem, 9vw)); line-height:1.05; }

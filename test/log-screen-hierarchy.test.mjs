@@ -71,7 +71,7 @@ test("the chosen row's first span is still the exercise name", async () => {
   window.document.getElementById("tabAddBtn").click();
   window.document.querySelector('[data-action="open-picker"]').click();
   const choice = window.document.querySelector('[data-action="pick-movement"]');
-  const chosenName = window.movementById(choice.dataset.id).name;
+  const chosenName = window.movementHeName(window.movementById(choice.dataset.id));
   choice.click();
 
   const spans = [...window.document.querySelectorAll(".exercise-select span")];

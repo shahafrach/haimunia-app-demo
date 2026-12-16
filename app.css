@@ -9,13 +9,12 @@
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   h1, h2, h3{ margin:0; font:inherit; }
   h1, h2, h3, .modal-title, .settings-block-title, .who-name{ font-family:var(--font-display); }
-/* No overflow-x:hidden on html/body: a non-visible overflow-x turns the element
-   into a scroll container and breaks position:sticky and the fixed bottom stack.
-   #app clips its own content instead. */
+/* No overflow-x:hidden on html/body: it makes a scroll container and breaks
+   position:sticky and the fixed bottom stack. #app clips its own content. */
   /* iOS Dynamic Type sets the root size (BL-90); elsewhere the line is unknown and dropped.
      Every type step is rem, so the member's text size reaches all of it. The family is set below. */
   html{ font:-apple-system-body; }
-  html, body{ margin:0; padding:0; background-color:var(--color-bg); color:var(--color-text); font-family:var(--font-body); overscroll-behavior-y:contain; touch-action:pan-y; width:100%; }
+  html, body{ margin:0; padding:0; background-color:var(--color-bg); color:var(--color-text); font-family:var(--font-body); overscroll-behavior-y:contain; touch-action:manipulation; width:100%; }
   body{ min-height:100svh; background-image:var(--page-art); background-repeat:no-repeat; -webkit-font-smoothing:antialiased; }
   button, input, textarea, select{ font-family:inherit; }
   button{ background:none; border:none; color:inherit; cursor:pointer; padding:0; }
@@ -62,6 +61,10 @@
   .scene-page__intro{ display:flex; flex-direction:column; justify-content:center; }
   /* While the "what's new" sparkle shows beside the avatar, the title row leaves room for both. */
   body:has(#notificationsBellBtn:not([hidden])) :is(.scene-page__intro, .home-intro__top){ padding-inline-end:calc(48px + 44px + 2 * var(--space-sm)); }
+  body{ --av-room:calc(48px + var(--space-md)); }
+  body:has(#notificationsBellBtn:not([hidden])){ --av-room:calc(92px + var(--space-sm) + var(--space-md)); }
+  :root[data-layout="desktop"] body{ --av-room:0px; }
+  :root[data-layout="desktop"] body:has(#notificationsBellBtn:not([hidden])){ --av-room:calc(44px + var(--space-md)); }
   #loading{ color:var(--color-text-muted); }
 
 /* ---- Page frame (every tab) ---------------------------------------------------
@@ -329,6 +332,9 @@
   .wodbuild-card-details, .wodbuild-card-moves{ border-radius:var(--card-radius); padding:14px var(--space-md); margin-bottom:14px; }
   .wodbuild-foot{ flex-shrink:0; padding:12px var(--space-md) calc(env(safe-area-inset-bottom,0px) + var(--space-md)); border-top:1px solid var(--color-border); background:var(--sheet-bg); }
   .field-label{ font-size:var(--text-caption); font-weight:700; color:var(--color-text-muted); display:block; margin-bottom:var(--space-xs); }
+  /* BL-31: the share sheet's personal line; the counter sits at the end, quiet, near the limit only. */
+  .share-line{ display:block; }
+  .share-line__count{ display:block; min-height:1.2em; margin-top:4px; text-align:end; font-size:var(--text-caption); color:var(--color-text-muted); }
   .field + .field{ margin-top:10px; }
   .flex:not(.col) > .field + .field{ margin-top:0; }
   .flex:not(.col) > .field{ flex:1; min-width:0; }
@@ -389,16 +395,9 @@
 
 /* ---- Bottom stack: save bar, tab bar, toast, install dock ------------------- */
   #bottomNavWrap{ position:fixed; inset-inline:0; bottom:0; z-index:30; }
-  /* Installed phone (BL-129, the model of the owner's Home app). The document is the scroller, as in a browser
-     tab, and the stack is fixed to bottom:0; the tab bar's own padding covers the home-indicator inset.
-     BL-01/BL-126 locked html and body to height:100% with overflow:hidden and scrolled a fixed #appShell instead.
-     On iOS 26 an installed web view sizes the document from an initial containing block that leaves out the
-     59 pt status-bar inset (852 - 59 = 793 on a 393x852 iPhone), so the locked document ended 59 pt above the
-     screen's bottom, the layout viewport could not grow past it, nothing painted below (the band, in the web
-     view's theme-colored under-page area) and the bar stopped there. A document at least the screen's height
-     (100lvh, which iOS reports as the full 852) lets the layout viewport reach the bottom, as Home's does.
-     The one shift kept is Home's keyboard fix: when iOS leaves the layout viewport offset after the keyboard,
-     app.js (syncVisibleViewport) sets :root[data-vv] and --vv-bottom, and the bottom chrome moves by it. */
+  /* Installed phone (BL-129, as the owner's Home app): the document scrolls, the stack is fixed to bottom:0.
+     iOS 26 sizes a locked document 59 pt short (status-bar inset), so the document is at least 100lvh tall.
+     Keyboard: app.js syncVisibleViewport sets :root[data-vv] and --vv-bottom, and the bottom chrome moves by it. */
   @media (display-mode: standalone){
     body{ min-height:100vh; min-height:100lvh; }
   }
@@ -436,6 +435,8 @@
   .me-foot__credit{ font-size:0.875rem; font-weight:600; color:var(--color-text-muted); }
   .me-foot__credit .bl-wm{ gap:8px; font-size:0.9375rem; }
   .me-foot__version{ margin-top:4px !important; font-size:0.8125rem; font-weight:600; color:var(--color-text-muted); }
+  /* BL-23: the manual update check under the version. */
+  .me-foot__check{ margin-top:10px; min-height:44px; }
 
 /* ---- Overlays, sheets, dialogs ---------------------------------------------- */
   .modal-overlay{ position:fixed; inset:0; background:var(--color-scrim); z-index:50; display:none; align-items:flex-end; overflow:hidden; }
@@ -1166,6 +1167,8 @@
   .welcome-form .text-input{ min-height:50px; border-radius:14px; font-size:1.0625rem; }
   .welcome-go{ max-width:none; margin-top:22px; }
   .welcome-skip{ align-self:center; margin-top:8px; }
+  /* BL-13: the backup import on the first run, under דילוג, quiet and wrapping at 200% text. */
+  .welcome-import{ align-self:center; margin-top:4px; min-height:44px; white-space:normal; text-align:center; }
   .empty:not(.cal-cell){ padding:22px 16px; border:1.5px dashed var(--color-hair); border-radius:var(--radius-card); font-weight:600; font-size:0.9375rem; color:var(--color-text-muted); text-align:center; }
   .empty--error{ margin:var(--space-lg) 0; }
   .empty__title{ margin:0 0 4px; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; color:var(--color-text); }
@@ -1217,6 +1220,9 @@
   .rm{ flex:1 1 5.5rem; min-width:0; padding:10px 12px; border-radius:14px; background:var(--card-bg); box-shadow:var(--card-shadow); text-align:center; }
   .rm small{ display:block; font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); }
   .rm b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; overflow-wrap:anywhere; }
+  /* BL-74: then and now on the lift page: the rep-max cells, with the date and the change under the number. */
+  .lift-then .rm b + small{ margin-top:2px; font-weight:600; }
+  .lift-then__delta{ color:var(--color-text); }
 /* ---- Home and יומן fixes (BL-115, 5.2.0 review) ----------------------------------------------
    A recent chip says its set and, under it, its date (no dangling "·"). At 320 px with 200% text the
    repeat bar wraps as a block, not a word per line, and the week's days keep their 34 px circles. */
@@ -1317,14 +1323,8 @@
     }
   }
 
-/* ---- Former inline styles (BL-25) ----------------------------------------
-   Strict CSP: style-src has no 'unsafe-inline', so no element carries a style="" attribute.
-   Each one-off declaration that used to sit in a style attribute is a u-* class here, one
-   declaration per class. The two :not(#_) raise each rule to (2,1,0) so it outranks every
-   selector above the way the style attribute did (the most specific selector above has one id).
-   JS that sets el.style.x still wins over these, as it did over the attribute. Shorthands come
-   before longhands so "margin:0; margin-top:8px" keeps its meaning. Prefer a component class
-   for new work; add a u-* class only for a true one-off. */
+/* ---- Former inline styles (BL-25): strict CSP, so one-off declarations are u-* classes, one declaration each;
+   :not(#_) twice makes each outrank the selectors above as the style attribute did. Prefer component classes. */
 /* Components that held a computed style="" before BL-25. Same rank as the u-* rules below. */
 .pct-chip:not(#_):not(#_){ background:var(--color-surface-sunken); border:1px solid var(--color-border); border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:700; color:var(--color-text-muted); min-height:44px; cursor:pointer; }
 /* Plate sizes per side, heaviest first (PLATE_DEFS in src/constants.js names the ids). */

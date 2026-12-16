@@ -16,8 +16,8 @@
 # origin, the Supabase project and Turnstile (the meta CSP allows Turnstile in connect-src too), no
 # plugins, no inline script anywhere. BL-25 (2026-12-15): style-src lost 'unsafe-inline' too; the CSS lives in
 # app.css, legal.css and not-found.css, and no markup carries a style attribute (test/csp-inline-style-guard.test.mjs).
-# test/f008-csp-header.test.mjs keeps the hosts of the two policies equal. box-log.pages.dev shuts
-# down on 2026-12-15.
+# test/f008-csp-header.test.mjs keeps the hosts of the two policies equal. box-log.pages.dev is
+# BOX-LOG's home and stays (docs/circles/decisions.md, "BOX-LOG is the base", 2026-12-06).
 /*
   X-Frame-Options: DENY
   Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://hvwakffluwvegedefoth.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'

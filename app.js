@@ -1,15 +1,5 @@
-// ---------- Suppress accidental double-tap zoom ----------
-// Deliberate pinch-zoom is left working: blocking it (the previous
-// touchmove/gesturestart handlers plus user-scalable=no) is a WCAG 1.4.4
-// failure and makes the app unusable for low-vision users. Only the
-// double-tap-to-zoom gesture is suppressed, since it fires by accident when
-// tapping the +/- steppers quickly.
-let lastTouchEndTime = 0;
-document.addEventListener("touchend", (e) => {
-  const now = Date.now();
-  if (now - lastTouchEndTime <= 300) e.preventDefault();
-  lastTouchEndTime = now;
-}, false);
+// Zoom: pinch works (WCAG 1.4.4). touch-action:manipulation (app.css) turns
+// off double-tap zoom and the tap delay; scripts/browser-check/pinch-zoom.mjs.
 
 let barWeight = 20;
 // Single source of truth for the app version. After bumping this, run
@@ -112,56 +102,8 @@ let lastJournalTab = TAB_GROUP[tab] === "journal" ? tab : "calendar";
 // (cloud.js has already read the token from the URL fragment by now).
 if (typeof window.communityInviteFlowPending === "function" && window.communityInviteFlowPending()) tab = "community";
 
-// Single source of truth for the app's primary navigation, consumed by
-// renderNavMenuList() below (the mobile nav-menu overlay) and, later, a
-// desktop sidebar - nothing about which tabs exist or what they're called
-// is hardcoded a second time anywhere else. A function, not a top-level
-// const array, for the same reason fieldMax() below is one: it references
-// ICONS, which isn't defined until much later in this file - a function
-// body doesn't run until called, well after the whole script has loaded,
-// so the forward reference is safe the same way fieldMax's is.
-// COMM-327 originally kept `main: true` to the 4 offline training-log tabs
-// only, leaving Community as the hamburger-only 5th item - reasoned as
-// "Community needs a full-page sub-nav of its own once signed in, not a
-// single tap target." Revisited: that reasoning doesn't actually hold once
-// you notice the WOD tab already carries its own sub-nav (Log/History/
-// Benchmarks) while living in the bottom bar - "has sub-screens" was never
-// really disqualifying. Community is now `main: true` too, exactly the
-// same footing as WOD: one tap from anywhere, its own on-screen subtabbar
-// (cloud.js's `.subtabbar`, `setCommunityTab`) handles Feed/Boards/Coach/
-// Account navigation once you're on the tab, same as WOD's own subtabbar
-// handles Log/History/Benchmarks. `.tabbtn{flex:1}` (index.html) has no
-// hardcoded child count, so a 5th icon costs each ~20% width, nothing more.
-// The mobile hamburger's Community row and its `.subnav` preview
-// (renderNavRows' onlyOther branch below) naturally stop appearing there
-// once this flips - onlyOther now returns nothing to show, and the on-
-// screen subtabbar is real Community navigation now, not a fallback for a
-// preview that's gone. The desktop sidebar (onlyOther=false) is unaffected,
-// since it already showed every item including the preview regardless.
-// Immersive club redesign (2026-09-08 handoff, IMPLEMENTATION_SPEC.md §3).
-// One source of truth for which real `tab` value gets the full-bleed scene
-// treatment and which photo/sheet-tone it takes - render() reads this to
-// stamp #app[data-scene], and every scene modifier class + photo URL lives
-// only in CSS (index.html), never here, so this object never grows past a
-// lookup table. Keyed by this app's REAL tab ids (confirmed against
-// getNavItems() below), not the spec sample's illustrative names:
-// "calendar" is the reference's "History" screen (month grid + day list),
-// "history" is the reference's "Progress" screen (already labelled
-// "התקדמות" and already the PR/chart tab) - see CHANGES.md for the mapping
-// reasoning. "wod" (Library) and Settings are intentionally absent: Library
-// gets its own scene once implemented, Settings stays a solid surface per
-// IMPLEMENTATION_SPEC.md §8's own instruction not to immerse it.
-// ONLY list a tab here once its render function actually returns the
-// .scene-page/.scene-sheet markup. body[data-scene]'s CSS (header goes
-// transparent/absolute, brand-stripe hides, bottom bar goes dark) applies
-// unconditionally the moment a tab's key is a member of this object -
-// registering a tab before its content is restructured breaks that tab's
-// EXISTING layout instead of leaving it untouched (found live: registering
-// "community" here before Community had scene markup floated its header
-// over ordinary dialog content and blocked a real button underneath it -
-// community-recap-classmates.mjs's browser-check scenario caught this
-// exact failure). Add tabs here in the same commit as their render-function
-// restructure, never ahead of it.
+// The app's primary navigation, one list (renderNavMenuList and the side rail read it), and which tabs get
+// the full-bleed scene: a tab is listed only once its render function returns the scene markup.
 const PAGE_SCENES = Object.freeze({
   add: { className: "scene-page--add" },
   calendar: { className: "scene-page--history" },
@@ -382,7 +324,28 @@ function renderNavSettingsRow() {
 function renderMeFooter() {
   return `<div class="me-foot"><p class="me-foot__credit"><span class="bl-wm"><svg class="bl-mark" viewBox="0 0 64 64" width="18" height="18" aria-hidden="true"><use href="#boxlogMark"/></svg>${esc(brandName())}</span></p>
     <p class="me-foot__credit" dir="ltr">&copy; Shahaf Rachmany, all rights reserved</p>
-    <p class="me-foot__version"><bdi>${esc("גרסה " + APP_VERSION)}</bdi></p></div>`;
+    <p class="me-foot__version"><bdi>${esc("גרסה " + APP_VERSION)}</bdi></p>
+    <button type="button" class="chip-btn ghost me-foot__check" data-action="check-update">בדיקת עדכון</button></div>`;
+}
+// BL-23: the manual update check in Me's foot. The same registration.update() the app runs on every
+// return to the foreground; a version found goes through offerUpdate() (the banner), nothing found
+// says so. Never swaps by itself: the banner stays the one way in.
+async function checkForUpdate(btn) {
+  if (!("serviceWorker" in navigator)) { showToast("בדיקת עדכון לא זמינה בדפדפן הזה"); render(); return; }
+  if (btn) { btn.disabled = true; btn.textContent = "בודקים…"; }
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) { showToast("בדיקת עדכון לא זמינה כרגע"); return; }
+    await reg.update();
+    if (reg.waiting && navigator.serviceWorker.controller) { offerUpdate(reg.waiting); return; }
+    if (reg.installing) { showToast("נמצאה גרסה חדשה. היא יורדת, וההודעה תופיע בעוד רגע"); return; }
+    showToast(`זו הגרסה האחרונה (${APP_VERSION})`);
+  } catch (e) {
+    showToast("בדיקת העדכון נכשלה. נסו שוב כשיש חיבור");
+  } finally {
+    // showToast() only records the toast; render() draws it (and redraws the button as it was).
+    render();
+  }
 }
 // S4 rows (brand/s4/proto.html "pageMe"): a group heading over one card of rows. A row is an icon
 // tile, a title and a quiet line, and a chevron, a switch or a control at its end.
@@ -1673,7 +1636,7 @@ function renderMomentBody(m) {
   const pr = m.donePr || null;
   const title = m.wodPr ? `שיא חדש ב-⁨${m.wodPr.name}⁩` : pr ? "שיא אישי חדש" : m.prs[0] ? "שיא אישי חדש" : momentState && momentState.manual ? "סיכום האימון" : "האימון נשמר";
   // The name and the numbers each keep their own direction inside the Hebrew line (S4 "describe").
-  const subHtml = e && mov ? `<bdi>${esc(mov.name)}</bdi> · <span class="num">${bidiUnit(setText(e))}</span>`
+  const subHtml = e && mov ? `<bdi>${esc(movementHeName(mov))}</bdi> · <span class="num">${bidiUnit(setText(e))}</span>`
     : m.wodPr ? `<span class="num">${esc(m.wodPr.result)}</span>` : `${esc(fmtDate(m.date))}${m.sets ? ` · ${esc(String(m.sets))} סטים` : ""}`;
   let band = "";
   if (pr) {
@@ -1700,7 +1663,7 @@ function renderDoneShare(m) {
   const mov = e ? movementById(e.exerciseId) : null;
   const name = shownMemberName();
   const emoji = typeof window.communityProfileEmoji === "function" ? window.communityProfileEmoji() : "";
-  const whatHtml = e && mov ? `<bdi>${esc(mov.name)}</bdi> · <span class="num">${bidiUnit(setText(e))}</span>` : m.prs[0] ? `<bdi>${esc(m.prs[0].name)}</bdi>` : "";
+  const whatHtml = e && mov ? `<bdi>${esc(movementHeName(mov))}</bdi> · <span class="num">${bidiUnit(setText(e))}</span>` : m.prs[0] ? `<bdi>${esc(m.prs[0].name)}</bdi>` : "";
   const line = momentState.line || "";
   return `<div class="done-share"><div class="done-share__head"><h2 class="moment-headline" id="momentTitle" tabindex="-1">שיתוף בוואטסאפ</h2>
       <button type="button" class="icon-round" data-action="done-share-back" aria-label="חזרה">${DONE_ICONS.close}</button></div>
@@ -2577,7 +2540,7 @@ async function saveSet(sanityConfirmed) {
     const reference = heaviestLoggedWeightFor(selectedId, editId);
     const mov = movementById(selectedId);
     if (!sanityConfirmed && weightNeedsSanityCheck(weight, reference, firstSetWeightCeiling(mov && mov.category))) {
-      const movSuffix = mov ? "-\u2068" + mov.name + "\u2069" : "תרגיל הזה";
+      const movSuffix = mov ? "-\u2068" + movementHeName(mov) + "\u2069" : "תרגיל הזה";
       askAppConfirm({
         title: `${weight} ק״ג, לוודא?`,
         // Two references, one question. With history the honest comparison is
@@ -2696,14 +2659,14 @@ async function saveSet(sanityConfirmed) {
     // the "decided before the render" property back at the mercy of whatever
     // runs in between.
     if (isFirstLogArrival) {
-      celebrateFirstLog(mov ? `\u2068${mov.name}\u2069: ${celebrationLabel}` : celebrationLabel);
+      celebrateFirstLog(mov ? `\u2068${movementHeName(mov)}\u2069: ${celebrationLabel}` : celebrationLabel);
     } else {
       // The moment opens first, so a badge earned by the same save waits behind it
       // (showCelebration defers while a blocking dialog is open). A save that earns
       // neither gets the quiet check and the toast, nothing more.
       const loud = momentAfterSet(entry, !!existing);
       if (!loud) flashSaved();
-      celebrateAfterSave(null, loud ? null : (mov ? `נשמר: \u2068${mov.name}\u2069, ${celebrationLabel}` : "נשמר"), existing ? null : () => deleteEntry(entry.id));
+      celebrateAfterSave(null, loud ? null : (mov ? `נשמר: \u2068${movementHeName(mov)}\u2069, ${celebrationLabel}` : "נשמר"), existing ? null : () => deleteEntry(entry.id));
     }
     if (emitPR && prDetail) emitCommunityPrCreated(entry, mov, prDetail);
     // THE FEED FILLS ITSELF FROM REAL TRAINING. Last, deliberately, and after
@@ -2766,9 +2729,21 @@ function endLadder() {
 // backup gap, not just a redundant echo-back of the record that just
 // arrived (which is the one case this guard is actually for).
 const syncApplyingRemote = new Set();
+// Body weight never leaves the device, nor a measure named like it (BL-134).
+function isDeviceOnlyRecord(recordType, record) {
+  if (!isBackupRecordType(recordType)) return true;
+  if (recordType === "measure_type") return isBodyweightMeasureName(record && record.name);
+  if (recordType === "measurement") {
+    const type = record && measureTypes.find((t) => t.id === record.typeId);
+    return !!type && isBodyweightMeasureName(type.name);
+  }
+  return false;
+}
+window.isDeviceOnlyRecord = isDeviceOnlyRecord;
 async function queueSyncRecord(recordType, record, deleted = false) {
   if (!record || !record.id) return;
   if (!isBackupRecordType(recordType)) return;
+  if (!deleted && isDeviceOnlyRecord(recordType, record)) return;
   if (syncApplyingRemote.has(`${recordType}:${record.id}`)) return;
   // userId binds this row to the member who made it. Live bug hunt, fresh
   // round 2 (2026-09-15): without it, flushOutbox() stamped whoever was
@@ -3290,7 +3265,7 @@ function renderEditSheet() {
   return `<div class="modal-overlay open confirm-overlay" id="editSheetOverlay" data-action="close-edit-sheet" role="dialog" aria-modal="true" aria-labelledby="editSheetTitle">
       <div class="modal-sheet confirm-sheet edit-sheet">
         <h2 id="editSheetTitle" class="confirm-sheet__title">עריכת אימון</h2>
-        <p class="confirm-sheet__body"><b><bdi>${esc(mov ? mov.name : "?")}</bdi></b> · ${esc(fmtDate(e.date))}</p>
+        <p class="confirm-sheet__body"><b><bdi>${esc(mov ? movementHeName(mov) : "?")}</bdi></b> · ${esc(fmtDate(e.date))}</p>
         ${nums}
         <div class="edit-sheet__btns">
           <button type="button" class="chip-btn primary" data-action="save-edit-sheet">שמירת שינויים</button>
@@ -3305,7 +3280,7 @@ function askDeleteEntry(id) {
   const mov = movementById(entry.exerciseId);
   askAppConfirm({
     title: "מחיקת סט",
-    message: `\u2068${mov ? mov.name : "הסט"}\u2069: ${setText(entry)}, ${fmtDate(entry.date)}. הסט יימחק מהמכשיר; אפשר יהיה לבטל למשך כמה שניות.`,
+    message: `\u2068${mov ? movementHeName(mov) : "הסט"}\u2069: ${setText(entry)}, ${fmtDate(entry.date)}. הסט יימחק מהמכשיר; אפשר יהיה לבטל למשך כמה שניות.`,
     confirmLabel: "מחיקה", destructive: true,
     action: "delete-entry", payload: { id },
     opener: { action: "delete-entry", id },
@@ -3319,7 +3294,7 @@ async function deleteEntry(id) {
   try { await dbDelete(id); } catch (e) { noteStorageError(e); }
   if (removed) {
     const mov = movementById(removed.exerciseId);
-    offerUndo(`נמחק: \u2068${mov ? mov.name : "הסט"}\u2069, ${setText(removed)}`, () => restoreEntry(removed));
+    offerUndo(`נמחק: \u2068${mov ? movementHeName(mov) : "הסט"}\u2069, ${setText(removed)}`, () => restoreEntry(removed));
     refreshCommunityWorkoutDay(removed.date);
   }
   render();
@@ -3406,6 +3381,11 @@ function latestMeasurement(typeId) {
 async function addMeasureType(name) {
   const trimmed = cleanStr(name, LIMITS.nameLen);
   if (!trimmed) return;
+  if (isBodyweightMeasureName(trimmed)) {
+    showToast("משקל גוף נרשם ביומן משקל הגוף, והוא לא יוצא מהמכשיר.");
+    paintToast();
+    return;
+  }
   const existing = measureTypes.find((t) => t.name.toLowerCase() === trimmed.toLowerCase());
   if (existing) {
     measureExpandedId = existing.id;
@@ -3622,6 +3602,10 @@ function openWelcomeModal(editing) {
   // tapping through two identical buttons in a row is why the first run read
   // as a screen that had not advanced rather than as two separate steps.
   if (saveLabel) saveLabel.textContent = welcomeEditing ? "שמירה" : "יאללה, נתחיל";
+  // BL-13: "יש לכם אימונים קודמים?" on the first run only: the same backup import as Me, one quiet tap
+  // that adds no step to the 4-tap first set (first-run-sequence.mjs). Editing a profile hides it.
+  const importBtn = document.getElementById("welcomeImportBtn");
+  if (importBtn) importBtn.hidden = !!welcomeEditing;
   if (skipBtn) {
     skipBtn.textContent = welcomeEditing ? "ביטול" : "דילוג";
     skipBtn.dataset.action = welcomeEditing ? "cancel-welcome-name" : "skip-user-name";
@@ -5454,7 +5438,7 @@ function renderChart(data) {
 // each round is legible on its own — a plain single-exercise ladder omits
 // it, matching the existing compact "reps×weight" style.
 function ladderRoundSummary(r, showExercise) {
-  const prefix = showExercise ? `${movementById(r.exerciseId) ? movementById(r.exerciseId).name : "?"}: ` : "";
+  const prefix = showExercise ? `${movementById(r.exerciseId) ? movementHeName(movementById(r.exerciseId)) : "?"}: ` : "";
   return `${prefix}${setText(Object.assign({}, r, { sets: 1 }))}`;
 }
 
@@ -5575,7 +5559,7 @@ function renderLogTab() {
       ${movementExplicitlyChosen ? `
       <div class="flex items-center gap-8">
         <div class="dot ${bgClass(catColor(selected.category))}"></div>
-        <span class="u-fw-800 u-fs-16">${bidiText(selected.name)}</span>
+        <span class="u-fw-800 u-fs-16" data-name-en="${esc(selected.name)}">${bidiText(movementHeName(selected))}</span>
       </div>
       <span class="u-c-text-muted u-fs-12 u-fw-600 flex items-center gap-6">שינוי${ICONS.chevronsLeft}</span>` : `
       <span class="pick-hero-title">מה עשינו היום?</span>
@@ -5588,7 +5572,7 @@ function renderLogTab() {
       // One tap to switch lifts, prefilled from that lift's last session.
       const ids = recentLiftIds(6).filter((id) => !(movementExplicitlyChosen && id === selectedId));
       if (!ids.length || ladderMode || editingEntryId) return "";
-      return `<div class="u-m-n4-0-12 chip-row" role="group" aria-label="תרגילים אחרונים">${ids.map((id) => `<button type="button" class="chip-btn" data-action="pick-recent-lift" data-id="${esc(id)}">${bidiText(movementById(id).name)}</button>`).join("")}</div>`;
+      return `<div class="u-m-n4-0-12 chip-row" role="group" aria-label="תרגילים אחרונים">${ids.map((id) => `<button type="button" class="chip-btn" data-action="pick-recent-lift" data-id="${esc(id)}">${bidiText(movementHeName(movementById(id)))}</button>`).join("")}</div>`;
     })()}
 
     ${renderTourCard()}
@@ -5722,8 +5706,8 @@ function renderLogTab() {
           const primary = movementById(ladderPrimaryId);
           return `
         <div class="u-mb-10 flex items-center gap-8" role="radiogroup" aria-label="תרגיל נוכחי בסופרסט">
-          <button class="u-p-8-10 u-fs-12_5 format-chip ${selectedId === ladderPrimaryId ? "active" : ""}" data-action="ladder-switch-exercise" data-id="${esc(ladderPrimaryId)}" role="radio" aria-checked="${selectedId === ladderPrimaryId}">${bidiText(primary ? primary.name : "?")}</button>
-          <button class="u-p-8-10 u-fs-12_5 format-chip ${selectedId === ladderPartnerId ? "active" : ""}" data-action="ladder-switch-exercise" data-id="${esc(ladderPartnerId)}" role="radio" aria-checked="${selectedId === ladderPartnerId}">${bidiText(partner.name)}</button>
+          <button class="u-p-8-10 u-fs-12_5 format-chip ${selectedId === ladderPrimaryId ? "active" : ""}" data-action="ladder-switch-exercise" data-id="${esc(ladderPrimaryId)}" role="radio" aria-checked="${selectedId === ladderPrimaryId}">${bidiText(primary ? movementHeName(primary) : "?")}</button>
+          <button class="u-p-8-10 u-fs-12_5 format-chip ${selectedId === ladderPartnerId ? "active" : ""}" data-action="ladder-switch-exercise" data-id="${esc(ladderPartnerId)}" role="radio" aria-checked="${selectedId === ladderPartnerId}">${bidiText(movementHeName(partner))}</button>
         </div>`;
         })() : `
         <button data-action="open-picker" data-target="partner" class="u-d-block u-mb-10 u-fs-12_5 link-btn link-btn--tap">${ICONS.repeat} הוספת תרגיל שני (סופרסט)</button>`}
@@ -5833,7 +5817,7 @@ function renderRecordRow(m, byExercise, current) {
   const g = liftGain(list);
   if (!g) {
     const hold = bestDurationFor(m.id, undefined, byExercise);
-    return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"${cur}><span class="grow"><span class="t"><bdi>${esc(m.name)}</bdi></span><span class="s">הכי טוב: ${hold ? `<span class="num">${esc(formatDuration(hold))}</span>` : "—"}</span></span>${JOURNAL_CHEV}</button>`;
+    return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"${cur}><span class="grow"><span class="t"><bdi>${esc(movementHeName(m))}</bdi></span><span class="s">הכי טוב: ${hold ? `<span class="num">${esc(formatDuration(hold))}</span>` : "—"}</span></span>${JOURNAL_CHEV}</button>`;
   }
   const top = bestLiftedSetFor(m.id, undefined, byExercise);
   const one = g.ests.length === 1;
@@ -5843,7 +5827,7 @@ function renderRecordRow(m, byExercise, current) {
   // BL-120: the same rounding as the number on screen, and no leading ". ".
   const said = `${EST_SHORT} ${estKgText(est > 0 ? est : g.best)} ק״ג${one ? ", רישום ראשון" : g.pct > 0.05 ? `, עלייה של ${Math.round(g.pct)}% מהרישום הראשון` : ""}`;
   return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"${cur}>
-    <span class="grow"><span class="t"><bdi>${esc(m.name)}</bdi></span><span class="s">הכי טוב: ${top ? `<span class="mono">${bidiUnit(setText(top))}</span>` : "—"}</span></span>
+    <span class="grow"><span class="t"><bdi>${esc(movementHeName(m))}</bdi></span><span class="s">הכי טוב: ${top ? `<span class="mono">${bidiUnit(setText(top))}</span>` : "—"}</span></span>
     ${sparkSvg(g.ests.map((x) => x.v))}<span class="end" aria-hidden="true"><span class="num">${esc(estKgText(g.best))}</span><small>${gainHtml}</small></span><span class="sr-only">${esc(said)}</span>${JOURNAL_CHEV}</button>`;
 }
 // The lift's page (S4 "pageLift"): the best estimate with the gain since the first entry, the
@@ -5905,10 +5889,26 @@ function renderRepMaxRow(m) {
   // BL-120: "5 חזרות", not "5RM".
   return `<p class="day-h">הכי כבד לפי מספר חזרות</p><ul class="rm-row">${cells.map((c) => `<li class="rm"><small>${c.r === 1 ? "חזרה אחת" : `${c.r} חזרות`}</small><b class="num">${bidiUnit(`${kgText(c.rec)} ק״ג`)}</b></li>`).join("")}</ul>`;
 }
+// BL-74: then and now, from the local log. The best estimate of the latest training day, and of the last
+// training day on or before a month ago and a year ago (each with its date). Same estimate and rounding as
+// the card above it; drawn in the rep-max cells so every app style dresses it the same way.
+function liftThenNowHtml(list) {
+  const days = bestPerDay(list.filter((e) => e.type !== "duration"), (e) => Number(e.est1RM) || estimate1RM(e.weight, e.reps));
+  if (days.length < 2) return "";
+  const est = (e) => Number(e.est1RM) || estimate1RM(e.weight, e.reps);
+  const last = days[days.length - 1];
+  const at = (n) => { const cut = localISODateDaysAgo(n); let hit = null; for (const d of days) if (d.date <= cut && d !== last) hit = d; return hit; };
+  const cells = [["לפני שנה", at(365)], ["לפני חודש", at(30)]].filter((c) => c[1]);
+  if (!cells.length) return "";
+  const nowV = est(last);
+  const cell = (label, d, delta) => `<li class="rm" data-lift-then="${esc(label)}"><small>${label}</small><b class="num">${bidiUnit(`${estKgText(est(d))} ק״ג`)}</b><small>${esc(fmtDate(d.date))}</small>${delta ? `<small class="lift-then__delta">${delta}</small>` : ""}</li>`;
+  const change = (d) => { const diff = Math.round((nowV - est(d)) * 2) / 2; return diff === 0 ? "ללא שינוי" : `<bdi>${diff > 0 ? "+" : "−"}${esc(halfKg(Math.abs(diff)))}</bdi> ק״ג עד היום`; };
+  return `<p class="day-h">אז והיום, ${EST_SHORT}</p><ul class="rm-row lift-then" data-lift-then-now="1">${cells.map((c) => cell(c[0], c[1], change(c[1]))).join("")}${cell("היום", last, "")}</ul>`;
+}
 function renderLiftPage(m, byExercise) {
   const list = entriesFor(m.id);
   const g = liftGain(list);
-  const back = `<div class="phead"><button type="button" class="icon-round" data-action="select-history" data-id="${esc(m.id)}" aria-label="חזרה לשיאים">${HOME_ICONS.back}</button><h2 class="phead__title"><bdi>${esc(m.name)}</bdi></h2></div>`;
+  const back = `<div class="phead"><button type="button" class="icon-round" data-action="select-history" data-id="${esc(m.id)}" aria-label="חזרה לשיאים">${HOME_ICONS.back}</button><h2 class="phead__title"><bdi>${esc(movementHeName(m))}</bdi></h2></div>`;
   let summary = "";
   let lead = "";
   if (g) {
@@ -5928,9 +5928,9 @@ function renderLiftPage(m, byExercise) {
   // every early set that was trivially the best so far.
   const celebratableIds = celebratablePrEntryIds();
   const rows = sets.map((e) => `<button class="row" data-action="edit-entry" data-id="${esc(e.id)}"><span class="row__main"><b><span class="num">${bidiUnit(setText(e))}</span>${isFlameworthyEntry(e, celebratableIds) ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${esc(fmtDate(e.date))}</span>${e.type !== "duration" && e.weight > 0 ? ` · ${EST_SHORT} <span class="num">${esc(estKgText(Number(e.est1RM) || estimate1RM(e.weight, e.reps)))}</span>` : ""}</span></span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("");
-  return `<div class="lift-page" data-lift-page="${esc(m.id)}">${back}${lead}${renderRepMaxRow(m)}${summary}
+  return `<div class="lift-page" data-lift-page="${esc(m.id)}">${back}${lead}${renderRepMaxRow(m)}${summary}${g ? liftThenNowHtml(list) : ""}
     <p class="day-h">כל הסטים</p><div class="rows">${rows}</div>
-    <button type="button" class="secondary-btn lift-page__log" data-action="home-ex" data-id="${esc(m.id)}">רישום <bdi>${esc(m.name)}</bdi> היום</button></div>`;
+    <button type="button" class="secondary-btn lift-page__log" data-action="home-ex" data-id="${esc(m.id)}">רישום <bdi>${esc(movementHeName(m))}</bdi> היום</button></div>`;
 }
 // The יומן header (BL-104, from S2): the big avatar on its tint (a tap opens Me), the name, how
 // many circles and how many training days. The h1 keeps each screen's id.
@@ -6144,7 +6144,7 @@ function renderDayEntriesListHtml(dayEntries, dayWods) {
   // Live bug hunt (2026-09-11): see isFlameworthyEntry()'s comment.
   const celebratableIds = celebratablePrEntryIds();
   const tag = '<span class="tag">שיא</span>';
-  const nameOf = (id) => (movementById(id) ? movementById(id).name : "?");
+  const nameOf = (id) => (movementById(id) ? movementHeName(movementById(id)) : "?");
   // BL-107 (S4 journal days): one card of rows per day; a row opens the edit sheet. A ladder or a
   // superset is one row per round, under its name, so every rung stays individually correctable.
   const rows = groupDayEntries(dayEntries).map((group) => {
@@ -6571,7 +6571,7 @@ function prItems() {
     const prs = BoxLogProgress.repMaxPrs(entriesFor(id), { minPrior: MIN_ENTRIES_BEFORE_PR });
     if (!prs.length) continue;
     const m = movementById(id);
-    items.push({ id, name: m ? m.name : id, pr: prs[prs.length - 1], count: prs.length });
+    items.push({ id, name: m ? movementHeName(m) : id, pr: prs[prs.length - 1], count: prs.length });
   }
   return items.sort((a, b) => b.pr.date.localeCompare(a.pr.date) || b.pr.ts - a.pr.ts);
 }
@@ -6593,7 +6593,7 @@ window.homeSummary = function () {
   const prText = (it) => setText({ weight: it.pr.weight, reps: it.pr.reps, sets: 1 });
   return {
     hasData: entries.length > 0 || wodEntries.length > 0,
-    last: last && m ? { id: last.exerciseId, name: m.name, text: setText(last), date: last.date } : null,
+    last: last && m ? { id: last.exerciseId, name: movementHeName(m), text: setText(last), date: last.date } : null,
     pr: pr ? { name: pr.name, text: prText(pr), pct: pr.pr.pct } : null,
     prs: items.slice(0, 3).map((it) => ({ id: it.id, name: it.name, text: prText(it), pct: it.pr.pct, date: it.pr.date })),
     weeksMet: BoxLogProgress.weeksMetEver(days, target, todayISO()),
@@ -6623,7 +6623,7 @@ function homeWeekAndBoard() {
       const m = movementById(e.exerciseId);
       if (!m) continue;
       let row = out.find((r) => r.id === e.exerciseId);
-      if (!row) { row = { id: e.exerciseId, name: m.name, sets: 0, text: "" }; out.push(row); }
+      if (!row) { row = { id: e.exerciseId, name: movementHeName(m), sets: 0, text: "" }; out.push(row); }
       row.sets += Math.max(1, e.sets || 1);
       row.text = setText(e);
     }
@@ -6930,7 +6930,7 @@ function renderHomeComposer() {
     if (list.length) {
       const m = movementById(c.ex);
       return `<section class="composer" data-home-composer="sets" aria-labelledby="composerTitle">
-      <div class="composer__head"><button type="button" class="icon-round" data-action="home-done" aria-label="סיום התרגיל">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(m.name)}</bdi></h2></div>
+      <div class="composer__head"><button type="button" class="icon-round" data-action="home-done" aria-label="סיום התרגיל">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(movementHeName(m))}</bdi></h2></div>
       ${homeSetListHtml(list)}${restTimerHtml()}
       <button type="button" class="primary-btn" data-action="home-add-set">${HOME_ICONS.plus}עוד סט</button>
       ${sessionNoteLineHtml(list[0].date)}
@@ -6947,7 +6947,7 @@ function renderHomeComposer() {
     const hit = best > 0 && est > best + 0.01;
     const estText = `${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג`;
     return `<section class="composer" data-home-composer="num" aria-labelledby="composerTitle">
-      <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="${done.length ? "חזרה לסטים" : "חזרה לבחירה"}">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(m.name)}</bdi></h2></div>
+      <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="${done.length ? "חזרה לסטים" : "חזרה לבחירה"}">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(movementHeName(m))}</bdi></h2></div>
       ${done.length ? homeSetListHtml(done) : `<p class="composer__last">${last ? `בפעם הקודמת: <span class="num">${bidiUnit(setText(last))}</span> · ${esc(fmtDate(last.date))}` : "תרגיל חדש ביומן"}</p>`}
       <div class="steppers">${homeStepper("w", "משקל · ק״ג", kgText(weight), !!last && weight > last.weight)}
         <div class="steppers__pair">${homeStepper("r", "חזרות", reps)}${homeStepper("s", "סטים", sets)}</div></div>
@@ -6965,7 +6965,7 @@ function renderHomeComposer() {
   } else {
     const last = homeLastLift();
     const lastM = last && movementById(last.exerciseId);
-    const repeat = last && lastM ? `<button type="button" class="repeat" data-action="home-repeat">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<b><bdi>${esc(lastM.name)}</bdi></b><span class="num">${bidiUnit(setText(last))}</span></span><span class="repeat__go">רישום</span></button>` : "";
+    const repeat = last && lastM ? `<button type="button" class="repeat" data-action="home-repeat">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<b><bdi>${esc(movementHeName(lastM))}</bdi></b><span class="num">${bidiUnit(setText(last))}</span></span><span class="repeat__go">רישום</span></button>` : "";
     // BL-120: a chip equal to the repeat card above it is the same tap twice, so it steps aside.
     const repeatId = repeat ? last.exerciseId : "";
     const recentIds = homeRecentLiftIds(4).filter((id) => id !== repeatId).slice(0, 3);
@@ -6976,7 +6976,7 @@ function renderHomeComposer() {
       const m = movementById(id);
       if (firstRun) return `<button type="button" class="chip" data-action="home-ex" data-id="${esc(id)}" data-home-first-lift="1"><b><bdi>${esc(movementHeName(m))}</bdi></b><span lang="en" dir="ltr">${esc(m.name)}</span></button>`;
       const l = lastSetFor(id, false);
-      return `<button type="button" class="chip" data-action="home-ex" data-id="${esc(id)}"><b><bdi>${esc(m.name)}</bdi></b><span>${l ? `<span class="num">${bidiUnit(setText(l))}</span><span class="chip__when">${esc(fmtDate(l.date))}</span>` : "תרגיל"}</span></button>`;
+      return `<button type="button" class="chip" data-action="home-ex" data-id="${esc(id)}"><b><bdi>${esc(movementHeName(m))}</bdi></b><span>${l ? `<span class="num">${bidiUnit(setText(l))}</span><span class="chip__when">${esc(fmtDate(l.date))}</span>` : "תרגיל"}</span></button>`;
     }).join("");
     body = `${repeat}<div class="chips">${chips}<button type="button" class="chip chip--ghost" data-action="home-other"><b>תרגיל אחר</b><span>חיפוש ברשימה</span></button></div>`;
     if (firstRun) return `<section class="composer" data-home-composer="pick" data-home-composer-first="1" aria-labelledby="composerTitle"><h2 id="composerTitle">רשמו את הסט הראשון</h2>${seg}${body}</section>`;
@@ -7009,7 +7009,7 @@ function renderHomeToday() {
     const best = e.type === "duration" ? e : g.list.reduce((b, x) => (x.weight !== b.weight ? (x.weight > b.weight ? x : b) : (x.reps > b.reps ? x : b)));
     const tag = g.list.some((x) => isFlameworthyEntry(x, celebratableIds)) ? ' <span class="tag">שיא</span>' : "";
     const count = g.list.length > 1 ? ` · ${n} סטים` : "";
-    return `<div class="row" data-home-today-row="set" data-home-today-sets="${g.list.length}"><div class="row__main"><b><bdi>${esc(m.name)}</bdi>${tag}</b><span><span class="num">${bidiUnit(setText(g.list.length > 1 ? { ...best, sets: 1 } : best))}</span>${count}</span></div>
+    return `<div class="row" data-home-today-row="set" data-home-today-sets="${g.list.length}"><div class="row__main"><b><bdi>${esc(movementHeName(m))}</bdi>${tag}</b><span><span class="num">${bidiUnit(setText(g.list.length > 1 ? { ...best, sets: 1 } : best))}</span>${count}</span></div>
       ${e.type === "duration" ? "" : `<button type="button" class="icon-round" data-action="home-again" data-id="${esc(e.id)}" aria-label="${esc("עוד אחד כזה: " + m.name)}">${HOME_ICONS.repeat}</button>`}${shareBtn(m.name)}</div>`;
   }).concat(wods.map((w) => `<div class="row" data-home-today-row="wod"><div class="row__main"><b><bdi>${esc(wodById(w.wodId).name)}</bdi></b><span>WOD</span></div>${shareBtn(wodById(w.wodId).name)}</div>`));
   // BL-115 (S4 Today): a share icon on each entry and "שיתוף היום" under them, both opening the
@@ -7030,7 +7030,7 @@ window.homeNextLift = function () {
   }
   if (!pick) return null;
   const when = pick.days === 7 ? "לפני שבוע" : pick.days < 7 ? `לפני ${pick.days} ימים` : `ב-${fmtDate(pick.last.date)}`;
-  return { id: pick.id, name: movementById(pick.id).name, text: setText(pick.last), when };
+  return { id: pick.id, name: movementHeName(movementById(pick.id)), text: setText(pick.last), when };
 };
 window.renderHomeComposer = renderHomeComposer;
 window.renderHomeToday = renderHomeToday;
@@ -7073,7 +7073,7 @@ function recapMonthLabel(month) {
 }
 function monthRecapFor(month) {
   const sets = entries.filter((e) => e.date && e.date.startsWith(month) && movementById(e.exerciseId))
-    .map((e) => ({ date: e.date, id: e.exerciseId, name: movementById(e.exerciseId).name, sets: e.sets }));
+    .map((e) => ({ date: e.date, id: e.exerciseId, name: movementHeName(movementById(e.exerciseId)), sets: e.sets }));
   const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
   const together = typeof window.communityTogetherDays === "function" ? window.communityTogetherDays(month) : null;
   return BoxLogProgress.monthRecap({ month, sets, days, prs: monthPrEvents(month), target: weeklyTargetForRing(), together });
@@ -7606,7 +7606,7 @@ function render() {
       if (selected && movementExplicitlyChosen) {
         const prefix = editingEntryId ? "עדכון סט: " : ladderMode ? `הוספת סט ${currentLadderRounds().length + 1} ל${ladderPartnerId ? "סופרסט" : "סולם"}: ` : "רישום סט: ";
         document.getElementById("bottomBarBtn").dataset.action = "save-set";
-        document.getElementById("saveBtnLabel").textContent = editingEntryId || ladderMode ? prefix + selected.name : "שמירת אימון";
+        document.getElementById("saveBtnLabel").textContent = editingEntryId || ladderMode ? prefix + movementHeName(selected) : "שמירת אימון";
       } else {
         // The bar is hidden in this state (see the display rule below), but
         // #bottomBarBtn/#saveBtnLabel are long-lived DOM nodes that survive
@@ -7818,35 +7818,7 @@ function render() {
     // cloud overlay and can show on any tab, so their focus management runs
     // after every render, not only Community's.
     if (tab !== "community" && tab !== "home" && tab !== "me" && typeof window.syncCloudDialogFocus === "function") window.syncCloudDialogFocus();
-    // browser-check audit (dialog-back-button.mjs) found a real gap in the
-    // history/back-button fix above APP_DIALOGS: the boot-time loop that
-    // attaches a MutationObserver to each registered overlay
-    // (`for (const key in APP_DIALOGS) { const el = document.getElementById(...)... }`)
-    // only ever finds an overlay that is a PERMANENT node already in
-    // index.html at that point (navMenu, settings, picker, achievements,
-    // etc). appConfirmOverlay is not one of those - renderAppConfirmSheet()
-    // is generated fresh and concatenated into #content's innerHTML on
-    // every render, only while a confirm is open (see this function, a few
-    // lines above: `... + renderAppConfirmSheet()`) - so at boot time
-    // document.getElementById("appConfirmOverlay") is null, `if (el)`
-    // is false, and NO observer is ever attached for it. The practical
-    // effect measured in a real browser: opening the destructive-delete
-    // confirm sheet pushed NO history entry, so a back-press while it was
-    // open did not consume a reserved entry - it fell through to whatever
-    // real entry preceded this app's own page, which on a fresh tab is the
-    // browser's own initial about:blank, navigating the PWA away entirely.
-    // That is a worse outcome than the original bug (silently doing
-    // nothing): the single most safety-critical dialog in the app (it
-    // gates deleting a logged set - the one thing in this app that cannot
-    // be recreated) had no back-button protection at all, and a back-press
-    // on it could look like the app crashing to a blank screen.
-    // syncAppDialogHistoryState() itself is shape-agnostic (it reads
-    // currentAppDialog(), not any one overlay's node) - calling it here,
-    // after every render, the same call-based hook cloud.js's
-    // syncCloudDialogFocus() above already relies on for its OWN
-    // dynamically-rendered dialogs, closes the gap for appConfirm without
-    // requiring every future dynamically-rendered dialog to remember to
-    // reserve a permanent DOM node just to be observable.
+    // dialog-back-button.mjs: overlays rendered after boot get their history state here, after every render.
     if (typeof syncAppDialogHistoryState === "function") syncAppDialogHistoryState();
   } catch (err) {
     console.error("post-render error:", err);
@@ -9522,6 +9494,7 @@ document.addEventListener("click", (e) => {
     showToast(`מולא: ${setText({ weight: w, reps: r, sets: st })}`);
   }
   else if (action === "open-support") { openSupport(); }
+  else if (action === "check-update") { checkForUpdate(el); }
   else if (action === "open-me") {
     if (document.getElementById("supportOverlay").classList.contains("open")) closeSupport();
     if (settingsOpen) closeSettings();
@@ -9708,7 +9681,15 @@ function bootSetting(key) {
   if (bootSettings && bootSettings.has(key)) return Promise.resolve(bootSettings.get(key));
   return dbGetSetting(key);
 }
+// BL-135: boot runs as short tasks, not one long one (Total Blocking Time); between them the browser
+// paints and answers taps. scheduler.yield() where there is one, else a zero timeout.
+function bootYield() {
+  try { if (window.scheduler && typeof window.scheduler.yield === "function") return window.scheduler.yield(); } catch (e) { /* fall through */ }
+  return new Promise((r) => setTimeout(r, 0));
+}
 async function init() {
+  // The script's own evaluation is one task; the boot work starts in the next one.
+  await bootYield();
   loadThemePref();
   applyThemePref();
   loadTextScalePref();
@@ -9794,6 +9775,13 @@ async function init() {
     dbSetSetting(FIRST_LOG_CELEBRATED_KEY, true).catch(() => {});
   }
 
+  // BL-135: the first Asia/Jerusalem date builds an Intl formatter, the slowest call at boot. A device
+  // with a log pays it here, in a task of its own; a fresh install never needs it for the first screen.
+  if (!isFreshInstall && window.CirclesCore && typeof window.CirclesCore.jerusalemDay === "function") {
+    try { window.CirclesCore.jerusalemDay(new Date()); } catch (e) { /* the render computes it itself */ }
+  }
+  await bootYield();
+
   document.getElementById("loading").style.display = "none";
   document.getElementById("app").style.display = "block";
   // The settings sheet starts closed, so it starts inert - established before
@@ -9802,6 +9790,10 @@ async function init() {
   setSettingsInert(true);
   renderUserGreeting();
   render();
+  // BL-135: the first screen is drawn; the rest (sheets, drawings, service worker) waits a turn.
+  // Whether there is a service worker to register is read before it, as it was read before.
+  const swSupported = "serviceWorker" in navigator;
+  await bootYield();
   maybeShowIOSInstallBanner();
   loadIllustrations();
   // The sky follows the clock: the phase is stamped again whenever the app comes back to the front.
@@ -9814,38 +9806,21 @@ async function init() {
     navigator.storage.persist().catch(() => {});
   }
 
-  // render() above already calls updateNotificationsBadge() on every pass
-  // (fresh-eyes audit) - no separate call needed here any more.
+  // render() above already updates the notifications badge on every pass.
   //
-  // Live bug hunt, round 9 (2026-09-11): this checked only userName ===
-  // null, not isFreshInstall - unlike every other first-run flag bootstrapped
-  // above, which all correctly grandfather a device with real history. A
-  // returning member with years of real entries but no stored name (a
-  // device that predates the naming step) got the exact same "welcome, new
-  // user" sheet a brand-new install gets, and - because of the
-  // if/else-if - the release-notes catch-up was silently skipped for that
-  // boot too. isFreshInstall already excludes anyone with real data; a
-  // grandfathered member can still set a name any time via Settings' edit
-  // icon (openWelcomeModal(true)).
-  // NOT WHILE AN INVITATION IS ON SCREEN. Live bug hunt, fresh round 9
-  // (2026-09-16): cloud.js is deferred ahead of this file, so by now it may
-  // already have captured an invite deep link and routed the app to the
-  // invite-code screen. Opening this focus-trapping full-screen sheet on top
-  // of that screen intercepted the taps meant for the invite form's own
-  // submit button - the very first thing a member arriving from a shared link
-  // or QR code would have hit, and a gate about something entirely unrelated
-  // to the invitation they just accepted.
-  //
-  // Not merely deferred: community signup asks for a display name of its own,
-  // and cloud.js now hands it to adoptCommunityDisplayName() below when the
-  // profile is saved. So this question is not postponed, it is answered - and
-  // a member who joins by invite is never asked their name twice.
+  // The welcome sheet is for a fresh install only (round 9, 2026-09-11): a returning member with
+  // history but no stored name is grandfathered and can set a name in Settings. And never while an
+  // invitation is on screen (fresh round 9, 2026-09-16): cloud.js may already have routed an invite
+  // deep link to the invite-code screen, and this focus-trapping sheet would take the taps meant for
+  // its submit button. Community signup asks for a display name of its own and hands it to
+  // adoptCommunityDisplayName(), so a member who joins by invite is never asked twice.
   const invitePending = typeof window.communityInviteFlowPending === "function" && window.communityInviteFlowPending();
   if (userName === null && isFreshInstall && !invitePending) openWelcomeModal();
   else openNotifications({ onlyIfUnseen: true });
   finishBootFirstRun();
+  await bootYield();
 
-  if ("serviceWorker" in navigator) {
+  if (swSupported) {
     // The SW no longer calls skipWaiting() on install, so a new version parks
     // in "waiting" until offerUpdate() applies it (see the update handshake
     // above) — either right away if the page isn't currently visible, or via
@@ -9877,29 +9852,13 @@ async function init() {
     // Read once, before any controllerchange can fire.
     const hadControllerAtBoot = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      // ANOTHER TAB APPLIED THE UPDATE. Live bug hunt, fresh round 5
-      // (2026-09-15). sw.js's activate handler calls self.clients.claim(),
-      // which reassigns the controller of EVERY open tab - not just the one
-      // that tapped the banner. So this fires here with swapRequested still
-      // false, and returning was right (we must not reload out from under an
-      // active session) but INCOMPLETE: the swap had already happened, and
-      // nothing recorded that.
-      //
-      // The consequence was a permanently dead control. This tab's own banner
-      // stayed up, and tapping it posted SKIP_WAITING to a worker that had
-      // already activated - a no-op - and then waited for a controllerchange
-      // that could never fire again, because the controller had already
-      // changed once, here, silently. The banner could not be applied or
-      // dismissed for the life of the tab, while the tab ran old app.js code
-      // against the new worker's cache: precisely the inconsistent state the
-      // "never swap out from under an active session" rule exists to avoid.
-      // ONLY a genuine swap, never the first-ever claim. A page with no prior
-      // controller gets one controllerchange the moment the first worker
-      // claims it; treating that as "already swapped" made applyUpdate()
-      // reload WITHOUT posting SKIP_WAITING, so the waiting worker never
-      // activated and the reload served the old version again - caught
-      // immediately by update-flow.mjs's "banner does NOT show while hidden".
-      // hadControllerAtBoot is what tells the two apart.
+      // ANOTHER TAB APPLIED THE UPDATE (fresh round 5, 2026-09-15). sw.js's clients.claim() moves
+      // every open tab to the new worker, so this fires here with swapRequested false. Returning is
+      // right (never reload under an active session), but the swap must be recorded: otherwise this
+      // tab's banner posts SKIP_WAITING to a worker already active and waits forever for a second
+      // controllerchange. Only a genuine swap counts, never the first-ever claim of a page that had no
+      // controller (that made applyUpdate() reload without SKIP_WAITING, update-flow.mjs):
+      // hadControllerAtBoot tells the two apart.
       if (hadControllerAtBoot) controllerAlreadySwapped = true;
       if (!swapRequested) return; // e.g. the first-ever clients.claim() — nothing to reload for
       if (reloading) return;

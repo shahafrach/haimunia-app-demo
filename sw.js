@@ -333,12 +333,18 @@ self.addEventListener("fetch", (e) => {
           return await fetch(req);
         } catch (err) {
           const cache = await caches.open(CACHE);
-          return (
+          // BL-134 (audit A-11): Cloudflare Pages answers /privacy.html with a redirect to /privacy,
+          // so offline the page is asked for by either name and its precached copy is a redirected
+          // response, which a navigation refuses. Both names are tried, and the copy is re-wrapped.
+          const url = new URL(req.url);
+          const pretty = /\/[^/.]+$/.test(url.pathname) ? new URL(url.pathname + ".html", url).href : null;
+          const hit =
             (await cache.match(req, { ignoreSearch: true })) ||
+            (pretty && (await cache.match(pretty, { ignoreSearch: true }))) ||
             (await cache.match("./index.html")) ||
-            (await cache.match("./")) ||
-            new Response("offline", { status: 503, headers: { "Content-Type": "text/plain" } })
-          );
+            (await cache.match("./"));
+          if (hit && hit.redirected) return new Response(hit.body, { status: hit.status, statusText: hit.statusText, headers: hit.headers });
+          return hit || new Response("offline", { status: 503, headers: { "Content-Type": "text/plain" } });
         }
       })()
     );

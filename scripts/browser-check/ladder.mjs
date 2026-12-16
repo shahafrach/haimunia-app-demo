@@ -39,7 +39,7 @@ await page.waitForSelector("#app", { state: "visible" });
 await dismissWelcomeModal(page);
 
 await selectMovement(page, "Strict");
-const exerciseName = (await page.textContent(".exercise-select span")).trim();
+const exerciseName = await page.evaluate(() => { const s = document.querySelector(".exercise-select span"); return s ? (s.dataset.nameEn || s.textContent).trim() : ""; });
 check("selected the intended exercise", exerciseName === "Strict Press", `got "${exerciseName}"`);
 
 await page.click("[data-action='toggle-ladder-mode']");
@@ -100,7 +100,7 @@ await page.click("#editSheetOverlay button[data-action='delete-entry']");
 const dialog = await readAppConfirm(page);
 check(
   "deleting a round asks first, and the question names the set it will destroy",
-  dialog.title.includes("מחיקת סט") && dialog.message.includes("Strict Press"),
+  dialog.title.includes("מחיקת סט") && dialog.message.includes("לחיצת כתפיים"),
   `${dialog.title} | ${dialog.message.slice(0, 90)}`,
 );
 check("the confirm button is styled as destructive, not a bare OK", dialog.destructive);

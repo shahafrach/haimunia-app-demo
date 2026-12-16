@@ -116,6 +116,8 @@ jobs:
           cp -r supabase "$LAB/supabase"
           rm -f "$LAB"/supabase/functions/*/deno.lock
           cp "$LAB/supabase/config.toml" "$LAB/config.base.toml"
+          # BL-64 (BL-136): a PostgREST with the iat fix (14.18+), when the registry has one; see the script.
+          node scripts/lab/postgrest-pin.mjs "$LAB"
           cat >> "$LAB/supabase/config.toml" <<'TOML'
 
           [auth.rate_limit]

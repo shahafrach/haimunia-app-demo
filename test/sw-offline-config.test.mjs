@@ -93,3 +93,30 @@ test("the config cache survives app updates: activate only deletes haimunia-demo
   assert.match(source, /const CONFIG_CACHE = "haimunia-demo-config";/);
   assert.match(source, /k\.startsWith\("haimunia-demo-v"\) && k !== CACHE/);
 });
+
+// BL-134 (audit A-11). The legal pages are precached as ./privacy.html and
+// ./terms.html, but Cloudflare Pages redirects those names to /privacy and
+// /terms, so the cached copy is a redirected response and the page is also
+// asked for by its short name. Offline, both names get the page itself.
+test("offline, the privacy page opens by either name, not the app shell", async () => {
+  const stores = new Map();
+  const PAGE = "<h1>מדיניות פרטיות</h1>";
+  const redirectedPage = () => { const r = new Response(PAGE, { status: 200, headers: { "Content-Type": "text/html" } }); Object.defineProperty(r, "redirected", { value: true }); return r; };
+  const cacheMap = new Map([[ORIGIN + "/privacy.html", redirectedPage], [ORIGIN + "/index.html", () => new Response("<app>", { status: 200 })]]);
+  const caches = {
+    async open() {
+      return { async match(key) { const k = typeof key === "string" ? new URL(key, ORIGIN + "/").href : key.url; const f = cacheMap.get(k); return f ? f() : undefined; }, async put() {} };
+    },
+    async keys() { return []; }, async delete() { return true; }, async match() { return undefined; },
+  };
+  const listeners = {};
+  const self = { location: new URL(ORIGIN + "/sw.js"), addEventListener(t, fn) { listeners[t] = fn; }, registration: {}, clients: { claim: async () => {} }, skipWaiting: async () => {} };
+  vm.runInContext(source, vm.createContext({ self, caches, fetch: async () => { throw new TypeError("Failed to fetch"); }, Response, Request, URL, console, setTimeout, Promise }));
+  for (const path of ["/privacy", "/privacy.html"]) {
+    let responded = null;
+    listeners.fetch({ request: { url: ORIGIN + path, mode: "navigate", method: "GET", headers: new Headers() }, respondWith(p) { responded = Promise.resolve(p); }, waitUntil() {}, preloadResponse: Promise.resolve(undefined) });
+    const res = await responded;
+    assert.equal(res.redirected, false, `${path}: a navigation cannot take a redirected response`);
+    assert.equal(await res.text(), PAGE, `${path}: the privacy page, not the app shell`);
+  }
+});
