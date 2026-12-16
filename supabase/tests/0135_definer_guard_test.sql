@@ -165,7 +165,8 @@ insert into tests.definer_reviewed (name, args, class, anon_allowed, reason) val
   ('set_pause', 'date', 'caller_own_rows', false, ''),
   ('set_share_defaults', 'uuid, jsonb', 'circle_scoped', false, 'the caller''s own sharing defaults in ONE circle they are in'),
   ('set_weekly_target', 'uuid, integer', 'circle_scoped', false, 'the caller''s own weekly target in ONE circle they are in'),
-  ('update_circle', 'uuid, jsonb', 'circle_scoped', false, 'owner changes settings of the owner''s own circle');
+  ('update_circle', 'uuid, jsonb', 'circle_scoped', false, 'owner changes settings of the owner''s own circle'),
+  ('self_export_account', '', 'caller_own_rows', false, 'BL-134 (202612160001): the caller''s own rows in server-only tables for "download my data"; dates, counts and names only, never a hash, token or credential');
 
 -- The set under test: one row per definer function, keyed like the table.
 create temp table definers on commit drop as

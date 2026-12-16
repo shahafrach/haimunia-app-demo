@@ -13,8 +13,9 @@ const cloudJs = fs.readFileSync(new URL("../cloud.js", import.meta.url), "utf8")
 const ME = "member-1";
 const OTHER = "member-2";
 
-function seeded() {
+function seeded(extra = {}) {
   const mock = createMockSupabase({
+    ...extra,
     private_records: [
       { user_id: ME, record_type: "entry", record_id: "e1", payload: { reps: 5 }, deleted_at: null, created_at: "2026-09-01", updated_at: "2026-09-01" },
       { user_id: OTHER, record_type: "entry", record_id: "e2", payload: { reps: 9 }, deleted_at: null, created_at: "2026-09-01", updated_at: "2026-09-01" },
@@ -95,4 +96,72 @@ test("the row (Me > אודות, BL-118) is a quiet row with plain words, and tap
   window.handleCommunityClick({ dataset: { communityAction: "self-export" } });
   await waitFor(() => downloaded !== null, 3000);
   assert.match(downloaded, /^box-log-my-data-\d{4}-\d{2}-\d{2}\.json$/);
+});
+
+// BL-134 (audit A-02). The schema decides what "everything the server holds
+// about you" means: the migrations are replayed, and every column that names
+// a member must be read by SELF_EXPORT_TABLES or listed in SELF_EXPORT_NOT_READ
+// with its reason. A new member table fails here until someone decides.
+import { currentPublicTables } from "./helpers/schemaTables.mjs";
+
+function exportSpecs() {
+  const start = cloudJs.indexOf("const SELF_EXPORT_TABLES");
+  const block = cloudJs.slice(start, cloudJs.indexOf("]);", start));
+  return [...block.matchAll(/table: "(\w+)", owner: "(\w+)"/g)].map((m) => `${m[1]}.${m[2]}`);
+}
+function notRead() {
+  const start = cloudJs.indexOf("const SELF_EXPORT_NOT_READ");
+  const block = cloudJs.slice(start, cloudJs.indexOf("});", start));
+  return new Map([...block.matchAll(/"(\w+\.\w+)": "([^"]+)"/g)].map((m) => [m[1], m[2]]));
+}
+
+test("every member column in the schema is exported or excluded with a reason", () => {
+  const tables = currentPublicTables();
+  assert.ok(tables.size > 30 && tables.has("circle_members"), "the migration replay sees the schema");
+  const read = new Set(exportSpecs());
+  const skip = notRead();
+  const missing = [];
+  const known = new Set();
+  for (const [table, cols] of tables) {
+    for (const col of cols) {
+      const key = `${table}.${col}`;
+      known.add(key);
+      if (!read.has(key) && !skip.has(key)) missing.push(key);
+    }
+  }
+  assert.deepStrictEqual(missing, [], "add these to SELF_EXPORT_TABLES, or to SELF_EXPORT_NOT_READ with a reason");
+  for (const key of [...read, ...skip.keys()]) assert.ok(known.has(key), `${key} is not a member column in the schema any more`);
+  for (const [key, reason] of skip) assert.ok(reason.length > 10, `${key} needs a reason`);
+});
+
+test("the export carries memberships, targets, results, reminders, owned circles and the account section", async () => {
+  const seed = {
+    circle_members: [
+      { club_id: "c1", user_id: ME, role: "owner", joined_at: "2026-10-01", share_defaults: {} },
+      { club_id: "c2", user_id: ME, role: "member", joined_at: "2026-10-02", share_defaults: {} },
+      { club_id: "c2", user_id: OTHER, role: "owner", joined_at: "2026-10-02", share_defaults: {} },
+    ],
+    clubs: [
+      { id: "c1", name: "שלנו", type: "friends", created_by: ME, invite_policy: "owner" },
+      { id: "c2", name: "שלהם", type: "friends", created_by: OTHER, invite_policy: "owner" },
+    ],
+    circle_targets: [{ club_id: "c1", user_id: ME, weekly_target: 3 }, { club_id: "c2", user_id: OTHER, weekly_target: 5 }],
+    member_targets: [{ user_id: ME, paused_until: null }],
+    benchmark_results: [{ club_id: "c1", user_id: ME, benchmark: "fran", month: "2026-12-01", result: "4:10" }, { club_id: "c1", user_id: OTHER, benchmark: "fran", month: "2026-12-01", result: "5:00" }],
+    reminder_prefs: [{ user_id: ME, workout_days: [0, 2], workout_hour: 7, workout_minute: 0 }],
+  };
+  const mock = seeded(seed);
+  mock.onRpc("self_export_account", () => ({ data: { passkeys: [{ friendly_name: "iPhone", created_at: "2026-11-01" }], recovery_codes: [{ kind: "recovery", created_at: "2026-10-01" }] }, error: null }));
+  const window = await boot(mock);
+  const out = JSON.parse(JSON.stringify(await window.communityBuildSelfExport()));
+  assert.strictEqual(out.format_version, 2);
+  assert.deepStrictEqual(out.data.circle_memberships.map((m) => m.club_id).sort(), ["c1", "c2"]);
+  assert.deepStrictEqual(out.data.owned_circles.map((c) => c.id), ["c1"], "only the circle the member owns");
+  assert.deepStrictEqual(out.data.circle_targets, [{ club_id: "c1", weekly_target: 3 }]);
+  assert.deepStrictEqual(out.data.benchmark_results.map((r) => r.result), ["4:10"]);
+  assert.strictEqual(out.data.reminder_prefs.length, 1);
+  assert.strictEqual(out.data.member_targets.length, 1);
+  assert.strictEqual(out.data.account.passkeys[0].friendly_name, "iPhone");
+  const text = JSON.stringify(out);
+  for (const leak of ["5:00", "שלהם", "code_hmac", "token_hash", "bodyweight"]) assert.ok(!text.includes(leak), `${leak} must not reach the export`);
 });

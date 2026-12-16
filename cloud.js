@@ -1593,22 +1593,60 @@
   // see is labelled beats no copy at all. No migration: this is read-only.
   const SELF_EXPORT_LIMIT = 20000;
   const SELF_EXPORT_TABLES = Object.freeze([
-    { section: "profile", table: "profiles", owner: "id", cols: "id,handle,display_name,emoji,created_at,updated_at" },
+    { section: "profile", table: "profiles", owner: "id", cols: "id,handle,display_name,emoji,recovery_verified_at,deleted_at,created_at,updated_at" },
     { section: "private_records", table: "private_records", owner: "user_id", cols: "record_type,record_id,payload,deleted_at,created_at,updated_at" },
-    { section: "posts", table: "workout_posts", owner: "author_id", cols: "id,post_type,source_type,source_record_id,visibility,title,result_text,body,comparison_key,score_value,score_direction,rx,occurred_on,metadata,status,published_at,created_at,updated_at" },
+    { section: "posts", table: "workout_posts", owner: "author_id", cols: "id,club_id,post_type,source_type,source_record_id,visibility,title,result_text,body,comparison_key,score_value,score_direction,rx,occurred_on,metadata,status,published_at,created_at,updated_at" },
     { section: "reactions", table: "reactions", owner: "user_id", cols: "post_id,kind,created_at" },
     { section: "blocked", table: "blocks", owner: "blocker_id", cols: "blocked_id,created_at" },
-    { section: "notifications", table: "notifications", owner: "user_id", cols: "id,type,category,title,body,source_type,source_id,deep_link,read_at,created_at" },
+    { section: "notifications", table: "notifications", owner: "user_id", cols: "id,circle_id,type,category,title,body,source_type,source_id,deep_link,read_at,created_at" },
     { section: "notification_preferences", table: "notification_preferences", owner: "user_id", cols: "type,channel,updated_at" },
-    { section: "push_subscriptions", table: "push_subscriptions", owner: "user_id", cols: "id,created_at,revoked_at" },
+    { section: "notification_batches", table: "notification_batches", owner: "user_id", cols: "category,pending_count,window_started_at,next_flush_at,last_flushed_at,updated_at" },
+    { section: "push_subscriptions", table: "push_subscriptions", owner: "user_id", cols: "id,app,created_at,revoked_at" },
     { section: "achievements", table: "member_achievements", owner: "user_id", cols: "id,achievement_id,source_id,unlocked_at,shared_at,visibility,repeatable,verified" },
     { section: "account_deletion_request", table: "account_deletion_requests", owner: "user_id", cols: "requested_at,purge_after" },
-    { section: "tagged_as_training_partner", table: "post_training_partners", owner: "tagged_user_id", cols: "post_id,created_at" },
+    { section: "tagged_as_training_partner", table: "post_training_partners", owner: "tagged_user_id", cols: "post_id,club_id,created_at,confirmed_at" },
+    { section: "training_partners_you_tagged", table: "post_training_partners", owner: "tagged_by", cols: "post_id,club_id,tagged_user_id,created_at,confirmed_at" },
     { section: "invite_redemption", table: "invite_redemptions", owner: "user_id", cols: "role,redeemed_at" },
+    // BL-134 (audit A-02): memberships, targets, results and reminders.
+    { section: "circle_memberships", table: "circle_members", owner: "user_id", cols: "club_id,role,joined_at,share_defaults" },
+    { section: "circle_targets", table: "circle_targets", owner: "user_id", cols: "club_id,weekly_target,updated_at" },
+    { section: "member_targets", table: "member_targets", owner: "user_id", cols: "paused_until,updated_at" },
+    { section: "benchmark_results", table: "benchmark_results", owner: "user_id", cols: "club_id,benchmark,month,result,rx_or_scaled,created_at,updated_at" },
+    { section: "reminder_prefs", table: "reminder_prefs", owner: "user_id", cols: "workout_days,workout_hour,workout_minute,digest_day,digest_hour,digest_minute,updated_at" },
+    { section: "club_announcements", table: "club_announcements", owner: "author_id", cols: "id,club_id,body,pinned,created_at" },
   ]);
   const SELF_EXPORT_RPCS = Object.freeze([
     { rpc: "bug_report_list_mine", section: "bug_reports" },
+    // BL-134: server-only tables (account activity, recovery code and reset
+    // request dates, passkeys, rate limits, invites), dates and counts only.
+    { rpc: "self_export_account", section: "account" },
   ]);
+  // The circles the member owns, with their settings. Read after the
+  // memberships, by role, because ownership passes on: created_by names who
+  // opened a circle, not who owns it now, and RLS hides a circle you left.
+  const SELF_EXPORT_OWNED_CIRCLE_COLS = "id,name,type,emoji,mode,benchmark_enabled,benchmark,benchmark_month,invite_policy,welcome_line,created_at";
+  // Every member column in the schema that SELF_EXPORT_TABLES does not read
+  // directly, and why. test/self-export.test.mjs replays the migrations and
+  // fails when a table gains a member column that is in neither list, so a
+  // new table cannot be left out of the export again.
+  const SELF_EXPORT_NOT_READ = Object.freeze({
+    "clubs.created_by": "owned_circles: read by role owner in circle_members",
+    "bug_reports.reporter_id": "bug_reports: bug_report_list_mine, without admin_note",
+    "bug_reports.handled_by": "staff column: who handled a report",
+    "blocks.blocked_id": "who blocked the member is never shown to them",
+    "notifications.actor_id": "rows that belong to the other members who were notified",
+    "club_staff_actions.actor_id": "the circle's staff audit, no client role reads it",
+    "account_activity.user_id": "account: self_export_account",
+    "recovery_codes.user_id": "account: self_export_account, dates only",
+    "reset_requests.user_id": "account: self_export_account, dates only",
+    "rate_limits.user_id": "account: self_export_account",
+    "invite_attempts.user_id": "account: self_export_account, without the hashed key",
+    "request_idempotency.user_id": "account: self_export_account, action and time only",
+    "circle_invites.created_by": "account: self_export_account, without the code or token hash",
+    "invites.created_by": "account: self_export_account, without the code hash",
+    "invites.redeemed_by": "account: self_export_account",
+    "invites.revoked_by": "account: self_export_account",
+  });
   // Belt and braces: each row is cut down to the columns its select named,
   // so a server that ever returns more (a "*" regression, a view that grows)
   // still cannot widen the file.
@@ -1639,11 +1677,22 @@
         sections[spec.section] = data || [];
       } catch (e) { unavailable.push(spec.section); }
     }));
+    const ownedIds = (sections.circle_memberships || []).filter((m) => m && m.role === "owner").map((m) => m.club_id);
+    if (ownedIds.length) {
+      try {
+        const { data, error } = await client.from("clubs").select(SELF_EXPORT_OWNED_CIRCLE_COLS).in("id", ownedIds).limit(SELF_EXPORT_LIMIT);
+        if (error) unavailable.push("owned_circles");
+        else sections.owned_circles = pickCols(data, SELF_EXPORT_OWNED_CIRCLE_COLS);
+      } catch (e) { unavailable.push("owned_circles"); }
+    } else if (!unavailable.includes("circle_memberships")) sections.owned_circles = [];
     const ordered = {};
     for (const key of Object.keys(sections).sort()) ordered[key] = sections[key];
     return {
       kind: "box-log-account-export",
-      format_version: 1,
+      // 2 (BL-134): memberships, targets, results, reminders, owned circles,
+      // announcements, tags you made and the server-only "account" section.
+      // Body weight is still not here: it never leaves the device.
+      format_version: 2,
       exported_at: new Date().toISOString(),
       user_id: uid,
       // Honest about its own gaps: a read RLS refused (a module switched
