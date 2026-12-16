@@ -1,3 +1,18 @@
+## 5.4.0: wave F, recap, date sheet, strict CSP — 2026-12-16
+
+Wave F of the BOX-LOG plan (`QUEUE.md` on branch `coord-boxlog`). App version **5.3.1 → 5.4.0**. Branches: #281, #283, #284, #286, #287, #288, #285, #289, and this release (it replaces #282, the 5.3.2 release). Migration: 202612150003 (BL-15b).
+
+- **iPhone bar (BL-130, #281):** installed on iPhone, the bottom bar no longer shakes when you scroll to the top or bottom of a page.
+- **Usage events (BL-15b, #283):** the empty `user_id` column on `analytics_events` and its trigger are removed (migration 202612150003). Nothing stored links a usage event to a person.
+- **Monthly recap (BL-75, #284):** from the 1st, Home shows a card about last month: workouts, new PRs, the lift done most, days trained together in a circle, and weeks met. It opens a recap page in יומן, where you can share the month as an image and look back at past months. All counted on your phone, with no comparison to anyone.
+- **Dates (BL-22, #286):** one in-app date sheet for every date field. Quick chips for the last week, a month grid for anything older, with your logged days marked.
+- **Feedback (BL-27, #286):** every save says it was saved, and most can be undone from the toast. Every screen that fails to load says so and offers נסו שוב.
+- **Accessibility (BL-21, #287):** the "עדכון חדש זמין" button is read by its name, and on desktop it no longer covers the side rail's first button. On the first-run screen at 200% text, the label no longer overlaps the name field. The accessibility scan now covers every screen and sheet.
+- **Strict CSP (BL-125, #288):** styles come only from the app's own stylesheets (app.css, legal.css, not-found.css). No inline styles are left, and 'unsafe-inline' is gone from every policy. All side-based CSS is logical (start/end). The app looks the same on every screen.
+- **Faster first open (BL-30, #285):** on a new device the welcome screen appears right away instead of after the app's scripts finish loading. Developer notes moved out of the page (`docs/index-html-notes.md`). A size budget test (`test/budget.json`) stops start-up files from growing; this release sets its limits to the post-merge sizes, with app.css as a first-load file.
+- **Browser checks (BL-131, #289):** the checks seed dates on the local day and pin their clock where the weekday matters (desktop-layout no longer fails after midnight; home-390 no longer fails Wednesday to Saturday); calendar-view-mode waits for the save instead of 50 ms.
+- **Integration fixes (this release):** the CSS the earlier branches added to index.html now lives in app.css, with logical properties only; their inline styles became classes; three browser checks set 200% text with a constructed stylesheet, since the CSP blocks an injected `<style>`.
+
 ## 5.3.1: iPhone bottom bar like Home — 2026-12-15
 
 App version **5.3.0 → 5.3.1**. Branches: #278, #279, and this release.

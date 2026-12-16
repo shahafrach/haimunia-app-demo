@@ -208,7 +208,7 @@ async function open(browser, pass, { user, circles = "one", hash = "" } = {}) {
   const errors = await consoleErrorCollector(page);
   await installMockCloud(page, seed(circles), user ? { user } : { user: null });
   await page.addInitScript({ content: `(${rpcs.toString()})();` });
-  if (pass.scale > 1) await page.addInitScript({ content: `document.addEventListener("DOMContentLoaded", () => { const st = document.createElement("style"); st.textContent = "html{font-size:${pass.scale * 100}% !important}"; document.head.appendChild(st); });` });
+  if (pass.scale > 1) await page.addInitScript({ content: `document.addEventListener("DOMContentLoaded", () => { const st = new CSSStyleSheet(); st.replaceSync("html{font-size:${pass.scale * 100}% !important}"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, st]; }); /* BL-25: a constructed sheet, since the CSP blocks an injected <style> */` });
   await page.goto(target.url + hash, { waitUntil: "networkidle" });
   await page.waitForSelector("#app", { state: "visible", timeout: 30000 });
   return { ctx, page, errors };
