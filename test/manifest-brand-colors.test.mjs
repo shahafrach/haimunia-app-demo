@@ -51,3 +51,10 @@ test("the icons are the S4 mark, at the sizes the manifest and index.html name",
     assert.ok(existsSync(new URL(f.slice(2), root)), `${f} exists`);
   }
 });
+
+// BL-134 (audit A-05, WCAG 2.2 1.3.4): the installed app turns with the phone.
+// scripts/browser-check/a11y-axe-scan.mjs measures every main screen at 844x390.
+test("the manifest does not lock the orientation", () => {
+  const m = JSON.parse(fs.readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
+  assert.ok(!("orientation" in m) || m.orientation === "any", `orientation is ${m.orientation}`);
+});

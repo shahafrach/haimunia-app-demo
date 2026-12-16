@@ -126,6 +126,30 @@ async function textOverlaps(page) {
     return out;
   });
 }
+/** Share of the viewport height left between the fixed and sticky bars of the top half and those of the bottom
+ *  half (BL-134: the tab bar floats a few pixels above the edge, a save button above it). An open sheet is the
+ *  screen itself, so the bars under it do not count. */
+async function openRoom(page) {
+  return page.evaluate(() => {
+    const H = innerHeight;
+    const sheet = document.querySelector(".modal-overlay.open");
+    let top = 0, bottom = H;
+    const bars = [];
+    if (!sheet) {
+      for (const el of document.querySelectorAll("body *")) {
+        const cs = getComputedStyle(el);
+        if (cs.position !== "fixed" && cs.position !== "sticky") continue;
+        if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0 || el.closest("[hidden], .modal-overlay, [aria-hidden=true]")) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < innerWidth * 0.4 || r.height < 8 || r.bottom <= 0 || r.top >= H) continue;
+        const name = `${el.id || String(el.className).split(" ")[0] || el.tagName.toLowerCase()}`;
+        if (r.top + r.height / 2 < H / 2) { if (r.bottom > top) { top = r.bottom; bars.push(`${name} top ${Math.round(r.bottom)}`); } }
+        else if (r.top < bottom) { bottom = r.top; bars.push(`${name} bottom ${Math.round(H - r.top)}`); }
+      }
+    }
+    return { free: Math.max(0, bottom - top) / H, bars };
+  });
+}
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 let shot = 0;
@@ -158,6 +182,10 @@ function auditor(pass) {
       }
       const over = await sideways(page);
       check(`${at}: no sideways scroll`, over <= 1, `${over}px`);
+      if (pass.landscape) {
+        const room = await openRoom(page);
+        check(`${at}: fixed bars leave at least half the height for the screen`, room.free >= 0.5, `${Math.round(room.free * 100)}% free: ${room.bars.join(", ")}`);
+      }
       const overlaps = await textOverlaps(page);
       check(`${at}: no text drawn over other text`, overlaps.length === 0, overlaps.slice(0, 4).join(" | "));
     }
@@ -366,6 +394,8 @@ const PASSES = [
   { name: "phone 390", width: 390, axe: true, targets: true },
   { name: "text 200%", width: 320, widths: [320, 360, 375, 390], scale: 2, axe: false, targets: false },
   { name: "desktop 1440", width: 1440, height: 900, axe: true, targets: true, desktop: true },
+  // BL-134 (audit A-05): the manifest no longer locks portrait, so a phone on its side is a real layout.
+  { name: "landscape 844x390", width: 844, height: 390, axe: false, targets: true, landscape: true },
 ].filter((p) => !ONLY || p.name.includes(ONLY));
 
 const target = await resolveLocalOnlyTarget();

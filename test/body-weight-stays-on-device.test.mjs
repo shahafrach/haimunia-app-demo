@@ -59,3 +59,16 @@ test("the only writers to private_records and the only queue callers are the gua
     assert.doesNotMatch(src, /rpc\([^)]*bodyweight|from\("[a-z_]+"\)\.(?:upsert|insert)\([^)]*bodyweight/);
   }
 });
+
+// BL-134 (audit A-10). Measures are free text: one named like body weight is
+// refused when added, and an older one stays on the device with its values.
+test("a measure named like body weight is refused, and an older one is never queued or uploaded", () => {
+  const c = {};
+  vm.createContext(c);
+  vm.runInContext(constantsJs.slice(constantsJs.indexOf("const BODYWEIGHT_MEASURE_NAME"), constantsJs.indexOf("const LIMITS = {")) + "\nthis.is = isBodyweightMeasureName;", c);
+  for (const name of ["משקל", "משקל גוף", "Weight", "kg", "BMI", "ק״ג"]) assert.equal(c.is(name), true, name);
+  for (const name of ["היקף מותן", "היקף זרוע", "Waist", "ירך"]) assert.equal(c.is(name), false, name);
+  assert.match(appJs, /async function addMeasureType[\s\S]{0,200}if \(isBodyweightMeasureName\(trimmed\)\) \{/);
+  assert.match(appJs, /async function queueSyncRecord[\s\S]{0,300}if \(!deleted && isDeviceOnlyRecord\(recordType, record\)\) return;/);
+  assert.match(cloudJs, /window\.isDeviceOnlyRecord\(row\.recordType, row\.payload\)\) \{ await window\.dbDeleteSyncOutbox\(row\.id\); continue; \}/);
+});

@@ -25,13 +25,16 @@ values ('aaaaaaaa-0000-4000-8000-0000000000f0', '11111111-2222-4333-8444-5555555
 
 -- --- the protected columns cannot move on a self update -------------
 select tests.set_auth(tests.uid('norec'));
-select lives_ok(
+-- BL-134 (202612160001): the column has no client UPDATE grant any more, so
+-- the statement is refused before the trigger; the trigger stays as a second line.
+select throws_ok(
   $$ update public.profiles set recovery_verified_at = now() where id = tests.uid('norec') $$,
-  'a self update naming recovery_verified_at is accepted');
+  '42501', null,
+  'a self update naming recovery_verified_at is refused (no column grant)');
 select is(
   (select recovery_verified_at from public.profiles where id = tests.uid('norec')),
   null,
-  'the protect trigger kept recovery_verified_at null on a self update');
+  'recovery_verified_at stays null after the refused self update');
 
 -- --- a first profile insert cannot arrive already stamped ----------
 select tests.set_auth('aaaaaaaa-0000-4000-8000-0000000000f0');
