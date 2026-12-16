@@ -64,8 +64,11 @@ test("Hebrew privacy page states the same load-bearing facts as the English file
   assert.doesNotMatch(privacyHtml, /משקל גוף ומדידות/);
   assert.match(privacyMd, /No third-party analytics and no ads/);
   assert.match(privacyHtml, /אין אנליטיקה של צד שלישי, אין פרסומות/);
-  assert.match(privacyMd, /region is not recorded/);
-  assert.match(privacyHtml, /אינו רשום במאגר הקוד/);
+  // BL-134 (A-03): the region is stated, from the Supabase project settings.
+  assert.match(privacyMd, /eu-central-1, Frankfurt, Germany/);
+  assert.match(privacyHtml, /eu-central-1, בפרנקפורט שבגרמניה/);
+  assert.match(privacyMd, /outside Israel, in the European Union/);
+  assert.match(privacyHtml, /מחוץ לישראל, באיחוד האירופי/);
 });
 
 test("the pages are linked from the app and precached", () => {
