@@ -17,9 +17,8 @@
 //
 // The code lives in state.ui.recovery.code only while it is on screen and is wiped when
 // the member continues. It is never written to localStorage and never sent anywhere but
-// the screen. Classic <script>, no IIFE, loaded before cloud.js; it reads state, client,
-// rerender, field, setFieldErrors, withCaptcha, esc and bidiText from the shared scope,
-// from inside function bodies only.
+// the screen. Classic <script> before cloud.js; reads state, client, (schedule)rerender,
+// field, setFieldErrors, withCaptcha, esc, bidiText from shared scope, in bodies.
 
   const RECOVERY_GENERIC_ERROR = "הפרטים לא תואמים, או שהיו יותר מדי ניסיונות. אפשר לנסות שוב בעוד כמה דקות.";
   const RECOVERY_ISSUE_ERROR = "לא הצלחנו ליצור קוד שחזור. בדקו את החיבור ונסו שוב.";
@@ -70,7 +69,6 @@
     r.statusTried = true;
     const { data, error } = await client.rpc("my_recovery_code_created_at");
     if (error) { r.statusTried = false; return; }
-    // BL-128: data that arrives while Me is open redraws it only when it changed, and once per frame.
     if (r.has === !!data) return;
     r.has = !!data;
     scheduleRerender();

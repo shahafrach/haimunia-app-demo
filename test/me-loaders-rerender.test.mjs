@@ -16,7 +16,7 @@ const body = (s, name) => {
 for (const [file, fn, same] of [
   ["recovery.js", "loadRecoveryStatus", /if \(r\.has === !!data\) return;/],
   ["mfa.js", "loadMfaStatus", /if \(m\.has === \(data\.nextLevel === "aal2"\)\) return;/],
-  ["notifications.js", "loadNotifPushStatus", /if \(after !== before\) scheduleRerender\(\);/],
+  ["notifications.js", "loadNotifPushStatus", /if \(JSON\.stringify\(state\.notif\.pushSub\) !== was\) scheduleRerender\(\);/],
   ["reminders.js", "loadReminderPrefs", null],
 ]) {
   test(`${fn} redraws Me once per frame${same ? ", and only on a change" : ""}`, () => {

@@ -9,8 +9,8 @@
 // The server never sees the private training log, so a reminder cannot know you already trained;
 // it is a nudge at the time you chose, nothing more.
 //
-// Classic <script>, no IIFE, loaded before cloud.js; reads state, client, esc, rerender, setMessage
-// from the shared scope, from inside function bodies only.
+// Classic <script> before cloud.js, reads state, client, esc, (schedule)rerender, setMessage
+// from the shared scope, inside function bodies only.
 
   const REMINDER_DAY_SHORT = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
   // The spoken name contains the visible letter (WCAG 2.5.3, label in name): "יום א׳", the usual Hebrew for Sunday.
@@ -40,7 +40,7 @@
     const { data, error } = await client.from("reminder_prefs").select("*").eq("user_id", state.user.id).maybeSingle();
     if (error) { r.loaded = false; return; }
     r.row = data || {};
-    scheduleRerender(); // BL-128: arrived data, once per frame with Me's other loaders
+    scheduleRerender();
   }
 
   async function saveReminder(kind, part, value) {

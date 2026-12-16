@@ -4,7 +4,8 @@
 // (supabase.com/kb/troubleshooting/postgrest-error-pgrst303-jwt-issued-at-future-dc3630).
 //
 // So the stack runs a fixed PostgREST: this script asks the registry the Supabase CLI pulls from for the tags
-// it has, picks the newest at or above 14.18, and writes it to <workdir>/supabase/.temp/rest-version, the file
+// it has, takes PINNED (the tag the lab ran green with, BL-136) or, if the registry dropped it, the newest at or
+// above 14.18, and writes it to <workdir>/supabase/.temp/rest-version, the file
 // the CLI reads to choose the PostgREST image (`supabase link` writes the same file). If the registry has no
 // such tag, or does not answer, nothing is written, the stack keeps the CLI's own PostgREST, and the lab's
 // BL-64 entry in open-rows.mjs still names the one PGRST303 it tolerates. The app is never changed for this.
@@ -15,6 +16,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const MIN_POSTGREST = [14, 18, 0];
+export const PINNED = "v16.8";
 const REGISTRY = "https://public.ecr.aws";
 const REPO = "supabase/postgrest";
 
@@ -27,8 +29,9 @@ export function cmp(a, b) {
   for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
   return 0;
 }
-/** The newest plain release tag at or above min, or null. */
-export function pickTag(tags, min = MIN_POSTGREST) {
+/** PINNED when the registry has it, else the newest plain release tag at or above min, else null. */
+export function pickTag(tags, min = MIN_POSTGREST, pinned = PINNED) {
+  if (pinned && (tags || []).includes(pinned)) return pinned;
   let best = null, bestV = null;
   for (const t of tags || []) {
     const v = parseTag(t);

@@ -308,12 +308,9 @@
   // Phase 2 reads use (coachEngage).
   async function loadNotifPushStatus() {
     state.notif.pushChecked = true;
-    const before = state.notif.pushSub ? state.notif.pushSub.endpoint : null;
-    // Reading the permission is not asking for it. This runs once, lazily,
-    // when a member lands on the Account tab, and it is what makes the
-    // "default" bucket - members who have never been asked - countable at
-    // all; a prompt-only measurement can only ever see the people who were
-    // already asked.
+    const was = JSON.stringify(state.notif.pushSub);
+    // Reading the permission is not asking for it. Once, lazily, on Me: it makes
+    // the never-asked "default" bucket countable. Me redraws only on a change (BL-128).
     notePushPermission("account_tab");
     if (!state.user || !client || !notifPushEnabled() || notifPushUnsupportedReason()) { state.notif.pushSub = null; return; }
     try {
@@ -344,9 +341,7 @@
     } catch (err) {
       state.notif.pushSub = null;
     }
-    // BL-128: redraw Me only when the subscription it shows changed, and once per frame.
-    const after = state.notif.pushSub ? state.notif.pushSub.endpoint : null;
-    if (after !== before) scheduleRerender();
+    if (JSON.stringify(state.notif.pushSub) !== was) scheduleRerender();
   }
   // THE PERMISSION SENTENCE, ONCE. It was typed out at four call sites (two
   // in enableNotifPush, one in its catch, one in runPushSelfTest) and the

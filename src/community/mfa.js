@@ -56,12 +56,10 @@
     const m = mfaUi();
     if (m.statusTried || !client || !state.user || state.user.is_anonymous || m.challenge) return;
     m.statusTried = true;
-    // The local assurance level, not listFactors(): that one asks the server who the user is, and for a
-    // session the server already ended (after a password recovery) it signs the app out under the member.
+    // Local assurance level: listFactors() asks the server and, after a password recovery, signs out. Me redraws only on a change (BL-128).
     try {
       const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
       if (error || !data) { m.statusTried = false; return; }
-      // BL-128: redraw Me only when the answer changed what it shows, and once per frame.
       if (m.has === (data.nextLevel === "aal2")) return;
       m.has = data.nextLevel === "aal2";
     } catch (e) { m.statusTried = false; return; }

@@ -2,9 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { pickTag, parseTag } from "../scripts/lab/postgrest-pin.mjs";
+import { pickTag, parseTag, PINNED } from "../scripts/lab/postgrest-pin.mjs";
 
-test("picks the newest plain release at or above 14.18", () => {
+test("takes the pinned tag when the registry has it", () => {
+  assert.equal(pickTag(["v14.18", "v16.8", "v17.0"]), PINNED);
+});
+test("else the newest plain release at or above 14.18", () => {
   assert.equal(pickTag(["v12.2.12", "v14.1", "v14.17", "v14.18", "v14.20.1", "v14.20", "latest", "v15.0.0-rc1"]), "v14.20.1");
   assert.equal(pickTag(["v14.18"]), "v14.18");
 });
