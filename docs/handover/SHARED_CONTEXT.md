@@ -10,7 +10,8 @@ of friends (a couple, or up to 20 friends) log training and cheer each other on.
 A personal project by Shahaf Rachmany, not a product: no payments, no public
 sign-up, no email or phone.
 
-Buildless vanilla JS: `index.html` (inline app stylesheet, linking `tokens.css`),
+Buildless vanilla JS: `index.html` (linking `tokens.css`, `app.css` and `app-styles.css`, the three
+styles a member picks in Me > תצוגה > סגנון: sky (default), poster, calm),
 `app.js` (the training log, on the device), `cloud.js` plus `src/community/*.js`
 (circles, sharing, notifications), `src/share-cards.js` (canvas cards). Supabase
 for auth and data, Cloudflare Pages for hosting.
@@ -19,7 +20,7 @@ Live: https://box-log.pages.dev
 Repo: `shahafrach/haimunia-app-demo` — public
 Supabase: `box-log`, ref `hvwakffluwvegedefoth` (free tier)
 
-**v5.4.0** (wave F: recap, date sheet, strict CSP) · 238 migrations · 72 pgTAP files (CI) · 59 browser checks · 3 e2e user tests ·
+**v5.5.0** (BL-132: three app styles, sky default) · 238 migrations · 72 pgTAP files (CI) · 61 browser checks · 3 e2e user tests ·
 current JS test count in `docs/PROJECT_STATUS.md`
 
 ## Read these first

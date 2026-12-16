@@ -1,3 +1,11 @@
+## 5.5.0: three app styles — 2026-12-16
+
+App version **5.4.0 → 5.5.0**. Branches: #292 (BL-132), and this release. No migration.
+
+- **Three styles (BL-132, #292):** Me > תצוגה > סגנון: שמיים חיים, the new default. Each tab's top is a sky that follows the time of day (morning, noon, evening, night), with its own piece of gym equipment. The other choices are פוסטר (bold dark blocks, hazard tape and an orange accent for the main action and the record) and רגוע (the familiar look). The choice is kept on the phone and applied before the first paint, together with light, dark and text size.
+- **Equipment drawings (BL-132, #292):** eight drawings (barbell, pull-up rig, kettlebell, dumbbell, box, rings, rope, rower) now mark the done and PR moment, the monthly recap, the next lift and an empty circle in every style. They load after the app opens and work offline.
+- **Checks (BL-132, #292):** contrast is checked per style and per time of day, in light and dark. The accessibility scan runs once per style.
+
 ## 5.4.0: wave F, recap, date sheet, strict CSP — 2026-12-16
 
 Wave F of the BOX-LOG plan (`QUEUE.md` on branch `coord-boxlog`). App version **5.3.1 → 5.4.0**. Branches: #281, #283, #284, #286, #287, #288, #285, #289, and this release (it replaces #282, the 5.3.2 release). Migration: 202612150003 (BL-15b).
