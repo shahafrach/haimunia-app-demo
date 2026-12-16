@@ -106,3 +106,18 @@ begin
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
   end loop;
 end $$;
+
+-- ---------------------------------------------------------------- 4. retention
+create or replace function public.retention_purge_reports_and_attempts()
+returns integer language plpgsql security definer set search_path = '' as $$
+declare v_total integer := 0; v_n integer;
+begin
+  delete from public.bug_reports where created_at < now() - interval '12 months';
+  get diagnostics v_n = row_count; v_total := v_total + v_n;
+  delete from public.invite_attempts where last_attempt_at < now() - interval '30 days';
+  get diagnostics v_n = row_count; v_total := v_total + v_n;
+  return v_total;
+end $$;
+revoke all on function public.retention_purge_reports_and_attempts() from public, anon, authenticated;
+grant execute on function public.retention_purge_reports_and_attempts() to service_role;
+select cron.schedule('reports-and-attempts-purge', '53 4 * * *', $$select public.retention_purge_reports_and_attempts()$$);

@@ -63,5 +63,20 @@ select is_empty($$
      and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute')) $$,
   'no SECURITY DEFINER trigger function is executable by authenticated or anon');
 
+-- 4. Retention ----------------------------------------------------------------------------------------
+delete from public.invite_attempts where user_id in (tests.uid('m1'), tests.uid('m2'));
+insert into public.bug_reports (reporter_id, body, created_at) values
+  (tests.uid('m1'), 'bl134 old', now() - interval '13 months'),
+  (tests.uid('m1'), 'bl134 new', now() - interval '11 months');
+insert into public.invite_attempts (user_id, actor_key_hash, window_started_at, last_attempt_at) values
+  (tests.uid('m1'), repeat('e', 64), now() - interval '31 days', now() - interval '31 days'),
+  (tests.uid('m2'), repeat('f', 64), now() - interval '1 day', now() - interval '1 day');
+select ok(public.retention_purge_reports_and_attempts() >= 2, 'the purge deletes the old report and the idle attempt');
+select is((select count(*)::int from public.bug_reports where body like 'bl134 %'), 1, 'the report under 12 months stays');
+select is((select count(*)::int from public.invite_attempts where user_id = tests.uid('m2')), 1, 'the recent attempt stays');
+select ok(exists (select 1 from cron.job where jobname = 'reports-and-attempts-purge'), 'the purge is scheduled');
+select ok(not has_function_privilege('authenticated', 'public.retention_purge_reports_and_attempts()', 'execute'),
+  'the purge is not callable by authenticated');
+
 select * from finish();
 rollback;

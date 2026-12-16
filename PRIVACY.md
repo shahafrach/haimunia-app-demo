@@ -25,8 +25,8 @@ BOX-LOG is a free training-log app, a personal project by Shahaf Rachmany, used 
 - **What you shared:** workouts and personal records (PRs) you chose to share to one circle, and the reactions on them (fist bump, fire, clap). Also the medals you earned.
 - **Trained together:** a tag naming a circle member. It counts for them only after they confirm.
 - **Notifications:** your preferences and, if you turn push on, your browser's push subscription at its push service.
-- **Blocks and פנייה messages** you submitted (the text you wrote and the app version).
-- **Rate limits:** an attempt counter per action on your account, and a hash (HMAC) of the username or of the IP address on password recovery and invite attempts. This is what stops guessing. Recovery attempts are deleted after a day. Each write also keeps a one-time id, so a retry is not counted twice.
+- **Blocks and פנייה messages** you submitted (the text you wrote and the app version). A פנייה message is deleted after 12 months.
+- **Rate limits:** an attempt counter per action on your account, and a hash (HMAC) of the username or of the IP address on password recovery and invite attempts. This is what stops guessing. Recovery attempts are deleted after a day, and invite attempts after 30 days with no new attempt. Each write also keeps a one-time id, so a retry is not counted twice.
 - **Usage events:** an action name and small properties, with no workout content. Deleted after 90 days.
 - **Private backup:** your workout log, custom exercises and measurements, without the body weight log. Stored under your account only. No circle member sees it and it is never sent to a circle.
 
@@ -63,7 +63,7 @@ An empty backup-only account is closed after 30 days. If you have saved even one
 
 **Leaving a circle:** your posts, reactions, tags and benchmark results in that circle are deleted. Your private log stays on your device. An owner who leaves passes ownership to the longest-standing member; the last member to leave deletes the circle. An owner can also remove a member, with the same clean-up.
 
-**Deleting your account:** your profile and shares disappear immediately and everything else is permanently deleted within 30 days: posts, reactions, notifications, push subscriptions and the private backup. The circle sees "a member left". Workouts on your device stay. Bug reports are kept without any link to you.
+**Deleting your account:** your profile and shares disappear immediately and everything else is permanently deleted within 30 days: posts, reactions, notifications, push subscriptions and the private backup. The circle sees "a member left". Workouts on your device stay. פנייה messages are kept without any link to you, for up to 12 months from when they were sent.
 
 **Download your data:** on Me, under About, the row "המידע שלכם בשרת" downloads a copy of everything stored about you on the server: profile, circles and targets, shares, results, reminders, notifications, the private backup, and the dates of your recovery code and passkeys (without the hashes themselves).
 
