@@ -2766,9 +2766,23 @@ function endLadder() {
 // backup gap, not just a redundant echo-back of the record that just
 // arrived (which is the one case this guard is actually for).
 const syncApplyingRemote = new Set();
+// Body weight never leaves the device: the bodyweight record type, and a
+// measure named like body weight with its measurements (BL-134, A-10).
+// cloud.js's outbox flush asks the same question before it uploads a row.
+function isDeviceOnlyRecord(recordType, record) {
+  if (!isBackupRecordType(recordType)) return true;
+  if (recordType === "measure_type") return isBodyweightMeasureName(record && record.name);
+  if (recordType === "measurement") {
+    const type = record && measureTypes.find((t) => t.id === record.typeId);
+    return !!type && isBodyweightMeasureName(type.name);
+  }
+  return false;
+}
+window.isDeviceOnlyRecord = isDeviceOnlyRecord;
 async function queueSyncRecord(recordType, record, deleted = false) {
   if (!record || !record.id) return;
   if (!isBackupRecordType(recordType)) return;
+  if (!deleted && isDeviceOnlyRecord(recordType, record)) return;
   if (syncApplyingRemote.has(`${recordType}:${record.id}`)) return;
   // userId binds this row to the member who made it. Live bug hunt, fresh
   // round 2 (2026-09-15): without it, flushOutbox() stamped whoever was
@@ -3406,6 +3420,11 @@ function latestMeasurement(typeId) {
 async function addMeasureType(name) {
   const trimmed = cleanStr(name, LIMITS.nameLen);
   if (!trimmed) return;
+  if (isBodyweightMeasureName(trimmed)) {
+    showToast("משקל גוף נרשם ביומן משקל הגוף, והוא לא יוצא מהמכשיר.");
+    paintToast();
+    return;
+  }
   const existing = measureTypes.find((t) => t.name.toLowerCase() === trimmed.toLowerCase());
   if (existing) {
     measureExpandedId = existing.id;

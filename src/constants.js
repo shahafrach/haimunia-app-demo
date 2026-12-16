@@ -458,6 +458,12 @@ const WOD_SCORE_TYPES = ["time", "amrap", "load", "emom"];
 // private_records for backup goes through isBackupRecordType().
 const DEVICE_ONLY_RECORD_TYPES = Object.freeze(["bodyweight"]);
 function isBackupRecordType(recordType) { return !DEVICE_ONLY_RECORD_TYPES.includes(recordType); }
+// BL-134 (audit A-10): measures are free text, so a member could name one
+// "משקל" and send body weight to the backup. A weight-like name is refused
+// when the measure is added (app.js addMeasureType), and any such measure
+// made before stays on the device (app.js isDeviceOnlyRecord).
+const BODYWEIGHT_MEASURE_NAME = /משקל|weight|ק[״"]ג|קילו|\bkg\b|\bbmi\b/i;
+function isBodyweightMeasureName(name) { return BODYWEIGHT_MEASURE_NAME.test(String(name || "")); }
 
 const LIMITS = {
   // idLen is read back off the shared module rather than restated here:

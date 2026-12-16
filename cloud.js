@@ -1120,6 +1120,8 @@
           // Body weight never leaves the device. A row queued before it was
           // excluded is discarded here, not uploaded.
           if (!isBackupRecordType(row.recordType)) { await window.dbDeleteSyncOutbox(row.id); continue; }
+          // BL-134 (A-10): a measure named like body weight, and its values.
+          if (!row.deleted && typeof window.isDeviceOnlyRecord === "function" && window.isDeviceOnlyRecord(row.recordType, row.payload)) { await window.dbDeleteSyncOutbox(row.id); continue; }
           // A ROW BELONGS TO WHOEVER MADE IT, not to whoever is signed in
           // when it finally drains. Same hunt, also CRITICAL and also
           // reproduced live: member A logs a workout while offline, signs
