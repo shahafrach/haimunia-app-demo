@@ -70,8 +70,10 @@
     r.statusTried = true;
     const { data, error } = await client.rpc("my_recovery_code_created_at");
     if (error) { r.statusTried = false; return; }
+    // BL-128: data that arrives while Me is open redraws it only when it changed, and once per frame.
+    if (r.has === !!data) return;
     r.has = !!data;
-    rerender();
+    scheduleRerender();
   }
 
   // The "forgot password" form on the login screen.

@@ -71,6 +71,8 @@ jobs:
       - name: start the local stack (applies every migration)
         run: |
           set +e
+          # BL-64 (BL-136): a PostgREST with the iat fix (14.18+), when the registry has one (scripts/lab/postgrest-pin.mjs).
+          node scripts/lab/postgrest-pin.mjs .
           supabase start 2>&1 | tee "$RUNNER_TEMP/start.log"
           rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ] && grep -q "Rate exceeded" "$RUNNER_TEMP/start.log"; then

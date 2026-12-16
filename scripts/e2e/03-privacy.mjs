@@ -294,7 +294,7 @@ let founderToken = null;
 await world.step(noa, "founder-send", "Noa sends a friend a founder link", async (s) => {
   await openMe(s, noa);
   await noa.reveal('[data-community-action="c-founder-open"]');
-  await noa.page.locator('[data-community-action="c-founder-open"]').scrollIntoViewIfNeeded();
+  await noa.scrollIntoView('[data-community-action="c-founder-open"]');
   await noa.tap('[data-community-action="c-founder-open"]');
   s.check(await noa.waitVisible('[data-community-action="c-founder-create"]', 6000), "the sheet offers to create the link");
   s.check(/לא מצטרפים למעגלים שלכם/.test(await noa.text()), "and says the friend does not join her circles");
@@ -342,7 +342,7 @@ await world.step(dev, "founder-friend", "The friend signs up and creates their o
 await world.step(avi, "avi-deletes", "Avi deletes his account", async (s) => {
   await openMe(s, avi);
   await avi.reveal('[data-community-action="delete-account"]');
-  await avi.page.locator('[data-community-action="delete-account"]').scrollIntoViewIfNeeded();
+  await avi.scrollIntoView('[data-community-action="delete-account"]');
   await avi.tap('[data-community-action="delete-account"]');
   const ask = await avi.waitVisible('[data-cloud-dialog="confirmSheet"]', 6000);
   s.check(ask, "deleting asks for a confirmation first");

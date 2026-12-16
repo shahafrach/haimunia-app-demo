@@ -93,7 +93,7 @@ await world.step(dana, "weekly-target", "Set a weekly target of 3", async (s) =>
   // BL-116: unset reads "—" and the first tap sets 3; set, one tap down and one up saves 3.
   const minus = dana.page.locator('#circleTargetPanel [data-community-action="c-target-step"][data-delta="-1"]').first();
   await dana.reveal(minus);
-  await minus.scrollIntoViewIfNeeded();
+  await dana.scrollIntoView(minus);
   const unset = ((await dana.page.locator("#circleTargetPanel [data-target-value]").first().textContent()) || "").trim() === "—";
   if (!unset) {
     const down = dana.rpc("set_weekly_target");
@@ -259,7 +259,7 @@ await world.step(dana, "notifications", "Turn on all seven notification switches
   await toggles.first().waitFor({ state: "attached", timeout: 10000 });
   await dana.reveal(toggles);
   s.check((await toggles.count()) === 7, "there are seven switches", String(await toggles.count()));
-  await toggles.first().scrollIntoViewIfNeeded();
+  await dana.scrollIntoView(toggles.first());
   const labels = await dana.page.$$eval("[data-notif-pref-row]", (rows) => rows.map((r) => r.innerText.replace(/\s+/g, " ").trim()));
   s.note("Switches: " + labels.join(" | "));
   for (let i = 0; i < 7; i++) {

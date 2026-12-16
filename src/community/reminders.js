@@ -40,7 +40,7 @@
     const { data, error } = await client.from("reminder_prefs").select("*").eq("user_id", state.user.id).maybeSingle();
     if (error) { r.loaded = false; return; }
     r.row = data || {};
-    rerender();
+    scheduleRerender(); // BL-128: arrived data, once per frame with Me's other loaders
   }
 
   async function saveReminder(kind, part, value) {

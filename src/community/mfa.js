@@ -61,9 +61,11 @@
     try {
       const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
       if (error || !data) { m.statusTried = false; return; }
+      // BL-128: redraw Me only when the answer changed what it shows, and once per frame.
+      if (m.has === (data.nextLevel === "aal2")) return;
       m.has = data.nextLevel === "aal2";
     } catch (e) { m.statusTried = false; return; }
-    rerender();
+    scheduleRerender();
   }
 
   // Login: the 6-digit code.
