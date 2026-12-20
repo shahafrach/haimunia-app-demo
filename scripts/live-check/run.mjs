@@ -98,7 +98,7 @@ async function person(name, { authenticator = false } = {}) {
     const req = route.request();
     let u;
     try { u = new URL(req.url()); } catch (e) { return route.abort(); }
-    // Usage counts never include the robot (the database drops a test member's rows too, 202612200001).
+    // Usage counts never include the robot (the database drops a test member's rows too, 202612200002).
     if (u.host === backendHost && u.pathname.startsWith("/rest/v1/analytics_events")) return route.abort("blockedbyclient");
     // Read-only: nothing reaches the backend at all, so the app cannot create anything (not even an anonymous session).
     if (!FULL && u.host === backendHost) return route.abort("blockedbyclient");

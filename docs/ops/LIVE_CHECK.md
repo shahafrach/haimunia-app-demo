@@ -61,7 +61,7 @@ sign-in with the CAPTCHA runs in lab persona N.
 
 ## Test members stay invisible
 
-The database enforces this (migration `202612200001_bl142_live_check.sql`, pgTAP `0173`), not only the script:
+The database enforces this (migration `202612200002_bl142_live_check.sql`, pgTAP `0174`), not only the script:
 
 - `analytics_events`: a test member's row is dropped. The browser also blocks those requests.
 - `profiles`: the handle prefix `zz_livecheck_` is reserved for test members.
@@ -111,4 +111,4 @@ repeat steps 1 to 3.
 - `scripts/live-check/run.mjs`: the steps. `cleanup.mjs`, `issue.mjs` and `selftest-local.mjs` are the helpers.
 - `supabase/functions/live-check/index.ts` with `supabase/functions/_shared/liveCheck.mjs`: the server side
   (unit tests: `test/live-check.test.mjs`).
-- `supabase/migrations/202612200001_bl142_live_check.sql`, `supabase/tests/0173_bl142_live_check_test.sql`.
+- `supabase/migrations/202612200002_bl142_live_check.sql`, `supabase/tests/0174_bl142_live_check_test.sql`.

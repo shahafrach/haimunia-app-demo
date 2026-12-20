@@ -1,4 +1,4 @@
--- 202612200001: the daily live check's test members (BL-142).
+-- 202612200002: the daily live check's test members (BL-142).
 --
 -- WHY. .github/workflows/live-check.yml drives a real browser against box-log.pages.dev every morning with a
 -- throwaway member that the live-check Edge Function creates and deletes (docs/ops/LIVE_CHECK.md). That member
@@ -34,7 +34,7 @@ returns boolean language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.live_check_member(uuid) from public, anon, authenticated;
 comment on function public.live_check_member(uuid) is
-  'BL-142 (202612200001): true only for a daily live-check member: app_metadata.live_check = true (service role only) AND the reserved e-mail zz_livecheck_*@members.haimuniya.invalid. Granted to no client role.';
+  'BL-142 (202612200002): true only for a daily live-check member: app_metadata.live_check = true (service role only) AND the reserved e-mail zz_livecheck_*@members.haimuniya.invalid. Granted to no client role.';
 
 -- 2. Usage counts never include the robot -------------------------------------------------------------------------
 create or replace function public.analytics_events_skip_live_check()
@@ -126,4 +126,4 @@ end $$;
 revoke all on function public.live_check_leftovers(uuid) from public, anon, authenticated;
 grant execute on function public.live_check_leftovers(uuid) to service_role;
 comment on function public.live_check_leftovers(uuid) is
-  'BL-142 (202612200001): {"schema.table.column": count} of every row in public, auth and storage that still names the member ({} = nothing left). Counts only. service_role only (the live-check Edge Function).';
+  'BL-142 (202612200002): {"schema.table.column": count} of every row in public, auth and storage that still names the member ({} = nothing left). Counts only. service_role only (the live-check Edge Function).';

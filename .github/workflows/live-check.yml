@@ -41,7 +41,7 @@ on:
       - 'scripts/live-check/**'
       - 'supabase/functions/live-check/**'
       - 'supabase/functions/_shared/liveCheck.mjs'
-      - 'supabase/migrations/202612200001_bl142_live_check.sql'
+      - 'supabase/migrations/202612200002_bl142_live_check.sql'
       - '.github/workflows/live-check.yml'
 permissions:
   contents: read

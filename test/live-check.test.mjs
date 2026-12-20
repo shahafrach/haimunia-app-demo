@@ -108,7 +108,7 @@ test("the Edge Function is wired: config.toml, deploy list, packaging", () => {
 });
 
 test("the migration: the predicate, three guards and the leftovers count; no client role gets any of them", () => {
-  const sql = read("supabase/migrations/202612200001_bl142_live_check.sql");
+  const sql = read("supabase/migrations/202612200002_bl142_live_check.sql");
   for (const fn of ["live_check_member(uuid)", "analytics_events_skip_live_check()", "profiles_reserve_live_check_handle()", "circle_members_live_check_isolation()", "live_check_leftovers(uuid)"]) {
     assert.match(sql, new RegExp(`revoke all on function public\\.${fn.replace(/[()]/g, "\\$&")} from public, anon, authenticated;`), fn);
   }
@@ -116,7 +116,7 @@ test("the migration: the predicate, three guards and the leftovers count; no cli
   assert.doesNotMatch(sql, /grant [^;]* to (anon|authenticated)/);
   assert.equal((sql.match(/security definer set search_path = ''/g) || []).length, 5);
   assert.match(sql, /raw_app_meta_data ->> 'live_check'/, "the flag is app_metadata (service role), never user_metadata");
-  assert.ok(fs.existsSync(new URL("../supabase/tests/0173_bl142_live_check_test.sql", import.meta.url)), "pgTAP test");
+  assert.ok(fs.existsSync(new URL("../supabase/tests/0174_bl142_live_check_test.sql", import.meta.url)), "pgTAP test");
 });
 
 test("the workflow: daily, issues only on the live job, cleanup always, no secret printed", () => {

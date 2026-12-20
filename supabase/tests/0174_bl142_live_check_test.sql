@@ -1,4 +1,4 @@
--- BL-142 (202612200001): the daily live check's test members.
+-- BL-142 (202612200002): the daily live check's test members.
 --   1. live_check_member: needs BOTH the service-role flag and the reserved e-mail.
 --   2. analytics_events: a test member's row is dropped; a real member's row is kept.
 --   3. profiles: the handle prefix zz_livecheck_ is reserved for test members.

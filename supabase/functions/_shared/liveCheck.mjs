@@ -15,7 +15,7 @@
 //
 // It acts ONLY on test members: app_metadata.live_check = true (only the service role can set it) AND the
 // reserved e-mail zz_livecheck_<hex>@members.haimuniya.invalid. A real member is refused, by id, every time.
-// The database repeats the rule (202612200001): reserved handle, no shared circle, no usage counts.
+// The database repeats the rule (202612200002): reserved handle, no shared circle, no usage counts.
 //
 // Plain JavaScript so node --test exercises it (test/live-check.test.mjs). Nothing here logs a token or a session.
 import { timingSafeEqualStrings } from "./cronAuth.mjs";
