@@ -2,6 +2,7 @@
 // on it: the check, what was saved, on a record the estimated 1RM with the gain from the old
 // best (the count-up ends on the final value; reduced motion shows only that), the circles
 // that will see it, WhatsApp with a personal line, סיום, and "ביטול הרישום".
+import "./helpers/pin-now.mjs"; // BL-137: one fixed day unless TEST_NOW; the weekday guard runs every day
 import { test } from "node:test";
 import assert from "node:assert";
 import { bootCommunity, waitFor, click } from "./helpers/circles.mjs";

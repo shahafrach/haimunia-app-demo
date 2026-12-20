@@ -1,6 +1,7 @@
 // BL-117 (review of 266 + 267): with no weekly target chosen, nothing is measured against the
 // default 3. The gear and Me say "עוד לא נקבע"; the circle hero, the weeks-met count and Home's week
 // strip must agree: no "x/3", no "עוד N השבוע", no weeks met. Once a target is chosen, they all show it.
+import "./helpers/pin-now.mjs"; // BL-137: one fixed day unless TEST_NOW; the weekday guard runs every day
 import { test } from "node:test";
 import assert from "node:assert";
 import { createCirclesMock, bootCircle, waitFor, membership, ME, CIRCLE_A } from "./helpers/circles.mjs";
