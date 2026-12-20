@@ -1523,6 +1523,7 @@
     // BL-141: nothing on this device may stay tied to the account that is going away. The log
     // belongs to nobody, so the next account's sign-up adopts it; its upload marker goes too.
     localStorage.removeItem(HISTORY_SYNCED_KEY);
+    localStorage.removeItem(BACKUP_ANSWER_KEY); // BL-147: the next account answers for itself
     if (typeof window.haimuniaReleaseLogOwner === "function") window.haimuniaReleaseLogOwner();
     state.ui.backupDeleteConfirm = false;
     // Before signOut(): its auth event is what repaints, and showToast()
@@ -2530,6 +2531,7 @@
     else if (action === "backup-enable") {
       localStorage.removeItem(BACKUP_OPTOUT_KEY);
       if (typeof window.haimuniaSetBackupConsent === "function") window.haimuniaSetBackupConsent("yes");
+      recordAccountBackupAnswer(true); // BL-147: this account's own answer
       // BL-141: yes means the log already on this device too, not only the next save.
       // Without a session yet, the anonymous one's arrival uploads it (maybeUploadHistory).
       if (!state.user) { historyUploadOwed = true; ensureAnonymousSession(); }
@@ -2565,6 +2567,7 @@
     }
     else if (action === "backup-optout") {
       localStorage.setItem(BACKUP_OPTOUT_KEY, "1");
+      recordAccountBackupAnswer(false); // BL-147: this account's own answer
       if (state.syncEnabled) { state.syncEnabled = false; localStorage.setItem("haimunia-demo:cloudSyncEnabled", "0"); }
       // The tap must answer (an admin thought the opt-out "didn't take"): a
       // toast confirms the change. What an opt-out does NOT do stays on the

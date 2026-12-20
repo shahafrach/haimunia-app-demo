@@ -1,11 +1,7 @@
 /* app.css: the app stylesheet. It was the <style id="app-css"> block in index.html until BL-25
    moved it here so style-src can drop 'unsafe-inline'. Loaded right after tokens.css, precached in
    sw.js REQUIRED_ASSETS. */
-/* ---- Base ----------------------------------------------------------------
-   Everything below reads semantic or component tokens from the block above and
-   nothing else: no color literal, no primitive. Colors, sizes and radii that a
-   rule needs and no token names are a sign the token is missing, not that the
-   rule may invent one. */
+/* ---- Base (git log) */
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   h1, h2, h3{ margin:0; font:inherit; }
   h1, h2, h3, .modal-title, .settings-block-title, .who-name{ font-family:var(--font-display); }
@@ -84,10 +80,7 @@
   #welcomeOverlay .scene-page__intro{ flex-shrink:0; position:static; color:var(--color-text); opacity:1; margin:0 0 var(--space-md); }
   #welcomeOverlay .scene-page__title{ color:var(--color-text); font-size:var(--text-display); }
   #welcomeOverlay .scene-sheet{ flex-shrink:0; margin-block-start:0; min-height:0; padding:0; border-radius:0; box-shadow:none; background:none; }
-  /* ---- Home in S4 tokens (BL-100) ------------------------------------------------------
-     The Iron Ledger Home (BL-93) re-dressed in S4: paper, white layered cards, Rubik for numbers
-     and heads, Assistant for text. The S4 Home itself (greeting, week strip, the open logging
-     card) is BL-102. rem type, tokens only, logical properties, every control 44px or more. */
+  /* ---- Home in S4 tokens (BL-100) (git log) */
   .home-intro{ margin:0 0 var(--space-sm); }
   /* The circles' bell beside the avatar: a round chip, like the avatar (BL-102). */
   .home-intro__actions .chip-btn{ width:44px; min-width:44px; height:44px; padding:0; border:0; border-radius:var(--radius-pill); background:var(--color-surface); box-shadow:var(--shadow-1); }
@@ -403,10 +396,7 @@
   }
   :root[data-vv] :is(#bottomNavWrap, [data-dock], .modal-overlay){ translate:0 var(--vv-bottom, 0px); }
   :root[data-vv] body::before{ translate:0 var(--vv-top, 0px); }
-  /* Whatever floats above the bottom bars (the circles' share bar and status toast) sits on top of
-     them, whatever they hold: the tab bar alone, plus the save bar, plus the install dock. app.js
-     writes the bars' height to --bottom-wrap-h. Without this the share bar sat over the save
-     button for its 12 seconds (docs/qa/user-tests-2026-10.md, finding 4). */
+  /* Whatever floats above the bottom bars (the circles' share bar and status toast) sits on top of (git log) */
   [data-dock]{ bottom:calc(var(--bottom-wrap-h, 92px) + 8px) !important; }
   /* A control the browser scrolls into view (a keyboard tab, a focused field, scrollIntoView) must
      land above the bars, not under them. */
@@ -485,11 +475,7 @@
   .reaction-summary{ min-width:44px; justify-content:center; }
   #notificationsBellBtn[hidden]{ display:none; }
   .skip-link{ position:absolute; inset-inline-start:var(--space-sm); top:0; z-index:100; padding:var(--space-sm) var(--space-md); min-height:44px; display:inline-flex; align-items:center; background:var(--color-surface); color:var(--color-text); border:2px solid var(--color-accent); border-radius:var(--radius-control); font-weight:800; }
-  /* BL-08 (axe 4.14 target-size at 320 px). Parked at top:-100px, the link reached
-     back over the menu button once large text wrapped it to three lines. Hidden,
-     it now moves up by its OWN height, so no text size can bring it back on
-     screen; focused, it takes its own row above the header instead of lying over
-     the menu button. */
+  /* BL-08 (axe 4.14 target-size at 320 px). Parked at top:-100px, the link reached (git log) */
   .skip-link:not(:focus){ transform:translateY(calc(-100% - var(--space-sm))); }
   .skip-link:focus{ position:relative; top:auto; inset-inline-start:auto; margin-block-start:calc(env(safe-area-inset-top, 0px) + var(--space-sm)); margin-inline-start:var(--space-sm); }
   .icon-chip-energy{ background:var(--color-accent-soft); color:var(--color-accent); }
@@ -810,11 +796,7 @@
   .notif-group-body{ padding-inline-start:var(--space-sm); }
   #notificationsOverlay .modal-sheet{ background:var(--sheet-bg); }
 
-/* ---- מעגלים (BL-105, S4 proto "viewCircles") ----------------------------------------------
-   The circle's name is the switcher, the gear opens its sheet. "השבוע שלנו" is the hero: seven
-   columns, member avatars on their tints, joined when they trained together, a moon for my rest
-   day. Then three numbers, the calm challenge card and the feed. rem type, tokens only, logical
-   properties, every control 44px or more; at 200% text it reflows (columns keep their avatars). */
+/* ---- מעגלים (BL-105, S4 proto "viewCircles") (git log) */
   .c4-head{ flex-direction:row !important; align-items:center; justify-content:space-between; gap:10px; }
   .c4-head .scene-page__title{ min-width:0; margin:0; font-size:min(1.625rem, 8.5vw); }
   .cswitch{ display:inline-flex; align-items:center; gap:8px; min-height:48px; max-width:100%; text-align:start; color:var(--color-text); font:inherit; }
@@ -1004,10 +986,7 @@
   .medal-badge .medal-name{ color:var(--color-text); }
   .medal-badge .medal-rule{ margin-top:2px; font-weight:600; color:var(--color-text-muted); }
   .ach-section-title{ font-family:var(--font-display); font-weight:600; font-size:1.0625rem; }
-/* ---- Me, sheets, confirms, toasts, first run, empty states (BL-106, S4) -----------------------
-   S4 "pageMe": one profile card whose "עריכה" opens the name and emoji in place, quiet group
-   headings, the account actions last. Sheets round to 28px with a Rubik title; a confirm is a
-   bottom sheet, ביטול and the action side by side. A toast is ink on paper. Every color is a token. */
+/* ---- Me, sheets, confirms, toasts, first run, empty states (BL-106, S4) (git log) */
   .me-card{ padding:0; margin-bottom:var(--space-md); border:0; border-radius:var(--radius-card); background:var(--card-bg); box-shadow:var(--card-shadow); }
   .me-card__sum{ list-style:none; display:flex; align-items:center; gap:14px; padding:16px; cursor:pointer; border-radius:inherit; }
   .me-card__sum::-webkit-details-marker{ display:none; }
@@ -1028,11 +1007,7 @@
   .me-data [data-community-action="self-export"]{ display:flex; text-decoration:none; background:var(--color-surface-2); color:var(--color-text); }
   .me-account{ display:flex; flex-direction:column; gap:10px; margin-top:26px; }
   .me-account .chip-btn{ width:100%; min-height:52px; border-radius:16px; font-weight:700; font-size:1rem; }
-/* ---- Me in S4 lists (BL-107b, proto "pageMe") -------------------------------------------------
-   Groups: a quiet Rubik heading over one card of rows. A row: icon tile, title and a quiet line, a
-   chevron, a switch or a stepper at its end. Switches are checkboxes with role="switch", drawn as S4
-   switches. One button style (.s4-btn), one destructive style (.s4-danger). The panels the circles
-   layer draws (recovery, Face ID, two-step login, cloud backup, blocked, medals) get the same card. */
+/* ---- Me in S4 lists (BL-107b, proto "pageMe") (git log) */
   .s4-group{ margin-top:24px; }
   .s4-group--tight{ margin-top:10px; }
   .s4-group__h, .me-s4 .ach-section-title{ margin:0 6px 8px; font-family:var(--font-display); font-weight:600; font-size:0.9375rem; color:var(--color-text-muted); letter-spacing:0; }
@@ -1203,6 +1178,17 @@
   .edit-sheet__btns .chip-btn{ width:100%; min-height:52px; border-radius:16px; font-weight:700; font-size:1rem; }
   .edit-sheet__btns .chip-btn.primary{ min-height:56px; border-radius:18px; font-family:var(--font-display); font-weight:600; font-size:1.125rem; }
   .edit-sheet__share{ display:flex; justify-content:center; }
+  /* BL-147: a logged WOD's sheet, and the rows that open it. */
+  .row__open{ display:block; min-height:44px; padding:0; background:none; border:0; text-align:start; color:inherit; font:inherit; cursor:pointer; }
+  .wod-sheet .wod-desc{ margin:0 0 6px; }
+  .wod-sheet__fields{ display:grid; gap:0; margin:10px 0 0; }
+  .wod-sheet__f{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--color-hair); }
+  .wod-sheet__f dt{ color:var(--color-text-muted); font-weight:600; }
+  .wod-sheet__f dd{ margin:0; font-weight:700; color:var(--color-text); text-align:end; min-width:0; overflow-wrap:anywhere; }
+  .wod-sheet__f .num{ font-family:var(--font-display); white-space:nowrap; }
+  .edit-sheet__btns .chip-btn svg{ width:18px; height:18px; margin-inline-end:6px; vertical-align:middle; }
+  .bench-attempt{ width:100%; background:none; border-inline:0; border-top:0; min-height:44px; text-align:start; color:inherit; font:inherit; }
+  button.bench-attempt{ cursor:pointer; }
   .done-medal{ margin:10px 0 0; font-weight:700; color:var(--color-text); }
   .lift-chart{ display:block; width:100%; height:auto; margin-top:12px; }
   .lift-chart__ln{ fill:none; stroke:var(--chart-line); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
@@ -1264,13 +1250,7 @@
   .week .d{ flex:none; }
   @media (max-width:360px){ .week{ padding-inline:8px; } .week .days{ gap:2px; } }
 
-/* ---- Tablet and desktop (BL-127) ------------------------------------------------------------
-   Phone: unchanged. Tablet (720px+): a wider column and bar. Desktop (1024px+): the tabs move to a
-   side rail on the start side (right in RTL) with Me, the bottom tab bar is not displayed, content
-   takes up to 1100px, screens that have two parts (dkSplit, app.js) show them side by side, sheets
-   become centered dialogs. Gated twice: the width query and html[data-layout="desktop"] (theme-init.js,
-   app.js syncLayoutAttr). A phone, installed or not, is never 1024px wide, so the bottom bar and
-   its pinning (#bottomNavWrap) are untouched there. */
+/* ---- Tablet and desktop (BL-127) (git log) */
   .side-rail{ display:none; }
   .dk-split, .dk-col{ display:contents; }
   @media (min-width:720px){
@@ -1640,10 +1620,7 @@
 .u-position-relative:not(#_):not(#_){ position:relative; }
 .u-ta-center:not(#_):not(#_){ text-align:center; }
 .u-ta-end:not(#_):not(#_){ text-align:end; }
-/* BL-26: start and end resolve against each element's own direction, so an LTR readout (.mono and
-   kin) inside a start-aligned RTL block would sit on the left. The readout's end is the block's
-   start (and the other way round), which is where the old text-align:right/left put it. :where()
-   keeps the rank at zero, so a class on the readout itself still wins. */
+/* BL-26: start and end resolve against each element's own direction, so an LTR readout (.mono and (git log) */
 :where(.u-ta-start, .notif-row) :where(.mono, .num, .tnum, .bl-wm, .u-direction-ltr, [dir="ltr"]){ text-align:end; }
 :where(.u-ta-end) :where(.mono, .num, .tnum, .bl-wm, .u-direction-ltr, [dir="ltr"]){ text-align:start; }
 .u-ta-start:not(#_):not(#_){ text-align:start; }
