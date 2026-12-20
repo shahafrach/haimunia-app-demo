@@ -4579,7 +4579,7 @@ function offerCommunityWorkoutShare(type, id, isEdit) {
   if (typeof window.postWorkoutToCircles !== "function") return;
   // quiet: the done screen is up for this save and says where it goes, so no "shared" bar too (BL-103).
   // WP-B: every set from Home's card is quiet; the save's toast says where it went (the bar would cover שמירה).
-  const homeCard = type === "strength_entry" && tab === "home" && homeComposer.step === "num";
+  const homeCard = type === "strength_entry" && homeSaveInFlight;
   try { window.postWorkoutToCircles(type, id, { refreshOnly: !!isEdit, quiet: doneScreenFor(id) || homeCard }); } catch (e) { /* the community layer owns its own failures; a save never fails for one */ }
   const e = homeCard && !isEdit && pendingToast && !doneScreenFor(id) ? entries.find((x) => x.id === id) : null;
   const on = e && typeof window.communityDoneCircles === "function" ? (window.communityDoneCircles(e.date) || []).filter((c) => c.on) : [];
@@ -6714,13 +6714,14 @@ function homeSetDateOffset(off) {
 // button reading "שמירת סט N", so five sets are five taps. Every set is its own entry (PR detection and the
 // estimate run per set). The done sheet comes only for a record or a met week (momentAfterSet); any other
 // save gets the tick on its row, a haptic and the undo toast.
-let homeSavedAt = 0;
+let homeSavedAt = 0, homeSaveInFlight = false;
 async function homeSave() {
   const before = entries.length;
   const lift = homeComposer.ex;
   const prior = homeSetEntries(homeComposer);
   homeSetDateOffset(homeComposer.dateOff);
-  await saveSet();
+  homeSaveInFlight = true;
+  try { await saveSet(); } finally { homeSaveInFlight = false; }
   if (entries.length > before && entries[0] && entries[0].exerciseId === lift) {
     homeComposer = { step: "num", mode: "strength", ex: lift, dateOff: homeComposer.dateOff, setIds: prior.map((e) => e.id).concat(entries[0].id) };
     homeSavedAt = Date.now();
