@@ -1320,7 +1320,7 @@
 /* ---- Former inline styles (BL-25): strict CSP, so one-off declarations are u-* classes, one declaration each;
    :not(#_) twice makes each outrank the selectors above as the style attribute did. Prefer component classes. */
 /* Components that held a computed style="" before BL-25. Same rank as the u-* rules below. */
-.pct-chip:not(#_):not(#_){ background:var(--color-surface-sunken); border:1px solid var(--color-border); border-radius:10px; padding:6px 10px; font-size:.7812rem; font-weight:700; color:var(--color-text-muted); min-height:44px; cursor:pointer; }
+.pct-chip:not(#_):not(#_){ background:var(--color-surface-sunken); border:1px solid var(--color-border); border-radius:10px; padding:6px 10px; font-size:.78125rem; font-weight:700; color:var(--color-text-muted); min-height:44px; cursor:pointer; }
 /* Plate sizes per side, heaviest first (PLATE_DEFS in src/constants.js names the ids). */
 .plate--25:not(#_):not(#_){ width:15px; height:78px; background:var(--plate-25); }
 .plate--20:not(#_):not(#_){ width:15px; height:70px; background:var(--plate-20); }
@@ -1518,11 +1518,11 @@
 .u-fs-10:not(#_):not(#_){ font-size:10px; }
 .u-fs-10_5:not(#_):not(#_){ font-size:10.5px; }
 .u-fs-11:not(#_):not(#_){ font-size:.6875rem; }
-.u-fs-11_5:not(#_):not(#_){ font-size:.7188rem; }
+.u-fs-11_5:not(#_):not(#_){ font-size:.71875rem; }
 .u-fs-12:not(#_):not(#_){ font-size:.75rem; }
-.u-fs-12_5:not(#_):not(#_){ font-size:.7812rem; }
+.u-fs-12_5:not(#_):not(#_){ font-size:.78125rem; }
 .u-fs-13:not(#_):not(#_){ font-size:.8125rem; }
-.u-fs-13_5:not(#_):not(#_){ font-size:.8438rem; }
+.u-fs-13_5:not(#_):not(#_){ font-size:.84375rem; }
 .u-fs-14:not(#_):not(#_){ font-size:.875rem; }
 .u-fs-15:not(#_):not(#_){ font-size:.9375rem; }
 .u-fs-16:not(#_):not(#_){ font-size:1rem; }
