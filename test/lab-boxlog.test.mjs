@@ -85,7 +85,7 @@ test("passkeyShipped: N is SKIP (BL-11) until BOX-LOG's client asks for a passke
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("BOX-LOG is served from its own port with a local-only, CAPTCHA-off copy of cloud-config.js", () => {
+test("BOX-LOG is served from its own port with a local-only copy of cloud-config.js, CAPTCHA on with the test key (BL-139)", () => {
   assert.equal(BOXLOG_PORT, 4175);
   assert.ok(![CLUB_PORT, OLD_PORT].includes(BOXLOG_PORT));
   assert.equal(PROD_ORIGIN[BOXLOG_ORIGIN], "https://box-log.pages.dev");
@@ -96,8 +96,8 @@ test("BOX-LOG is served from its own port with a local-only, CAPTCHA-off copy of
   vm.runInNewContext(out, sandbox);
   const cfg = sandbox.window.HAIMUNIA_CONFIG;
   assert.equal(cfg.supabaseUrl, FAKE_ORIGIN);
-  assert.equal(cfg.captchaSiteKey, "");
-  assert.equal(cfg.captchaProvider, "");
+  assert.equal(cfg.captchaSiteKey, "1x00000000000000000000BB", "Cloudflare's always-pass test key, never the shipped one");
+  assert.equal(cfg.captchaProvider, "turnstile");
   const shippedKey = (shipped.match(/supabasePublishableKey:\s*"([^"]+)"/) || [])[1];
   assert.ok(shippedKey && !out.includes(shippedKey), "the production key is not in the served config");
   assert.ok(!/[a-z0-9]{20}\.supabase\.co/.test(out), "no production project address in the served config");

@@ -68,6 +68,22 @@ minimum_password_length = 10
 # Q-38g (2026-11-18, owner): length only. set-auth-config.yml sets the same on the project.
 password_requirements = ""
 
+# BL-139: the local stack runs with production's abuse guards, so an auth call that skips them fails e2e and the
+# lab instead of production. CAPTCHA: production has Turnstile on (set-auth-config.yml checks it); here it is on with
+# Cloudflare's always-pass TEST secret, a public documentation value, not a secret
+# (developers.cloudflare.com/turnstile/troubleshooting/testing). It only accepts the dummy token Cloudflare's test
+# site keys produce, so the real site key cannot sign in against this stack. scripts/e2e and the lab serve the app
+# with the test site key. test/auth-config-parity.test.mjs keeps this file and set-auth-config.yml in step.
+[auth.captcha]
+enabled = true
+provider = "turnstile"
+secret = "1x0000000000000000000000000000000AA"
+
+# Production's anonymous sign-in limit per hour per IP after launch week (auth-launch-limit.yml). The lab
+# replaces this table with its own (one machine makes every request).
+[auth.rate_limit]
+anonymous_users = 60
+
 [auth.email]
 enable_signup = true
 # Matches the real project's "Confirm email OFF" setting - see

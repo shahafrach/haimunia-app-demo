@@ -36,10 +36,13 @@ async function call(method, pathAndQuery, { body, token, ip, origin = "https://h
   try { json = await res.json(); } catch (e) { /* not JSON */ }
   return { status: res.status, json };
 }
+// BL-139: /signup and /token are CAPTCHA-protected on BOX-LOG's stack, as on production; Cloudflare's test token
+// passes the stack's test secret (config.toml). A stack without CAPTCHA ignores it.
+const captcha = { gotrue_meta_security: { captcha_token: "XXXX.DUMMY.TOKEN.XXXX" } };
 export const api = {
-  signUp: (username, password) => call("POST", "/auth/v1/signup", { body: { email: emailOf(username), password } }),
-  signIn: (username, password) => call("POST", "/auth/v1/token?grant_type=password", { body: { email: emailOf(username), password } }),
-  anon: (ip) => call("POST", "/auth/v1/signup", { body: {}, ip }),
+  signUp: (username, password) => call("POST", "/auth/v1/signup", { body: { email: emailOf(username), password, ...captcha } }),
+  signIn: (username, password) => call("POST", "/auth/v1/token?grant_type=password", { body: { email: emailOf(username), password, ...captcha } }),
+  anon: (ip) => call("POST", "/auth/v1/signup", { body: { ...captcha }, ip }),
   rpc: (name, args, token, ip) => call("POST", "/rest/v1/rpc/" + name, { body: args || {}, token, ip }),
   select: (pathAndQuery, token) => call("GET", "/rest/v1/" + pathAndQuery, { token }),
   fn: (name, body, opts) => call("POST", "/functions/v1/" + name, { body, ...(opts || {}) }),

@@ -18,7 +18,8 @@
 # The club app is shahafrach/haimunia-club at main; the old app is haimuniya/haimunia-app at main. Both public.
 # BOX-LOG is this repository at main (LAB_BOXLOG_REF). Club and BOX-LOG are separate jobs (matrix.app), each with its
 # own local stack, so each stays inside its time limit; one report job merges all four.
-# CAPTCHA IS OFF in the lab (the local stack has no Turnstile secret). Passkeys: the lab's copy of config.toml turns
+# CAPTCHA: ON for BOX-LOG, as on production (BL-139: Cloudflare's test keys, scripts/lab/lib/device.mjs answers the
+# widget script, Auth verifies the token); off for the club app, which is served without a site key. Passkeys: the lab's copy of config.toml turns
 # them on for http://localhost:4173; WebKit's passkey is mocked (no virtual authenticator there), Chromium's is real.
 #
 # A failing lab fails the workflow; on the nightly run that red run is the alert, as for the other scheduled jobs,
@@ -115,6 +116,12 @@ jobs:
           mkdir -p "$LAB"
           cp -r supabase "$LAB/supabase"
           rm -f "$LAB"/supabase/functions/*/deno.lock
+          # BL-139: the repository's config.toml carries production's CAPTCHA (Turnstile test keys) and anonymous
+          # limit. The lab sets its own limits below, so that table goes; the club app (another repository) is served
+          # without CAPTCHA, so its stack drops [auth.captcha]. BOX-LOG keeps it: a call without a token fails here.
+          drop_table() { awk -v t="[$1]" '/^\[/{skip=($0==t)} !skip' "$LAB/supabase/config.toml" > "$LAB/c.tmp" && mv "$LAB/c.tmp" "$LAB/supabase/config.toml"; }
+          drop_table auth.rate_limit
+          if [ "${{ matrix.app }}" != "boxlog" ]; then drop_table auth.captcha; fi
           cp "$LAB/supabase/config.toml" "$LAB/config.base.toml"
           # BL-64 (BL-136): a PostgREST with the iat fix (14.18+), when the registry has one; see the script.
           node scripts/lab/postgrest-pin.mjs "$LAB"
@@ -202,7 +209,7 @@ jobs:
 
       - name: passkeys on the local stack
         run: |
-          code="$(curl -s -o "$RUNNER_TEMP/pk.json" -w '%{http_code}' -X POST "$LAB_API_URL/auth/v1/passkeys/authentication/options" -H "apikey: $LAB_ANON_KEY" -H 'Content-Type: application/json' -d '{}' || true)"
+          code="$(curl -s -o "$RUNNER_TEMP/pk.json" -w '%{http_code}' -X POST "$LAB_API_URL/auth/v1/passkeys/authentication/options" -H "apikey: $LAB_ANON_KEY" -H 'Content-Type: application/json' -d '{"gotrue_meta_security":{"captcha_token":"XXXX.DUMMY.TOKEN.XXXX"}}' || true)"
           echo "passkeys/authentication/options answered $code: $(head -c 160 "$RUNNER_TEMP/pk.json")"
           if [ "$code" != "200" ] && [ "$LAB_PASSKEYS" = "on" ]; then echo "LAB_PASSKEYS=off" >> "$GITHUB_ENV"; echo "::warning::the stack started, but passkeys are not answering"; fi
 

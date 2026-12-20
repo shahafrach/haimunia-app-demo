@@ -3,20 +3,11 @@
 // ---- BL-11: sign-in with Face ID (a passkey), port of club Q-38c/e/f and Q-83, client side --------------
 //
 // Supabase's native passkeys (WebAuthn), relying party box-log.pages.dev (BL-10, set-auth-config.yml).
-// EXPERIMENTAL (docs/circles/decisions.md, "Passkeys move to BOX-LOG"): the password and the recovery code
-// stay the way in, and every screen here keeps them one tap away.
+// EXPERIMENTAL (decisions.md, "Passkeys move to BOX-LOG"): password and recovery code stay one tap away.
 //
-//   * login: "כניסה עם Face ID" is the first button; the username field also offers the passkey quietly
-//     (conditional mediation), and that quiet offer is ABORTED when the button is tapped (club Q-83), so the
-//     two ceremonies never race;
-//   * sign-up: one button right after the recovery code, on the same screen, once the code is saved;
-//   * Me: the same button, from a FRESH sign-in only (a password sign-in, a sign-up or a Face ID sign-in on
-//     this page in the last 10 minutes; otherwise the password is asked for once, here);
-//   * recovery: Face ID, or the recovery code, or a new account with an invite: one sentence says so.
-//
-// Safari keeps a tap's right to start Face ID only until the first await, so the challenge is fetched BEFORE
-// the tap (when a screen with the button renders) and the button shows only once it is ready; the tap then
-// calls navigator.credentials.get/create with nothing awaited first (club Q-52, Q-70).
+// Screens: login (button + quiet autofill offer, aborted on tap, Q-83), sign-up (after the recovery code), Me
+// (fresh sign-in only, else the password once), recovery. Safari keeps a tap's right to Face ID only until the
+// first await, so the challenge is fetched BEFORE the tap and the tap awaits nothing (club Q-52, Q-70).
 //
 // Classic <script>, no IIFE, loaded after recovery.js; it reads state, client, rerender, esc, bidiText,
 // field, setFieldErrors, sectionHead, withCaptcha, withStepLimit, isStepTimeout, SIGNIN_TIMEOUT_TEXT and
@@ -97,10 +88,7 @@
   }
 
   // ---- BL-60: a repaint that keeps what the member typed ---------------------------------------------------
-  // Every answer here arrives on its own time (the challenge, a cancelled or failed ceremony) and repaints the
-  // whole tab. The login, recovery and re-auth forms are rebuilt from markup, so a username or password typed
-  // before the answer landed was wiped (lab persona N, PR 216). The values, the focused field and its caret are
-  // taken before the repaint and put back after it, with the helpers setFieldErrors already uses (cloud.js).
+  // A repaint rebuilds the forms: typed values, focus and caret are kept across it (lab persona N, PR 216).
   const PASSKEY_KEPT_FORMS = ["communityLogin", "communityRecover", "communityPasskeyReauth"];
   function passkeyRerender() {
     const kept = [];
@@ -133,8 +121,10 @@
     if (p.prep && Date.now() - p.at < PASSKEY_PREP_MS) return;
     p.loading = true;
     const had = !!p.prep;
+    // BL-139: the server puts this behind CAPTCHA; a fresh single-use token per request, none means no request.
     try {
-      const r = await client.auth._startPasskeyAuthentication({ options: {} });
+      const r = await withCaptcha((captchaToken) =>
+        client.auth._startPasskeyAuthentication({ options: captchaToken ? { captchaToken } : {} }));
       p.prep = r && !r.error && r.data && r.data.options ? r.data : null;
       p.at = Date.now();
     } catch (e) { p.prep = null; }
@@ -142,6 +132,16 @@
     if (!had && p.prep && passkeySignInScreenOpen()) passkeyRerender();
     else startConditionalPasskey();
   }
+
+  function passkeyPrepStale(p) { return !p.prep || Date.now() - p.at >= PASSKEY_PREP_MS; }
+  // BL-139: a stale challenge is re-fetched (new token) on render and on return to the page, not by a timer.
+  function refreshStalePasskey() {
+    const p = passkeySignIn;
+    if (!p.prep || p.busy || p.loading || !passkeyPrepStale(p) || !passkeySignInScreenOpen()) return;
+    abortConditionalPasskey();
+    preparePasskeySignIn();
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshStalePasskey(); });
 
   /** The screens that carry the sign-in button: the login form and the "forgot password" form. */
   function passkeySignInScreenOpen() {
@@ -184,6 +184,8 @@
     const prep = p.prep;
     if (!prep || !passkeyAuthSplit()) { p.error = passkeyErrorText(null); passkeyRerender(); return; }
     abortConditionalPasskey();
+    // BL-139: a stale one would fail on the server: drop it, fetch anew, and the next tap uses that.
+    if (passkeyPrepStale(p)) { p.prep = null; p.error = ""; passkeyRerender(); return; }
     let req;
     try { req = navigator.credentials.get({ publicKey: passkeyRequestOptions(prep.options) }); }
     catch (e) { p.error = passkeyErrorText(e); passkeyRerender(); return; }
@@ -223,6 +225,7 @@
     const err = p.error ? `<div class="u-mb-10 field-error" role="alert" data-passkey-error="1">${esc(p.error)}</div>` : "";
     if (p.busy) return `<div data-passkey-signin="busy" role="status" class="u-fw-700 u-m-4-0-12">נכנסים עם ${esc(passkeyName())}…</div>`;
     if (!p.prep) { if (!p.loading) setTimeout(preparePasskeySignIn, 0); return err; }
+    if (!p.loading && passkeyPrepStale(p)) setTimeout(refreshStalePasskey, 0); // BL-139
     const label = (p.error ? "נסו שוב עם " : "כניסה עם ") + passkeyName();
     const or = where === "recover" ? "או עם קוד השחזור:" : "או עם שם משתמש וסיסמה:";
     return `${err}<button class="save-btn" type="button" data-community-action="passkey-signin" data-passkey-signin="ready">${esc(label)}</button>

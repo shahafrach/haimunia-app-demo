@@ -10,7 +10,7 @@
 // undetected (see community-sync-ordering.test.mjs for the source-text
 // version of that same guard; test/community-live-*.test.mjs are the
 // executing versions this file makes possible).
-export function createMockSupabase(seedTables = {}) {
+export function createMockSupabase(seedTables = {}, mockOpts = {}) {
   const db = {};
   for (const [table, rows] of Object.entries(seedTables)) db[table] = rows;
   // Every member the fixture seeds - or creates, by saving a profile - is in
@@ -1907,5 +1907,58 @@ export function createMockSupabase(seedTables = {}) {
       };
     },
   };
+  // BL-139: the server's CAPTCHA rule, mirrored. With mockOpts.captcha (the browser checks set it, since the
+  // shipped config has a Turnstile site key), every auth call that GoTrue puts behind verifyCaptcha answers
+  // like production when it carries no token: 400 "captcha protection: request disallowed (no captcha_token
+  // found)". A token is single use, as Turnstile's siteverify treats it, so a reused one is refused too.
+  // The rule is installed with accessors, so a test that swaps in its own stub (auth._startPasskeyAuthentication
+  // = async () => ...) still gets the rule in front of it. Unprotected on the server, and so here: refresh,
+  // updateUser (PUT /user), MFA, passkey registration and verify, recovery codes, signOut.
+  mock.captchaRejections = [];
+  if (mockOpts.captcha) {
+    installCaptchaRule(mock.client.auth, mock.captchaRejections);
+    const makeSecondary = mock.secondaryClient;
+    mock.secondaryClient = () => { const c = makeSecondary(); installCaptchaRule(c.auth, mock.captchaRejections); return c; };
+  }
   return mock;
+}
+
+// GoTrue routes behind verifyCaptcha (supabase/auth internal/api/api.go): /signup (signUp, signInAnonymously),
+// /token with grant_type=password (signInWithPassword), /otp, /magiclink, /recover, /resend, /sso and
+// /passkeys/authentication/options. Each entry reads the token where supabase-js puts it in that call.
+export const CAPTCHA_PROTECTED_AUTH = {
+  signUp: (a) => a && a.options && a.options.captchaToken,
+  signInAnonymously: (a) => a && a.options && a.options.captchaToken,
+  signInWithPassword: (a) => a && a.options && a.options.captchaToken,
+  signInWithOtp: (a) => a && a.options && a.options.captchaToken,
+  resetPasswordForEmail: (_email, o) => o && o.captchaToken,
+  resend: (a) => a && a.options && a.options.captchaToken,
+  signInWithSSO: (a) => a && a.options && a.options.captchaToken,
+  _startPasskeyAuthentication: (a) => a && a.options && a.options.captchaToken,
+};
+export const CAPTCHA_MISSING_MESSAGE = "captcha protection: request disallowed (no captcha_token found)";
+
+function installCaptchaRule(auth, rejections) {
+  const used = new Set();
+  for (const [name, tokenOf] of Object.entries(CAPTCHA_PROTECTED_AUTH)) {
+    let impl = auth[name];
+    Object.defineProperty(auth, name, {
+      configurable: true,
+      enumerable: true,
+      get: () => (impl ? guarded : undefined),
+      set: (fn) => { impl = fn; },
+    });
+    function guarded(...args) {
+      const token = tokenOf(...args);
+      let message = "";
+      if (!token) message = CAPTCHA_MISSING_MESSAGE;
+      else if (used.has(token)) message = "captcha protection: request disallowed (timeout-or-duplicate)";
+      if (message) {
+        rejections.push({ call: name, message });
+        return Promise.resolve({ data: null, error: { message, status: 400, code: "captcha_failed" } });
+      }
+      used.add(token);
+      return impl.apply(this, args);
+    }
+  }
 }
