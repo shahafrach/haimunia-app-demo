@@ -1042,8 +1042,17 @@
     outboxFlushing = runOutboxFlush().finally(() => { outboxFlushing = null; });
     return outboxFlushing;
   }
+  // BL-141: a row type the server refused (a 400: a check, a policy, a payload limit) waits before
+  // it is sent again, 5 minutes doubling to an hour, so one refusal is one request and one
+  // נסו שוב, not a request per save. Other types keep going. נסו שוב clears the wait.
+  const refusedTypes = new Map();
+  function holdType(type) {
+    const prev = refusedTypes.get(type);
+    const delay = prev ? Math.min(prev.delay * 2, 3600000) : 300000;
+    refusedTypes.set(type, { until: Date.now() + delay, delay });
+  }
   async function runOutboxFlush() {
-    let failed = 0, offline = false, sent = 0;
+    let failed = 0, offline = false, sent = 0, held = 0;
     try {
       do {
         outboxFlushQueued = false;
@@ -1072,6 +1081,8 @@
           // under their own id, uploadHistoryNow(), so a row stamped by a
           // deleted account on this device does not strand its record.)
           if (row.userId && row.userId !== me) continue;
+          const hold = refusedTypes.get(row.recordType);
+          if (hold && Date.now() < hold.until) { held++; continue; }
           const payload = { user_id: me, record_type: row.recordType, record_id: row.recordId, payload: row.payload || {}, deleted_at: row.deleted ? new Date(row.queuedAt).toISOString() : null, updated_at: new Date(row.queuedAt).toISOString() };
           let error;
           try { ({ error } = await client.from("private_records").upsert(payload, { onConflict: "user_id,record_type,record_id" })); }
@@ -1085,12 +1096,13 @@
           } else {
             failed++;
             if (isOfflineError(error)) { offline = true; break; }
+            holdType(row.recordType);
           }
         }
       } while (outboxFlushQueued && !offline);
     } catch (e) { failed++; }
-    noteSyncResult(failed && !offline ? "upload" : null);
-    return { failed, offline, sent };
+    noteSyncResult((failed && !offline) || held ? "upload" : null);
+    return { failed: failed + held, offline, sent };
   }
   // BL-141 (BL-27 rule): an upload or a pull that failed says so, with נסו שוב, never silence.
   // Offline is not a failure: the rows stay queued and go out on "online".
@@ -1109,8 +1121,10 @@
   function syncErrorHtml() {
     return state.syncError ? `<p class="s4-note u-c-danger" role="alert" data-sync-error="${state.syncError}">${esc(SYNC_ERROR_TEXT[state.syncError])} <button type="button" class="link-btn" data-community-action="sync-retry">נסו שוב</button></p>` : "";
   }
+  function clearSyncHolds() { refusedTypes.clear(); }
   async function retrySync() {
     if (!state.user) return;
+    clearSyncHolds();
     const res = await flushOutbox();
     if (!res || !res.failed) await pullPrivateRecords();
   }
@@ -1150,45 +1164,6 @@
 
   // ---- Five-persona UX audit: the server speaks Postgres, members read Hebrew --
   //
-  // Every write in this file ends at an RPC that refuses with a bare English
-  // wire code - 'posting_restricted', 'recovery method required',
-  // 'rate_limited'. Those are strings for a CLIENT to branch on, not
-  // sentences for a person, and renderOutboxBanner() printed one straight
-  // into the failure card it shows a member:
-  //
-  //     פוסט
-  //     posting_restricted
-  //
-  // That was how a moderated member found out they had been sanctioned. An
-  // English enum, no statement of what the sanction covers, no route to a
-  // human who can lift it - and, because the queue classifies that message
-  // as permanent, a "ניסיון חוזר" button sitting next to it that can never
-  // work. Verified against the real stack rather than read off the schema:
-  // signed in as a restricted member, post_create and add_post_comment both
-  // answer 'posting_restricted' while feed_page, community_search and
-  // toggle_reaction all still return 200 - which is why the sentence below
-  // can promise reading and cheering without lying.
-  //
-  // Same shape as ghostReclaimErrorText() rather than a second pattern: one
-  // flat lookup on the message, plain Hebrew, and a neutral fallback. Two
-  // rules carried over from it:
-  //
-  //   1. Each entry says WHAT HAPPENED and WHAT TO DO NEXT, in the register
-  //      of the invite-code screen - which explains why there is a code and
-  //      then bounds what it does NOT affect. Bounding the blast radius is
-  //      most of the reassurance: a member who cannot post needs to hear
-  //      that their workout log is untouched.
-  //   2. NO "try again" on anything a retry cannot fix. A restriction, a
-  //      missing recovery method and a permission refusal are all stable
-  //      states; telling a member to retry one is a lie that costs them a
-  //      few more taps and the last of their trust. Only 'rate_limited' and
-  //      the connection failures below are genuinely time-limited, and only
-  //      they invite another attempt.
-  //
-  // NOTHING falls through to a raw server string. An unrecognised message is
-  // a message this app has never seen, which makes it the LEAST safe thing
-  // to show, not the most informative - it would be untranslated, probably
-  // English, possibly a Postgres internal, and it is never actionable.
   const SERVER_ERROR_TEXT = {
     // The COMM-016 gate: a member whose account is not yet recoverable (no
     // username and password) cannot use the circles. Worth being blunt that

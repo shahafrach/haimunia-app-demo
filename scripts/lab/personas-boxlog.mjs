@@ -12,6 +12,8 @@
 //
 // A persona that needs an unmerged queue row is SKIP with the row's ID, never a silent pass.
 import { randomBytes } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { exportCredentials, importCredentials, openContext } from "./lib/device.mjs";
 import { BOXLOG_DIR, PASSKEYS } from "./lib/env.mjs";
 import { api, circle, member, one, post, q } from "./lib/boxlog.mjs";
@@ -370,6 +372,29 @@ export async function N(E) {
     }
   });
   await run.screen(old.page, "face-id-on");
+  // BL-146 (5.6.2, the owner's iPhone): the account's passkey was already on the phone, the server excluded it, the
+  // phone answered InvalidStateError and Me said "Face ID did not turn on". Chromium's authenticator refuses for real
+  // (excludeCredentials); WebKit's mock is told to. Either way Me must say Face ID is already on.
+  await run.step("1b the same phone, Face ID asked again: Me says it is already on", async (t) => {
+    let fixed = false;
+    try { fixed = /InvalidStateError/.test(fs.readFileSync(path.join(BOXLOG_DIR, "src/community/passkey.js"), "utf8")); } catch (e) { fixed = false; }
+    if (!fixed) { t.skip("the served BOX-LOG predates BL-146 (no InvalidStateError answer in passkey.js)"); return; }
+    if (pk === "mock") {
+      const active = await old.page.evaluate(() => window.__labCreateActive || []);
+      if (active.length && active[0] !== null) t.check(active[0] === true, "credentials.create ran inside the tap (WebKit user activation)", JSON.stringify(active));
+      else t.skip("this WebKit has no navigator.userActivation to read");
+      await old.page.evaluate(() => { window.__labCreateError = "InvalidStateError"; });
+    }
+    // In the page: passkey.js's shared-scope state and app.js's rerender.
+    /* global passkeyEnroll, rerender */
+    await old.page.evaluate(() => { passkeyEnroll.done = false; passkeyEnroll.count = 0; passkeyEnroll.error = ""; rerender(); });
+    const again = await old.page.waitForSelector('#passkeyPanel [data-passkey-enroll="ready"]', { timeout: 20000 }).then(() => true, () => false);
+    if (!again) { t.check(false, "Me offers Face ID again", await old.page.locator("#passkeyPanel").first().innerText().catch(() => "no #passkeyPanel")); return; }
+    await old.page.locator('#passkeyPanel [data-passkey-enroll="ready"]').first().click();
+    const said = await old.page.waitForSelector('[data-passkey-enrolled], #passkeyPanel [data-passkey-error]', { timeout: 20000 }).then((h) => h.getAttribute("data-passkey-enrolled"), () => null);
+    t.check(said === "already", "Me says Face ID is already on this phone, no error", said === "already" ? "" : (await old.page.locator("#passkeyPanel").first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 200));
+    await run.screen(old.page, "face-id-already-on");
+  });
   await old.ctx.close();
 
   await run.step("2 a new phone: sign in with Face ID, no password", async (t) => {

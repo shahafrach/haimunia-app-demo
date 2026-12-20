@@ -1,36 +1,41 @@
 // @ts-check
 "use strict";
-// ---- BL-11: sign-in with Face ID (a passkey), port of club Q-38c/e/f and Q-83, client side --------------
-//
-// Supabase's native passkeys (WebAuthn), relying party box-log.pages.dev (BL-10, set-auth-config.yml).
-// EXPERIMENTAL (decisions.md, "Passkeys move to BOX-LOG"): password and recovery code stay one tap away.
-//
-// Screens: login (button + quiet autofill offer, aborted on tap, Q-83), sign-up (after the recovery code), Me
-// (fresh sign-in only, else the password once), recovery. Safari keeps a tap's right to Face ID only until the
-// first await, so the challenge is fetched BEFORE the tap and the tap awaits nothing (club Q-52, Q-70).
-//
-// Classic <script>, no IIFE, loaded after recovery.js; it reads state, client, rerender, esc, bidiText,
-// field, setFieldErrors, sectionHead, withCaptcha, withStepLimit, isStepTimeout, SIGNIN_TIMEOUT_TEXT and
-// recoverySignInEmail from the shared scope, from inside function bodies only.
+// Face ID sign-in (Supabase passkeys), BL-11.
+// Safari keeps a tap's right to Face ID only until the first await, so every challenge is fetched BEFORE the tap and
+// the tap calls navigator.credentials.get/create with nothing awaited first (club Q-52, Q-70; BL-139, BL-146).
+// BL-146: InvalidStateError on create means this phone already holds the account's passkey: Me says it is on.
+// Classic <script>: community helpers come from the shared scope.
 
   const PASSKEY_FRESH_MS = 10 * 60 * 1000;
   const PASSKEY_PREP_MS = 120 * 1000;
-  /** Sign-in ceremony: the prepared challenge, the quiet (conditional) offer, busy and the last error. */
   const passkeySignIn = { prep: /** @type {any} */ (null), at: 0, loading: false, cond: /** @type {AbortController | null} */ (null), busy: false, error: "" };
-  /** Enrolment: the prepared registration challenge, busy, the last answer, and when this page last signed in. */
-  const passkeyEnroll = { prep: /** @type {any} */ (null), at: 0, loading: false, busy: false, error: "", done: false, freshAt: 0, reauthOpen: false };
+  const passkeyEnroll = { prep: /** @type {any} */ (null), at: 0, loading: false, busy: false, error: "", done: false, freshAt: 0, reauthOpen: false,
+    count: /** @type {number | null} */ (null), listing: false, already: false };
 
   function passkeyReady() { return !!(window.PublicKeyCredential && navigator.credentials && client && client.auth); }
   function passkeyAuthSplit() { return !!(client && client.auth && client.auth._startPasskeyAuthentication && client.auth._verifyPasskeyAuthentication); }
   function passkeyRegSplit() { return !!(client && client.auth && client.auth._startPasskeyRegistration && client.auth._verifyPasskeyRegistration); }
 
-  /** What the phone calls it: Face ID on an iPhone or iPad, Touch ID on a Mac, else the screen lock. */
   function passkeyName() {
     const ua = String((navigator && navigator.userAgent) || "");
     const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
     if (/iPhone|iPad|iPod/.test(ua) || touchMac) return "Face ID";
     if (/Macintosh/.test(ua)) return "Touch ID";
     return "טביעת אצבע או נעילת מסך";
+  }
+
+  function passkeyErrorName(err) {
+    const n = String((err && err.name) || "");
+    return /^[A-Za-z]{1,40}$/.test(n) ? n : "";
+  }
+
+  function reportPasskeyError(step, err) {
+    try {
+      const a = /** @type {any} */ (window).HaimuniaAnalytics;
+      if (!a || typeof a.recordClientError !== "function") return;
+      const e = err instanceof Error ? err : Object.assign(new Error(String((err && err.message) || step)), { name: passkeyErrorName(err) || "Error" });
+      a.recordClientError("rejection", e, { filename: new URL("src/community/passkey.js", location.href).href, message: step + ": " + passkeyErrorName(err) + " " + String((err && err.message) || "") });
+    } catch (e) { /* the report never breaks the tap */ }
   }
 
   function passkeyErrorText(err) {
@@ -67,8 +72,6 @@
       r = Object.assign({}, o, { challenge: passkeyB64uToBuf(o.challenge), user: Object.assign({}, o.user, { id: passkeyB64uToBuf(o.user && o.user.id) }) });
       if (Array.isArray(o.excludeCredentials)) r.excludeCredentials = o.excludeCredentials.map((c) => Object.assign({}, c, { id: passkeyB64uToBuf(c.id) }));
     }
-    // The phone shows user.name in its passwords list; Supabase fills it with the synthetic address. It is a
-    // label only (the account is user.id), so the member's own name goes there (club Q-70 (5)).
     if (label && r.user) r.user = Object.assign({}, r.user, { name: label, displayName: label });
     return r;
   }
@@ -87,8 +90,6 @@
       response: { attestationObject: passkeyBufToB64u(r.attestationObject), clientDataJSON: passkeyBufToB64u(r.clientDataJSON) } };
   }
 
-  // ---- BL-60: a repaint that keeps what the member typed ---------------------------------------------------
-  // A repaint rebuilds the forms: typed values, focus and caret are kept across it (lab persona N, PR 216).
   const PASSKEY_KEPT_FORMS = ["communityLogin", "communityRecover", "communityPasskeyReauth"];
   function passkeyRerender() {
     const kept = [];
@@ -102,7 +103,6 @@
     let caret = null;
     try { if (focusName) caret = [active.selectionStart, active.selectionEnd]; } catch (e) { caret = null; }
     rerender();
-    // rerender() is synchronous, so the rebuilt forms are already in the DOM.
     for (const [id, snapshot] of kept) restoreFormValues(id, snapshot);
     if (!focusName) return;
     const form = /** @type {any} */ (document.getElementById(focusForm));
@@ -112,16 +112,12 @@
     try { if (caret && caret[0] != null) el.setSelectionRange(caret[0], caret[1]); } catch (e) { /* not a text field */ }
   }
 
-  // ---- Sign-in ------------------------------------------------------------------------------------------
-
-  /** Fetches a sign-in challenge ahead of the tap (good for two minutes), then repaints so the button shows. */
   async function preparePasskeySignIn() {
     const p = passkeySignIn;
     if (!passkeyReady() || !passkeyAuthSplit() || p.loading || p.busy) return;
     if (p.prep && Date.now() - p.at < PASSKEY_PREP_MS) return;
     p.loading = true;
     const had = !!p.prep;
-    // BL-139: the server puts this behind CAPTCHA; a fresh single-use token per request, none means no request.
     try {
       const r = await withCaptcha((captchaToken) =>
         client.auth._startPasskeyAuthentication({ options: captchaToken ? { captchaToken } : {} }));
@@ -134,7 +130,6 @@
   }
 
   function passkeyPrepStale(p) { return !p.prep || Date.now() - p.at >= PASSKEY_PREP_MS; }
-  // BL-139: a stale challenge is re-fetched (new token) on render and on return to the page, not by a timer.
   function refreshStalePasskey() {
     const p = passkeySignIn;
     if (!p.prep || p.busy || p.loading || !passkeyPrepStale(p) || !passkeySignInScreenOpen()) return;
@@ -143,12 +138,10 @@
   }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshStalePasskey(); });
 
-  /** The screens that carry the sign-in button: the login form and the "forgot password" form. */
   function passkeySignInScreenOpen() {
     return !!(document.getElementById("communityLogin") || document.getElementById("communityRecover"));
   }
 
-  /** The quiet offer on the username field (autocomplete="username webauthn"), where the browser has it. */
   function startConditionalPasskey() {
     const p = passkeySignIn;
     const prep = p.prep;
@@ -168,7 +161,6 @@
     }, () => {});
   }
 
-  /** Stops the quiet offer: the button was tapped, or the login screen is gone. */
   function abortConditionalPasskey() {
     const p = passkeySignIn;
     if (!p.cond) return false;
@@ -177,22 +169,21 @@
     return true;
   }
 
-  /** The tap. Nothing is awaited before navigator.credentials.get: it runs inside the tap. */
   function doPasskeySignIn() {
     const p = passkeySignIn;
     if (p.busy) return;
     const prep = p.prep;
     if (!prep || !passkeyAuthSplit()) { p.error = passkeyErrorText(null); passkeyRerender(); return; }
     abortConditionalPasskey();
-    // BL-139: a stale one would fail on the server: drop it, fetch anew, and the next tap uses that.
     if (passkeyPrepStale(p)) { p.prep = null; p.error = ""; passkeyRerender(); return; }
     let req;
     try { req = navigator.credentials.get({ publicKey: passkeyRequestOptions(prep.options) }); }
-    catch (e) { p.error = passkeyErrorText(e); passkeyRerender(); return; }
+    catch (e) { reportPasskeyError("passkey-signin", e); p.error = passkeyErrorText(e); passkeyRerender(); return; }
     p.prep = null;
     p.busy = true; p.error = "";
     passkeyRerender();
     Promise.resolve(req).then((cred) => finishPasskeySignIn(cred, prep), (e) => {
+      reportPasskeyError("passkey-signin", e);
       p.busy = false; p.error = passkeyErrorText(e); passkeyRerender();
       setTimeout(preparePasskeySignIn, 0);
     });
@@ -206,8 +197,6 @@
       const r = await withStepLimit(client.auth._verifyPasskeyAuthentication({ challengeId: prep.challenge_id, credential: passkeyAssertionJSON(cred) }), "passkey-verify");
       if (isStepTimeout(r)) throw new Error("step_limit");
       if (r && r.error) throw r.error;
-      // The session is saved and SIGNED_IN is announced by supabase-js; the auth handler in cloud.js loads the
-      // account, exactly as after a password sign-in.
       p.busy = false;
       markFreshSignIn();
       state.ui.gateView = "";
@@ -218,7 +207,6 @@
     }
   }
 
-  /** The first thing on the login and recovery screens, once the tap can start Face ID at once. */
   function passkeySignInHtml(where) {
     const p = passkeySignIn;
     if (!passkeyReady() || !passkeyAuthSplit()) return "";
@@ -232,9 +220,6 @@
       <div class="u-c-text-muted u-fs-13 u-m-12-0-8">${bidiText(or)}</div>`;
   }
 
-  // ---- Enrolment ----------------------------------------------------------------------------------------
-
-  /** Called on every password sign-in, sign-up and Face ID sign-in of this page. */
   function markFreshSignIn() { passkeyEnroll.freshAt = Date.now(); }
   function passkeyFresh() { return !!passkeyEnroll.freshAt && Date.now() - passkeyEnroll.freshAt < PASSKEY_FRESH_MS; }
   function passkeyCanEnroll() { return passkeyReady() && passkeyRegSplit() && !!state.user && !state.user.is_anonymous; }
@@ -254,12 +239,38 @@
     if (!had && g.prep) passkeyRerender();
   }
 
+  function passkeyEnrollErrorText(err) {
+    const name = passkeyErrorName(err);
+    const keep = " אפשר לנסות שוב, והסיסמה ממשיכה לעבוד.";
+    if (name === "NotAllowedError" || name === "AbortError") return "ההפעלה של " + passkeyName() + " בוטלה או שהזמן עבר." + keep;
+    if (name === "NotSupportedError") return "הטלפון הזה לא מאפשר כאן כניסה עם " + passkeyName() + ". הסיסמה ממשיכה לעבוד.";
+    if (name === "SecurityError") return passkeyName() + " לא הופעל: פותחים את האפליקציה מהכתובת box-log.pages.dev." + keep;
+    if (err && err.server) return "השרת לא אישר את " + passkeyName() + "." + keep;
+    return passkeyName() + " לא הופעל." + keep;
+  }
+
+  async function loadPasskeyCount() {
+    const g = passkeyEnroll;
+    const auth = client && client.auth;
+    if (g.count !== null || g.listing || !auth || typeof auth._listPasskeys !== "function" || !passkeyCanEnroll()) return;
+    g.listing = true;
+    let n = null;
+    try {
+      const r = await auth._listPasskeys();
+      const list = r && !r.error ? (Array.isArray(r.data) ? r.data : r.data && Array.isArray(r.data.passkeys) ? r.data.passkeys : null) : null;
+      n = list ? list.length : null;
+    } catch (e) { n = null; }
+    g.listing = false;
+    if (n === null) return;
+    g.count = n;
+    if (n > 0 && document.getElementById("passkeyPanel")) passkeyRerender();
+  }
+
   function passkeyLabel() {
     const n = String((state.profile && state.profile.display_name) || "").trim().slice(0, 40);
     return n ? n + " · " + brandName() : brandName();
   }
 
-  /** The tap. Nothing is awaited before navigator.credentials.create: it runs inside the tap. */
   function doPasskeyEnroll() {
     const g = passkeyEnroll;
     if (g.busy) return;
@@ -267,56 +278,67 @@
     if (!prep || !passkeyFresh()) { g.error = passkeyName() + " לא הופעל. נסו שוב."; passkeyRerender(); return; }
     let req;
     try { req = navigator.credentials.create({ publicKey: passkeyCreationOptions(prep.options, passkeyLabel()) }); }
-    catch (e) { g.prep = null; g.error = passkeyName() + " לא הופעל. אפשר לנסות שוב."; passkeyRerender(); setTimeout(preparePasskeyEnroll, 0); return; }
+    catch (e) { g.prep = null; enrollFailed(e); return; }
     g.prep = null;
     g.busy = true; g.error = "";
     passkeyRerender();
     Promise.resolve(req).then((cred) => {
-      if (!cred) throw new Error("NotAllowedError");
-      return client.auth._verifyPasskeyRegistration({ challengeId: prep.challenge_id, credential: passkeyAttestationJSON(cred) });
-    }).then((r) => {
-      if (r && r.error) throw r.error;
-      g.busy = false; g.done = true; g.error = "";
+      if (!cred) throw Object.assign(new Error("no credential"), { name: "NotAllowedError" });
+      return Promise.resolve(client.auth._verifyPasskeyRegistration({ challengeId: prep.challenge_id, credential: passkeyAttestationJSON(cred) }))
+        .then((r) => { if (r && r.error) throw Object.assign(r.error, { server: true }); return r; });
+    }).then(() => {
+      g.busy = false; g.done = true; g.error = ""; g.count = Math.max(1, (g.count || 0) + 1);
       passkeyRerender();
-    }, () => {
-      g.busy = false; g.error = passkeyName() + " לא הופעל. אפשר לנסות שוב, והסיסמה ממשיכה לעבוד.";
-      passkeyRerender();
-      setTimeout(preparePasskeyEnroll, 0);
-    });
+    }, enrollFailed);
   }
 
-  /** The one button: right after the recovery code at sign-up, and in Me. "" where it cannot be offered. */
+  function enrollFailed(e) {
+    const g = passkeyEnroll;
+    g.busy = false;
+    if (passkeyErrorName(e) === "InvalidStateError") {
+      g.done = true; g.already = true; g.error = ""; g.count = Math.max(1, g.count || 0);
+      passkeyRerender();
+      return;
+    }
+    reportPasskeyError("passkey-enroll", e);
+    g.error = passkeyEnrollErrorText(e);
+    passkeyRerender();
+    setTimeout(preparePasskeyEnroll, 0);
+  }
+
   function passkeyEnrollButtonHtml(disabled, quiet) {
     const g = passkeyEnroll;
     if (!passkeyCanEnroll()) return "";
-    if (g.done) return `<div data-passkey-enrolled="1" role="status" class="u-fw-700 u-m-10-0">${esc(passkeyName())} הופעל. בפעם הבאה נכנסים במבט.</div>`;
+    if (g.done) return g.already
+      ? `<div data-passkey-enrolled="already" role="status" class="u-fw-700 u-m-10-0">${esc(passkeyName())} כבר פעיל בטלפון הזה. במסך הכניסה נכנסים במבט.</div>`
+      : `<div data-passkey-enrolled="1" role="status" class="u-fw-700 u-m-10-0">${esc(passkeyName())} הופעל. בפעם הבאה נכנסים במבט.</div>`;
     const err = g.error ? `<div class="u-m-8-0 field-error" role="alert" data-passkey-error="1">${esc(g.error)}</div>` : "";
     if (g.busy) return `<div role="status" class="u-fw-700 u-m-10-0">מפעילים את ${esc(passkeyName())}…</div>`;
     if (!passkeyFresh()) return err;
     if (!g.prep) { if (!g.loading) setTimeout(preparePasskeyEnroll, 0); return err; }
-    return `${err}<button class="chip-btn${quiet ? "" : " primary"}" type="button" data-community-action="passkey-enroll" data-passkey-enroll="ready"${disabled ? " disabled" : ""}>הפעלת ${esc(passkeyName())}</button>`;
+    const label = g.count ? "הפעלה גם בטלפון נוסף" : "הפעלת " + passkeyName();
+    return `${err}<button class="chip-btn${quiet || g.count ? "" : " primary"}" type="button" data-community-action="passkey-enroll" data-passkey-enroll="ready"${disabled ? " disabled" : ""}>${esc(label)}</button>`;
   }
 
-  /** Me: Face ID, experimental, from a fresh sign-in; otherwise the password once, here. */
   function passkeyPanelHtml() {
     const g = passkeyEnroll;
     if (!passkeyCanEnroll()) return "";
-    // BL-116: one primary on Me's כניסה ושמירה page. With no recovery code yet, making one is it,
-    // and Face ID waits as the quiet second.
-    const quiet = !!(state.ui.recovery && state.ui.recovery.has === false);
+    if (g.count === null && !g.listing && client && typeof client.auth._listPasskeys === "function") setTimeout(loadPasskeyCount, 0);
+    const has = !!g.count && !g.done;
+    const quiet = has || !!(state.ui.recovery && state.ui.recovery.has === false);
+    const status = has ? `<div data-passkey-active="1" role="status" class="u-fw-700 u-mt-8">${esc(passkeyName())} כבר פעיל בחשבון. במסך הכניסה נכנסים במבט.</div>` : "";
     let body;
     if (g.done) body = passkeyEnrollButtonHtml(false, quiet);
     else if (passkeyFresh()) body = passkeyEnrollButtonHtml(false, quiet) || `<div class="u-c-text-muted u-fs-13 u-mt-8">מכינים…</div>`;
     else if (g.reauthOpen) body = `<form id="communityPasskeyReauth" class="u-mt-10">${field("communityPasskeyReauth", "password", "הסיסמה שלכם, לאישור", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" required/>`)}<div class="u-mt-8 chip-row"><button class="chip-btn primary" type="submit"${g.busy ? " disabled" : ""}>המשך</button><button class="chip-btn" type="button" data-community-action="passkey-reauth-cancel">ביטול</button></div></form>`;
-    else body = `<button class="u-mt-8 chip-btn${quiet ? "" : " primary"}" type="button" data-community-action="passkey-reauth-open">הפעלת ${esc(passkeyName())}</button>`;
+    else body = `<button class="u-mt-8 chip-btn${quiet ? "" : " primary"}" type="button" data-community-action="passkey-reauth-open">${esc(has ? "הפעלה גם בטלפון נוסף" : "הפעלת " + passkeyName())}</button>`;
     return `<div class="u-mt-18 ach-section" id="passkeyPanel">${sectionHead("var(--color-accent)", "כניסה עם " + passkeyName())}
       <div class="chart-card">
         <div class="u-fs-13_5 u-lh-1_7">${bidiText("נכנסים במבט, בלי סיסמה. זה עדיין ניסיוני: הסיסמה וקוד השחזור ממשיכים לעבוד תמיד." + (g.done || passkeyFresh() ? "" : " מפעילים רק אחרי כניסה טרייה, לכן מבקשים כאן את הסיסמה פעם אחת."))}</div>
-        ${body}
+        ${status}${body}
       </div></div>`;
   }
 
-  /** Me: the password once, so the enrolment comes from a fresh sign-in. */
   async function passkeyReauth(form) {
     const g = passkeyEnroll;
     if (g.busy) return;
@@ -338,7 +360,6 @@
     preparePasskeyEnroll();
   }
 
-  /** After every render: the quiet offer runs only while the login form is on screen. */
   function passkeyAfterRender() {
     if (document.getElementById("communityLogin")) startConditionalPasskey();
     else abortConditionalPasskey();
@@ -354,15 +375,14 @@
     }
   }
 
-  /** Sign-out: nothing of the session that ended is kept. */
   function passkeyReset() {
     abortConditionalPasskey();
     passkeySignIn.prep = null; passkeySignIn.busy = false; passkeySignIn.error = "";
     passkeyEnroll.prep = null; passkeyEnroll.busy = false; passkeyEnroll.error = ""; passkeyEnroll.done = false;
     passkeyEnroll.freshAt = 0; passkeyEnroll.reauthOpen = false;
+    passkeyEnroll.count = null; passkeyEnroll.already = false;
   }
 
-  /** The recovery screen's one sentence: the three ways back. */
   function passkeyRecoveryWays() {
     return "חוזרים לחשבון עם " + passkeyName() + ", עם קוד השחזור, ואם שניהם אבדו פותחים חשבון חדש עם קישור הזמנה: יומן האימונים נשאר בטלפון.";
   }
