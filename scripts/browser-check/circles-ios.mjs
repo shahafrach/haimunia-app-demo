@@ -193,3 +193,4 @@ for (const v of [{ viewport: { width: 320, height: 640 }, textScale: "200%", tag
 await browser.close();
 if (failed) { console.log("\nFAILED"); process.exit(1); }
 console.log("\nALL PASS");
+process.exit(0);
