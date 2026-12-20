@@ -1,5 +1,5 @@
-// BL-103: the S4 done screen (brand/s4 flow.png frames 4 and 5). A save from Home's card ends
-// on it: the check, what was saved, on a record the estimated 1RM with the gain from the old
+// BL-103: the S4 done screen (brand/s4 flow.png frames 4 and 5). A record or a met week ends
+// on it (WP-B: a plain set is quiet): the check, what was saved, on a record the estimated 1RM with the gain from the old
 // best (the count-up ends on the final value; reduced motion shows only that), the circles
 // that will see it, WhatsApp with a personal line, סיום, and "ביטול הרישום".
 import "./helpers/pin-now.mjs"; // BL-137: one fixed day unless TEST_NOW; the weekday guard runs every day
@@ -53,19 +53,20 @@ test("a record from Home's card: the done screen with the new estimated 1RM and 
   assert.ok($(window, '[data-action="done-undo"]'), "ביטול הרישום");
 });
 
-test("a plain set from Home's card still ends on the done screen, and its undo removes the set", async () => {
+// WP-B (I-04): only a record or a met week opens the done sheet. A plain set gets the tick on its row
+// and the toast, whose undo removes the set.
+test("a plain set from Home's card is quiet: the tick, the toast, and its undo removes the set", async () => {
   const window = await boot([[100, 21], [100, 14], [100, 7]]);
   const todayRows = () => [...window.document.querySelectorAll('[data-home-today-row="set"]')].reduce((n, r) => n + Number(r.dataset.homeTodaySets || 1), 0);
   const before = todayRows();
-  await saveFromCard(window, 0);
-  assert.match($(window, "#momentTitle").textContent, /האימון נשמר/);
-  assert.equal($(window, "#momentPrNum"), null, "no record band");
-  assert.match($(window, ".done-note").textContent, /נשמר אצלכם/, "no circle: it stays here");
+  click(window, '[data-action="home-ex"][data-id="back-squat"]');
+  await waitFor(() => !!$(window, '[data-home-composer="num"]'), 2000);
+  click(window, '[data-action="home-save"]');
+  await waitFor(() => !!$(window, "[data-home-set-row].is-new"), 4000);
+  assert.equal(isOpen(window), false, "no done sheet");
   assert.equal(todayRows(), before + 1);
-  click(window, '[data-action="done-undo"]');
+  click(window, '#appToastBar [data-action="toast-action"]');
   await waitFor(() => todayRows() === before, 3000);
-  assert.match(window.document.getElementById("appToastDock").textContent, /נמחק/, "with the usual undo toast");
-  assert.equal(isOpen(window), false, "the sheet closed");
 });
 
 test("several circles: chips say which circles will see it, and a tap moves one", async () => {
@@ -73,7 +74,7 @@ test("several circles: chips say which circles will see it, and a tap moves one"
   const toggled = [];
   window.communityDoneCircles = () => [{ id: "a", name: "החבר'ה", emoji: "🔥", on: true }, { id: "b", name: "הזוג", emoji: "💞", on: false }];
   window.communityDoneToggle = (day, id) => { toggled.push([day, id]); return Promise.resolve(); };
-  await saveFromCard(window, 0);
+  await saveFromCard(window, 1); // a record: the done sheet
   const chips = [...window.document.querySelectorAll(".cchip")];
   assert.deepEqual(chips.map((c) => c.getAttribute("aria-pressed")), ["true", "false"]);
   click(window, '.cchip[data-id="b"]');
@@ -87,7 +88,7 @@ test("WhatsApp: the card preview and a personal line, sent with the image", asyn
   const sent = [];
   window.communityMomentPrFile = async (rec) => { sent.push(rec); return { name: "box-log.png" }; };
   window.boxlogShareCards = Object.assign({}, window.boxlogShareCards, { shareCard: async (file, text, opts) => { sent.push({ text, opts }); return "shared"; } });
-  await saveFromCard(window, 0);
+  await saveFromCard(window, 1); // a record: the done sheet
   click(window, '[data-action="done-share"]');
   await waitFor(() => !!$(window, "#doneShareLine"), 2000);
   assert.ok($(window, ".share-card"), "the card as it will look");
@@ -96,7 +97,7 @@ test("WhatsApp: the card preview and a personal line, sent with the image", asyn
   await waitFor(() => sent.length === 2 && !!$(window, '[data-action="close-moment"]'), 3000);
   assert.ok(isOpen(window), "back on the done screen: the chips, סיום and the undo are still there");
   assert.equal(sent[0].line, "100 סוף סוף", "the line goes onto the card");
-  assert.equal(sent[0].kind, "set", "a plain set is drawn as a workout card");
+  assert.notEqual(sent[0].kind, "set", "a record is drawn as the record card, not the plain one");
   assert.deepEqual(sent[1], { text: "100 סוף סוף", opts: { includeText: true } }, "and travels as the message");
 });
 

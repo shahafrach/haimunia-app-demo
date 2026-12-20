@@ -74,20 +74,19 @@ for (const [width, theme, scale] of RUNS) {
   await page.waitForSelector('[data-home-composer="num"]', { timeout: 4000 });
   await page.click('[data-action="rest-cycle"]');
   await page.click('[data-action="home-save"]');
-  await page.waitForSelector('[data-home-composer="sets"]', { timeout: 5000 });
+  // WP-B (I-04): the save keeps the card on the numbers, the values carried over; no "עוד סט" step.
+  await page.waitForSelector('[data-home-composer="num"] [data-home-set-row]', { timeout: 5000 });
   const close = await page.$('#momentOverlay.open [data-action="close-moment"]');
   if (close) { await close.click(); await page.waitForFunction(() => !document.querySelector("#momentOverlay.open"), null, { timeout: 4000 }); }
   check(`${label}: a save keeps the card on the lift, set 1 listed`, (await page.$$("[data-home-set-row]")).length === 1);
   check(`${label}: the rest timer runs after the save`, !!(await page.$('[data-rest-timer="running"] [data-rest-left]')));
-  check(`${label}: the day's note is one line under the sets`, !!(await page.$('[data-home-composer="sets"] input[data-session-note]')));
-  let g = await geometry(page, '[data-home-composer="sets"]');
+  check(`${label}: the day's note is one line under the sets`, !!(await page.$('[data-home-composer="num"] input[data-session-note]')));
+  let g = await geometry(page, '[data-home-composer="num"]');
   check(`${label}: every control on the sets card is 44px and inside the screen`, g.small.length === 0, JSON.stringify(g.small));
   check(`${label}: the sets card does not scroll sideways`, g.sw <= g.cw + 1, `${g.sw}/${g.cw}`);
-  if (SHOTS) await (await page.$('[data-home-composer="sets"]')).screenshot({ path: `${SHOTS}/sets-${tag}.png` });
-  await page.click('[data-action="home-add-set"]');
-  await page.waitForSelector('[data-home-composer="num"]', { timeout: 4000 });
+  if (SHOTS) await (await page.$('[data-home-composer="num"]')).screenshot({ path: `${SHOTS}/sets-${tag}.png` });
   const vals = await page.$$eval('[data-home-composer="num"] .stepper .num', (els) => els.map((e) => e.textContent));
-  check(`${label}: עוד סט is prefilled from set 1, one set`, vals.join(",") === "100,5,1", vals.join(","));
+  check(`${label}: set 2 starts from set 1's values, one set`, vals.join(",") === "100,5,1", vals.join(","));
   await page.click('[data-action="home-inc"][data-k="w"][data-d="-1"]');
   await page.click('[data-action="home-save"]');
   await page.waitForFunction(() => document.querySelectorAll("[data-home-set-row]").length === 2, null, { timeout: 5000 });

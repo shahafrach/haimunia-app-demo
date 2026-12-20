@@ -302,7 +302,12 @@ async function walkSignedIn(browser, pass, audit) {
   }
   await click(page, '[data-action="home-ex"][data-id="back-squat"]', '[data-home-composer="num"]');
   await audit(page, "Home logging card, number step");
-  await click(page, '[data-action="home-save"]', "#momentOverlay.open");
+  // WP-B: a plain set is quiet (a tick and the undo toast); the card stays on the numbers with its sets.
+  await click(page, '[data-action="home-save"]', "[data-home-set-row]");
+  await audit(page, "Home logging card, sets and rest timer");
+  // The done sheet is for a record or a met week; opened here as the day's summary, for its audit.
+  await page.evaluate(() => { const m = buildMomentModel(todayISO()); m.entry = entries[0]; openWorkoutMoment(m, { manual: true }); }); // eslint-disable-line no-undef
+  await page.waitForSelector("#momentOverlay.open", { timeout: 5000 });
   await audit(page, "done screen");
   if (await page.locator('#momentOverlay.open [data-action="done-share"]').count()) {
     await click(page, '#momentOverlay.open [data-action="done-share"]', "#doneShareLine");
@@ -311,8 +316,6 @@ async function walkSignedIn(browser, pass, audit) {
   }
   await click(page, '#momentOverlay.open [data-action="close-moment"]');
   await page.waitForFunction(() => !document.querySelector("#momentOverlay.open"), null, { timeout: 5000 });
-  await page.waitForSelector('[data-home-composer="sets"]', { timeout: 5000 });
-  await audit(page, "Home logging card, sets and rest timer");
   await page.evaluate(() => { window.showToast("נשמר", { label: "בטלו", run: () => {} }); render(); });
   await page.waitForSelector("#appToastDock :is(button, [role=status], div)", { timeout: 4000 }).catch(() => {});
   await audit(page, "toast with an undo");

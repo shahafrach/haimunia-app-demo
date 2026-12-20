@@ -45,7 +45,7 @@
   button:disabled, input:disabled, textarea:disabled, select:disabled{ opacity:.45; cursor:default; }
 
 /* ---- Shell ---------------------------------------------------------------- */
-  #app{ max-width:480px; margin:0 auto; padding:calc(max(env(safe-area-inset-top,0px), 28px) + 12px) var(--page-inline) calc(env(safe-area-inset-bottom,0px) + var(--bottom-nav-reserve)); overflow-x:hidden; position:relative; }
+  #app{ max-width:480px; margin:0 auto; padding:calc(max(env(safe-area-inset-top,0px), 28px) + 12px) var(--page-inline) calc(env(safe-area-inset-bottom,0px) + var(--bottom-nav-reserve)); overflow-x:clip; position:relative; }
   body::before{ content:""; position:fixed; top:0; inset-inline:0; height:env(safe-area-inset-top,0px); background:var(--bar-bg); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); z-index:40; pointer-events:none; }
   @media (display-mode: standalone){ body::before { height:max(env(safe-area-inset-top,0px), 28px); } }
   /* BL-101 (S4): the header is the avatar (and the "what's new" sparkle while there is news), at the
@@ -84,10 +84,7 @@
   #welcomeOverlay .scene-page__intro{ flex-shrink:0; position:static; color:var(--color-text); opacity:1; margin:0 0 var(--space-md); }
   #welcomeOverlay .scene-page__title{ color:var(--color-text); font-size:var(--text-display); }
   #welcomeOverlay .scene-sheet{ flex-shrink:0; margin-block-start:0; min-height:0; padding:0; border-radius:0; box-shadow:none; background:none; }
-  /* ---- Home in S4 tokens (BL-100) ------------------------------------------------------
-     The Iron Ledger Home (BL-93) re-dressed in S4: paper, white layered cards, Rubik for numbers
-     and heads, Assistant for text. The S4 Home itself (greeting, week strip, the open logging
-     card) is BL-102. rem type, tokens only, logical properties, every control 44px or more. */
+  /* ---- Home in S4 tokens (BL-100, BL-102): tokens only, logical properties, every control 44px or more. */
   .home-intro{ margin:0 0 var(--space-sm); }
   /* The circles' bell beside the avatar: a round chip, like the avatar (BL-102). */
   .home-intro__actions .chip-btn{ width:44px; min-width:44px; height:44px; padding:0; border:0; border-radius:var(--radius-pill); background:var(--color-surface); box-shadow:var(--shadow-1); }
@@ -116,6 +113,8 @@
   .composer h2{ margin:0 0 14px; font-family:var(--font-display); font-weight:600; font-size:1.1875rem; line-height:1.25; }
   .composer__head{ display:flex; align-items:center; gap:8px; margin-bottom:6px; }
   .composer__head h2{ margin:0; flex:1; }
+  .composer__lift{ display:inline-flex; align-items:center; gap:4px; min-height:44px; font:inherit; color:inherit; }
+  @media (min-height:560px){ .composer > [data-action="home-save"]{ position:sticky; bottom:calc(var(--bottom-wrap-h) + 8px); z-index:1; } }
   .composer__last{ margin:0 0 14px; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
   .composer .chips{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap:10px; margin-top:14px; }
   .composer .chip{ min-height:64px; padding:10px 14px; border-radius:16px; background:var(--color-surface-2); text-align:start; display:flex; flex-direction:column; justify-content:center; gap:2px; color:var(--color-text); }
@@ -132,6 +131,7 @@
   .composer .stepper, .edit-sheet .stepper{ display:grid; grid-template-columns:52px 1fr 52px; align-items:center; gap:0; padding:6px; border-radius:18px; background:var(--color-surface-2); }
   .composer .stepper > button, .edit-sheet .stepper > button{ width:52px; height:52px; border-radius:14px; display:grid; place-items:center; background:var(--color-surface); box-shadow:var(--shadow-1); color:var(--color-text); }
   .composer .stepper > button svg, .edit-sheet .stepper > button svg{ width:22px; height:22px; }
+  .stepper > button:active{ transform:scale(.92); background:var(--color-surface-2); }
   .stepper__val{ text-align:center; min-width:0; }
   .stepper__val .num{ font-family:var(--font-display); font-size:1.875rem; font-weight:600; line-height:1.1; }
   .stepper__val small{ display:block; font-size:0.8125rem; font-weight:700; color:var(--color-text-muted); }
@@ -146,10 +146,13 @@
   .icon-round{ display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:var(--radius-pill); color:var(--color-text); }
   .icon-round svg{ width:22px; height:22px; }
   .home-log-cta{ display:flex; margin-inline:auto; font-size:0.875rem; }
-  /* BL-122: per-set logging on the card and in the full log. */
+  /* BL-122: per-set logging. */
   .setlist{ list-style:none; margin:4px 0 12px; padding:0; display:grid; gap:6px; }
   .setlist__row{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; padding:10px 12px; border-radius:14px; background:var(--color-surface-2); }
   .setlist__n{ font-weight:700; color:var(--color-text-muted); }
+  .setlist__tick{ color:var(--color-accent); font-weight:800; animation:tick-pop var(--motion-base) var(--p-ease-spring); }
+  @keyframes tick-pop{ from{ transform:scale(.4); opacity:0; } }
+  .wod-partner > summary{ min-height:44px; padding-block:10px; font-weight:700; color:var(--color-text-muted); }
   .setlist__set{ font-family:var(--font-display); font-weight:600; font-size:1.0625rem; }
   .setlist__est{ font-size:0.875rem; font-weight:600; color:var(--color-text-muted); }
   .setlist .tag{ font-size:0.8125rem; letter-spacing:0; padding:2px 10px; background:var(--color-accent-soft); color:var(--color-accent-soft-ink); border:0; }
@@ -161,7 +164,6 @@
   .rest .pill[aria-pressed="true"]{ border-color:var(--color-accent); color:var(--color-accent); }
   .note-line{ display:grid; gap:4px; margin-top:12px; }
   .note-line__l{ font-size:0.875rem; font-weight:700; color:var(--color-text-muted); }
-  .composer__done{ width:100%; margin-top:12px; }
   .set-tools{ display:grid; gap:4px; margin:4px 0 12px; }
   .set-tools > .chip-btn{ justify-self:start; white-space:normal; }
   .set-tools .chip-btn svg{ width:16px; height:16px; }
@@ -199,7 +201,7 @@
   .home-first{ margin:0 0 1.25rem; padding:var(--space-md); border-radius:var(--radius-card); background:var(--card-bg); box-shadow:var(--card-shadow); }
   .home-first__title{ margin:0 0 0.375rem; font-family:var(--font-display); font-weight:600; font-size:1.1875rem; line-height:1.25; }
   .home-first__text{ margin:0; font-size:0.9375rem; line-height:1.6; }
-  @media (prefers-reduced-motion: reduce){ .primary-btn:active, .composer .chip:active{ transform:none; } }
+  @media (prefers-reduced-motion: reduce){ .primary-btn:active, .composer .chip:active, .stepper > button:active{ transform:none; } .setlist__tick, .toast-card{ animation:none; } }
   /* The S4 mark (BL-100): a cobalt tile with a soft band, beside the wordmark in Rubik. */
   .bl-mark{ display:block; flex-shrink:0; }
   .bl-mark__tile{ fill:var(--color-accent-fill); } .bl-mark__band{ fill:var(--color-accent-soft); }
@@ -569,10 +571,7 @@
   .week-ring-label .small{ font-size:var(--text-caption); font-weight:700; color:var(--color-text-muted); margin-top:2px; }
   .week-card{ display:flex; align-items:center; gap:var(--space-md); }
 
-/* ---- The done screen (BL-103, S4 flow.png frames 4 and 5) ----------------------------------
-   A bottom sheet: the check draws, what was saved, the record counting up on a sun band with soft
-   rings, the week line, which circles see it, WhatsApp and סיום, and the undo. Reduced motion:
-   nothing moves, the final value shows. */
+/* ---- The done screen (BL-103): a bottom sheet. Reduced motion: nothing moves, the final value shows. */
   .moment-overlay{ align-items:flex-end; }
   #momentOverlay .moment-sheet{ max-height:92%; max-width:512px; margin-inline:auto; border:0; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; background:var(--color-surface); box-shadow:var(--shadow-3); }
   .moment-body{ flex:1; min-height:0; overflow-y:auto; padding:10px 20px 0; }
@@ -1004,10 +1003,7 @@
   .medal-badge .medal-name{ color:var(--color-text); }
   .medal-badge .medal-rule{ margin-top:2px; font-weight:600; color:var(--color-text-muted); }
   .ach-section-title{ font-family:var(--font-display); font-weight:600; font-size:1.0625rem; }
-/* ---- Me, sheets, confirms, toasts, first run, empty states (BL-106, S4) -----------------------
-   S4 "pageMe": one profile card whose "עריכה" opens the name and emoji in place, quiet group
-   headings, the account actions last. Sheets round to 28px with a Rubik title; a confirm is a
-   bottom sheet, ביטול and the action side by side. A toast is ink on paper. Every color is a token. */
+/* ---- Me, sheets, confirms, toasts, first run, empty states (BL-106, S4). Every color is a token. */
   .me-card{ padding:0; margin-bottom:var(--space-md); border:0; border-radius:var(--radius-card); background:var(--card-bg); box-shadow:var(--card-shadow); }
   .me-card__sum{ list-style:none; display:flex; align-items:center; gap:14px; padding:16px; cursor:pointer; border-radius:inherit; }
   .me-card__sum::-webkit-details-marker{ display:none; }
@@ -1153,6 +1149,10 @@
   .confirm-sheet__btns .chip-btn{ width:100%; min-height:52px; border-radius:16px; font-weight:700; font-size:1rem; }
   .confirm-sheet__btns .chip-btn.primary{ min-height:56px; border-radius:18px; font-family:var(--font-display); font-weight:600; font-size:1.125rem; }
   .toast-rail{ display:flex; justify-content:center; padding:0 16px; pointer-events:none; }
+  /* I-17 */
+  #appToastDock{ position:fixed; inset-block:calc(env(safe-area-inset-top,0px) + 8px) auto; }
+  :root[data-vv] #appToastDock{ position:absolute; inset-block:auto 100%; }
+  .toast-card{ animation:tick-pop var(--motion-base) var(--p-ease-enter); }
   .toast-rail--float{ position:fixed; inset-inline:0; bottom:calc(var(--bottom-nav-reserve) - 108px); z-index:60; }
   .toast-card{ pointer-events:auto; width:100%; max-width:420px; min-height:52px; display:flex; align-items:center; gap:10px; padding-block:6px; padding-inline:16px 8px; border-radius:16px; background:var(--color-text); color:var(--color-bg); box-shadow:var(--shadow-3); font-weight:700; }
   .toast-card__text{ flex:1; min-width:0; padding-block:8px; font-size:0.9375rem; line-height:1.4; }
