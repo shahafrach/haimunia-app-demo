@@ -1553,7 +1553,24 @@ function hapticsAllowed() {
   } catch (e) { return false; }
 }
 const HAPTIC = { tap: 10, success: [12, 40, 18], pr: [20, 60, 30], week: [20, 60, 30, 60, 40] };
-function haptic(kind) { if (hapticsAllowed()) { try { navigator.vibrate(HAPTIC[kind]); } catch (e) { /* optional */ } } }
+const HAPTIC_ACTIONS = { "home-save": "success", "home-repeat": "success", "home-again": "success", "save-set": "success", "save-wod": "success", "home-inc": "tap", "edit-inc": "tap", "step": "tap", "wod-step": "tap" };
+// src/haptics.js (loaded after the first render) adds the iPhone's; until then, the Vibration API where it exists.
+function haptic(kind) {
+  if (window.BoxHaptics) { window.BoxHaptics.fire(kind); return; }
+  if (hapticsAllowed()) { try { navigator.vibrate(HAPTIC[kind]); } catch (e) { /* optional */ } }
+}
+let hapticsLoading = false;
+function loadHaptics() {
+  if (hapticsLoading || window.BoxHaptics) return;
+  hapticsLoading = true;
+  const s = document.createElement("script");
+  s.src = "./src/haptics.js";
+  s.onerror = () => { hapticsLoading = false; s.remove(); };
+  document.head.appendChild(s);
+}
+// Not needed for the first screen: fetched once the page is idle (or at the first touch, whichever is first).
+(window.requestIdleCallback || setTimeout)(loadHaptics, { timeout: 3000 });
+document.addEventListener("pointerdown", loadHaptics, { once: true, passive: true });
 function weekMetSeen(weekStart) {
   try { return !!(JSON.parse(localStorage.getItem(MOMENT_WEEK_KEY) || "{}")[weekStart]); } catch (e) { return false; }
 }
@@ -1705,6 +1722,9 @@ function openWorkoutMoment(model, opts) {
   overlay.classList.toggle("burst", model.level === 2);
   overlay.dataset.level = String(model.level);
   document.body.style.overflow = "hidden";
+  // WP-B on WP-A's sheet system (src/sheet.js): a backdrop action makes the done sheet dismissible, so it
+  // gets the grabber and drag-to-dismiss; like Escape, that way out shares nothing (only סיום does).
+  overlay.dataset.action = "moment-backdrop";
   overlay.classList.add("open");
   countUpPr();
   if (model.week.weekJustMet) markWeekMetSeen(BoxLogProgress.weekStartOf(model.date));
@@ -1765,7 +1785,6 @@ function flashSaved() {
   const original = label.textContent;
   btn.classList.add("is-saved");
   label.textContent = "נשמר ✓";
-  haptic("success");
   clearTimeout(savedFlashTimer);
   savedFlashTimer = setTimeout(() => { btn.classList.remove("is-saved"); render(); }, 1400);
   return original;
@@ -1786,10 +1805,9 @@ function momentAfterSet(entry, isEdit) {
     && !entries.some((e) => e.id !== entry.id && e.exerciseId === entry.exerciseId && e.date === entry.date && e.isPR);
   const weekStart = BoxLogProgress.weekStartOf(entry.date);
   const weekBurst = model.week.weekJustMet && !weekMetSeen(weekStart);
-  // BL-103: a save from Home's card always ends on the done screen (it carries the undo and
-  // the share); a save from the full log keeps the quiet check unless it made a record or the week.
-  const fromHome = homeSaveInFlight;
-  if (!thisSetIsPr && !weekBurst && !fromHome) return false;
+  // WP-B (I-04): only a record or a met week opens the done sheet; every other save, from Home's card
+  // or the full log, gets the quiet tick and the undo toast.
+  if (!thisSetIsPr && !weekBurst) return false;
   model.level = weekBurst ? 2 : thisSetIsPr ? 1 : 0;
   if (!thisSetIsPr) model.prs = [];
   model.entry = entry;
@@ -3033,9 +3051,10 @@ function settleToast(ran) {
   if (t && !ran && typeof t.onExpire === "function") t.onExpire();
   return t;
 }
+let toastSeq = 0;
 function showToast(label, action, onExpire) {
   settleToast(false);
-  pendingToast = { label, action: action || null, onExpire: onExpire || null };
+  pendingToast = { label, action: action || null, onExpire: onExpire || null, n: ++toastSeq };
   toastTimeout = setTimeout(() => { settleToast(false); render(); }, TOAST_WINDOW_MS);
 }
 function offerUndo(label, restore, onExpire) {
@@ -3059,40 +3078,18 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden" && settleToast(false)) render();
 });
 // Paints only the toast, for a write whose own area re-renders by itself (focus stays put).
+let lastToastHtml = "";
 function paintToast() {
   const dock = document.getElementById("appToastDock");
-  if (dock) dock.innerHTML = renderToastBar();
+  if (dock) dock.innerHTML = lastToastHtml = renderToastBar();
 }
 function renderToastBar() {
   if (!pendingToast) return "";
-  // Painted into #appToastDock (index.html), a position:absolute child of
-  // #bottomNavWrap, so it sits entirely ABOVE the save bar and the tab bar
-  // rather than on top of them.
-  //
-  // UX REVIEW, FINDING 1. This used to be its own `position:fixed;
-  // bottom:calc(env(safe-area-inset-bottom,0px) + 84px); z-index:45`
-  // element. 84px was a hand-tuned offset against a bottom nav that is
-  // 138px tall on the viewport it was tuned for, so it cleared neither
-  // half of it: measured at 390x844 the toast occupied y=704-760 while
-  // #bottomBarBtn - the save button that had just been tapped - sits at
-  // y=716-768, a 44px overlap, and document.elementFromPoint() at the save
-  // button's own centre returned this card for the full five-second window. The member
-  // saw "the set was saved" written across the control they would use to
-  // save the next one, and a tap aimed at it hit the toast instead. The
-  // offset is gone rather than enlarged: the dock derives the clearance
-  // from the wrapper's own height, which is the only number that stays
-  // correct when the save bar is hidden, when an install dock is stacked
-  // in, or on a device with a large safe-area inset. See #appToastDock.
-  //
-  // No z-index of its own any more: inside the wrapper it inherits 30, so
-  // it is above the page content and still below every .modal-overlay
-  // (z-index:50) - it must never paint over a dialog. pointer-events are
-  // off on the full-width rail (and on the dock) and back on only for the
-  // card itself, so it never eats a tap meant for the content underneath.
-  // role="status" so a screen reader hears it without focus being yanked
-  // out of the list being edited.
-  // BL-106 (S4): ink on paper, the undo as a plain underlined word.
-  return `<div id="appToastBar" class="toast-rail" role="status" aria-live="polite">
+  // Painted into #appToastDock (index.html, inside #bottomNavWrap: z-index 30, under every dialog). WP-B (I-17):
+  // the dock sits at the top under the status bar, so the toast never covers the action just tapped (UX review,
+  // finding 1, had it over the save button). pointer-events only on the card; role="status" so a screen reader
+  // hears it without moving focus. BL-106 (S4): ink on paper, the undo as a plain underlined word.
+  return `<div id="appToastBar" class="toast-rail" role="status" aria-live="polite" data-toast-n="${pendingToast.n}">
       <div class="toast-card">
         <span class="toast-card__text">${bidiText(pendingToast.label)}</span>
         ${pendingToast.action ? `<button class="toast-card__act" data-action="toast-action">${esc(pendingToast.action.label)}</button>` : ""}
@@ -4575,10 +4572,12 @@ window.communityDayItemFor = communityDayItemFor;
 function offerCommunityWorkoutShare(type, id, isEdit) {
   if (typeof window.postWorkoutToCircles !== "function") return;
   // quiet: the done screen is up for this save and says where it goes, so no "shared" bar too (BL-103).
-  // BL-122: a later set from Home's card (the card already holds sets of this lift) is quiet too: the
-  // day was shared with the first set.
-  const laterSet = type === "strength_entry" && homeComposer.step === "num" && homeSetEntries(homeComposer).length > 0;
-  try { window.postWorkoutToCircles(type, id, { refreshOnly: !!isEdit, quiet: doneScreenFor(id) || laterSet }); } catch (e) { /* the community layer owns its own failures; a save never fails for one */ }
+  // WP-B: every set from Home's card is quiet; the save's toast says where it went (the bar would cover שמירה).
+  const homeCard = type === "strength_entry" && homeSaveInFlight;
+  try { window.postWorkoutToCircles(type, id, { refreshOnly: !!isEdit, quiet: doneScreenFor(id) || homeCard }); } catch (e) { /* the community layer owns its own failures; a save never fails for one */ }
+  const e = homeCard && !isEdit && pendingToast && !doneScreenFor(id) ? entries.find((x) => x.id === id) : null;
+  const on = e && typeof window.communityDoneCircles === "function" ? (window.communityDoneCircles(e.date) || []).filter((c) => c.on) : [];
+  if (on.length) { pendingToast.label += on.length === 1 ? ` · שותף ב\u2068${on[0].name}\u2069` : ` · שותף ב-${on.length} מעגלים`; paintToast(); }
 }
 // A deleted set changes the day it was on: the circles that hold that day's
 // summary get the shorter one, or lose it when nothing is left.
@@ -5738,7 +5737,7 @@ function renderStepper(field, label, value, step, min, action) {
         <button class="stepper-btn" data-action="${a}" data-field="${f}" data-dir="-1" data-step="${st}" data-min="${mn}" aria-label="הפחתה: ${esc(label)}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
         </button>
-        <input class="stepper-val mono" type="text" inputmode="decimal" data-action="${a}" data-field="${f}" data-min="${mn}" value="${v}" aria-label="${esc(label)}" aria-describedby="stepErr-${a}-${f}" />
+        <input class="stepper-val mono" type="text" inputmode="decimal" enterkeyhint="next" data-action="${a}" data-field="${f}" data-min="${mn}" value="${v}" aria-label="${esc(label)}" aria-describedby="stepErr-${a}-${f}" />
         <button class="stepper-btn" data-action="${a}" data-field="${f}" data-dir="1" data-step="${st}" data-min="${mn}" aria-label="הוספה: ${esc(label)}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
@@ -6705,21 +6704,21 @@ function homeSetDateOffset(off) {
   logDate = localISODateDaysAgo(off);
   logDateExplicitlyChosen = off > 0;
 }
-let homeSaveInFlight = false;
-// BL-122: per-set logging. A save keeps the card on the lift ("sets": the sets saved so far, "עוד סט",
-// the rest timer, the day's note). Every set is its own entry with its own weight and reps, the same
-// row the log always stored, so PR detection and the estimated 1RM run per set, old entries read as
-// before, and the sync carries nothing new. The first set ends on the done screen (BL-103); the next
-// ones are quiet unless they make a record or meet the week.
+// BL-122 + WP-B (I-04): per-set logging. A save keeps the card on the numbers, the values carried over and the
+// button reading "שמירת סט N", so five sets are five taps. Every set is its own entry (PR detection and the
+// estimate run per set). The done sheet comes only for a record or a met week (momentAfterSet); any other
+// save gets the tick on its row, a haptic and the undo toast.
+let homeSavedAt = 0, homeSaveInFlight = false;
 async function homeSave() {
   const before = entries.length;
   const lift = homeComposer.ex;
   const prior = homeSetEntries(homeComposer);
   homeSetDateOffset(homeComposer.dateOff);
-  homeSaveInFlight = prior.length === 0;
+  homeSaveInFlight = true;
   try { await saveSet(); } finally { homeSaveInFlight = false; }
   if (entries.length > before && entries[0] && entries[0].exerciseId === lift) {
-    homeComposer = { step: "sets", mode: "strength", ex: lift, dateOff: homeComposer.dateOff, setIds: prior.map((e) => e.id).concat(entries[0].id) };
+    homeComposer = { step: "num", mode: "strength", ex: lift, dateOff: homeComposer.dateOff, setIds: prior.map((e) => e.id).concat(entries[0].id) };
+    homeSavedAt = Date.now();
   }
   render();
 }
@@ -6728,21 +6727,7 @@ function homeSetEntries(c) {
   const ids = (c && Array.isArray(c.setIds)) ? c.setIds : [];
   return ids.map((id) => entries.find((e) => e.id === id)).filter((e) => e && e.exerciseId === c.ex);
 }
-// "עוד סט": the next set, prefilled from the one before it (its weight and reps, one set).
-function homeAddSet() {
-  const c = homeComposer;
-  const list = homeSetEntries(c);
-  const prev = list[list.length - 1];
-  if (!prev || !movementById(c.ex)) { homeComposer = { step: "pick", mode: "strength", ex: null, dateOff: 0 }; render(); return; }
-  endEntryEditIfActive();
-  endLadder();
-  selectedId = c.ex;
-  movementExplicitlyChosen = true;
-  logEntryType = "reps";
-  weight = prev.weight; reps = prev.reps; sets = 1;
-  homeComposer = { ...c, step: "num" };
-  render();
-}
+const HOME_PICK = () => ({ step: "pick", mode: "strength", ex: null, dateOff: 0 });
 // "שוב כמו בפעם הקודמת" and the repeat icon on today's rows: one tap, the same set again.
 async function homeRepeat(entryId) {
   const src = entryId ? entries.find((e) => e.id === entryId) : homeLastLift();
@@ -6909,29 +6894,16 @@ function homeStepper(k, label, value, up) {
 const HOME_FIRST_LIFTS = ["back-squat", "deadlift", "bench-press", "strict-press"];
 // The sets saved so far, numbered, each with its own numbers, its estimate (10 reps or fewer, decisions.md)
 // and the record tag.
-function homeSetListHtml(list) {
+function homeSetListHtml(list, fresh) {
   if (!list.length) return "";
   const ids = celebratablePrEntryIds();
   return `<ol class="setlist" aria-label="הסטים שנשמרו">${list.map((e, i) => {
     const est = e.reps <= 10 ? (Number(e.est1RM) || estimate1RM(e.weight, e.reps)) : 0;
-    return `<li class="setlist__row" data-home-set-row="1"><span class="setlist__n">סט <span class="num">${i + 1}</span></span><span class="setlist__set num">${bidiUnit(setText(e))}</span>${est ? `<span class="setlist__est">${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג</span>` : ""}${isFlameworthyEntry(e, ids) ? '<span class="tag">שיא</span>' : ""}</li>`;
+    return `<li class="setlist__row${e.id === fresh ? " is-new" : ""}" data-home-set-row="1">${e.id === fresh ? '<span class="setlist__tick" aria-hidden="true">✓</span>' : ""}<span class="setlist__n">סט <span class="num">${i + 1}</span></span><span class="setlist__set num">${bidiUnit(setText(e))}</span>${est ? `<span class="setlist__est">${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג</span>` : ""}${isFlameworthyEntry(e, ids) ? '<span class="tag">שיא</span>' : ""}</li>`;
   }).join("")}</ol>`;
 }
 function renderHomeComposer() {
   const c = homeComposer;
-  if (c.step === "sets" && movementById(c.ex)) {
-    const list = homeSetEntries(c);
-    if (list.length) {
-      const m = movementById(c.ex);
-      return `<section class="composer" data-home-composer="sets" aria-labelledby="composerTitle">
-      <div class="composer__head"><button type="button" class="icon-round" data-action="home-done" aria-label="סיום התרגיל">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(movementHeName(m))}</bdi></h2></div>
-      ${homeSetListHtml(list)}${restTimerHtml()}
-      <button type="button" class="primary-btn" data-action="home-add-set">${HOME_ICONS.plus}עוד סט</button>
-      ${sessionNoteLineHtml(list[0].date)}
-      <button type="button" class="secondary-btn composer__done" data-action="home-done">סיום התרגיל</button></section>`;
-    }
-    c.step = "pick";
-  }
   if (c.step === "num" && movementById(c.ex)) {
     const m = movementById(c.ex);
     const done = homeSetEntries(c);
@@ -6940,21 +6912,27 @@ function renderHomeComposer() {
     const est = estimate1RM(weight, reps);
     const hit = best > 0 && est > best + 0.01;
     const estText = `${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג`;
+    // The tick on the newest row, for a moment after its save (WP-B: a clear confirmation on every save).
+    const fresh = done.length && Date.now() - homeSavedAt < 1500 ? done[done.length - 1].id : "";
+    const label = sets > 1 ? `שמירת <span class="num">${sets}</span> סטים` : done.length ? `שמירת סט <span class="num">${done.length + 1}</span>` : "שמירה";
     return `<section class="composer" data-home-composer="num" aria-labelledby="composerTitle">
-      <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="${done.length ? "חזרה לסטים" : "חזרה לבחירה"}">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(movementHeName(m))}</bdi></h2></div>
-      ${done.length ? homeSetListHtml(done) : `<p class="composer__last">${last ? `בפעם הקודמת: <span class="num">${bidiUnit(setText(last))}</span> · ${esc(fmtDate(last.date))}` : "תרגיל חדש ביומן"}</p>`}
+      <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="${done.length ? "סיום התרגיל" : "חזרה לבחירה"}">${HOME_ICONS.back}</button><h2 id="composerTitle"><button type="button" class="composer__lift" data-action="home-lift-page" data-id="${esc(m.id)}"><bdi>${esc(movementHeName(m))}</bdi><span class="sr-only">: ההתקדמות</span>${JOURNAL_CHEV}</button></h2></div>
+      ${done.length ? homeSetListHtml(done, fresh) : `<p class="composer__last">${last ? `בפעם הקודמת: <span class="num">${bidiUnit(setText(last))}</span> · ${esc(fmtDate(last.date))}` : "תרגיל חדש ביומן"}</p>`}
       <div class="steppers">${homeStepper("w", "משקל · ק״ג", kgText(weight), !!last && weight > last.weight)}
         <div class="steppers__pair">${homeStepper("r", "חזרות", reps)}${homeStepper("s", "סטים", sets)}</div></div>
       <p class="composer__e1rm${hit ? " is-hit" : ""}" aria-live="polite" data-home-e1rm="${hit ? "above" : "below"}">${estText}${hit ? " · מעל השיא" : ""}</p>
-      <div class="composer__meta">${done.length ? "" : `<button type="button" class="pill" data-action="home-date">${HOME_ICONS.cal}${HOME_DAY_LABELS[c.dateOff] || "היום"}</button>`}${restPillHtml()}</div>
-      <button type="button" class="primary-btn" data-action="home-save">${done.length ? `שמירת סט <span class="num">${done.length + 1}</span>` : "שמירה"}</button></section>`;
+      ${done.length ? restTimerHtml() : `<div class="composer__meta"><button type="button" class="pill" data-action="home-date">${HOME_ICONS.cal}${HOME_DAY_LABELS[c.dateOff] || "היום"}</button>${restPillHtml()}</div>`}
+      <button type="button" class="primary-btn" data-action="home-save">${label}</button>
+      ${done.length ? sessionNoteLineHtml(done[0].date) : ""}</section>`;
   }
   const seg = `<div class="seg" role="group" aria-label="סוג אימון">${[["strength", "כוח"], ["wod", "WOD"]].map(([k, l]) => `<button type="button" data-action="home-mode" data-v="${k}" aria-pressed="${c.mode === k}">${l}</button>`).join("")}</div>`;
   let body;
   if (c.mode === "wod") {
     const recent = [];
     for (const e of wodEntries) { if (!recent.includes(e.wodId) && wodById(e.wodId)) recent.push(e.wodId); if (recent.length >= 3) break; }
-    body = `<div class="chips">${recent.map((id) => `<button type="button" class="chip" data-action="home-wod" data-id="${esc(id)}"><b><bdi>${esc(wodById(id).name)}</bdi></b><span>מהפעם הקודמת</span></button>`).join("")}
+    // WP-B: the recent WODs and the benchmarks on the card itself, so a WOD is one tap from the segment.
+    const bench = BENCHMARK_WOD_IDS.filter((id) => !recent.includes(id) && wodById(id)).slice(0, 5 - recent.length);
+    body = `<div class="chips">${recent.concat(bench).map((id) => { const l = wodEntriesFor(id)[0]; return `<button type="button" class="chip" data-action="home-wod" data-id="${esc(id)}"><b><bdi>${esc(wodById(id).name)}</bdi></b><span>${l ? `<span class="num">${bidiUnit(formatWodEntry(l))}</span>` : "בנצ'מרק"}</span></button>`; }).join("")}
       <button type="button" class="chip chip--ghost" data-action="switch-tab" data-tab="wod"><b>מהספרייה</b><span>או WOD חדש</span></button></div>`;
   } else {
     const last = homeLastLift();
@@ -7760,7 +7738,9 @@ function render() {
   // expiry timer fires, so clearing pendingToast still clears the bar.
   // Guarded because several unit tests build a #content in isolation.
   const toastDock = document.getElementById("appToastDock");
-  if (toastDock) toastDock.innerHTML = renderToastBar();
+  // Written only when it changed, so the toast's entrance plays once (WP-B).
+  const toastHtml = renderToastBar();
+  if (toastDock && (lastToastHtml !== toastHtml || !toastDock.firstChild === !!toastHtml)) { toastDock.innerHTML = toastHtml; lastToastHtml = toastHtml; }
   const contentPanel = document.getElementById("content");
   const activeNavItem = getNavItems().find((i) => i.tab === tab);
   if (activeNavItem && document.getElementById(activeNavItem.rowId)) contentPanel.setAttribute("aria-labelledby", activeNavItem.rowId);
@@ -7979,6 +7959,28 @@ function renderWodLogSection() {
       ${wodLogDate !== todayISO() ? `<button data-action="reset-wod-log-date" class="reset-date-btn">היום</button>` : ""}
     </div>
 
+    ${inputsHtml}
+
+    <div class="u-c-text u-fw-700 u-fs-13 u-mb-6">איך ביצעתם את האימון?</div>
+    <div class="rx-toggle ${wodRx === null ? "unset" : ""}" role="radiogroup" aria-label="איך ביצעתם את האימון">
+      <button class="rx-btn ${wodRx === true ? "active-rx" : ""}" data-action="set-rx" data-rx="1" role="radio" aria-checked="${wodRx === true}">מלא (Rx)<span class="term-sub">בדיוק כפי שנכתב</span></button>
+      <button class="rx-btn ${wodRx === false ? "active-scaled" : ""}" data-action="set-rx" data-rx="0" role="radio" aria-checked="${wodRx === false}">מותאם (Scaled)<span class="term-sub">במשקלים שמתאימים לי</span></button>
+      <button class="rx-btn ${wodRx === WOD_EFFORT_PLUS ? "active-plus" : ""}" data-action="set-rx" data-rx="plus" role="radio" aria-checked="${wodRx === WOD_EFFORT_PLUS}">מוגבר (Rx+)<span class="term-sub">כבד מהמוגדר</span></button>
+    </div>
+    ${wodRx === null ? `<div class="u-c-accent u-mt-n10 u-mb-16 footer-note" role="status">בחרו איך ביצעתם את האימון</div>` : ""}
+
+    ${wodRx === false ? `
+    <div class="u-mb-16 steppers">
+      ${renderStepper("wodScaledWeight", "משקל מותאם (ק״ג)", wodScaledWeight, 2.5, 0, "wod-step")}
+    </div>
+    <input id="wodNotesInput" class="u-mb-8 text-input" dir="auto" placeholder="שינוי בתרגיל? (אופציונלי, לדוגמה מתח עם רצועה)" aria-label="שינוי בתרגיל (אופציונלי)" value="${esc(wodNotes)}" />
+    <div class="u-mb-16 flex items-center justify-between">
+      ${lastScaled ? `<button data-action="copy-last-scaled" class="u-c-text-muted u-fs-12 u-ta-start">↺ בפעם הקודמת: ${lastScaled.notes ? bidiText(lastScaled.notes) + ", " : ""}${formatWodEntry(lastScaled)}</button>` : `<span class="u-c-text-muted u-fs-12">פעם ראשונה שמתאימים את זה</span>`}
+    </div>` : ""}
+
+    <details class="wod-partner u-mb-16"${wodPartnerTag ? " open" : ""}><summary>עם פרטנר?</summary>
+    <input id="wodPartnerTagInput" class="text-input" dir="auto" maxlength="${LIMITS.partnerTag}" placeholder="לדוגמה עם דנה (אופציונלי)" aria-label="שם הפרטנר (אופציונלי)" value="${esc(wodPartnerTag)}" /></details>
+
     ${history.length > 0 ? `
     <div class="u-bg-accent-soft u-bd-1-solid-accent u-r-14 u-p-12-14 u-mb-16">
       <div class="u-c-accent u-fw-800 u-fs-13 u-mb-8">↺ עשית את זה ${history.length === 1 ? "פעם אחת" : `${history.length} פעמים`} בעבר. השוואה למטה</div>
@@ -8012,38 +8014,6 @@ function renderWodLogSection() {
 
     <div id="wodFlashBox" class="u-d-none u-gap-6 u-c-on-pr u-fw-800 u-fs-14 u-bg-pr-fill u-bd-2-solid-pr u-r-14 u-p-10-0 u-mb-16 flex items-center justify-center">${ICONS.flame}<span data-wod-flash-label>שיא חדש!</span></div>
 
-    <!-- Design spec §3.6. Hebrew-first with the English kept in parentheses,
-         so Rx and Scaled stay LEARNABLE rather than disappearing - the member
-         will meet both words on the whiteboard at the box, and an app that
-         hides them leaves her unable to read it. The .term-sub gloss under
-         each is tier-1 permanent disclosure: it is the answer to "which one
-         was I?", which is the actual question, and it never has to be tapped
-         for. The heading asks the question in words instead of leaving two
-         bare nouns to be interpreted.
-         .rx-toggle.unset draws the dashed "nothing chosen yet" frame - an
-         unmade choice must not look like a made one, which is precisely how
-         the old pre-selected Rx read. All of this CSS already shipped in
-         index.html and was inert until these labels existed. -->
-    <div class="u-c-text u-fw-700 u-fs-13 u-mb-6">איך ביצעתם את האימון?</div>
-    <div class="rx-toggle ${wodRx === null ? "unset" : ""}" role="radiogroup" aria-label="איך ביצעתם את האימון">
-      <button class="rx-btn ${wodRx === true ? "active-rx" : ""}" data-action="set-rx" data-rx="1" role="radio" aria-checked="${wodRx === true}">מלא (Rx)<span class="term-sub">בדיוק כפי שנכתב</span></button>
-      <button class="rx-btn ${wodRx === false ? "active-scaled" : ""}" data-action="set-rx" data-rx="0" role="radio" aria-checked="${wodRx === false}">מותאם (Scaled)<span class="term-sub">במשקלים שמתאימים לי</span></button>
-      <button class="rx-btn ${wodRx === WOD_EFFORT_PLUS ? "active-plus" : ""}" data-action="set-rx" data-rx="plus" role="radio" aria-checked="${wodRx === WOD_EFFORT_PLUS}">מוגבר (Rx+)<span class="term-sub">כבד מהמוגדר</span></button>
-    </div>
-    ${wodRx === null ? `<div class="u-c-accent u-mt-n10 u-mb-16 footer-note" role="status">בחרו איך ביצעתם את האימון</div>` : ""}
-
-    <input id="wodPartnerTagInput" class="u-mb-16 text-input" dir="auto" maxlength="${LIMITS.partnerTag}" placeholder="עם פרטנר? (אופציונלי, לדוגמה עם דנה)" aria-label="שם הפרטנר (אופציונלי)" value="${esc(wodPartnerTag)}" />
-
-    ${wodRx === false ? `
-    <div class="u-mb-16 steppers">
-      ${renderStepper("wodScaledWeight", "משקל מותאם (ק״ג)", wodScaledWeight, 2.5, 0, "wod-step")}
-    </div>
-    <input id="wodNotesInput" class="u-mb-8 text-input" dir="auto" placeholder="שינוי בתרגיל? (אופציונלי, לדוגמה מתח עם רצועה)" aria-label="שינוי בתרגיל (אופציונלי)" value="${esc(wodNotes)}" />
-    <div class="u-mb-16 flex items-center justify-between">
-      ${lastScaled ? `<button data-action="copy-last-scaled" class="u-c-text-muted u-fs-12 u-ta-start">↺ בפעם הקודמת: ${lastScaled.notes ? bidiText(lastScaled.notes) + ", " : ""}${formatWodEntry(lastScaled)}</button>` : `<span class="u-c-text-muted u-fs-12">פעם ראשונה שמתאימים את זה</span>`}
-    </div>` : ""}
-
-    ${inputsHtml}
 
     ${dayWods.length === 0 ? `
     <div class="empty">${isToday ? "עדיין לא נרשמו אימונים היום." : `עדיין לא נרשמו אימונים ב-${esc(dayLabel)}.`}</div>` : `
@@ -9127,6 +9097,8 @@ document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-action]");
   if (!el) return;
   const action = el.dataset.action;
+  // WP-B (I-11): the haptic plays inside the tap's own handler, the only place WebKit plays it.
+  if (HAPTIC_ACTIONS[action] && !el.disabled) haptic(HAPTIC_ACTIONS[action]);
   if (action === "reload-app") { applyUpdate(); }
   else if (action === "install-app") { installApp(); }
   else if (action === "dismiss-install-hint") { dismissInstallBanner(); }
@@ -9179,10 +9151,9 @@ document.addEventListener("click", (e) => {
   // BL-102: Home's logging card.
   else if (action === "home-mode") { homeComposer = { step: "pick", mode: el.dataset.v === "wod" ? "wod" : "strength", ex: null, dateOff: 0 }; render(); }
   else if (action === "home-ex") { homeStartLift(el.dataset.id); if (tab !== "home") { tab = "home"; pageScrollTo(0); } render(); }
-  else if (action === "home-back") { homeComposer = homeSetEntries(homeComposer).length ? { ...homeComposer, step: "sets" } : { step: "pick", mode: "strength", ex: null, dateOff: 0 }; render(); }
-  // BL-122: per-set logging, the rest timer and the personal weekly target.
-  else if (action === "home-add-set") { homeAddSet(); }
-  else if (action === "home-done") { homeComposer = { step: "pick", mode: "strength", ex: null, dateOff: 0 }; render(); }
+  // Leaving the card ends the lift (WP-B: no "עוד סט" step, the card stays on the numbers).
+  else if (action === "home-back") { homeComposer = HOME_PICK(); render(); }
+  else if (action === "home-lift-page") { historyId = el.dataset.id; window.switchAppTab("history"); }
   else if (action === "log-add-set") { logAddSet(); }
   else if (action === "rest-cycle") { cycleRestSeconds(); }
   else if (action === "rest-stop") { stopRestTimer(); }
@@ -9249,6 +9220,7 @@ document.addEventListener("click", (e) => {
   else if (action === "set-bar-weight") { setBarWeight(+el.dataset.kg); }
   else if (action === "set-theme") { setThemePref(el.dataset.pref); }
   else if (action === "set-style") { setStylePref(el.dataset.pref); }
+  else if (action === "moment-backdrop") { if (el === e.target) closeMoment(); }
   else if (action === "close-moment") {
     // "סיום" confirms the chips: a record held for this save goes to the ticked circles (BL-103).
     // Any other way out (back, Escape) shares nothing, as the old prompt's dismiss did.
@@ -9557,7 +9529,11 @@ document.addEventListener("focusin", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.target.classList && e.target.classList.contains("stepper-val") && e.key === "Enter") {
     e.preventDefault();
+    // WP-B (I-25): Return commits and goes to the next number field (enterkeyhint), the last one closes the keyboard.
+    const i = [...document.querySelectorAll("#content input.stepper-val")].indexOf(e.target);
     e.target.blur();
+    const next = i >= 0 ? document.querySelectorAll("#content input.stepper-val")[i + 1] : null;
+    if (next) next.focus();
   }
 });
 document.addEventListener("input", (e) => {

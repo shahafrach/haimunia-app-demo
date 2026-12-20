@@ -60,6 +60,8 @@ const capText = await page.evaluate(() => document.body.textContent);
 check("log view shows the time cap after creating the WOD", capText.includes("מגבלת זמן: 20:00"));
 
 // Log an attempt with a partner tag.
+// WP-B (I-06): the partner tag sits collapsed under "עם פרטנר?", after the result.
+await page.click(".wod-partner > summary");
 await page.fill("#wodPartnerTagInput", "עם דנה");
 await page.fill("[data-field='wodMinutes'].stepper-val", "18");
 await page.dispatchEvent("[data-field='wodMinutes'].stepper-val", "change");

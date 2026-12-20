@@ -30,30 +30,32 @@ function closeMomentIfOpen(window) {
 // A deadlift last, so the repeat card is the deadlift and Back Squat is a chip (as in home-screen.test).
 const LOG = [{ exerciseId: "deadlift", weight: 120, reps: 3, ago: 1 }, { weight: 100, reps: 5, ago: 21 }, { weight: 100, reps: 5, ago: 14 }, { weight: 100, reps: 5, ago: 7 }];
 
-test("per set: a save keeps the card on the lift, 'עוד סט' prefills from the set before, each set has its own numbers", async () => {
+// WP-B (I-04): no "עוד סט" step. A save keeps the card on the numbers, the values carried over and the button
+// reading "שמירת סט N", so five sets are five taps; the done sheet comes only for a record or a met week.
+test("per set: a save keeps the card on the numbers, the values carried over, each set has its own numbers", async () => {
   const window = await bootCommunity(createMockSupabase(), { syncEnabled: false });
   await seedLog(window, LOG);
   await openHome(window);
   click(window, '[data-action="home-ex"][data-id="back-squat"]');
   await waitFor(() => !!$(window, '[data-home-composer="num"]'), 2000);
   click(window, '[data-action="home-save"]');
-  await waitFor(() => !!$(window, '[data-home-composer="sets"]'), 4000);
-  closeMomentIfOpen(window);
-  assert.equal($$(window, "[data-home-set-row]").length, 1, "set 1 is listed");
+  await waitFor(() => $$(window, "[data-home-set-row]").length === 1, 4000);
+  assert.equal($(window, "#momentOverlay.open"), null, "a plain first set: no done sheet");
+  assert.ok($(window, '[data-home-composer="num"]'), "the card stays on the numbers");
   assert.match($(window, "[data-home-set-row]").textContent, /סט 1/);
   assert.match($(window, "[data-home-set-row]").textContent, /מקסימום משוער/, "the estimate per set");
-  // עוד סט: the steppers hold the set before it, one set.
-  click(window, '[data-action="home-add-set"]');
-  await waitFor(() => !!$(window, '[data-home-composer="num"]'), 2000);
+  assert.ok($(window, "[data-home-set-row].is-new .setlist__tick"), "the saved row carries the tick");
+  assert.match($(window, "#appToastBar").textContent, /נשמר/, "and the toast");
+  assert.ok($(window, '#appToastBar [data-action="toast-action"]'), "with its undo");
   const vals = $$(window, ".composer .stepper .num").map((n) => n.textContent);
-  assert.deepEqual(vals, ["100", "5", "1"], "prefilled from set 1, one set");
+  assert.deepEqual(vals, ["100", "5", "1"], "the values carried over");
   assert.match($(window, '[data-action="home-save"]').textContent, /שמירת סט 2/);
   // A heavier second set, fewer reps: its own weight and reps.
   click(window, '[data-action="home-inc"][data-k="w"][data-d="1"]');
   click(window, '[data-action="home-inc"][data-k="r"][data-d="-1"]');
   const moments = () => $$(window, "#momentOverlay.open").length;
   click(window, '[data-action="home-save"]');
-  await waitFor(() => $$(window, "[data-home-set-row]").length === 2 && !!$(window, '[data-home-composer="sets"]'), 4000);
+  await waitFor(() => $$(window, "[data-home-set-row]").length === 2, 4000);
   const today = window.entriesFor("back-squat").filter((e) => e.date === daysAgo(0));
   assert.equal(today.length, 2, "two entries, one per set");
   assert.deepEqual(today.map((e) => [e.weight, e.reps, e.sets]).sort(), [[100, 5, 1], [102.5, 4, 1]].sort());
@@ -63,10 +65,24 @@ test("per set: a save keeps the card on the lift, 'עוד סט' prefills from th
   // 102.5 x 4 beats the 100 x 5 estimate: a record, so the second set may open the moment; a plain one would not.
   assert.ok(moments() <= 1);
   closeMomentIfOpen(window);
-  // סיום התרגיל: back to the choice, the 1-tap repeat still there.
-  click(window, '[data-home-composer="sets"] [data-action="home-done"].composer__done');
+  // Leaving the card ends the lift: back to the choice, the 1-tap repeat still there.
+  click(window, '[data-home-composer="num"] [data-action="home-back"]');
   await waitFor(() => !!$(window, '[data-home-composer="pick"]'), 2000);
   assert.ok($(window, '[data-action="home-repeat"]'), "the 1-tap repeat stays");
+});
+
+test("a sets stepper logs several sets in one save, and the button says how many", async () => {
+  const window = await bootCommunity(createMockSupabase(), { syncEnabled: false });
+  await seedLog(window, LOG);
+  await openHome(window);
+  click(window, '[data-action="home-ex"][data-id="back-squat"]');
+  await waitFor(() => !!$(window, '[data-home-composer="num"]'), 2000);
+  for (let i = 0; i < 4; i++) click(window, '[data-action="home-inc"][data-k="s"][data-d="1"]');
+  assert.match($(window, '[data-action="home-save"]').textContent, /שמירת 5 סטים/);
+  click(window, '[data-action="home-save"]');
+  await waitFor(() => $$(window, "[data-home-set-row]").length === 1, 4000);
+  const today = window.entriesFor("back-squat").filter((e) => e.date === daysAgo(0));
+  assert.deepEqual(today.map((e) => e.sets), [5], "one entry of five sets");
 });
 
 test("a plain second set is quiet: no done screen after the first", async () => {
@@ -74,11 +90,9 @@ test("a plain second set is quiet: no done screen after the first", async () => 
   await seedLog(window, LOG);
   await openHome(window);
   click(window, '[data-action="home-repeat"]');
-  await waitFor(() => !!$(window, '[data-home-composer="sets"]'), 4000);
+  await waitFor(() => $$(window, "[data-home-set-row]").length === 1, 4000);
   closeMomentIfOpen(window);
   await waitFor(() => !$(window, "#momentOverlay.open"), 2000);
-  click(window, '[data-action="home-add-set"]');
-  await waitFor(() => !!$(window, '[data-home-composer="num"]'), 2000);
   click(window, '[data-action="home-inc"][data-k="w"][data-d="-1"]');
   click(window, '[data-action="home-save"]');
   await waitFor(() => $$(window, "[data-home-set-row]").length === 2, 4000);
@@ -232,7 +246,7 @@ test("four rising sets saved from the card on a first day: no 'שיא אישי �
   await waitFor(() => !!$(window, '[data-home-composer="num"]'), 2000);
   const titles = [];
   for (let k = 0; k < 4; k++) {
-    if (k) { click(window, '[data-action="home-add-set"]'); await waitFor(() => !!$(window, '[data-home-composer="num"]'), 2000); click(window, '[data-action="home-inc"][data-k="w"][data-d="1"]'); }
+    if (k) click(window, '[data-action="home-inc"][data-k="w"][data-d="1"]');
     click(window, '[data-action="home-save"]');
     await waitFor(() => $$(window, "[data-home-set-row]").length === k + 1, 4000);
     await tick(30);

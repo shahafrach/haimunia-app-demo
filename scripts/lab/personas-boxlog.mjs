@@ -146,6 +146,24 @@ export async function K(E) {
     t.check(await count(page) === 1, "one entry in the log", String(await count(page)));
   });
   await run.screen(page, "log");
+  // WP-B: the taps a set costs on Home, counted as trusted clicks in this engine (WebKit is the iPhone's).
+  await run.step("3b Home: the same set again is one tap, each next set one more, the lift's progress one", async (t) => {
+    await tab(page, "home");
+    await page.waitForSelector('[data-action="home-repeat"]', { timeout: 10000 });
+    await page.evaluate(() => { window.__taps = 0; document.addEventListener("click", (e) => { if (e.isTrusted) window.__taps++; }, true); });
+    const n0 = await count(page);
+    await page.locator('[data-action="home-repeat"]').first().click();
+    await page.waitForFunction((n) => totalLoggedEntries() === n + 1, n0, { timeout: 8000 }); // eslint-disable-line no-undef
+    t.check(await page.evaluate(() => window.__taps) === 1, "the same set again: 1 tap", String(await page.evaluate(() => window.__taps)));
+    t.check(!(await isOpen(page, "momentOverlay")), "a plain set opens no done sheet");
+    t.check(await page.locator("[data-home-set-row].is-new").count() === 1, "the saved row carries the tick");
+    for (let k = 2; k <= 5; k++) { await page.locator('[data-action="home-save"]').first().click(); await page.waitForFunction((n) => totalLoggedEntries() === n, n0 + k, { timeout: 8000 }); if (await isOpen(page, "momentOverlay")) { await page.keyboard.press("Escape"); await sleep(300); } } // eslint-disable-line no-undef
+    t.check(await page.evaluate(() => window.__taps) <= 5, "five sets: 5 taps", String(await page.evaluate(() => window.__taps)));
+    const g = await page.evaluate(() => { const b = document.querySelector('[data-action="home-save"]'); const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { ok: !!h && !!h.closest('[data-action="home-save"]'), bottom: Math.round(r.bottom), vh: innerHeight }; });
+    t.check(g.ok && g.bottom <= g.vh, "שמירה is on the screen, nothing over it", JSON.stringify(g));
+    await page.locator('[data-action="home-lift-page"]').first().click();
+    t.check(await page.waitForSelector("[data-lift-page]", { timeout: 8000 }).then(() => true, () => false), "the lift's name opens its progress");
+  });
   await run.step("4 the Circle tab without an account: create or join, and sign in", async (t) => {
     await tab(page, "circle");
     t.check(await page.locator('[data-community-action="show-login"]').count() > 0, "the sign-in is offered");

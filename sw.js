@@ -85,6 +85,8 @@ const OPTIONAL_ASSETS = [
   "./src/sheet.css",
   // BL-132: loaded on demand after the first render (app.js loadIllustrations), with its drawings.
   "./src/illustrations.js",
+  // WP-B: loaded on demand after the first render (app.js loadHaptics).
+  "./src/haptics.js",
   "./assets/ill/barbell.svg",
   "./assets/ill/box.svg",
   "./assets/ill/dumbbell.svg",
