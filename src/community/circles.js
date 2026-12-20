@@ -82,7 +82,7 @@
   const CLUB_COLUMNS = "id,name,type,emoji,mode,benchmark_enabled,invite_policy,welcome_line,benchmark,benchmark_month,created_by";
   async function loadMyCircles() {
     if (!client || !state.user) return;
-    // BL-62: only with the member's own session, through the one read helper (src/community/auth.js, memberRead).
+    // BL-62: only with the member's own session (auth.js memberRead).
     const uid = state.user.id;
     state.circles.loading = true;
     const res = await memberRead(() => client.from("circle_members")
@@ -224,7 +224,7 @@
     setFieldErrors("circleCreate", {});
     state.circles.sheet = null;
     const firstCircle = !inCircles();
-    // BL-107b: the weekly target chosen on the create sheet, for the new circle (a failure keeps the default).
+    // BL-107b: the create sheet's weekly target (a failure keeps the default).
     const target = form.elements.target ? Math.floor(Number(form.elements.target.value)) : 0;
     if (target >= 1 && target <= 21) { try { await client.rpc("set_weekly_target", { p_club_id: String(data), p_target: target }); } catch (e) { /* the default 3 stands */ } }
     await loadMyCircles();
@@ -281,7 +281,10 @@
   }
 
   // ---- Invites ---------------------------------------------------------------
-  function canInvite(c) { return !!c && (circleIsOwner(c) || c.invite_policy === "any_member"); }
+  // A full circle (couple 2, friends 20, circle_member_cap) makes no invite: the server says circle_full.
+  const CIRCLE_CAP = { couple: 2, friends: 20 };
+  function circleFull(c) { const m = state.circles.members[c.id]; return Array.isArray(m) && m.length >= (CIRCLE_CAP[c.type] || Infinity); }
+  function canInvite(c) { return !!c && (circleIsOwner(c) || c.invite_policy === "any_member") && !circleFull(c); }
   function inviteLinkFor(token) {
     const base = window.location.origin + window.location.pathname;
     return CIRCLES.inviteUrl(base, token);
@@ -780,7 +783,7 @@
     // defaults would not: they asked for this one. Weights still follow
     // show_weights, which is never overridden.
     const rows = adds.map((c) => CIRCLES.workoutPostRow(summary, c, Object.assign({}, CIRCLES.effectiveDefaults(c), { share_workouts: true }), state.user.id)).filter(Boolean);
-    // BL-31: the line rides on every picked circle's day post; an emptied line removes it, an untouched empty one is left.
+    // BL-31: the line rides on each picked circle's day post; emptied removes it.
     const line = cleanPostBody(s.body).slice(0, SHARE_LINE_MAX);
     if (line || line !== cleanPostBody(s.bodyStart)) for (const r of rows) r.body = line || null;
     let problem = null;
@@ -804,7 +807,7 @@
   }
   window.openCircleShareSheet = openShareSheet;
 
-  // ---- The done screen's circle pick (BL-103): postWorkoutToCircles()'s rule, the share sheet's skips and writes.
+  // ---- The done screen's circle pick (BL-103): postWorkoutToCircles()'s rule.
   // Circles ticked by hand here stay ticked for the day, even where the circle's settings would not send it.
   const doneForced = {};
   // Circles ticked by hand where the DAY could not be written (a day post the member removed
@@ -828,7 +831,7 @@
       // BL-109: ticked, but the day was removed from this circle earlier: only the record goes there.
       recordOnly: !!(doneRecordOnly[day] && doneRecordOnly[day].has(c.id)) }));
   };
-  // isOn: what the chip showed before the tap (the screen's own state, which may include a record's default).
+  // isOn: what the chip showed before the tap.
   window.communityDoneToggle = async function (day, clubId, isOn) {
     const c = circleById(clubId);
     if (!client || !state.user || !c || !day) return;
@@ -1049,8 +1052,7 @@
   const membersTried = {};
   function ensureSectionLoaded(clubId, opts) {
     if (!clubId || !client || !state.user) return;
-    // מעגלים (BL-105) is one screen: the feed (which also draws "השבוע שלנו"), the week (its share
-    // card), and the month's challenge when the circle has a current one.
+    // מעגלים (BL-105): the feed (with "השבוע שלנו"), the week and the month's challenge.
     const f = state.circles.feed[clubId];
     const w = state.circles.week[clubId];
     const b = state.circles.benchmark[clubId];
