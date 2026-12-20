@@ -20,7 +20,7 @@ Live: https://box-log.pages.dev
 Repo: `shahafrach/haimunia-app-demo` — public
 Supabase: `box-log`, ref `hvwakffluwvegedefoth` (free tier)
 
-**v5.6.2** (Face ID sign-in sends the CAPTCHA token) · 239 migrations · 73 pgTAP files (CI) · 63 browser checks · 3 e2e user tests ·
+**v5.6.3** (log syncs between devices, date chip opens the calendar) · 240 migrations · 73 pgTAP files (CI) · 63 browser checks · 3 e2e user tests ·
 current JS test count in `docs/PROJECT_STATUS.md`
 
 ## Read these first
