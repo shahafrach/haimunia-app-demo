@@ -172,6 +172,14 @@ test("an upload that fails says so with נסו שוב, and נסו שוב sends i
   const panel = w.renderBackupSettingsPanel();
   assert.match(panel, /הגיבוי לענן נכשל/);
   assert.match(panel, /data-community-action="sync-retry">נסו שוב</);
+  // A refused type waits: more saves send no new request of that type.
+  let upserts = 0;
+  const failFrom = mock.client.from;
+  mock.client.from = (table) => { const c = failFrom(table); if (table === "private_records") { const u = c.upsert; c.upsert = (...a) => { if (a[0] && a[0].record_type === "strength_entry") upserts++; return u(...a); }; } return c; };
+  await w.queueSyncRecord("strength_entry", { ...SET, id: "e-x2" });
+  await w.queueSyncRecord("strength_entry", { ...SET, id: "e-x3" });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(upserts, 0, "no request for the refused type while it waits");
   failing = false;
   const host = w.document.createElement("div");
   host.innerHTML = w.renderBackupSettingsPanel();

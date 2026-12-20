@@ -113,7 +113,12 @@ jobs:
         run: |
           LAB="$RUNNER_TEMP/labstack"
           mkdir -p "$LAB"
-          cp -r supabase "$LAB/supabase"
+          # BL-141: the database matches the app being served. A BOX-LOG run from another ref (a PR's
+          # branch) migrates from that ref, or a branch that adds a migration meets main's schema.
+          SRC=supabase
+          if [ -d _apps/box-log/supabase/migrations ]; then SRC=_apps/box-log/supabase; fi
+          echo "migrations from $SRC"
+          cp -r "$SRC" "$LAB/supabase"
           rm -f "$LAB"/supabase/functions/*/deno.lock
           cp "$LAB/supabase/config.toml" "$LAB/config.base.toml"
           # BL-64 (BL-136): a PostgREST with the iat fix (14.18+), when the registry has one; see the script.

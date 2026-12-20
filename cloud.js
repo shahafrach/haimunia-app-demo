@@ -1042,8 +1042,17 @@
     outboxFlushing = runOutboxFlush().finally(() => { outboxFlushing = null; });
     return outboxFlushing;
   }
+  // BL-141: a row type the server refused (a 400: a check, a policy, a payload limit) waits before
+  // it is sent again, 5 minutes doubling to an hour, so one refusal is one request and one
+  // נסו שוב, not a request per save. Other types keep going. נסו שוב clears the wait.
+  const refusedTypes = new Map();
+  function holdType(type) {
+    const prev = refusedTypes.get(type);
+    const delay = prev ? Math.min(prev.delay * 2, 3600000) : 300000;
+    refusedTypes.set(type, { until: Date.now() + delay, delay });
+  }
   async function runOutboxFlush() {
-    let failed = 0, offline = false, sent = 0;
+    let failed = 0, offline = false, sent = 0, held = 0;
     try {
       do {
         outboxFlushQueued = false;
@@ -1072,6 +1081,8 @@
           // under their own id, uploadHistoryNow(), so a row stamped by a
           // deleted account on this device does not strand its record.)
           if (row.userId && row.userId !== me) continue;
+          const hold = refusedTypes.get(row.recordType);
+          if (hold && Date.now() < hold.until) { held++; continue; }
           const payload = { user_id: me, record_type: row.recordType, record_id: row.recordId, payload: row.payload || {}, deleted_at: row.deleted ? new Date(row.queuedAt).toISOString() : null, updated_at: new Date(row.queuedAt).toISOString() };
           let error;
           try { ({ error } = await client.from("private_records").upsert(payload, { onConflict: "user_id,record_type,record_id" })); }
@@ -1085,12 +1096,13 @@
           } else {
             failed++;
             if (isOfflineError(error)) { offline = true; break; }
+            holdType(row.recordType);
           }
         }
       } while (outboxFlushQueued && !offline);
     } catch (e) { failed++; }
-    noteSyncResult(failed && !offline ? "upload" : null);
-    return { failed, offline, sent };
+    noteSyncResult((failed && !offline) || held ? "upload" : null);
+    return { failed: failed + held, offline, sent };
   }
   // BL-141 (BL-27 rule): an upload or a pull that failed says so, with נסו שוב, never silence.
   // Offline is not a failure: the rows stay queued and go out on "online".
@@ -1109,8 +1121,10 @@
   function syncErrorHtml() {
     return state.syncError ? `<p class="s4-note u-c-danger" role="alert" data-sync-error="${state.syncError}">${esc(SYNC_ERROR_TEXT[state.syncError])} <button type="button" class="link-btn" data-community-action="sync-retry">נסו שוב</button></p>` : "";
   }
+  function clearSyncHolds() { refusedTypes.clear(); }
   async function retrySync() {
     if (!state.user) return;
+    clearSyncHolds();
     const res = await flushOutbox();
     if (!res || !res.failed) await pullPrivateRecords();
   }

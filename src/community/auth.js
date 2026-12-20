@@ -1002,6 +1002,7 @@
   // The manual row in Me > גיבוי. Since BL-141 a yes uploads the history by
   // itself; this stays as the retry, and says what happened either way.
   async function migrateLocalData() {
+    if (typeof clearSyncHolds === "function") clearSyncHolds();
     const res = await uploadHistoryNow();
     if (!res) return;
     setMessage(res.failed ? (res.offline ? "אין חיבור לרשת. ההעלאה תמשיך כשהחיבור יחזור." : "ההעלאה נכשלה. האימונים שמורים במכשיר.") : "ההיסטוריה הפרטית סונכרנה לחשבון");
