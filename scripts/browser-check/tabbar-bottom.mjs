@@ -42,10 +42,11 @@ async function open(standalone, short = false) {
   page.on("console", (m) => { if (m.type() === "error" && !/frame-ancestors/.test(m.text())) errors.push(m.text()); });
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, (route) => route.fulfill({ status: 204, body: "" }));
-  // BL-25: the app CSS is app.css, so it is rewritten along with the page; BL-132: and app-styles.css.
-  await page.route(/\/(index\.html|app\.css|app-styles\.css)?(\?[^/]*)?(#.*)?$/, async (route) => {
+  // BL-25: the app CSS is app.css, so it is rewritten along with the page; BL-132: and app-styles.css; WP-C: and
+  // tokens.css, which now holds the safe-area tokens (--safe-b, --app-top).
+  await page.route(/\/(index\.html|app\.css|app-styles\.css|tokens\.css)?(\?[^/]*)?(#.*)?$/, async (route) => {
     const res = await route.fetch();
-    const css = /\/app(-styles)?\.css(\?|#|$)/.test(route.request().url());
+    const css = /\/(app(-styles)?|tokens)\.css(\?|#|$)/.test(route.request().url());
     let body = SAFE(await res.text(), short ? SHORT : 44);
     if (standalone) body = body.replace(/\(display-mode:\s*standalone\)/g, "(min-width: 1px)");
     if (short) body = body.replace(/100lvh|100vh/g, SH + "px");
