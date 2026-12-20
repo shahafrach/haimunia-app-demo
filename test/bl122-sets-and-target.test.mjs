@@ -1,5 +1,6 @@
 // BL-122 (per-set logging, the rest timer, the day's note) and BL-123 (a personal weekly target
 // without a circle; the circle week marks "בהפסקה" and "חזרה טובה"; a tap on a day says who trained).
+import "./helpers/pin-now.mjs"; // BL-137: one fixed day unless TEST_NOW; the weekday guard runs every day
 import { test } from "node:test";
 import assert from "node:assert";
 import { createCirclesMock, bootCommunity, bootCircle, waitFor, tick, click, ME, FRIEND, FRIEND2, CIRCLE_A } from "./helpers/circles.mjs";
@@ -201,7 +202,11 @@ test("the circle week: a paused member is 'בהפסקה', a return after a week 
 test("no 'חזרה טובה' when the feed does not reach last week, or the member trained last week", async () => {
   const week = [{ user_id: FRIEND, display_name: "דנה", emoji: "🦁", workouts: 2, target: 3, percent: 67, paused: false, weeks_met: 2 }];
   const row = (id, day) => ({ post_id: id, author_id: FRIEND, author_name: "דנה", author_emoji: "🦁", post_type: "POST_WORKOUT", title: "x", result_text: null, body: null, metadata: {}, occurred_on: day, published_at: day + "T10:00:00Z", reaction_counts: {}, my_reactions: [], unreacted_pr: false });
-  const mock = createCirclesMock({ week, feed: [row("a", daysAgo(0)), row("b", daysAgo(8)), row("c", daysAgo(20))] });
+  // BL-137: "last week" is the Sunday-first week before this one, so its days are counted from today's weekday.
+  // daysAgo(8) was in last week on Monday to Saturday and the Saturday before it on a Sunday.
+  const dow = new Date().getDay();
+  const lastWeek = daysAgo(dow + 4), beforeLastWeek = daysAgo(dow + 14);
+  const mock = createCirclesMock({ week, feed: [row("a", daysAgo(0)), row("b", lastWeek), row("c", beforeLastWeek)] });
   const window = await bootCircle(mock);
   await waitFor(() => !!$(window, '[data-circle-week="ours"] .c4-legend'), 4000);
   await tick(30);
