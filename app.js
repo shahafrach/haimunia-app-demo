@@ -451,15 +451,8 @@ let weight = 20, reps = 5, sets = 1;
 // kept separate from reps so switching modes never clobbers the other.
 let logEntryType = "reps", durationSeconds = 20;
 let logDate = todayISO();
-// Live bug hunt (2026-09-11): logDate/wodLogDate below are set once (here,
-// or on reset-to-today) and read again whenever a set/WOD is actually
-// saved - if a session spans midnight and the member never touches the
-// date field (the ordinary flow), the stale value silently mis-dates the
-// entry with no visible sign anything went wrong. Mirrors
-// movementExplicitlyChosen's shape: false means "still tracking today
-// live, read it fresh at save time"; true (set only when the field is
-// actually touched, or an existing dated entry is opened for edit) means
-// "an explicit date was chosen, honor it exactly." See saveSet()/saveWod().
+// False: the date tracks today, read fresh at save (a session over midnight). True: a date was picked
+// (or an entry opened for edit), saved as is. See saveSet()/saveWod().
 let logDateExplicitlyChosen = false;
 // A ladder groups the next saves (different weight/reps each) under one
 // groupId, scoped to one exercise/day — see toggleLadderMode() and saveSet().
@@ -6678,7 +6671,7 @@ const HOME_ICONS = {
   moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
 };
 const HOME_DAY_LABELS = ["היום", "אתמול", "שלשום"];
-let homeComposer = { step: "pick", mode: "strength", ex: null, dateOff: 0 };
+let homeComposer = { step: "pick", mode: "strength", ex: null };
 const kgText = (n) => (Math.round(Number(n) * 100) / 100).toString();
 function homeLastLift() { return entries.find((e) => e.type !== "duration" && movementById(e.exerciseId)) || null; }
 function homeRecentLiftIds(limit) {
@@ -6702,14 +6695,17 @@ function homeStartLift(id) {
   logEntryType = "reps";
   const last = lastSetFor(id, false);
   if (last) { weight = last.weight; reps = last.reps; sets = last.sets || 1; }
-  homeComposer = { step: "num", mode: "strength", ex: id, dateOff: 0 };
+  homeComposer = { step: "num", mode: "strength", ex: id };
   logDate = todayISO();
   logDateExplicitlyChosen = false;
 }
-function homeSetDateOffset(off) {
-  homeComposer.dateOff = off;
-  logDate = localISODateDaysAgo(off);
-  logDateExplicitlyChosen = off > 0;
+function homeApplyDate() {
+  logDate = clampLogDate(homeComposer.date);
+  logDateExplicitlyChosen = logDate !== todayISO();
+}
+function homeDatePillHtml(c) {
+  const v = clampLogDate(c.date), i = [0, 1, 2].find((n) => localISODateDaysAgo(n) === v), l = "תאריך רישום הסט";
+  return `<button type="button" class="pill" id="homeDateInput" value="${v}" data-date-field data-max="${todayISO()}" data-dots data-label="${l}" aria-haspopup="dialog" aria-label="${esc(l + ": " + dateFieldText(v))}">${HOME_ICONS.cal}<span class="num">${i >= 0 ? HOME_DAY_LABELS[i] : fmtDate(v)}</span></button>`;
 }
 let homeSaveInFlight = false;
 // BL-122: per-set logging. A save keeps the card on the lift ("sets": the sets saved so far, "עוד סט",
@@ -6721,11 +6717,11 @@ async function homeSave() {
   const before = entries.length;
   const lift = homeComposer.ex;
   const prior = homeSetEntries(homeComposer);
-  homeSetDateOffset(homeComposer.dateOff);
+  homeApplyDate();
   homeSaveInFlight = prior.length === 0;
   try { await saveSet(); } finally { homeSaveInFlight = false; }
   if (entries.length > before && entries[0] && entries[0].exerciseId === lift) {
-    homeComposer = { step: "sets", mode: "strength", ex: lift, dateOff: homeComposer.dateOff, setIds: prior.map((e) => e.id).concat(entries[0].id) };
+    homeComposer = { step: "sets", mode: "strength", ex: lift, date: homeComposer.date, setIds: prior.map((e) => e.id).concat(entries[0].id) };
   }
   render();
 }
@@ -6739,7 +6735,7 @@ function homeAddSet() {
   const c = homeComposer;
   const list = homeSetEntries(c);
   const prev = list[list.length - 1];
-  if (!prev || !movementById(c.ex)) { homeComposer = { step: "pick", mode: "strength", ex: null, dateOff: 0 }; render(); return; }
+  if (!prev || !movementById(c.ex)) { homeComposer = { step: "pick", mode: "strength", ex: null }; render(); return; }
   endEntryEditIfActive();
   endLadder();
   selectedId = c.ex;
@@ -6866,6 +6862,7 @@ async function saveSessionNoteLine(date, text) {
 document.addEventListener("change", (e) => {
   const t = e.target;
   if (t && t.dataset && t.dataset.sessionNote) saveSessionNoteLine(t.dataset.sessionNote, t.value);
+  if (t && t.id === "homeDateInput") { homeComposer.date = t.value; homeApplyDate(); render(); }
 });
 
 // ---- BL-122: the full log's "עוד סט" -------------------------------------------------------------
@@ -6952,7 +6949,7 @@ function renderHomeComposer() {
       <div class="steppers">${homeStepper("w", "משקל · ק״ג", kgText(weight), !!last && weight > last.weight)}
         <div class="steppers__pair">${homeStepper("r", "חזרות", reps)}${homeStepper("s", "סטים", sets)}</div></div>
       <p class="composer__e1rm${hit ? " is-hit" : ""}" aria-live="polite" data-home-e1rm="${hit ? "above" : "below"}">${estText}${hit ? " · מעל השיא" : ""}</p>
-      <div class="composer__meta">${done.length ? "" : `<button type="button" class="pill" data-action="home-date">${HOME_ICONS.cal}${HOME_DAY_LABELS[c.dateOff] || "היום"}</button>`}${restPillHtml()}</div>
+      <div class="composer__meta">${done.length ? "" : homeDatePillHtml(c)}${restPillHtml()}</div>
       <button type="button" class="primary-btn" data-action="home-save">${done.length ? `שמירת סט <span class="num">${done.length + 1}</span>` : "שמירה"}</button></section>`;
   }
   const seg = `<div class="seg" role="group" aria-label="סוג אימון">${[["strength", "כוח"], ["wod", "WOD"]].map(([k, l]) => `<button type="button" data-action="home-mode" data-v="${k}" aria-pressed="${c.mode === k}">${l}</button>`).join("")}</div>`;
@@ -9196,12 +9193,12 @@ document.addEventListener("click", (e) => {
   else if (action === "prefill-last") { prefillFromLast(); }
   else if (action === "log-same-lift") { startLogSameLift(el.dataset.id); }
   // BL-102: Home's logging card.
-  else if (action === "home-mode") { homeComposer = { step: "pick", mode: el.dataset.v === "wod" ? "wod" : "strength", ex: null, dateOff: 0 }; render(); }
+  else if (action === "home-mode") { homeComposer = { step: "pick", mode: el.dataset.v === "wod" ? "wod" : "strength", ex: null }; render(); }
   else if (action === "home-ex") { homeStartLift(el.dataset.id); if (tab !== "home") { tab = "home"; pageScrollTo(0); } render(); }
-  else if (action === "home-back") { homeComposer = homeSetEntries(homeComposer).length ? { ...homeComposer, step: "sets" } : { step: "pick", mode: "strength", ex: null, dateOff: 0 }; render(); }
+  else if (action === "home-back") { homeComposer = homeSetEntries(homeComposer).length ? { ...homeComposer, step: "sets" } : { step: "pick", mode: "strength", ex: null }; render(); }
   // BL-122: per-set logging, the rest timer and the personal weekly target.
   else if (action === "home-add-set") { homeAddSet(); }
-  else if (action === "home-done") { homeComposer = { step: "pick", mode: "strength", ex: null, dateOff: 0 }; render(); }
+  else if (action === "home-done") { homeComposer = { step: "pick", mode: "strength", ex: null }; render(); }
   else if (action === "log-add-set") { logAddSet(); }
   else if (action === "rest-cycle") { cycleRestSeconds(); }
   else if (action === "rest-stop") { stopRestTimer(); }
@@ -9219,7 +9216,6 @@ document.addEventListener("click", (e) => {
     else if (el.dataset.k === "s") sets = Math.max(1, Math.min(20, sets + d));
     render();
   }
-  else if (action === "home-date") { homeSetDateOffset((homeComposer.dateOff + 1) % HOME_DAY_LABELS.length); render(); }
   else if (action === "home-save") { homeSave(); }
   else if (action === "home-repeat") { homeRepeat(null); }
   else if (action === "home-again") { homeRepeat(el.dataset.id); }
@@ -9918,7 +9914,8 @@ function layerMark(el, want) {
   for (const c of el.children) layerMark(c, want);
 }
 function syncLayerInert() {
-  const layers = [...document.querySelectorAll(".modal-overlay.open")];
+  // BL-140: the date sheet is a layer too, or it opens inert over a sheet.
+  const layers = [...document.querySelectorAll(".modal-overlay.open, .date-sheet-overlay")];
   const keep = new Set();
   for (const l of layers) for (let n = l; n && n !== document.body; n = n.parentElement) keep.add(n);
   const want = new Set();
@@ -9926,7 +9923,7 @@ function syncLayerInert() {
     for (let n = l; n && n !== document.body && n.parentElement; n = n.parentElement) {
       for (const sib of n.parentElement.children) {
         if (sib === n || keep.has(sib) || want.has(sib)) continue;
-        if (sib.classList.contains("modal-overlay")) continue;
+        if (sib.matches(".modal-overlay, .date-sheet-overlay")) continue;
         layerMark(sib, want);
       }
     }

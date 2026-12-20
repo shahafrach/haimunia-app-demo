@@ -172,7 +172,8 @@ jobs:
           cache: npm
       - run: npm ci
         working-directory: scripts/browser-check
-      - run: npx playwright install --with-deps chromium
+      # BL-140: date-chips.mjs taps every date control in WebKit too (the owner's iPhone); it fails on CI without it.
+      - run: npx playwright install --with-deps chromium webkit
         working-directory: scripts/browser-check
       - run: node run-all.mjs
         working-directory: scripts/browser-check
