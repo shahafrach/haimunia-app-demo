@@ -35,7 +35,7 @@ async function open(width, height, touch) {
     const lifts = ["back-squat", "deadlift", "bench-press", "strict-press", "front-squat", "power-clean"];
     let i = 0;
     for (let d = 1; d < 42; d++) {
-      const date = new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
+      const date = window.localISODate(new Date(Date.now() - d * 86400000));
       for (const [k, ex] of lifts.entries()) if ((d + k) % 3 === 0) await window.dbPut({ id: "w-" + i, ts: Date.parse(date + "T08:00:00") + i++, updatedAt: Date.now(), exerciseId: ex, type: "reps", weight: 60 + k * 5 + (d % 4), reps: 5, sets: 1, date, isPR: false, est1RM: 0, durationSeconds: 0, groupId: null, blockLabel: "" });
     }
     await window.reloadFromDb(); window.switchAppTab("home");
