@@ -51,7 +51,8 @@ for (const [name, engine] of engines) {
     // The sheet is on top where the finger lands: the topmost element at the chip's centre is inside it.
     const sheetOnTop = () => page.evaluate(() => { const c = document.querySelector("#dateSheetOverlay .date-chip"); if (!c) return false; const r = c.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!(hit && c.contains(hit)); });
     async function tapAndPick(sel, nth, want, what) {
-      await page.locator(sel).scrollIntoViewIfNeeded();
+      // A render (a pushed screen settling) can replace the field just found: scroll again on the fresh one.
+      await page.locator(sel).scrollIntoViewIfNeeded().catch(() => page.waitForTimeout(300).then(() => page.locator(sel).scrollIntoViewIfNeeded()));
       await page.tap(sel);
       const opened = await sheetOpen();
       check(`${label}: a tap on ${what} opens the date sheet`, opened);

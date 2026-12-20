@@ -201,6 +201,7 @@
     if (!open) return;
     const { root, t } = open;
     open = null;
+    swallowUntil = 0; // a closed menu has no finger lift to absorb (Shift+F10 fires contextmenu too)
     root.classList.remove("is-open");
     root.removeEventListener("keydown", keys);
     setTimeout(() => root.remove(), reduced() ? 0 : 180);

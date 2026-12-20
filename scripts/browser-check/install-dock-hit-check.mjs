@@ -233,6 +233,8 @@ await page.waitForTimeout(100);
 const padWithDock = await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById("app")).paddingBottom));
 await page.click("[data-action='dismiss-install-hint']");
 await page.waitForFunction(() => document.getElementById("installBanner")?.style.display === "none", { timeout: 5000 });
+// WP-C: the padding follows --bottom-wrap-h, which a ResizeObserver writes a frame after the dock goes.
+await page.waitForFunction((w) => parseFloat(getComputedStyle(document.getElementById("app")).paddingBottom) < w, padWithDock, { timeout: 2000 }).catch(() => null);
 const padWithout = await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById("app")).paddingBottom));
 check(
   "#app reserves extra bottom padding while the dock is up, and gives it back on dismiss",
