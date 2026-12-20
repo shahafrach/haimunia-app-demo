@@ -406,35 +406,21 @@ if (urlNotif) {
     history.replaceState(null, "", url.pathname + (url.search || "") + url.hash);
   } catch (e) { /* not fatal - the pending link still gets consumed once */ }
 }
-// Live report: "when I move my finger from the left side it opens another
-// app or something." manifest.json ships display:standalone - an installed
-// PWA's WKWebView still recognizes iOS's own edge-swipe-back gesture even
-// though it shows no browser chrome for it. Before this, the ONLY history
-// entries this app ever pushed were the dialog-open reservations further
-// below (registerAppDialog/syncAppDialogHistoryState), consumed back to
-// zero the instant a dialog closed - so on any ordinary screen with nothing
-// open, history had nowhere to go, and the edge-swipe gesture fell straight
-// through the page to the OS (backgrounding the installed app / the app
-// switcher - "opens another app"). Establishing one un-consumable anchor
-// entry here, at boot, and re-planting it on any pop that isn't the dialog
-// system's own reserved one (see the popstate listener far below, and this
-// one), keeps every edge-swipe attempt landing back inside the app instead
-// of ever finding real history to fall through to. Placed after the notif-
-// param cleanup above (and after cloud.js's own invite-code cleanup, which
-// runs first - cloud.js is a `defer` script ordered before this one, see
-// index.html): an invite code is a live credential that MUST be scrubbed by
-// replaceState() before anything pushes a fresh entry, or the scrubbed URL
-// would sit safely on top while the original, credential-bearing entry
-// stayed reachable underneath it forever.
+// The edge-swipe anchor (history-anchor-trap.mjs): an installed PWA's WKWebView still has iOS's own
+// swipe-back, so the app always keeps one entry of its own; with none, the swipe left the app. Planted
+// after the notif and invite-code cleanups (a credential is scrubbed before anything is pushed).
+// WP-A: one listener reads the entry a pop lands on. A dialog's own pop belongs to the dialog listeners;
+// a drill-in screen's pop to BLNav (src/gestures.js); any other pop plants the anchor again.
 try { history.pushState({ appAnchor: true }, ""); } catch (e) { /* history API unavailable in this embedding */ }
-window.addEventListener("popstate", () => {
-  // appDialogHistoryPushed (declared later in this file) is only ever read
-  // here, never written - by the time any popstate can fire, the whole
-  // script has finished its first pass and the variable is long since
-  // initialized, so the forward reference below is safe.
-  if (appDialogHistoryPushed) return; // the dialog-close listener owns this pop instead
-  try { history.pushState({ appAnchor: true }, ""); } catch (e) {}
+window.addEventListener("popstate", (e) => {
+  if (appDialogHistoryPushed) return; // declared later; read only once the script has run
+  if (window.BLNav && window.BLNav.onPop(e.state)) return;
+  if (!(e.state && typeof e.state.navDepth === "number")) { try { history.pushState({ appAnchor: true }, ""); } catch (err) { /* no history */ } }
 });
+// WP-A: drill-ins go through BLNav (slide, history entry, scroll memory) once it has loaded.
+const navPush = (key, open, close) => { if (window.BLNav) window.BLNav.push(key, open, close); else { open(); pageScrollTo(0); } };
+const navPop = (close) => { if (window.BLNav) window.BLNav.pop(close); else { close(); pageScrollTo(0); } };
+window.blScreenKey = () => tab + (meOpenPage ? ":" + meOpenPage : "") + (tab === "history" && historyId ? ":" + historyId : "") + (recapMonth ? ":recap" : "");
 let selectedId = MOVEMENTS[0].id;
 // COMM-360. selectedId always needs to point at a real movement internally
 // (ladder/superset switching, saveSet's exerciseId, movementById lookups
@@ -3879,6 +3865,14 @@ function loadIllustrations() {
   s.src = "./src/illustrations.js";
   s.onerror = () => { illLoading = false; s.remove(); };
   document.head.appendChild(s);
+}
+// WP-A: the sheet presentation and the navigation gestures (src/sheet.js, src/gestures.js, src/sheet.css).
+function loadShell() {
+  if (window.BLSheet) return;
+  const l = document.createElement("link");
+  l.rel = "stylesheet"; l.href = "./src/sheet.css";
+  document.head.appendChild(l);
+  for (const f of ["sheet", "gestures"]) { const s = document.createElement("script"); s.src = `./src/${f}.js`; document.head.appendChild(s); }
 }
 function setStylePref(v) {
   stylePref = BoxLogTheme.normalizeStyle(v);
@@ -8608,30 +8602,10 @@ registerAppDialog("notifications", { overlayId: "notificationsOverlay", isOpen: 
 registerAppDialog("onboarding", { overlayId: "onboardingOverlay", isOpen: () => document.getElementById("onboardingOverlay").classList.contains("open"), close: closeOnboarding, escapable: false });
 registerAppDialog("welcome", { overlayId: "welcomeOverlay", isOpen: () => document.getElementById("welcomeOverlay").classList.contains("open"), close: closeWelcomeModal, escapable: false });
 
-// Real-user report: on a phone, with an app dialog open (achievements was
-// the one caught, but the gap is every dialog registered above), the
-// Android back gesture/button did nothing - there is no Escape key on a
-// phone, and this app never pushed a history entry for a dialog opening,
-// so "back" had no state of its own to consume. Depending on the browser
-// that either does nothing or backgrounds/exits an installed PWA, which is
-// exactly "had to close the app to get back out." Escape-to-close (COMM-328
-// above) already does the right thing for a keyboard; this is the same
-// idea for hardware/gesture back.
-//
-// This reservation sits ON TOP OF the un-consumable boot-time anchor near
-// the top of this file (the urlNotif block) - that anchor is what keeps an
-// ORDINARY screen's edge-swipe from falling through to the OS at all; this
-// dialog layer is what makes back/Escape/swipe close a dialog specifically
-// once it IS caught. Two different bugs, two entries, same history.
-//
-// A MutationObserver on each registered overlay's own `class` attribute
-// (not a hook added to all dozen individual open()/close() functions)
-// catches every dialog transition centrally, including the several that
-// close by directly manipulating classList rather than going through render().
-// history.pushState() on open reserves exactly one back-press to close the
-// dialog; closing it any OTHER way (X, Escape, backdrop) consumes that same
-// reserved entry via history.back() so a later real back-press is never
-// left pointing at a dead state that requires two presses to get past.
+// Back closes a dialog (a phone has no Escape key): opening one pushes one history entry, on top of the
+// boot anchor, and a pop closes it. Closing it any other way (X, Escape, backdrop) consumes that entry
+// with history.back(), so a later back is never spent on a dead entry. One observer per overlay's class
+// catches every open and close, render or not.
 let appDialogHistoryPushed = false;
 let appDialogClosingViaHistory = false;
 // "haimunia-dialog-opened" / "haimunia-dialog-closed" on window: the one signal
@@ -9157,9 +9131,16 @@ document.addEventListener("click", (e) => {
   else if (action === "install-app") { installApp(); }
   else if (action === "dismiss-install-hint") { dismissInstallBanner(); }
   else if (action === "dismiss-ios-install-hint") { dismissIOSInstallBanner(); }
-  else if (action === "switch-tab") { tab = el.dataset.tab; recapMonth = null; if (tab === "me") meOpenPage = ""; closeNavMenu(); render(); pageScrollTo(0); }
-  else if (action === "me-open-page") { openMePage(el.dataset.page); }
-  else if (action === "me-close-page") { openMePage(""); }
+  else if (action === "switch-tab") {
+    // I-05: a tab keeps its place; the active tab tapped again goes back to its root, then to its top.
+    const to = el.dataset.tab, same = to === tab;
+    const go = () => { if (!same) historyId = null; tab = to; recapMonth = null; if (tab === "me") meOpenPage = ""; closeNavMenu(); render(); };
+    if (!window.BLNav) { go(); pageScrollTo(0); }
+    else if (same) window.BLNav.retap(go, !!(recapMonth || meOpenPage || (tab === "history" && historyId)));
+    else window.BLNav.tab(go);
+  }
+  else if (action === "me-open-page") { const id = el.dataset.page; if (isDesktopLayout()) openMePage(id); else navPush("me", () => openMePage(id), () => openMePage("")); }
+  else if (action === "me-close-page") { navPop(() => openMePage("")); }
   else if (action === "open-day") { openCalendarDay(el.dataset.date); }
   else if (action === "open-nav-menu") { openNavMenu(); }
   else if (action === "close-nav-menu") {
@@ -9300,7 +9281,7 @@ document.addEventListener("click", (e) => {
     closeAppConfirm();
   }
   else if (action === "toast-action") { runToastAction(); }
-  else if (action === "open-recap") { openRecap(el.dataset.month); }
+  else if (action === "open-recap") { const m = el.dataset.month; if (recapMonth) openRecap(m); else navPush("recap", () => openRecap(m), () => { recapMonth = null; tab = "calendar"; render(); }); }
   else if (action === "recap-dismiss") { dismissRecap(el.dataset.month); render(); const h = document.getElementById("pageTitle-home"); if (h && h.querySelector("button")) h.querySelector("button").focus(); }
   else if (action === "recap-share") { sendRecapShare(); }
   else if (action === "cal-prev") { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendarGrid(); }
@@ -9312,7 +9293,7 @@ document.addEventListener("click", (e) => {
   }
   // BL-10R: a full render, so the lift's page carries only that lift (the benchmark, body-weight and
   // measure areas belong to the records list and are left out of the page's markup).
-  else if (action === "select-history") { historyId = historyId === el.dataset.id ? null : el.dataset.id; render(); pageScrollTo(0); }
+  else if (action === "select-history") { const id = el.dataset.id; if (historyId === id) navPop(() => { historyId = null; render(); }); else navPush("lift", () => { historyId = id; render(); }, () => { historyId = null; render(); }); }
   else if (action === "export-data") { exportData(); }
   else if (action === "import-data") { triggerImport(); }
   else if (action === "ask-clear") { confirmClear = true; render(); }
@@ -9796,6 +9777,7 @@ async function init() {
   await bootYield();
   maybeShowIOSInstallBanner();
   loadIllustrations();
+  loadShell();
   // The sky follows the clock: the phase is stamped again whenever the app comes back to the front.
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") applyThemePref(); });
 

@@ -79,6 +79,10 @@ const OPTIONAL_ASSETS = [
   "./src/dormancy.js",
   "./src/outbox.js",
   "./vendor/supabase.js",
+  // WP-A: loaded on demand after the first render (app.js loadShell): sheets and navigation gestures.
+  "./src/sheet.js",
+  "./src/gestures.js",
+  "./src/sheet.css",
   // BL-132: loaded on demand after the first render (app.js loadIllustrations), with its drawings.
   "./src/illustrations.js",
   "./assets/ill/barbell.svg",

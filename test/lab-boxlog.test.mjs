@@ -104,10 +104,10 @@ test("BOX-LOG is served from its own port with a local-only copy of cloud-config
   assert.equal(cfg.brand.appName, "BOX-LOG", "the rest of the config is as shipped");
 });
 
-test("the BOX-LOG personas: K to S, N waits for BL-11, S is the cross-circle read, O is text 200% only", () => {
+test("the BOX-LOG personas: K to T, N waits for BL-11, S is the cross-circle read, O is text 200% only", () => {
   const src = fs.readFileSync(path.join(LAB, "personas-boxlog.mjs"), "utf8");
   const keys = [...src.matchAll(/\{ key: "([A-Z])", title: "BOX-LOG: /g)].map((m) => m[1]);
-  assert.deepEqual(keys, "KLMNOPQRS".split(""));
+  assert.deepEqual(keys, "KLMNOPQRST".split(""));
   assert.match(src, /run\.skipAll\("BL-11"/);
   // BL-11 merged: N has steps (enrol in Me, then a second phone signs in with the moved passkey), not a placeholder.
   assert.doesNotMatch(src, /this persona needs its steps/);
