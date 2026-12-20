@@ -1164,45 +1164,6 @@
 
   // ---- Five-persona UX audit: the server speaks Postgres, members read Hebrew --
   //
-  // Every write in this file ends at an RPC that refuses with a bare English
-  // wire code - 'posting_restricted', 'recovery method required',
-  // 'rate_limited'. Those are strings for a CLIENT to branch on, not
-  // sentences for a person, and renderOutboxBanner() printed one straight
-  // into the failure card it shows a member:
-  //
-  //     פוסט
-  //     posting_restricted
-  //
-  // That was how a moderated member found out they had been sanctioned. An
-  // English enum, no statement of what the sanction covers, no route to a
-  // human who can lift it - and, because the queue classifies that message
-  // as permanent, a "ניסיון חוזר" button sitting next to it that can never
-  // work. Verified against the real stack rather than read off the schema:
-  // signed in as a restricted member, post_create and add_post_comment both
-  // answer 'posting_restricted' while feed_page, community_search and
-  // toggle_reaction all still return 200 - which is why the sentence below
-  // can promise reading and cheering without lying.
-  //
-  // Same shape as ghostReclaimErrorText() rather than a second pattern: one
-  // flat lookup on the message, plain Hebrew, and a neutral fallback. Two
-  // rules carried over from it:
-  //
-  //   1. Each entry says WHAT HAPPENED and WHAT TO DO NEXT, in the register
-  //      of the invite-code screen - which explains why there is a code and
-  //      then bounds what it does NOT affect. Bounding the blast radius is
-  //      most of the reassurance: a member who cannot post needs to hear
-  //      that their workout log is untouched.
-  //   2. NO "try again" on anything a retry cannot fix. A restriction, a
-  //      missing recovery method and a permission refusal are all stable
-  //      states; telling a member to retry one is a lie that costs them a
-  //      few more taps and the last of their trust. Only 'rate_limited' and
-  //      the connection failures below are genuinely time-limited, and only
-  //      they invite another attempt.
-  //
-  // NOTHING falls through to a raw server string. An unrecognised message is
-  // a message this app has never seen, which makes it the LEAST safe thing
-  // to show, not the most informative - it would be untranslated, probably
-  // English, possibly a Postgres internal, and it is never actionable.
   const SERVER_ERROR_TEXT = {
     // The COMM-016 gate: a member whose account is not yet recoverable (no
     // username and password) cannot use the circles. Worth being blunt that
