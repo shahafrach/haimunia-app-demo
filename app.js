@@ -1243,6 +1243,29 @@ window.haimuniaBindLogOwner = async function (userId) {
   logOwnedByOther = logOwnerUserId !== id;
   if (wasOwnedByOther !== logOwnedByOther) render();
 };
+// BL-141. The member said yes to backing this log up to their account (the
+// sign-up step, Me > גיבוי, the sync row): from now on it is theirs. This is
+// the one way a log built under another id (an account since deleted) moves
+// to a new one, and it is always the member's own answer, never a guess.
+window.haimuniaAdoptLogOwner = function (userId) {
+  if (typeof userId !== "string" || !userId) return;
+  logOwnerUserId = userId;
+  dbSetSetting(LOG_OWNER_KEY, userId).catch(noteStorageError);
+  if (logOwnedByOther) { logOwnedByOther = false; render(); }
+};
+// True when the log is this member's, or nobody's yet (read from disk if needed).
+window.haimuniaLogOwnerIs = async function (userId) {
+  if (logOwnerUserId === null) {
+    try { logOwnerUserId = (await dbGetSetting(LOG_OWNER_KEY)) || null; } catch (e) { logOwnerUserId = null; }
+  }
+  return !logOwnerUserId || logOwnerUserId === userId;
+};
+// The account was deleted: the log belongs to nobody, so the next account adopts it.
+window.haimuniaReleaseLogOwner = function () {
+  logOwnerUserId = null;
+  logOwnedByOther = false;
+  dbSetSetting(LOG_OWNER_KEY, null).catch(noteStorageError);
+};
 // Whether the club-facing bridges may speak for this log. Exported so the
 // notice in the club card and the bridges themselves cannot disagree.
 window.haimuniaLogIsOwnedByAnotherMember = function () { return logOwnedByOther; };
@@ -2159,32 +2182,6 @@ function closeOnboarding() {
 
 // ---------- First-run sequencing (design spec §1) ----------
 //
-// THE FINDING. A new member's first load used to stack four surfaces that
-// each wanted something before the app had given them anything: the welcome
-// sheet (name AND box-start date), the five-screen explainer as a gate, an
-// achievement celebration, and the install banner. Two of those carried a
-// primary button reading the identical string בואו נתחיל, which is why the
-// flow read as "not progressing" rather than as two steps. The stacking half
-// of that was fixed in 8afbc57 (one modal queue); this is the SEQUENCE half.
-//
-// THE RULE, and it is the only rule here: one surface at a time, and nothing
-// costs the member anything until the app has given them something. Concretely
-// that means each ask is deferred to the moment the member can actually answer
-// it from experience rather than on faith:
-//
-//   name          -> S1, the one blocking sheet, one field, skippable
-//   the tour      -> S2, a card on the logging screen, never a gate, and
-//                    permanently re-openable from Settings
-//   box-start date-> off first run entirely (Settings + the achievements
-//                    screen's own prompt card, which is where a member is
-//                    actually looking at the tenure badges it unlocks)
-//   cloud backup  -> S5, after the first entry exists, because "back up your
-//                    workouts" is a meaningless question to someone who has
-//                    no workouts
-//   install       -> S6, day two, because "keep this app" is a meaningless
-//                    question on the first minute of the first day
-//
-// Everything below is bookkeeping for those five deferrals.
 
 // The calendar date of the very first open. S6 needs it to answer "is this a
 // different day from the day they installed", which is not the same question
@@ -2225,6 +2222,8 @@ function setBackupConsent(choice) {
 // import relationship to this one - the same shape every other cross-file
 // hook in this pair uses (window.cloudSyncActive, window.isCommunitySignedIn).
 window.haimuniaBackupConsentPending = function () { return backupConsent === null; };
+// BL-141: the sign-up step asks the same question, and its answer is this one.
+window.haimuniaSetBackupConsent = function (choice) { if (choice === "yes" || choice === "later") setBackupConsent(choice); };
 // True while the Log screen owes the member the backup question: never answered,
 // there is something to back up, and a backend to back it up to. Unlike
 // shouldShowBackupConsent() this stays true while the first-entry card is still up,
@@ -2762,6 +2761,170 @@ async function queueSyncRecord(recordType, record, deleted = false) {
 async function queueAllLocalRecordsForSync() {
   const groups = [["movement", customMovements], ["custom_wod", customWods], ["strength_entry", entries], ["wod_entry", wodEntries], ["measure_type", measureTypes], ["measurement", measureEntries]];
   for (const [type, list] of groups) for (const record of list) await queueSyncRecord(type, record);
+  await queueChangedSettings({ all: true });
+}
+
+// ---- BL-141: everything else the member keeps, on every device ----------
+// The log syncs record by record above. What a member set or dismissed (style,
+// theme, text size, rest timer, targets, the done and recap dismissals, the
+// medals already announced, share preferences, session notes, WOD movement
+// tags) syncs here, by comparing it with what was last sent or received
+// (SETTINGS_SNAPSHOT_KEY) and queueing only what changed, as 'setting' rows
+// (session notes as 'session_note'). Last write wins by updatedAt.
+//
+// Device-only BY RULE, and so absent from both lists: body weight; the sync
+// machinery itself (consent, opt-out, cursors, the log owner, the outbox);
+// session, security and device identity (tokens, passkeys, MFA, the push
+// endpoint, the actor key); and facts about this install (install banners,
+// first-open date, last seen version, last file export). The inventory with
+// every key is in the BL-141 PR.
+// Literal names, not the *_KEY constants: most of those are declared further down this file.
+const SYNCED_LOCAL_SETTINGS = Object.freeze([
+  "haimunia-demo:theme", "haimunia-demo:transparency", "haimunia-demo:style", "haimunia-demo:textScale", "haimunia-demo:emoji",
+  "haimunia-demo:restSeconds", "haimunia-demo:restNotify", "haimunia-demo:recapDismissed", "haimunia-demo:personalWeeklyTarget", "haimunia-demo:momentWeekMet",
+  "haimunia-demo:nextUp", "haimunia-demo:restDays", "haimunia-demo:sharePromptsOff", "haimunia-demo:prPromptDismissed",
+  "haimunia-demo:prPromptMovementLastShown", "haimunia-demo:circleShareSkips", "haimunia-demo:currentCircle",
+  "haimunia-demo:termMarks", "haimunia-demo:termSheetOpens", "haimunia-demo:weekCardOffered", "haimunia-demo:weekSnapshots",
+]);
+const SYNCED_DB_SETTINGS = Object.freeze(["haimunia-demo:userName", "haimunia-demo:boxStartDate", "haimunia-demo:wodRxDefault", "haimunia-demo:barWeight", "haimunia-demo:pctIncrement", "haimunia-demo:seenAchievements", "haimunia-demo:hasOnboarded", "haimunia-demo:firstLogCelebrated"]);
+const SESSION_NOTE_PREFIX = "sessionNote:";
+const WOD_TAGS_SETTING_ID = "wodMovementTags";
+const SETTINGS_SNAPSHOT_KEY = "haimunia-demo:settingsSyncSnapshot";
+window.HAIMUNIA_SYNCED_SETTINGS = { local: SYNCED_LOCAL_SETTINGS, db: SYNCED_DB_SETTINGS };
+function settingId(key) { return String(key).replace(/^haimunia-demo:/, ""); }
+function readSettingsSnapshot() {
+  try { const v = JSON.parse(localStorage.getItem(SETTINGS_SNAPSHOT_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; }
+}
+function writeSettingsSnapshot(snap) {
+  try { localStorage.setItem(SETTINGS_SNAPSHOT_KEY, JSON.stringify(snap)); } catch (e) { /* next diff sends it again */ }
+}
+// "setting:<id>" / "session_note:<date>" -> { type, id, value }, value null when unset.
+async function collectSyncedSettings() {
+  const out = {};
+  for (const key of SYNCED_LOCAL_SETTINGS) {
+    let v = null;
+    try { v = localStorage.getItem(key); } catch (e) { v = null; }
+    out[`setting:${settingId(key)}`] = { type: "setting", id: settingId(key), value: v };
+  }
+  const rows = await dbGetAllSettings().catch(() => []);
+  const byKey = new Map(rows.map((r) => [r.key, r.value]));
+  for (const key of SYNCED_DB_SETTINGS) {
+    const v = byKey.has(key) ? byKey.get(key) : null;
+    out[`setting:${settingId(key)}`] = { type: "setting", id: settingId(key), value: v === undefined ? null : v };
+  }
+  for (const r of rows) {
+    if (r && typeof r.key === "string" && r.key.startsWith(SESSION_NOTE_PREFIX)) {
+      const date = r.key.slice(SESSION_NOTE_PREFIX.length);
+      out[`session_note:${date}`] = { type: "session_note", id: date, value: r.value || null };
+    }
+  }
+  out[`setting:${WOD_TAGS_SETTING_ID}`] = { type: "setting", id: WOD_TAGS_SETTING_ID, value: customWodMovementTags.length ? customWodMovementTags.map((t) => ({ name: t.name, category: t.category })) : null };
+  return out;
+}
+let settingsDiffRunning = false;
+// Queues what changed since the snapshot; { all } queues every set value (the history upload).
+// Runs only once this session's first pull has landed, so a fresh device never sends its
+// defaults over the settings the member already has.
+async function queueChangedSettings(opts) {
+  if (typeof window.cloudSyncActive !== "function" || !window.cloudSyncActive()) return;
+  if (typeof window.communityFirstPullDone === "function" && !window.communityFirstPullDone()) return;
+  if (settingsDiffRunning) return;
+  settingsDiffRunning = true;
+  try {
+    const all = !!(opts && opts.all);
+    const now = await collectSyncedSettings();
+    const snap = readSettingsSnapshot();
+    for (const [k, cur] of Object.entries(now)) {
+      const enc = JSON.stringify(cur.value);
+      const prev = snap[k];
+      if (!all && prev && prev.v === enc) continue;
+      if (!all && !prev && cur.value === null) continue;
+      if (all && cur.value === null && !prev) continue;
+      const t = Date.now();
+      snap[k] = { v: enc, t };
+      if (cur.type === "session_note" && cur.value === null) await queueSyncRecord("session_note", { id: cur.id }, true);
+      else await queueSyncRecord(cur.type, { id: cur.id, value: cur.value, updatedAt: t });
+    }
+    // A session note that is gone from the device is gone everywhere.
+    for (const k of Object.keys(snap)) {
+      if (k.startsWith("session_note:") && !now[k]) {
+        delete snap[k];
+        await queueSyncRecord("session_note", { id: k.slice("session_note:".length) }, true);
+      }
+    }
+    writeSettingsSnapshot(snap);
+  } finally { settingsDiffRunning = false; }
+}
+window.queueChangedSettings = queueChangedSettings;
+// A setting changes through a tap, a switch or a typed value; the diff runs shortly after,
+// and when the page is hidden. No timer runs while nothing happens.
+let settingsDiffTimer = null;
+function scheduleSettingsDiff() {
+  clearTimeout(settingsDiffTimer);
+  settingsDiffTimer = setTimeout(() => { queueChangedSettings(); }, 800);
+}
+document.addEventListener("click", scheduleSettingsDiff, true);
+document.addEventListener("change", scheduleSettingsDiff, true);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") queueChangedSettings(); });
+// A remote setting, written where the device keeps it. Older than what this device holds: ignored.
+let settingsReloadQueued = false;
+async function applyRemoteSetting(row) {
+  const type = row.record_type;
+  const id = String(row.record_id || "");
+  const payload = row.payload || {};
+  const k = `${type}:${id}`;
+  const snap = readSettingsSnapshot();
+  const incomingT = isFinite(payload.updatedAt) ? payload.updatedAt : Date.parse(row.updated_at) || 0;
+  if (snap[k] && snap[k].t > incomingT) return;
+  const value = row.deleted_at ? null : (payload.value === undefined ? null : payload.value);
+  if (type === "session_note") {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(id)) return;
+    const text = typeof value === "string" ? cleanStr(value, 2000) : "";
+    await dbSetSetting(SESSION_NOTE_PREFIX + id, text).catch(noteStorageError);
+    if (text) snap[k] = { v: JSON.stringify(text), t: incomingT }; else delete snap[k];
+  } else if (id === WOD_TAGS_SETTING_ID) {
+    const tags = sanitizeList(Array.isArray(value) ? value : [], sanitizeWodMovementTag, 500);
+    for (const tag of tags) {
+      if (!customWodMovementTags.some((m) => m.name.toLowerCase() === tag.name.toLowerCase())) {
+        customWodMovementTags.push(tag);
+        await dbAddWodMovementTag(tag).catch(noteStorageError);
+      }
+    }
+    snap[k] = { v: JSON.stringify(customWodMovementTags.length ? customWodMovementTags.map((t) => ({ name: t.name, category: t.category })) : null), t: incomingT };
+  } else {
+    const localKey = SYNCED_LOCAL_SETTINGS.find((key) => settingId(key) === id);
+    const dbKey = SYNCED_DB_SETTINGS.find((key) => settingId(key) === id);
+    if (localKey) {
+      if (value !== null && typeof value !== "string") return;
+      try { if (value === null) localStorage.removeItem(localKey); else localStorage.setItem(localKey, value.slice(0, 20000)); } catch (e) { return; }
+    } else if (dbKey) {
+      await dbSetSetting(dbKey, value).catch(noteStorageError);
+    } else return;
+    snap[k] = { v: JSON.stringify(value), t: incomingT };
+  }
+  writeSettingsSnapshot(snap);
+  if (!settingsReloadQueued) {
+    settingsReloadQueued = true;
+    setTimeout(reloadSyncedSettings, 0);
+  }
+}
+// The boot loaders, again: a pulled setting shows at once, not at the next launch.
+async function reloadSyncedSettings() {
+  settingsReloadQueued = false;
+  bootSettings = null;
+  loadThemePref();
+  applyThemePref();
+  loadTextScalePref();
+  applyTextScalePref();
+  await loadUserName();
+  await loadBarWeight();
+  await loadPctIncrement();
+  await loadWodRxDefault();
+  await loadBoxStartDate();
+  await loadSeenAchievements();
+  await loadOnboardedFlag();
+  await loadFirstLogCelebrated();
+  render();
 }
 // Real conflict detection, not blind last-write-wins: for the four
 // record types that actually carry a timestamp (ts, set at creation/
@@ -2792,6 +2955,7 @@ function shouldApplyRemote(recordType, recordId, incomingTs) {
 async function applyRemotePrivateRecord(row) {
   if (!row || !row.record_type || !row.record_id) return;
   if (!isBackupRecordType(row.record_type)) return;
+  if (row.record_type === "setting" || row.record_type === "session_note") return applyRemoteSetting(row);
   const deleted = !!row.deleted_at;
   const payload = row.payload || {};
   const clean = row.record_type === "movement" ? sanitizeMovement(payload)
@@ -3009,31 +3173,6 @@ function renderAppConfirmSheet() {
 
 // The audit asked for a confirmation AND a short undo, and it's right to
 // want both: a confirmation stops the accident, an undo repairs the one
-// that got through anyway (a confirmed delete of the wrong row). Five
-// seconds is the window every mail client settled on — long enough to read
-// the row you just removed, short enough that it never has to be dismissed.
-// Restoring is a plain re-put of the record we already hold in memory, so
-// nothing has to be reconstructed from the UI.
-// One non-blocking toast, used for two jobs that are the same shape: the
-// undo the audit asked for alongside the delete confirmation, and design
-// spec 5.2's tier B, the response level between a full-screen card and
-// silence. A confirmation stops the accident; an undo repairs the one that
-// got through anyway. Five seconds is the window every mail client settled
-// on — long enough to read the row you just removed, short enough that it
-// never has to be dismissed. `action` is optional: a toast with none is
-// pure notification (the revoked-badge message), and restoring a deleted
-// record is a plain re-put of the object we already hold in memory, so
-// nothing has to be reconstructed from the UI.
-// `onExpire` is the third job, and the one the community half needs. Every
-// undo above REVERSES a write that already happened — the record is back in
-// IndexedDB before the toast is even drawn. A community delete cannot work
-// that way (see deferCommunityDelete(), cloud.js): the write is HELD for the
-// toast's window instead, so something has to say "the window closed and
-// nobody tapped בטלו — send it now". That is this callback, and it fires
-// exactly once per toast: on the timeout, or when a newer toast replaces
-// this one, and never when the action ran. One clock, owned here, rather
-// than a second timer in cloud.js that would eventually disagree with this
-// one about when five seconds are up.
 const TOAST_WINDOW_MS = 5000;
 let pendingToast = null;
 let toastTimeout = null;
@@ -3081,31 +3220,6 @@ function renderToastBar() {
   if (!pendingToast) return "";
   // Painted into #appToastDock (index.html), a position:absolute child of
   // #bottomNavWrap, so it sits entirely ABOVE the save bar and the tab bar
-  // rather than on top of them.
-  //
-  // UX REVIEW, FINDING 1. This used to be its own `position:fixed;
-  // bottom:calc(env(safe-area-inset-bottom,0px) + 84px); z-index:45`
-  // element. 84px was a hand-tuned offset against a bottom nav that is
-  // 138px tall on the viewport it was tuned for, so it cleared neither
-  // half of it: measured at 390x844 the toast occupied y=704-760 while
-  // #bottomBarBtn - the save button that had just been tapped - sits at
-  // y=716-768, a 44px overlap, and document.elementFromPoint() at the save
-  // button's own centre returned this card for the full five-second window. The member
-  // saw "the set was saved" written across the control they would use to
-  // save the next one, and a tap aimed at it hit the toast instead. The
-  // offset is gone rather than enlarged: the dock derives the clearance
-  // from the wrapper's own height, which is the only number that stays
-  // correct when the save bar is hidden, when an install dock is stacked
-  // in, or on a device with a large safe-area inset. See #appToastDock.
-  //
-  // No z-index of its own any more: inside the wrapper it inherits 30, so
-  // it is above the page content and still below every .modal-overlay
-  // (z-index:50) - it must never paint over a dialog. pointer-events are
-  // off on the full-width rail (and on the dock) and back on only for the
-  // card itself, so it never eats a tap meant for the content underneath.
-  // role="status" so a screen reader hears it without focus being yanked
-  // out of the list being edited.
-  // BL-106 (S4): ink on paper, the undo as a plain underlined word.
   return `<div id="appToastBar" class="toast-rail" role="status" aria-live="polite">
       <div class="toast-card">
         <span class="toast-card__text">${bidiText(pendingToast.label)}</span>
@@ -3743,28 +3857,6 @@ const WOD_RX_DEFAULT_KEY = "haimunia-demo:wodRxDefault";
 
 // RX+ (2026-09-19). A THIRD ANSWER IN THE SAME FIELD.
 //
-// Rx+ is the standard CrossFit answer above Rx: the workout as prescribed and
-// then heavier - a competitor's weights, or the movement's harder variant. The
-// club asks for it because filing it as plain Rx flattens a real difference in
-// effort, and filing it as a separate boolean beside `rx` would make every
-// reader of an entry ask two questions to learn one fact.
-//
-// So it is the SAME field, with a third value: true (Rx), false (Scaled),
-// "plus" (Rx+). That shape is what makes it safe to add here. Everything that
-// asks `e.rx ?` - the Rx-per-WOD achievements, formatWodEntry's scaled-weight
-// suffix, the club comparison key's rx/scaled bucket - reads "plus" as Rx,
-// which is what Rx+ is: Rx, and more. Only the places that mean the WORD get
-// a third branch, and they all go through wodEffortLabel/wodEffortTag below
-// rather than repeating the ternary, because that ternary had five copies and
-// this is exactly how the fifth one gets missed.
-//
-// AT THE CLOUD BOUNDARY IT IS Rx. club_wod_results.rx is a boolean column and
-// this branch adds no migration, so the three bridges that cross into cloud.js
-// coerce with `!== false`: an Rx+ result publishes to the club board as Rx,
-// which is true, rather than as a string the RPC would silently read as Rx
-// anyway (202609080002's jsonb_typeof guard) without anybody having decided
-// that here. The distinction is kept where it was asked for - the member's own
-// record and their own history.
 const WOD_EFFORT_PLUS = "plus";
 // The guard behind the save CTA, in one predicate instead of three copies of
 // `wodRx !== true && wodRx !== false`. null still means unanswered, and
@@ -6337,30 +6429,6 @@ function renderMeasureArea() {
 
 // ---------- Benchmark tracking (club_features.benchmarks) ----------
 //
-// WHAT THIS IS. A fixed list of the classic named workouts, each one showing
-// every attempt over time, the best result, and the same progress chart the
-// rest of this screen draws. Plus a reminder when a benchmark has not been
-// retested for BENCHMARK_RETEST_DAYS.
-//
-// NO LIFTS. This section used to append a row per lift the member had a 1RM
-// estimate for. The all-time records list directly above it already has one
-// card per lift, with its sets, its estimated 1RM and the same per-day chart,
-// so once benchmarks moved below the exercises every lift appeared twice on
-// one screen. Lifts live in that list and only there;
-// test/progress-no-duplicate-lifts.test.mjs fails if a second copy returns.
-//
-// WHAT IT DELIBERATELY IS NOT: a second store. A Fran attempt IS a wod_entry
-// - the rows this app has always written, already queued through queueSyncRecord() into private_records,
-// already covered by buildBackupPayload(), already re-applied by
-// applyRemotePrivateRecord(). So attempts sync exactly like every other
-// record because they ARE every other record, and nothing here writes
-// anything. A `benchmark_attempt` record type would also have needed a
-// migration to get past private_records' record_type check constraint
-// (202608260001), and supabase/migrations/ is the one directory two open
-// branches cannot both touch (CLAUDE.md, "Parallel work").
-//
-// This whole section reads and renders. Every number below is derived from
-// entries/wodEntries on each render, held nowhere, and invalidated by nothing.
 const BENCHMARK_WOD_IDS = ["fran", "grace", "helen", "diane", "cindy", "murph", "isabel", "karen"];
 // A quarter. Long enough that a member is not nagged about a workout they did
 // six weeks ago, short enough that a stale number stops being presented as
@@ -8610,28 +8678,6 @@ registerAppDialog("welcome", { overlayId: "welcomeOverlay", isOpen: () => docume
 
 // Real-user report: on a phone, with an app dialog open (achievements was
 // the one caught, but the gap is every dialog registered above), the
-// Android back gesture/button did nothing - there is no Escape key on a
-// phone, and this app never pushed a history entry for a dialog opening,
-// so "back" had no state of its own to consume. Depending on the browser
-// that either does nothing or backgrounds/exits an installed PWA, which is
-// exactly "had to close the app to get back out." Escape-to-close (COMM-328
-// above) already does the right thing for a keyboard; this is the same
-// idea for hardware/gesture back.
-//
-// This reservation sits ON TOP OF the un-consumable boot-time anchor near
-// the top of this file (the urlNotif block) - that anchor is what keeps an
-// ORDINARY screen's edge-swipe from falling through to the OS at all; this
-// dialog layer is what makes back/Escape/swipe close a dialog specifically
-// once it IS caught. Two different bugs, two entries, same history.
-//
-// A MutationObserver on each registered overlay's own `class` attribute
-// (not a hook added to all dozen individual open()/close() functions)
-// catches every dialog transition centrally, including the several that
-// close by directly manipulating classList rather than going through render().
-// history.pushState() on open reserves exactly one back-press to close the
-// dialog; closing it any OTHER way (X, Escape, backdrop) consumes that same
-// reserved entry via history.back() so a later real back-press is never
-// left pointing at a dead state that requires two presses to get past.
 let appDialogHistoryPushed = false;
 let appDialogClosingViaHistory = false;
 // "haimunia-dialog-opened" / "haimunia-dialog-closed" on window: the one signal
@@ -9818,6 +9864,9 @@ async function init() {
   if (userName === null && isFreshInstall && !invitePending) openWelcomeModal();
   else openNotifications({ onlyIfUnseen: true });
   finishBootFirstRun();
+  // BL-141: the device's log is loaded; cloud.js's pull waits for this (pullPrivateRecords).
+  window.haimuniaAppReady = true;
+  window.dispatchEvent(new Event("haimunia-app-ready"));
   await bootYield();
 
   if (swSupported) {

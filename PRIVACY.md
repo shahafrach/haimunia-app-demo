@@ -1,6 +1,6 @@
 # Privacy Policy (BOX-LOG)
 
-*Last updated: 2026-12-16. Mirrors `privacy.html`, which is the Hebrew text members read. If the two ever diverge, the Hebrew governs for members.*
+*Last updated: 2026-12-20. Mirrors `privacy.html`, which is the Hebrew text members read. If the two ever diverge, the Hebrew governs for members.*
 
 BOX-LOG is a free training-log app, a personal project by Shahaf Rachmany, used in private circles of friends. There is no gym, no coach and no club behind it. This document says what is stored, where, who sees it and how to delete it. It was written from the code and the database schema.
 
@@ -28,7 +28,7 @@ BOX-LOG is a free training-log app, a personal project by Shahaf Rachmany, used 
 - **Blocks and פנייה messages** you submitted (the text you wrote and the app version). A פנייה message is deleted after 12 months.
 - **Rate limits:** an attempt counter per action on your account, and a hash (HMAC) of the username or of the IP address on password recovery and invite attempts. This is what stops guessing. Recovery attempts are deleted after a day, and invite attempts after 30 days with no new attempt. Each write also keeps a one-time id, so a retry is not counted twice.
 - **Usage events:** an action name and small properties, with no workout content. Deleted after 90 days.
-- **Private backup:** your workout log, custom exercises and measurements, without the body weight log. Stored under your account only. No circle member sees it and it is never sent to a circle.
+- **Private backup:** your workout log, custom exercises, measurements, session notes and your settings (display, rest timer, targets, messages you dismissed), without the body weight log. Stored under your account only. No circle member sees it and it is never sent to a circle.
 
 ## What stays on the device
 
@@ -46,6 +46,8 @@ What you hide is not sent to the server at all. An absolute weight on a PR is se
 ## Backup account
 
 Cloud backup starts at the first workout you save. On a device that shows the "Back up your workouts to the cloud?" card, until you answer, the app opens no backup account for you and uploads no record. If you have already joined a circle with an invite link, an account was opened for you at that step. You can turn it off or on at any time in Settings.
+
+When you create an account, the form asks whether to back up your log to it, with "yes" preselected. If you say yes, the log already on the device is uploaded too, and your settings go with it, so every device you sign in on looks and behaves the same. Body weight is not uploaded.
 
 A backup account is opened without a username and password. If you lose this device or clear its data, nobody — including us — can restore it to you. To be able to recover it from any device, set a username and password in Settings.
 

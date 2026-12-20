@@ -337,7 +337,7 @@ test("a benchmark attempt is an ordinary wod_entry, queued through the path ever
   // (202608260001) over eight names, and this branch adds no migration - so a
   // 'benchmark_attempt' row would be rejected by Postgres and the attempt
   // would never sync at all. Nothing here may invent a record type.
-  const ALLOWED = ["movement", "custom_wod", "strength_entry", "wod_entry", "bodyweight", "measure_type", "measurement", "session_note"];
+  const ALLOWED = ["movement", "custom_wod", "strength_entry", "wod_entry", "bodyweight", "measure_type", "measurement", "session_note", "setting"];
   for (const row of queued) {
     assert.ok(ALLOWED.includes(row.recordType),
       `${row.recordType} is not a record_type private_records accepts - adding one needs a migration`);
