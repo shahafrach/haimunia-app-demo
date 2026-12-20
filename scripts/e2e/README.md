@@ -23,7 +23,7 @@ E2E_ANON_KEY="$ANON_KEY" E2E_API_URL="$API_URL" E2E_DB_URL="$DB_URL" node 01-own
 How it works:
 
 - `lib/server.mjs` serves the repository root. It sends an override `cloud-config.js`
-  (written to `.run/`, the tracked file is never edited; **CAPTCHA off**) and an
+  (written to `.run/`, the tracked file is never edited; **CAPTCHA on, Cloudflare test keys (BL-139)**) and an
   `index.html` whose Content-Security-Policy names the stand-in host instead of the
   production project.
 - The page is configured with `https://e2e-local.supabase.co`; `lib/harness.mjs`

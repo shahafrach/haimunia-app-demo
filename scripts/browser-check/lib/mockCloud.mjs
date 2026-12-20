@@ -29,13 +29,14 @@ const mockSupabasePath = path.join(here, "../../../test/helpers/mockSupabase.mjs
 
 function mockSupabaseSource() {
   const src = readFileSync(mockSupabasePath, "utf8");
-  const stripped = src.replace(/^export function createMockSupabase/m, "function createMockSupabase");
-  if (stripped === src) {
+  if (!/^export function createMockSupabase/m.test(src)) {
     throw new Error(
       "mockCloud: test/helpers/mockSupabase.mjs's `export function createMockSupabase` shape changed — update the strip regex in scripts/browser-check/lib/mockCloud.mjs before trusting these browser scenarios again."
     );
   }
-  return stripped;
+  // The page loads it as a classic script: every top-level `export` keyword goes (BL-139 added the captcha rule's
+  // exported table next to createMockSupabase).
+  return src.replace(/^export (function|const) /gm, "$1 ");
 }
 
 // Call once, before the single page.goto() a check script does. seedTables
@@ -94,7 +95,7 @@ export async function installMockCloud(page, seedTables = {}, opts = {}) {
       render: function (el, opts) {
         // Synchronous callback: the real widget is invisible and resolves on
         // its own, so no scenario should have to wait or click for it.
-        if (opts && typeof opts.callback === "function") opts.callback("browser-check-captcha-token");
+        if (opts && typeof opts.callback === "function") opts.callback("browser-check-captcha-token-" + (window.__captchaTokens = (window.__captchaTokens || 0) + 1));
         return "browser-check-widget-id";
       },
       execute: function () {},
@@ -126,7 +127,7 @@ export async function installMockCloud(page, seedTables = {}, opts = {}) {
   // actually wants the carousel to appear.
   const glue = `${mockSupabaseSource()}
 localStorage.setItem("haimunia-demo:seenIntroCarousel", ${opts.seenIntroCarousel === false ? '"0"' : '"1"'});
-window.__mock = createMockSupabase(${JSON.stringify(seedTables)});
+window.__mock = createMockSupabase(${JSON.stringify(seedTables)}, { captcha: ${opts.captcha === false ? "false" : "true"} });
 // The record and medal shares answer with the new post's id, as the real pr_share / ach_share do.
 // Without them the shared fallback answers { data: null }, which the app rightly reads as a failed
 // share ("שיתוף השיא נכשל"). A scenario's own onRpc still wins (registered later).

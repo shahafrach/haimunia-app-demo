@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
-import { API_URL, ARTIFACTS_DIR, FAKE_HOST, FORBIDDEN_HOSTS, assertLocalOnly } from "./config.mjs";
+import { API_URL, ARTIFACTS_DIR, FAKE_HOST, FORBIDDEN_HOSTS, TURNSTILE_SCRIPT_RE, TURNSTILE_STUB, assertLocalOnly } from "./config.mjs";
 import { startServer } from "./server.mjs";
 import { contrastOf, layoutFacts } from "./measure.mjs";
 
@@ -254,6 +254,8 @@ export class World {
       let u;
       try { u = new URL(req.url()); } catch (e) { return route.abort(); }
       if (u.origin === origin) return route.continue();
+      // BL-139: the Turnstile widget is answered here (config.mjs, TURNSTILE_STUB); its token is still checked by Auth.
+      if (TURNSTILE_SCRIPT_RE.test(req.url())) return route.fulfill({ status: 200, contentType: "application/javascript", body: TURNSTILE_STUB });
       if (u.host === FAKE_HOST) {
         const requested = req.headers()["access-control-request-headers"];
         const pageOrigin = req.headers()["origin"] || origin;
@@ -416,6 +418,6 @@ export async function startWorld(testId, title) {
   assertLocalOnly();
   const server = await startServer();
   const browser = await chromium.launch(process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {});
-  console.log(`${title}\nPage: ${server.url} (repository root, config override, CAPTCHA off)\nBackend: ${API_URL} (local stack, answered through ${FAKE_HOST})`);
+  console.log(`${title}\nPage: ${server.url} (repository root, config override, CAPTCHA on with test keys)\nBackend: ${API_URL} (local stack, answered through ${FAKE_HOST})`);
   return new World({ testId, title, browser, server });
 }

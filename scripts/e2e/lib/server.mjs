@@ -3,19 +3,17 @@
 //
 //   /cloud-config.js  -> the override file this module writes to .run/. It is the
 //                        shipped config with the Supabase URL, key and CAPTCHA
-//                        fields replaced. The tracked cloud-config.js is not touched.
+//                        site key (Cloudflare's test key) replaced. The tracked cloud-config.js is not touched.
 //   /index.html       -> the Content-Security-Policy names FAKE_HOST where the
 //                        shipped file names the production project, so the page may
 //                        talk to the stand-in host the tests route to the local stack.
 //
-// CAPTCHA IS OFF in the override (captchaSiteKey ""), because the local stack has
-// no Turnstile secret and the real widget needs challenges.cloudflare.com. That is
-// the one deliberate difference from production's sign-up; docs/qa says so.
+// CAPTCHA IS ON (BL-139), with Cloudflare's test keys: see TURNSTILE_TEST_SITEKEY in config.mjs.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
-import { REPO_ROOT, RUN_DIR, FAKE_HOST, FAKE_ORIGIN, ANON_KEY, SHIPPED_HOST_RE } from "./config.mjs";
+import { REPO_ROOT, RUN_DIR, FAKE_HOST, FAKE_ORIGIN, ANON_KEY, SHIPPED_HOST_RE, TURNSTILE_TEST_SITEKEY } from "./config.mjs";
 
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".mjs": "application/javascript; charset=utf-8",
@@ -32,11 +30,11 @@ export function writeConfigOverride() {
   const cfg = JSON.parse(JSON.stringify(shipped));
   cfg.supabaseUrl = FAKE_ORIGIN;
   cfg.supabasePublishableKey = ANON_KEY;
-  cfg.captchaProvider = "";
-  cfg.captchaSiteKey = "";
+  cfg.captchaProvider = "turnstile";
+  cfg.captchaSiteKey = TURNSTILE_TEST_SITEKEY;
   fs.mkdirSync(RUN_DIR, { recursive: true });
   const file = path.join(RUN_DIR, "cloud-config.override.js");
-  fs.writeFileSync(file, "// Written by scripts/e2e. Local stack only. CAPTCHA off.\nwindow.HAIMUNIA_CONFIG = Object.freeze(" + JSON.stringify(cfg, null, 2) + ");\n");
+  fs.writeFileSync(file, "// Written by scripts/e2e. Local stack only. CAPTCHA on, Cloudflare test keys.\nwindow.HAIMUNIA_CONFIG = Object.freeze(" + JSON.stringify(cfg, null, 2) + ");\n");
   return file;
 }
 

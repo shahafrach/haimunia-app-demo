@@ -10,7 +10,7 @@
 //
 // Text 200% is the root font size doubled (how a phone's larger text reaches rem sizes), not CSS zoom.
 import { devices } from "playwright";
-import { ANON_KEY, API_URL, FAKE_HOST, PROD_ORIGIN } from "./env.mjs";
+import { ANON_KEY, API_URL, FAKE_HOST, PROD_ORIGIN, TURNSTILE_SCRIPT_RE, TURNSTILE_STUB } from "./env.mjs";
 import { httpLine } from "./http-detail.mjs";
 
 // WebKit's refusal of the <style> Playwright's screenshot adds (see wire() below and run.mjs's probe).
@@ -109,6 +109,7 @@ export async function openContext(browser, deviceKey, opts) {
     try { u = new URL(req.url()); } catch (e) { return route.abort(); }
     if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return route.continue();
     if (u.protocol === "data:" || u.protocol === "blob:") return route.continue();
+    if (TURNSTILE_SCRIPT_RE.test(req.url())) return route.fulfill({ status: 200, contentType: "application/javascript", body: TURNSTILE_STUB });
     if (u.host === FAKE_HOST) {
       const requested = req.headers()["access-control-request-headers"];
       const pageOrigin = req.headers()["origin"] || "";

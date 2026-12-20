@@ -16,7 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
-import { API_URL, ANON_KEY, ARTIFACTS_DIR, assertLocalOnly } from "./lib/config.mjs";
+import { API_URL, ANON_KEY, ARTIFACTS_DIR, TURNSTILE_DUMMY_TOKEN, assertLocalOnly } from "./lib/config.mjs";
 import { count, q, sql } from "./lib/db.mjs";
 
 assertLocalOnly();
@@ -48,7 +48,8 @@ async function auth(pathAndQuery, body, token = ANON_KEY) {
   const res = await fetch(`${API_URL}/auth/v1/${pathAndQuery}`, {
     method: "POST",
     headers: { apikey: ANON_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    // BL-139: /signup and /token are CAPTCHA-protected on the stack, as on production (config.mjs).
+    body: JSON.stringify({ ...body, gotrue_meta_security: { captcha_token: TURNSTILE_DUMMY_TOKEN } }),
   });
   return { status: res.status, json: await res.json().catch(() => null) };
 }
