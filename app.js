@@ -9873,7 +9873,7 @@ function layerMark(el, want) {
 }
 function syncLayerInert() {
   // BL-140: the date sheet is a layer too, or it opens inert over a sheet.
-  const layers = [...document.querySelectorAll(".modal-overlay.open, .date-sheet-overlay")];
+  const layers = [...document.querySelectorAll(".modal-overlay.open, .date-sheet-overlay:not(.sheet-ghost)")];
   const keep = new Set();
   for (const l of layers) for (let n = l; n && n !== document.body; n = n.parentElement) keep.add(n);
   const want = new Set();
