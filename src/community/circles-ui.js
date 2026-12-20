@@ -145,7 +145,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       // name; one password field with a show/hide switch.
       const joined = inAny ? state.circles.list[0] : null;
       const joinedLine = joined && joined.name ? `<div data-joined-circle="1" class="u-fw-700 u-fs-15 u-mb-10">${bidiText("הצטרפתם למעגל " + String(joined.name))}</div>` : "";
-      return gateCard(`${renderJoinProgress(1)}${joinedLine}<div class="u-fw-800 u-fs-18 u-mb-6">יצירת חשבון</div><div class="u-c-text-muted u-fs-13 u-lh-1_7 u-mb-14">${CREDENTIALS_INTRO_TEXT}</div><form id="communityCredentials">${field("communityCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" value="${esc(suggestedUsername())}" data-live-validate="username" data-live-validate-form="communityCredentials" required/>`)}${field("communityCredentials", "password", "סיסמה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT, ' data-live-validate="password" data-live-validate-form="communityCredentials"'))}<button class="u-mt-12 save-btn" type="submit">יצירת חשבון</button></form>${uiMessageHtml()}`);
+      return gateCard(`${renderJoinProgress(1)}${joinedLine}<div class="u-fw-800 u-fs-18 u-mb-6">יצירת חשבון</div><div class="u-c-text-muted u-fs-13 u-lh-1_7 u-mb-14">${CREDENTIALS_INTRO_TEXT}</div><form id="communityCredentials">${field("communityCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" value="${esc(suggestedUsername())}" data-live-validate="username" data-live-validate-form="communityCredentials" required/>`)}${field("communityCredentials", "password", "סיסמה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT, ' data-live-validate="password" data-live-validate-form="communityCredentials"'))}${signupBackupRowHtml()}<button class="u-mt-12 save-btn" type="submit">יצירת חשבון</button></form>${uiMessageHtml()}`);
     }
     if (!state.profile || !String(state.profile.display_name || "").trim()) {
       return gateCard(`${renderJoinProgress(2)}<div class="u-fw-800 u-fs-18 u-mb-6">איך יקראו לכם במעגל?</div><div class="u-c-text-muted u-fs-13 u-lh-1_7 u-mb-14">${CLUB_NAME_HINT_TEXT}</div>${profileFormHtml("communityProfile", {}, false)}${uiMessageHtml()}`);
@@ -160,6 +160,11 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     return "";
   }
 
+  // BL-141: the backup question is part of sign-up, one switch, on by default. Its answer is the
+  // S5 card's answer too (applySignupBackupChoice), so the log screen does not ask it again.
+  function signupBackupRowHtml() {
+    return `<div class="s4-rows u-mt-12" data-signup-backup="1"><label class="s4-row s4-row--switch"><span class="s4-row__main"><b>לגבות את היומן לחשבון ולראות אותו בכל מכשיר?</b><span>פרטי, רק אתם רואים אותו. משקל הגוף נשאר במכשיר.</span></span><input type="checkbox" role="switch" class="s4-switch" name="backup" checked aria-label="לגבות את היומן לחשבון ולראות אותו בכל מכשיר?"/></label></div>`;
+  }
   // The invite step: paste a link (or arrive with one). Errors are the Hebrew
   // for the server's status, never the raw string.
   function renderJoinStep() {
@@ -250,11 +255,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
 
   // ---- Home ---------------------------------------------------------------------------
   //
-  // Home is about me, Circle is about us (docs/circles/decisions.md, "Home and
-  // recovery"). Everything on Home except the last card comes from the private log on
-  // this device, so it draws the same for someone signed out, signed in with no circle,
-  // and signed in with circles. The circle gate, feed, week and invites are the Circle
-  // tab's: Home never calls renderCircleGate.
   function homeSignedIn() {
     return !!(state.user && !state.user.is_anonymous && state.profile && String(state.profile.display_name || "").trim());
   }
@@ -481,13 +481,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
 
   // ---- מעגלים (BL-105, brand/s4/proto.html "viewCircles") --------------------------------------
   // One circle at a time. Its name is the switcher; the gear opens invite, target, members and
-  // leave. The hero is "השבוע שלנו": seven days, the avatars of who trained on each day, joined
-  // when they trained together, a moon on my rest day. It says who trained and never who trained
-  // more: no counts per person, no order but the members' own. Under it my three numbers, the
-  // month's challenge as a calm card, and the feed with the three reactions.
-  // Every number here comes from data the app already has: the feed's posts (who trained, which
-  // day), the confirmed training partners of those posts, the private log on this device (my days,
-  // my rest days, the weeks I met my target) and my target for this circle.
   const C4_ICONS = {
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
@@ -894,9 +887,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
 
   // ---- Me ---------------------------------------------------------------------------------
   // ---- Me (BL-107b, S4 "pageMe") ------------------------------------------------------------
-  // Grouped list cards: a quiet heading, one card of rows, a switch or a stepper at the row's end.
-  // The switches are real checkboxes with role="switch" (one control, the same change events), drawn
-  // as S4 switches. Settings is folded in (renderSettingsBody, app.js): nothing here repeats it.
   function meSwitchRow(label, sub, attrs, on, ariaLabel) {
     return `<label class="s4-row s4-row--switch"><span class="s4-row__main"><b>${esc(label)}</b>${sub ? `<span>${sub}</span>` : ""}</span><input type="checkbox" role="switch" class="s4-switch" ${attrs}${on ? " checked" : ""} aria-label="${esc(ariaLabel || label)}"/></label>`;
   }
@@ -985,7 +975,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const inbox = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>', title: "ההתראות שקיבלתי", sub: unread ? (unread === 1 ? "התראה אחת חדשה" : `${unread} חדשות`) : "", attrs: `data-community-action="feed-notifications" aria-haspopup="dialog" aria-label="${esc("ההתראות שקיבלתי" + (unread ? (unread === 1 ? ", התראה אחת חדשה" : `, ${unread} חדשות`) : ""))}"`, end: (unread ? `<span class="tab-badge" aria-hidden="true">${unread}</span>` : "") + S4_CHEV })}</div>`;
     const security = meGroup("כניסה ושמירה", `${recoveryPanelHtml()}${passkeyPanelHtml()}${mfaPanelHtml()}`, ' id="meSecurity"');
     // BL-116: uploading the device's history is a backup, so it sits on the גיבוי page, under the cloud.
-    const migrate = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: "upload", title: "סנכרון היסטוריה פרטית", sub: "מעלה לענן אימונים מהיומן במכשיר הזה", attrs: 'data-community-action="migrate"' })}</div>`;
+    const migrate = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: "upload", title: "סנכרון היסטוריה פרטית", sub: "קורה לבד כשהגיבוי פעיל. כאן אפשר להעלות שוב", attrs: 'data-community-action="migrate"' })}</div>`;
     const profile = head + targetAndPauseHtml() + shareSettingsHtml() + renderSharePromptPrefPanel()
       + founderLinkPanelHtml() + renderBlockedMembersPanel();
     const account = `<div class="me-account">

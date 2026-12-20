@@ -116,7 +116,8 @@ async function verifyDownload(download, where) {
   check(`${where}: the profile is the member's own and only theirs`,
     JSON.stringify(ids(d.profile, "id")) === JSON.stringify([ME]), JSON.stringify(ids(d.profile, "id")));
   check(`${where}: training records are the member's own only`,
-    JSON.stringify(ids(d.private_records, "record_id")) === JSON.stringify(["e-mine"]), JSON.stringify(ids(d.private_records, "record_id")));
+    // BL-141: the member's own settings sync too ('setting' rows); the training rows are the point here.
+    JSON.stringify(ids((d.private_records || []).filter((r) => r.record_type !== "setting"), "record_id")) === JSON.stringify(["e-mine"]), JSON.stringify(ids(d.private_records, "record_id")));
   check(`${where}: posts are the member's own only`,
     JSON.stringify(ids(d.posts, "id")) === JSON.stringify(["p-mine"]), JSON.stringify(ids(d.posts, "id")));
   check(`${where}: blocks list who the member blocked, never who blocked them`,

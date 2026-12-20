@@ -176,6 +176,8 @@
     // is signed in, and nothing may tell them they have no circle (Home, Circle, Me).
     sessionChecked: false,
     syncEnabled: localStorage.getItem("haimunia-demo:cloudSyncEnabled") === "1",
+    // BL-141: "upload" or "pull" while the last attempt failed, else null.
+    syncError: null,
     signupStarted: false,
     // COMM-331. Guards ensureCommunityDataLoaded()'s feed/streaks/
     // announcements/etc. cascade so it fires once, the first time the
@@ -686,44 +688,6 @@
   }
   // The isolation nameHtml() applies to "@handle" is needed by EVERY string a
   // human typed, and there the failure is far worse than a misplaced "@". A
-  // coach's pinned announcement reading
-  //
-  //     21-15-9 Thrusters + Pull-ups. Rx 43/30 ק״ג.
-  //
-  // rendered its rep scheme as 9-15-21, and in a second observed paint
-  // stranded the ק״ג at the opposite end of the line from the 43/30 it
-  // belongs to. Two personas hit this independently. The cause is the LTR
-  // runs a workout is made of - rep schemes, English movement names,
-  // weights, times - being reordered against the RTL Hebrew paragraph they
-  // sit in. This is not a garbled string a member notices and ignores: it is
-  // a plausible, valid-looking, DIFFERENT workout that a member can follow
-  // without ever knowing it was not what the coach wrote.
-  //
-  // <bdi> rather than a CSS `unicode-bidi: isolate` (what .est-line and .mono
-  // use): those two are LTR-only surfaces, but a body of free text sits in a
-  // paragraph that must stay RTL for its Hebrew. Only <bdi>'s implicit
-  // dir="auto" lets each run take its base direction from its own first
-  // strong character - so the line above resolves LTR and reads 21-15-9,
-  // while an ordinary Hebrew-first line still resolves RTL exactly as today.
-  //
-  // Isolation is per LINE, not per field. Bodies are multi-line and a workout
-  // note routinely pairs a Hebrew intro line with an LTR rep-scheme line; one
-  // dir="auto" over the whole field would resolve from the first line only
-  // and leave every later line as broken as before. Joining the pieces back
-  // on "\n" reproduces the original text exactly, so a `white-space:pre-wrap`
-  // surface still breaks where it did and a collapsing one still collapses.
-  //
-  // ESCAPING IS UNCHANGED AND NON-NEGOTIABLE: esc() still runs over the text
-  // and only its OUTPUT is wrapped. Never isolate before escaping. Never use
-  // this in an attribute or inside <textarea>, where the tag would land as
-  // literal characters instead of markup - those contexts keep bare esc().
-  // BINDINGS, not definitions: bidiText/bidiHtml live in
-  // src/shared/safe-helpers.js, reached the same way esc is at the head of
-  // this IIFE. Promoted there when the run-level half of the fix landed - see
-  // that module's header for the run rule, the RTL-line gate, and every
-  // restriction on where these may be used. bidiHtml is the already-escaped
-  // variant, for a comment body whose @mentions mentionMarkersToHtml() has
-  // turned into buttons.
   var bidiText = window.BoxLogSafe.bidiText;
   const bidiHtml = window.BoxLogSafe.bidiHtml;
   // bidiUnit is the third: a MEASUREMENT (a number plus a Hebrew unit or a
@@ -751,44 +715,6 @@
 
   // ==========================================================================
   // JARGON DISCLOSURE (design spec section 3)
-  //
-  // THE DIAGNOSIS THAT MATTERS: the app already wrote this fix and hid it.
-  // Four plain-Hebrew glosses have lived in #wodBuilderOverlay since COMM-324
-  // ("זמן" -> "כמה מהר סיימתם", "AMRAP" -> "כמה סיבובים הספקתם", ...), behind
-  // a comment saying they had been written once, lost, and deliberately put
-  // back. They shipped at 9.5px - the smallest type in the app, explaining
-  // the hardest words in the app - and behind an overlay with no reachable
-  // opener. index.html:886 has since raised them to 13px on the shared
-  // .term-sub rule. So the vocabulary below is NOT new copy: the four format
-  // glosses are lifted VERBATIM from what the team already wrote, and the
-  // rest are the spec's own table.
-  //
-  // THREE TIERS, one vocabulary, one glossary:
-  //
-  //   Tier 1 - a permanent inline gloss (.term-sub) under a term that LABELS
-  //            A CONTROL. Always on, for everyone, including experts: one
-  //            line under a chip you are choosing between helps a ten-year
-  //            athlete too. This is the existing "רישום סולם / סופרסט"
-  //            pattern, which the beginner persona singled out as the one
-  //            thing the app already did right.
-  //   Tier 2 - a `?` marker (.term-mark) after a term that appears inside
-  //            CONTENT. First occurrence only, at most 4 per screen, and it
-  //            AUTO-RETIRES after three sheets have been opened.
-  //   Tier 3 - a bottom sheet (this file's termSheet dialog) that never
-  //            blocks a tap and never covers the thing being explained.
-  //
-  // WHAT IS DELIBERATELY *NOT* HERE: Hebrew translations of movement names.
-  // "Back Squat" and "Fran" are what the coach says on the floor of an
-  // Israeli box - they are the vernacular, not jargon. The distinction this
-  // whole section rests on is between a NAME that needs no translation and a
-  // CONCEPT that needs an explanation. AMRAP and Rx are concepts. Thruster is
-  // a name, and the entry for it explains the movement rather than renaming
-  // it. src/constants.js's CATEGORY_LABELS is untouched for the same reason.
-  //
-  // `term` is printed as-is and is the sheet's heading; `gloss` is the
-  // one-line tier-1/tier-2 headline (max ~28 Hebrew characters so it fits one
-  // line at 390px - if it does not fit, shorten the gloss, never shrink the
-  // type); `body` is the sheet's explanation. Keys are lowercased for lookup.
   const TERM_GLOSSARY = Object.freeze([
     { id: "wod", term: "WOD", gloss: "אימון היום", body: "האימון היומי המשותף. ראשי תיבות של Workout Of the Day." },
     { id: "amrap", term: "AMRAP", gloss: "כמה סיבובים הספקתם", body: "עובדים בזמן קבוע, נניח 20 דקות, וסופרים כמה סיבובים שלמים הספקתם. אין \"לסיים\", יש \"כמה\"." },
@@ -1104,17 +1030,34 @@
   //
   // The re-run matters as much as the lock: dropping the second call outright
   // would lose a write that arrived mid-flush. This defers it instead.
-  let outboxFlushing = false;
+  let outboxFlushing = null;
   let outboxFlushQueued = false;
-  async function flushOutbox() {
-    if (!client || !state.user || !state.syncEnabled || typeof window.dbLoadSyncOutbox !== "function") return;
-    if (outboxFlushing) { outboxFlushQueued = true; return; }
-    outboxFlushing = true;
+  // BL-141: a flush that is already running is awaited, not skipped, so a caller
+  // (the history upload, נסו שוב) learns how its rows fared.
+  function flushOutbox() {
+    if (!client || !state.user || !state.syncEnabled) return Promise.resolve({ failed: 0 });
+    // BL-141: at boot the session path gets here before app.js (and its outbox) exists.
+    if (!window.haimuniaAppReady || typeof window.dbLoadSyncOutbox !== "function") return appReady().then(() => (typeof window.dbLoadSyncOutbox === "function" ? flushOutbox() : { failed: 0 }));
+    if (outboxFlushing) { outboxFlushQueued = true; return outboxFlushing; }
+    outboxFlushing = runOutboxFlush().finally(() => { outboxFlushing = null; });
+    return outboxFlushing;
+  }
+  // BL-141: a row type the server refused (a 400: a check, a policy, a payload limit) waits before
+  // it is sent again, 5 minutes doubling to an hour, so one refusal is one request and one
+  // נסו שוב, not a request per save. Other types keep going. נסו שוב clears the wait.
+  const refusedTypes = new Map();
+  function holdType(type) {
+    const prev = refusedTypes.get(type);
+    const delay = prev ? Math.min(prev.delay * 2, 3600000) : 300000;
+    refusedTypes.set(type, { until: Date.now() + delay, delay });
+  }
+  async function runOutboxFlush() {
+    let failed = 0, offline = false, sent = 0, held = 0;
     try {
       do {
         outboxFlushQueued = false;
         const me = state.user && state.user.id;
-        if (!me) return;
+        if (!me) break;
         const rows = await window.dbLoadSyncOutbox();
         for (const row of rows) {
           // Body weight never leaves the device. A row queued before it was
@@ -1134,20 +1077,56 @@
           // by the current member, which is exactly the old behaviour and the
           // best available answer for a row whose origin was never recorded.
           // New rows always know, so the window closes as the queue drains.
+          // (BL-141: a member who says yes to backing up the log re-queues it
+          // under their own id, uploadHistoryNow(), so a row stamped by a
+          // deleted account on this device does not strand its record.)
           if (row.userId && row.userId !== me) continue;
+          const hold = refusedTypes.get(row.recordType);
+          if (hold && Date.now() < hold.until) { held++; continue; }
           const payload = { user_id: me, record_type: row.recordType, record_id: row.recordId, payload: row.payload || {}, deleted_at: row.deleted ? new Date(row.queuedAt).toISOString() : null, updated_at: new Date(row.queuedAt).toISOString() };
-          const { error } = await client.from("private_records").upsert(payload, { onConflict: "user_id,record_type,record_id" });
+          let error;
+          try { ({ error } = await client.from("private_records").upsert(payload, { onConflict: "user_id,record_type,record_id" })); }
+          catch (e) { error = e || new Error("upload failed"); }
           if (!error) {
+            sent++;
             await window.dbDeleteSyncOutbox(row.id);
             // After the write succeeded, never before: a failed sync is not a
             // session, and the row stays in the outbox to be retried.
             noteAttendanceRecorded(row);
+          } else {
+            failed++;
+            if (isOfflineError(error)) { offline = true; break; }
+            holdType(row.recordType);
           }
         }
-      } while (outboxFlushQueued);
-    } finally {
-      outboxFlushing = false;
+      } while (outboxFlushQueued && !offline);
+    } catch (e) { failed++; }
+    noteSyncResult((failed && !offline) || held ? "upload" : null);
+    return { failed: failed + held, offline, sent };
+  }
+  // BL-141 (BL-27 rule): an upload or a pull that failed says so, with נסו שוב, never silence.
+  // Offline is not a failure: the rows stay queued and go out on "online".
+  function noteSyncResult(kind) {
+    const was = state.syncError;
+    state.syncError = kind;
+    if (kind && was !== kind && typeof window.showToast === "function") {
+      window.showToast(SYNC_ERROR_TEXT[kind], { label: "נסו שוב", run: retrySync });
     }
+    if (was !== kind) rerender();
+  }
+  const SYNC_ERROR_TEXT = {
+    upload: "הגיבוי לענן נכשל. האימונים שמורים במכשיר.",
+    pull: "טעינת האימונים מהחשבון נכשלה.",
+  };
+  function syncErrorHtml() {
+    return state.syncError ? `<p class="s4-note u-c-danger" role="alert" data-sync-error="${state.syncError}">${esc(SYNC_ERROR_TEXT[state.syncError])} <button type="button" class="link-btn" data-community-action="sync-retry">נסו שוב</button></p>` : "";
+  }
+  function clearSyncHolds() { refusedTypes.clear(); }
+  async function retrySync() {
+    if (!state.user) return;
+    clearSyncHolds();
+    const res = await flushOutbox();
+    if (!res || !res.failed) await pullPrivateRecords();
   }
   // ---------------------------------------------------------------------
   // The community write queue (launch-readiness audit, RELIABILITY).
@@ -1185,45 +1164,6 @@
 
   // ---- Five-persona UX audit: the server speaks Postgres, members read Hebrew --
   //
-  // Every write in this file ends at an RPC that refuses with a bare English
-  // wire code - 'posting_restricted', 'recovery method required',
-  // 'rate_limited'. Those are strings for a CLIENT to branch on, not
-  // sentences for a person, and renderOutboxBanner() printed one straight
-  // into the failure card it shows a member:
-  //
-  //     פוסט
-  //     posting_restricted
-  //
-  // That was how a moderated member found out they had been sanctioned. An
-  // English enum, no statement of what the sanction covers, no route to a
-  // human who can lift it - and, because the queue classifies that message
-  // as permanent, a "ניסיון חוזר" button sitting next to it that can never
-  // work. Verified against the real stack rather than read off the schema:
-  // signed in as a restricted member, post_create and add_post_comment both
-  // answer 'posting_restricted' while feed_page, community_search and
-  // toggle_reaction all still return 200 - which is why the sentence below
-  // can promise reading and cheering without lying.
-  //
-  // Same shape as ghostReclaimErrorText() rather than a second pattern: one
-  // flat lookup on the message, plain Hebrew, and a neutral fallback. Two
-  // rules carried over from it:
-  //
-  //   1. Each entry says WHAT HAPPENED and WHAT TO DO NEXT, in the register
-  //      of the invite-code screen - which explains why there is a code and
-  //      then bounds what it does NOT affect. Bounding the blast radius is
-  //      most of the reassurance: a member who cannot post needs to hear
-  //      that their workout log is untouched.
-  //   2. NO "try again" on anything a retry cannot fix. A restriction, a
-  //      missing recovery method and a permission refusal are all stable
-  //      states; telling a member to retry one is a lie that costs them a
-  //      few more taps and the last of their trust. Only 'rate_limited' and
-  //      the connection failures below are genuinely time-limited, and only
-  //      they invite another attempt.
-  //
-  // NOTHING falls through to a raw server string. An unrecognised message is
-  // a message this app has never seen, which makes it the LEAST safe thing
-  // to show, not the most informative - it would be untranslated, probably
-  // English, possibly a Postgres internal, and it is never actionable.
   const SERVER_ERROR_TEXT = {
     // The COMM-016 gate: a member whose account is not yet recoverable (no
     // username and password) cannot use the circles. Worth being blunt that
@@ -1537,19 +1477,35 @@
   // so a different account signing in on the same device never inherits
   // a stale cursor and silently misses its own older records.
   function syncCursorKey(userId) { return `haimunia-demo:syncCursor:${userId}`; }
+  // BL-141: on a device opened with a saved session (the owner's computer), the session
+  // path reached this before app.js had booted, found no applyRemotePrivateRecord and
+  // returned, so that device never pulled until the next sign-in. It waits for the app now.
+  function appReady() {
+    if (window.haimuniaAppReady) return Promise.resolve();
+    return new Promise((resolve) => window.addEventListener("haimunia-app-ready", () => resolve(), { once: true }));
+  }
   async function pullPrivateRecords() {
-    if (!client || !state.user || typeof window.applyRemotePrivateRecord !== "function") return;
+    if (!client || !state.user) return;
+    await appReady();
+    if (!state.user || typeof window.applyRemotePrivateRecord !== "function") return;
     const cursorKey = syncCursorKey(state.user.id);
     const cursor = typeof window.dbGetSetting === "function" ? await window.dbGetSetting(cursorKey) : null;
     let query = client.from("private_records").select("record_type,record_id,payload,deleted_at,updated_at").order("updated_at", { ascending: true }).limit(20000);
     if (cursor) query = query.gt("updated_at", cursor);
-    const { data, error } = await query;
-    if (error) return;
+    let data, error;
+    try { ({ data, error } = await query); } catch (e) { error = e || new Error("pull failed"); }
+    if (error) { if (!isOfflineError(error)) noteSyncResult("pull"); return; }
+    if (state.syncError === "pull") noteSyncResult(null);
     for (const row of data || []) { if (isBackupRecordType(row.record_type)) await window.applyRemotePrivateRecord(row); }
     const newest = (data || []).length ? data[data.length - 1].updated_at : null;
     if (newest && typeof window.dbSetSetting === "function") await window.dbSetSetting(cursorKey, newest);
-    if (typeof window.reloadFromDb === "function") { await window.reloadFromDb(); rerender(); }
+    if ((data || []).length && typeof window.reloadFromDb === "function") { await window.reloadFromDb(); rerender(); }
+    // BL-141: this account's settings are on the device now; from here a local change is news.
+    pulledFor = state.user ? state.user.id : null;
+    if (typeof window.queueChangedSettings === "function") window.queueChangedSettings();
   }
+  let pulledFor = null;
+  window.communityFirstPullDone = function () { return !!(state.user && pulledFor === state.user.id); };
   // The one account-deletion path, reached from the Community account tab
   // and from the backup panel (launch-readiness audit B5: a backup-only
   // member has no profile, so no account tab, and had no way to ask).
@@ -1564,6 +1520,10 @@
     if (error) return setMessage(failText("בקשת המחיקה נכשלה", error));
     localStorage.setItem(BACKUP_OPTOUT_KEY, "1");
     if (state.syncEnabled) { state.syncEnabled = false; localStorage.setItem("haimunia-demo:cloudSyncEnabled", "0"); }
+    // BL-141: nothing on this device may stay tied to the account that is going away. The log
+    // belongs to nobody, so the next account's sign-up adopts it; its upload marker goes too.
+    localStorage.removeItem(HISTORY_SYNCED_KEY);
+    if (typeof window.haimuniaReleaseLogOwner === "function") window.haimuniaReleaseLogOwner();
     state.ui.backupDeleteConfirm = false;
     // Before signOut(): its auth event is what repaints, and showToast()
     // only paints on the next render.
@@ -2190,7 +2150,7 @@
     const credentialsCta = state.user.is_anonymous
       ? `<div class="s4-card s4-card--pad s4-rows--gap">${unreachableWarning}<div class="u-mb-6 footer-note">${backupRisk.level === "urgent" ? "הפתרון הקבוע: שם לכניסה וסיסמה. אחריהם אפשר להיכנס לאותם נתונים מכל מכשיר." : "גישה לאותם נתונים ממכשיר אחר דורשת שם לכניסה וסיסמה."}</div><form id="backupCredentials">${field("backupCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" data-live-validate="username" data-live-validate-form="backupCredentials" required/>`)}${field("backupCredentials", "password", "סיסמה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT, ' data-live-validate="password" data-live-validate-form="backupCredentials"'))}<button class="u-mt-6 chip-btn primary" type="submit">שמירת גישה ממכשיר אחר</button></form></div>`
       : "";
-    return `${backupSwitchRow(!!state.syncEnabled, state.syncEnabled ? "פעיל. כל שמירה מגובה לענן ברקע, ורק אתם רואים אותה." : "עוד לא פעיל.")}${credentialsCta}${backupMessageHtml()}`;
+    return `${backupSwitchRow(!!state.syncEnabled, state.syncEnabled ? "פעיל. כל שמירה מגובה לענן ברקע, ורק אתם רואים אותה." : "עוד לא פעיל.")}${syncErrorHtml()}${credentialsCta}${backupMessageHtml()}`;
   };
   // BL-118: deleting the cloud copy sits with the page's other delete, in the
   // same destructive style (app.js, "מחיקת נתונים").
@@ -2560,6 +2520,7 @@
     // The sharing pipeline's taps: PR and week cards, in-app browser, install steps.
     if (action && action.indexOf("sh-") === 0 && handleSharingAction(action, el)) return;
     if (action === "password-toggle") { togglePasswordVisibility(el); return; }
+    if (action === "sync-retry") { retrySync(); return; }
     if (action === "migrate") askConfirm({ title: "סנכרון היסטוריה", message: "להעלות את היסטוריית האימונים הפרטית לחשבון? שום נתון לא יפורסם במעגלים.", confirmLabel: "העלאה", action: "migrate" });
     // Settings > "protect my data" (window.renderBackupSettingsPanel) - fully
     // separate from Community's own join flow: no invite code, no feed, no
@@ -2568,15 +2529,18 @@
     // remembers the choice so maybeAutoStartBackup() leaves it alone.
     else if (action === "backup-enable") {
       localStorage.removeItem(BACKUP_OPTOUT_KEY);
-      if (!state.user) ensureAnonymousSession();
-      else enableSyncIfAllowed();
+      if (typeof window.haimuniaSetBackupConsent === "function") window.haimuniaSetBackupConsent("yes");
+      // BL-141: yes means the log already on this device too, not only the next save.
+      // Without a session yet, the anonymous one's arrival uploads it (maybeUploadHistory).
+      if (!state.user) { historyUploadOwed = true; ensureAnonymousSession(); }
+      else uploadHistoryNow();
       // Mirror of the opt-out toast below - same reason, same placement
       // before rerender(). Confirming only one direction of a toggle would
       // leave the ON tap with exactly the silence that got the OFF tap
       // reported as broken. Worded as a promise about the NEXT save, because
       // that is when the first upload actually happens; enabling does not
       // retroactively push what was logged while it was off.
-      if (typeof window.showToast === "function") window.showToast("גיבוי אוטומטי לענן הופעל. האימונים יגובו מהשמירה הבאה.");
+      if (typeof window.showToast === "function") window.showToast("גיבוי אוטומטי לענן הופעל. האימונים במכשיר עולים לחשבון.");
       rerender();
     }
     else if (action === "self-export") exportMyServerData();
@@ -2758,23 +2722,31 @@
     else if (event.target.id === "backupCredentials") { event.preventDefault(); setCredentials(event.target); }
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && state.user) loadNotifUnread();
+    if (document.visibilityState === "visible" && state.user) { loadNotifUnread(); pullOnReturn(); }
   });
-  window.addEventListener("focus", () => { if (state.user) loadNotifUnread(); });
+  // BL-141: a set logged on the phone shows on the computer when the member comes back to it,
+  // not only after a reload. The pull reads past the cursor, so it is one small query.
+  let lastReturnPull = 0;
+  function pullOnReturn() {
+    if (!state.user || Date.now() - lastReturnPull < 30000) return;
+    lastReturnPull = Date.now();
+    flushOutbox().then(pullPrivateRecords);
+  }
+  window.addEventListener("focus", () => { if (state.user) { loadNotifUnread(); pullOnReturn(); } });
   window.addEventListener("online", flushOutbox);
   window.addEventListener("online", () => { flushCommunityOutbox(); });
   window.addEventListener("haimunia-sync-needed", () => { maybeAutoStartBackup(); flushOutbox(); });
   // What happens once a session is allowed in (aal2, or no second step): bind the log, load the account.
   function loadSignedInAccount() {
     if (!state.user) return;
-    if (typeof window.haimuniaBindLogOwner === "function") {
-      window.haimuniaBindLogOwner(state.user.id);
-    }
+    // BL-141: after app.js has booted; before it, the hook is not there yet and the bind was skipped.
+    { const uid = state.user.id; appReady().then(() => { if (typeof window.haimuniaBindLogOwner === "function") window.haimuniaBindLogOwner(uid); }); }
     ensureAnalyticsConfigured();
     loadRedemption()
           .then(() => Promise.all([loadProfile(), flushOutbox(), flushCommunityOutbox()]))
           .then(circlesAfterSession)
           .then(pullPrivateRecords)
+          .then(maybeUploadHistory)
           .then(() => { if (typeof window.syncCommunityMilestones === "function") window.syncCommunityMilestones(); })
           .then(() => { state.communityDataLoaded = false; return ensureCommunityDataLoaded(); })
           .then(rerender);

@@ -2,10 +2,10 @@
 // test/no-undef.test.mjs fails if a name here is no longer declared in a script index.html loads, so a check
 // cannot keep calling a function the app removed. Add a name here only when a check starts using it.
 export const PAGE_GLOBALS = [
-  "applyFieldValue", "closeNotifications", "closeTermSheet", "closeWodBuilder", "dbSetSetting",
+  "applyFieldValue", "closeNotifications", "closeTermSheet", "closeWelcomeModal", "closeWodBuilder", "dbSetSetting",
   "entries", "loadFirstOpenDate", "loadLastSeenVersion", "markFreshSignIn", "openAchievements", "openHeaderNotifications",
-  "openNotifications", "passkeyEnroll", "render", "rerender", "state", "switchAppTab", "unseenReleaseNotes",
+  "openNotifications", "openRecap", "openWelcomeModal", "passkeyEnroll", "render", "rerender", "state", "selectedWodId", "switchAppTab", "unseenReleaseNotes", "WOD_LIBRARY", "wodSubTab",
   // BL-142, scripts/live-check: the session, the WOD save path and the reminder setting the live check drives.
-  "APP_VERSION", "allWods", "client", "loadReminderPrefs", "saveReminder", "saveWod", "selectedWodId", "wodById",
+  "APP_VERSION", "allWods", "client", "loadReminderPrefs", "saveReminder", "saveWod", "wodById",
   "wodEntries", "wodMinutes", "wodRx",
 ];

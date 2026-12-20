@@ -40,9 +40,8 @@
       // Bind the device's training log to this identity (round 10). Called on
       // BOTH session paths, not just at sign-in, because the case that matters
       // is the SECOND member to sign in on one phone - see app.js LOG_OWNER_KEY.
-      if (typeof window.haimuniaBindLogOwner === "function") {
-        window.haimuniaBindLogOwner(state.user.id);
-      }
+      // BL-141: after app.js has booted; before it, the hook is not there yet and the bind was skipped.
+      { const uid = state.user.id; appReady().then(() => { if (typeof window.haimuniaBindLogOwner === "function") window.haimuniaBindLogOwner(uid); }); }
       // COMM-170. First thing in the session-ready path, so every track()
       // below it writes instead of dropping.
       ensureAnalyticsConfigured();
@@ -84,6 +83,7 @@
       // reopening the app is the most common moment connectivity returns.
       await flushCommunityOutbox();
       await pullPrivateRecords();
+      maybeUploadHistory();
       // COMM-130. Claim any non-attendance milestone this device already
       // crossed before the member joined the community.
       if (typeof window.syncCommunityMilestones === "function") window.syncCommunityMilestones();
@@ -101,27 +101,6 @@
   const PROFILE_COLUMNS = "id,handle,display_name,emoji,recovery_verified_at";
   // Launch-readiness audit, CQ-006. loadProfile()/loadRedemption() used to
   // drop `error` and collapse "the fetch failed" into "the row doesn't
-  // exist" (`data || null`, unconditionally). The join funnel below reads
-  // state.profile/state.redemption as ground truth for "has this member
-  // joined yet", so a transient failure on a returning member's flaky
-  // connection re-ran the first-run intro carousel and then an unskippable
-  // "complete your profile" form - which, submitted, tries to create a
-  // profile that already exists. Every sibling loader in this file
-  // (loadOnboardingStepContent, loadIntroCarouselContent, loadClubFeatures,
-  // loadPermissions) already branches on error; these two were the outlier.
-  // Fix: track a load-failure flag, and — critically — do NOT overwrite an
-  // already-loaded profile/redemption with null just because a later
-  // refresh failed, so a transient error during the session can never
-  // downgrade "known joined" back to "appears not joined".
-  // BL-61 (lab persona R, WebKit, two tabs): 1 run in 8 got 401 on the boot read of invite_redemptions. A 401
-  // means the access token was refused, which happens when another tab rotated the session while this read was
-  // in flight, or when this tab woke with a token the server already counts as expired. The answer is the same
-  // either way: ask the library for a fresh session once, then read once more. Any other error, or a second
-  // 401, is the caller's as before (the load-error flag).
-  // BL-62: "JWT issued at future" (PGRST303) is a clock gap between the auth server and the API, not a bad
-  // session: the same token is accepted a moment later. The lab measured the gap at 2 s or more, so no fixed wait
-  // fits; the READ is repeated with bounded backoff (0.5, 1, 2, 4 s; four retries at most), never a write, and
-  // gives up with one console line per page. window.CLOCK_SKEW_BACKOFF_MS shortens the waits for tests only.
   const CLOCK_SKEW_BACKOFF_MS = [500, 1000, 2000, 4000];
   let clockSkewGaveUpLogged = false;
   function isIssuedAtFuture(res) {
@@ -570,30 +549,6 @@
 
   // A brand-new member starts anonymous (zero typing) purely so
   // redeem_invite_code has a session to attach the redemption to - this
-  // identity is upgraded to a real username+password account (same
-  // auth.uid(), same redemption/profile - see setCredentials) before
-  // profile completion, never left as the permanent identity.
-  //
-  // Two independent callers reach this now: startSignup() below (explicit
-  // click), and maybeAutoStartBackup() (fires on the member's first local
-  // write, no click at all - see that function's comment for why this
-  // does not reopen the "nothing happens silently" concern the removed
-  // on-load version raised). Both share the exact same session; whichever
-  // fires first wins, the guard below makes the second call a no-op.
-  // ---------------------------------------------------------------------
-  // CAPTCHA (launch-readiness audit, SEC-004)
-  // ---------------------------------------------------------------------
-  // Anonymous sign-in costs an attacker nothing, which is what makes every
-  // free identity a scraping/flooding primitive. Supabase verifies the
-  // token server-side when a provider is configured in the dashboard; this
-  // side's whole job is to obtain a token and attach it.
-  //
-  // OFF BY DEFAULT AND SAFE: with no captchaSiteKey configured,
-  // captchaEnabled() is false and every path below is a no-op, so a project
-  // that has not enabled the provider yet behaves exactly as before. There
-  // is deliberately no "fail open if the widget errors" branch when it IS
-  // enabled - a CAPTCHA that silently passes on script failure is not a
-  // control, so a token failure surfaces as a refusal the member can retry.
   const CAPTCHA_SCRIPT_URL = {
     turnstile: "https://challenges.cloudflare.com/turnstile/v0/api.js",
   };
@@ -758,6 +713,10 @@
   // private history" action is for.
   function enableSyncIfAllowed() {
     if (state.syncEnabled || backupOptedOut()) return;
+    // BL-141: the anonymous session a sign-up runs on uploads nothing until the
+    // member answers the backup question on the account form.
+    if (state.user && state.user.is_anonymous && (state.signupStarted || state.circles.createIntent
+      || (typeof window.haimuniaBackupConsentPending === "function" && window.haimuniaBackupConsentPending()))) return;
     state.syncEnabled = true;
     localStorage.setItem("haimunia-demo:cloudSyncEnabled", "1");
   }
@@ -905,7 +864,10 @@
     if (state.profile && !state.profile.recovery_verified_at) await verifyRecovery({ force: true });
     // The recovery code, right after the upgrade: shown once, saved before the next step.
     // (The backup-only form in Settings has no gate to show it in; Me prompts for one.)
-    if (formId === "communityCredentials") { markFreshSignIn(); recoveryIssueAndShow("signup"); return; }
+    if (formId === "communityCredentials") {
+      applySignupBackupChoice(!form.elements.backup || !!form.elements.backup.checked);
+      markFreshSignIn(); recoveryIssueAndShow("signup"); return;
+    }
     rerender();
   }
   // ONE NAME, ASKED ONCE (2026-09-16), at the owner's instruction: "there are
@@ -1031,36 +993,72 @@
     // A BRAND-NEW MEMBER'S FIRST SCREEN OF THE CLUB IS THE FEED.
     //
     // Live bug hunt, fresh round 9 (2026-09-16): state.ui.tab is initialised
-    // once at script load, so one member could open their own חשבון tab, sign
-    // out, and the next person to complete a fresh signup on that device
-    // landed on the Account form as their first impression of the club. A
-    // coach handing over their phone to sign someone up is exactly how that
-    // happens.
-    //
-    // Reset HERE rather than on sign-out, which was my first attempt and was
     // wrong: state.ui.tab surviving a sign-out is deliberate and documented -
-    // a member who signs out and back in returns to where they were, and
-    // community-state-namespaces.test.mjs enforces it by name. The bug is not
-    // that the tab persists; it is that it persisted across a change of
-    // PERSON. Completing a first profile is the one moment that is
-    // unambiguously a new member.
-    // The member has just told us their name. Do not ask again.
-    //
-    // app.js keeps its own userName for the offline log and community signup
-    // never set it, so a member who joined by invite was destined to be asked
-    // "איך נקרא לך?" a second time for the same answer. Adopted here only if
-    // the local log has no name yet, so this can never overwrite a name
-    // someone deliberately chose for their private log.
     if (typeof window.adoptCommunityDisplayName === "function") {
       window.adoptCommunityDisplayName(payload.display_name || payload.handle || "");
     }
     if (recoveryVerified) setMessage("הפרופיל נשמר");
   }
+  // The manual row in Me > גיבוי. Since BL-141 a yes uploads the history by
+  // itself; this stays as the retry, and says what happened either way.
   async function migrateLocalData() {
-    if (!state.user || typeof window.queueAllLocalRecordsForSync !== "function") return;
-    await window.queueAllLocalRecordsForSync();
-    state.syncEnabled = true;
-    localStorage.setItem("haimunia-demo:cloudSyncEnabled", "1");
-    await flushOutbox();
-    setMessage("ההיסטוריה הפרטית סונכרנה לחשבון");
+    if (typeof clearSyncHolds === "function") clearSyncHolds();
+    const res = await uploadHistoryNow();
+    if (!res) return;
+    setMessage(res.failed ? (res.offline ? "אין חיבור לרשת. ההעלאה תמשיך כשהחיבור יחזור." : "ההעלאה נכשלה. האימונים שמורים במכשיר.") : "ההיסטוריה הפרטית סונכרנה לחשבון");
+  }
+
+  // BL-141. The owner's report: workouts logged on the phone never reached
+  // the computer, and not one upsert to private_records arrived from either
+  // device. Two device-wide facts outlived the account they were about:
+  //   - the backup opt-out (BACKUP_OPTOUT_KEY), which requestDeletion() sets
+  //     and the S5 card's "לא עכשיו" sets, so a new account on the same phone
+  //     came up with sync off, and nothing asked again (backupConsent was
+  //     already answered);
+  //   - the history: turning backup on only ever sent the NEXT save, so a
+  //     log already on the phone (sent once to an account that no longer
+  //     exists) never reached the new one.
+  // Now sign-up asks the question itself, and a yes uploads the whole log.
+  const HISTORY_SYNCED_KEY = "haimunia-demo:historySyncedFor";
+  let historyUploading = null;
+  function uploadHistoryNow() {
+    if (!state.user || typeof window.queueAllLocalRecordsForSync !== "function") return Promise.resolve(null);
+    if (historyUploading) return historyUploading;
+    const uid = state.user.id;
+    historyUploading = (async () => {
+      // The member has said this log is theirs, for this account.
+      if (typeof window.haimuniaAdoptLogOwner === "function") window.haimuniaAdoptLogOwner(uid);
+      localStorage.removeItem(BACKUP_OPTOUT_KEY);
+      state.syncEnabled = true;
+      localStorage.setItem("haimunia-demo:cloudSyncEnabled", "1");
+      await window.queueAllLocalRecordsForSync();
+      const res = await flushOutbox();
+      if (res && !res.failed && state.user && state.user.id === uid) localStorage.setItem(HISTORY_SYNCED_KEY, uid);
+      return res || { failed: 0 };
+    })().finally(() => { historyUploading = null; });
+    return historyUploading;
+  }
+  // On every signed-in session: a log this account owns (or that nobody has
+  // claimed yet) that was never uploaded in full goes up once. A log built
+  // under another account is left alone until its member says yes.
+  // Set by a yes given before any session existed (Me > גיבוי, the S5 card).
+  let historyUploadOwed = false;
+  async function maybeUploadHistory() {
+    if (!state.user || !state.syncEnabled || backupOptedOut()) return;
+    if (historyUploadOwed) { historyUploadOwed = false; uploadHistoryNow(); return; }
+    // The anonymous session a sign-up runs on, before the member has answered the
+    // question on the account form, and a device whose member was never asked.
+    if (state.user.is_anonymous) return;
+    if (typeof window.haimuniaBackupConsentPending === "function" && window.haimuniaBackupConsentPending()) return;
+    const uid = state.user.id;
+    if (localStorage.getItem(HISTORY_SYNCED_KEY) === uid) return;
+    if (typeof window.haimuniaLogOwnerIs === "function" && !(await window.haimuniaLogOwnerIs(uid))) return;
+    if (state.user && state.user.id === uid) uploadHistoryNow();
+  }
+  // The sign-up step's answer (the switch on the account form, default on).
+  function applySignupBackupChoice(yes) {
+    if (typeof window.haimuniaSetBackupConsent === "function") window.haimuniaSetBackupConsent(yes ? "yes" : "later");
+    if (yes) { uploadHistoryNow(); return; }
+    localStorage.setItem(BACKUP_OPTOUT_KEY, "1");
+    if (state.syncEnabled) { state.syncEnabled = false; localStorage.setItem("haimunia-demo:cloudSyncEnabled", "0"); }
   }

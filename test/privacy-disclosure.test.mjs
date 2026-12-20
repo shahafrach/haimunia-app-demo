@@ -73,7 +73,7 @@ test("each disclosed table's line is on the privacy page", () => {
   for (const [table, phrase] of Object.entries(DISCLOSED)) assert.ok(page.includes(phrase), `${table}: privacy.html lacks "${phrase}"`);
 });
 
-test("the page is dated 2026-12-16 and names passkeys, the recovery code hash and the data region", () => {
-  assert.match(page, /עודכן לאחרונה: 16 בדצמבר 2026/);
+test("the page is dated 2026-12-20 and names passkeys, the recovery code hash and the data region", () => {
+  assert.match(page, /עודכן לאחרונה: 20 בדצמבר 2026/);
   for (const phrase of ["Face ID", "HMAC", "eu-central-1", "כל מי שנרשם יכול לפתוח מעגל"]) assert.ok(page.includes(phrase), phrase);
 });

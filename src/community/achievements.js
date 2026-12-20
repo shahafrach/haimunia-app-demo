@@ -56,16 +56,6 @@
   };
   // Three tiers, in this order, so a gap between the seed and this map
   // degrades instead of leaking a raw code string at a member:
-  //   1. the hand-written entry above (has an explanation, which the
-  //      definition row has no client-facing equivalent of on every surface)
-  //   2. the DEFINITION'S OWN name/icon, which loadMyAchievements() and
-  //      ach_claim already fetch - `row` is the member_achievements row the
-  //      caller already has in hand, so this costs no round trip
-  //   3. the bare code, which is what an achievement the client has no copy
-  //      for would print
-  // Tier 2 is the one this fix adds. Every call site passes its row where it
-  // has one; the signature stays code-first so a call with only a code keeps
-  // working exactly as before.
   function achMeta(code, row) {
     const known = COMMUNITY_ACHIEVEMENT_META[code];
     if (known) return known;
@@ -92,6 +82,11 @@
   // event so the celebration and the notifications consumer both see it.
   async function claimCommunityAchievements(codes) {
     if (!state.user || !state.profile) return [];
+    // BL-141: ach_claim refuses ('recovery method required', HTTP 400) anyone
+    // is_community_member() does not count: a member of no circle yet, which a
+    // fresh account is. Not called until they are in one; null keeps the codes
+    // unclaimed, so the next sync after joining claims them.
+    if (!state.circles || !state.circles.loaded || !(state.circles.list || []).length) return null;
     const list = Array.from(new Set((codes || []).map((c) => String(c)).filter(Boolean))).slice(0, 50);
     if (!list.length) return [];
     // Live bug hunt, round 10 (2026-09-11): a genuine network failure

@@ -125,7 +125,7 @@ async function fourSets(s, lift, base, pr, id) {
     const r = await logSet(s, noa, { ...lift, weight: base, reps: 5, date: isoDaysAgo(3 - i) });
     if (i === 0 && lift === SQUAT) {
       const backup = await acceptBackup(s, noa);
-      s.check(backup, "the backup question appears after the first entry");
+      s.check(backup === "signup", "the backup question was answered at sign-up and is not asked again", String(backup));
     }
     s.check(!r.pr, `set ${i + 1} of ${lift.name} is not a PR`);
     await closeWeekMoment(s, noa, r);
