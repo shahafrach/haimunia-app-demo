@@ -2,6 +2,7 @@
 // percent of the target in front of the member. A new week says what is next; a count of
 // nothing is a quiet dash. Rendered in jsdom against the real app.js, with a log that has
 // history but nothing this week, so every zero the screens could show is on screen.
+import "./helpers/pin-now.mjs"; // BL-137: one fixed day unless TEST_NOW; the weekday guard runs every day
 import { test } from "node:test";
 import assert from "node:assert";
 import { bootCommunity, waitFor } from "./helpers/circles.mjs";
