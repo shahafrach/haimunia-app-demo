@@ -1733,6 +1733,9 @@ function openWorkoutMoment(model, opts) {
   overlay.classList.toggle("burst", model.level === 2);
   overlay.dataset.level = String(model.level);
   document.body.style.overflow = "hidden";
+  // WP-B on WP-A's sheet system (src/sheet.js): a backdrop action makes the done sheet dismissible, so it
+  // gets the grabber and drag-to-dismiss; like Escape, that way out shares nothing (only סיום does).
+  overlay.dataset.action = "moment-backdrop";
   overlay.classList.add("open");
   countUpPr();
   if (model.week.weekJustMet) markWeekMetSeen(BoxLogProgress.weekStartOf(model.date));
@@ -9232,6 +9235,7 @@ document.addEventListener("click", (e) => {
   else if (action === "set-bar-weight") { setBarWeight(+el.dataset.kg); }
   else if (action === "set-theme") { setThemePref(el.dataset.pref); }
   else if (action === "set-style") { setStylePref(el.dataset.pref); }
+  else if (action === "moment-backdrop") { if (el === e.target) closeMoment(); }
   else if (action === "close-moment") {
     // "סיום" confirms the chips: a record held for this save goes to the ticked circles (BL-103).
     // Any other way out (back, Escape) shares nothing, as the old prompt's dismiss did.
