@@ -35,7 +35,7 @@ function webauthn(window, mock, opts = {}) {
     },
   });
   const auth = mock.client.auth;
-  auth._startPasskeyAuthentication = async () => { log.push({ kind: "auth-options" }); return { data: { challenge_id: "ch-" + log.length, options: { challenge: "AAAA" } }, error: null }; };
+  auth._startPasskeyAuthentication = async (args) => { log.push({ kind: "auth-options", token: args && args.options && args.options.captchaToken }); return { data: { challenge_id: "ch-" + log.length, options: { challenge: "AAAA" } }, error: null }; };
   auth._verifyPasskeyAuthentication = async ({ challengeId, credential }) => {
     log.push({ kind: "auth-verify", challengeId, credential: credential.id });
     await auth.signInWithPassword({ email: EMAIL, password: "Abcdefgh12" });
@@ -46,13 +46,13 @@ function webauthn(window, mock, opts = {}) {
   return log;
 }
 
-function member() {
+function member(mockOpts) {
   const mock = createMockSupabase({
     profiles: [{ id: "u1", handle: "dana", display_name: "דנה", emoji: "🦁", recovery_verified_at: VERIFIED }],
     invite_redemptions: [{ user_id: "u1", invite_id: "inv-1", role: "member", redeemed_at: VERIFIED }],
     __credentials: [{ userId: "u1", email: EMAIL, password: "Abcdefgh12" }],
     analytics_events: [], notifications: [], notification_preferences: [],
-  });
+  }, mockOpts);
   return mock;
 }
 
@@ -84,6 +84,60 @@ test("login: Face ID is the first button, the username field offers the passkey 
   assert.equal(log.find((e) => e.kind === "get").hasSignal, false);
   await waitFor(() => mock.getUser() && mock.getUser().id === "u1", 4000);
   await waitFor(() => !window.document.getElementById("communityLogin"), 4000);
+});
+
+// BL-139: production (Turnstile enforced since 2026-12-11) refused every options request with 400 "captcha
+// protection: request disallowed (no captcha_token found)", so nobody could sign in with Face ID. Here the mock
+// holds the server's rule (createMockSupabase(..., { captcha: true })) and the page has a site key and a
+// Turnstile that hands out a new token per render.
+function withTurnstile(window) {
+  let n = 0;
+  window.HAIMUNIA_CONFIG.captchaSiteKey = "0x4AAAAAAAtestsitekey";
+  window.HAIMUNIA_CONFIG.captchaProvider = "turnstile";
+  const s = window.document.createElement("script");
+  s.dataset.captcha = "turnstile"; // loadCaptchaScript() finds it and does not fetch Cloudflare
+  window.document.head.appendChild(s);
+  window.turnstile = { render(el, o) { o.callback("tok-" + (++n)); return "w"; }, execute() {}, reset() {}, remove() {} };
+}
+
+test("captcha: the passkey options request carries a fresh Turnstile token, and Face ID signs in", async () => {
+  const mock = member({ captcha: true });
+  const window = await bootCommunity(mock, { syncEnabled: false });
+  withTurnstile(window);
+  const log = webauthn(window, mock, { conditional: false });
+  // The mock's captcha rule sits in front of webauthn()'s stub, so only requests it let through are logged.
+  const tokens = () => log.filter((e) => e.kind === "auth-options").map((e) => e.token);
+  mock.client.auth._verifyPasskeyAuthentication = async () => { log.push({ kind: "auth-verify" }); mock.setUser({ id: "u1", is_anonymous: false, email: EMAIL }); return { data: { session: {} }, error: null }; };
+  window.document.getElementById("tabCommunityBtn").click();
+  await openCommunityLogin(window);
+  await waitFor(() => !!window.document.querySelector('[data-passkey-signin="ready"]'), 4000);
+  assert.deepEqual(mock.captchaRejections, [], "no options request went out without a token");
+  const first = tokens();
+  assert.ok(first.length >= 1 && first.every((t) => /^tok-\d+$/.test(t)), "every options request carried a token: " + first.join());
+
+  // A challenge past its two minutes: the tap drops it and fetches a new one with a NEW token.
+  const realNow = window.Date.now.bind(window.Date);
+  window.Date.now = () => realNow() + 10 * 60 * 1000;
+  window.document.querySelector('[data-passkey-signin="ready"]').click();
+  await waitFor(() => tokens().length > first.length && !!window.document.querySelector('[data-passkey-signin="ready"]'), 4000);
+  assert.ok(!kinds(log).includes("get"), "the stale challenge started no ceremony");
+  const all = tokens();
+  assert.equal(new Set(all).size, all.length, "never the same token twice (single use): " + all.join());
+
+  window.document.querySelector('[data-passkey-signin="ready"]').click();
+  await waitFor(() => kinds(log).includes("auth-verify"), 4000);
+  assert.deepEqual(mock.captchaRejections, []);
+});
+
+test("captcha: the mock answers a passkey options request without a token the way production did", async () => {
+  const mock = createMockSupabase({}, { captcha: true });
+  mock.client.auth._startPasskeyAuthentication = async () => ({ data: { challenge_id: "c", options: {} }, error: null });
+  const r = await mock.client.auth._startPasskeyAuthentication({ options: {} });
+  assert.match(r.error.message, /no captcha_token found/);
+  const ok = await mock.client.auth._startPasskeyAuthentication({ options: { captchaToken: "t1" } });
+  assert.equal(ok.error, null);
+  const again = await mock.client.auth._startPasskeyAuthentication({ options: { captchaToken: "t1" } });
+  assert.match(again.error.message, /duplicate/, "a token is single use");
 });
 
 test("login: a cancelled Face ID says so, keeps the password form, and prepares a new challenge", async () => {
