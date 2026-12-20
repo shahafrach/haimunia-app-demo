@@ -56,10 +56,11 @@ const STUB = `(() => {
   Object.defineProperty(navigator, "credentials", { configurable: true, get: () => creds });
   if (window.PublicKeyCredential) PublicKeyCredential.isConditionalMediationAvailable = () => Promise.resolve(true);
   const a = window.__mock.client.auth;
-  a._startPasskeyAuthentication = async () => { log.push({ kind: "auth-options" }); return { data: { challenge_id: "c" + log.length, options: { challenge: "AAAA" } }, error: null }; };
+  a._startPasskeyAuthentication = async (args) => { log.push({ kind: "auth-options", token: args && args.options && args.options.captchaToken }); return { data: { challenge_id: "c" + log.length, options: { challenge: "AAAA" } }, error: null }; };
   a._verifyPasskeyAuthentication = async ({ credential }) => {
     log.push({ kind: "auth-verify", credential: credential.id });
-    await a.signInWithPassword({ email: "${EMAIL}", password: "Abcdefgh12" });
+    // Stands in for the server's session: the verify route has no CAPTCHA, so this internal sign-in brings its own.
+    await a.signInWithPassword({ email: "${EMAIL}", password: "Abcdefgh12", options: { captchaToken: "verify-" + log.length } });
     return { data: { session: {} }, error: null };
   };
   a._startPasskeyRegistration = async () => { log.push({ kind: "reg-options" }); return { data: { challenge_id: "r" + log.length, options: { challenge: "BBBB", user: { id: "AAAA", name: "${EMAIL}", displayName: "${EMAIL}" } } }, error: null }; };
@@ -85,6 +86,14 @@ const pk = () => page.evaluate(() => window.__pk.map((e) => e.kind));
 
 check("login: the button names Face ID on an iPhone", (await page.locator(btn).innerText()).includes("Face ID"));
 check("login: the challenge is fetched before the tap, the quiet autofill offer is open", (await pk()).join() === "auth-options,conditional", (await pk()).join());
+// BL-139: production refused every options request without a CAPTCHA token (400, no captcha_token found).
+// The mock now holds the same rule (lib/mockCloud.mjs, mockSupabase.mjs installCaptchaRule).
+const bare = await page.evaluate(() => window.__mock.client.auth._startPasskeyAuthentication({ options: {} }));
+check("captcha: the mock refuses passkey options without a token, as production does", !!(bare && bare.error && /no captcha_token found/.test(bare.error.message)), bare && bare.error && bare.error.message);
+const rejectedAtStart = await page.evaluate(() => window.__mock.captchaRejections.length);
+check("captcha: only that deliberate bare request was refused so far", rejectedAtStart === 1, String(rejectedAtStart));
+const firstToken = await page.evaluate(() => (window.__pk.find((e) => e.kind === "auth-options") || {}).token);
+check("captcha: the options request carries a Turnstile token", typeof firstToken === "string" && firstToken.startsWith("browser-check-captcha-token-"), String(firstToken));
 const box = await page.locator(btn).boundingBox();
 check("login: the button is at least 44px tall and on screen", box && box.height >= 44 && box.y >= 0 && box.y + box.height <= 844, box && `${Math.round(box.height)}px at y ${Math.round(box.y)}`);
 
@@ -96,6 +105,17 @@ await page.waitForSelector("[data-passkey-error]", { timeout: 8000 });
 check("cancel: the reason is shown and the password form stays", (await page.locator("[data-passkey-error]").innerText()).includes("בוטלה") && (await page.locator("#communityLogin").count()) === 1);
 await page.waitForSelector(btn, { timeout: 8000 });
 check("cancel: a new button comes back, reading 'try again'", (await page.locator(btn).innerText()).includes("נסו שוב"));
+
+// BL-139: a challenge older than its two minutes is not sent to fail on the server: the tap drops it, a new
+// one is fetched with a NEW token, and the button comes back for the next tap.
+await page.evaluate(() => { window.__pk.length = 0; const real = Date.now.bind(Date); Date.now = () => real() + 10 * 60 * 1000; });
+await page.click("#communityLogin label");
+await page.click(btn);
+await page.waitForFunction(() => window.__pk.some((e) => e.kind === "auth-options"), null, { timeout: 8000 });
+await page.waitForSelector(btn, { timeout: 8000 });
+const staleLog = await page.evaluate(() => window.__pk);
+check("stale challenge: the tap does not start a ceremony with it", !staleLog.some((e) => e.kind === "get"), staleLog.map((e) => e.kind).join());
+check("stale challenge: a new one is fetched with a fresh token", staleLog.some((e) => e.kind === "auth-options" && e.token && e.token !== firstToken));
 
 // The real sign-in.
 await page.evaluate(() => { window.__pk.length = 0; });
@@ -120,6 +140,10 @@ check("enrol: credentials.create runs inside the tap", !!created && created.inTa
 check("enrol: the phone's list shows 'דנה · BOX-LOG'", !!created && created.name === "דנה · BOX-LOG", created && created.name);
 check("enrol: Supabase verifies the new credential", (await pk()).includes("reg-verify"));
 
+const tokens = await page.evaluate(() => window.__pk.filter((e) => e.kind === "auth-options").map((e) => e.token));
+const rejected = await page.evaluate(() => window.__mock.captchaRejections.slice(1));
+check("captcha: no app auth call was refused for a missing or reused token", rejected.length === 0, JSON.stringify(rejected));
+check("captcha: every options request after the reset carried its own token", tokens.every(Boolean) && new Set(tokens).size === tokens.length, tokens.join());
 check("no console errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close();
 process.exit(failed ? 1 : 0);

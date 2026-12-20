@@ -14,7 +14,7 @@ import zlib from "node:zlib";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
-import { ANON_KEY, API_URL, FAKE_HOST, FAKE_ORIGIN, SHIPPED_HOST_RE } from "./env.mjs";
+import { ANON_KEY, API_URL, FAKE_HOST, FAKE_ORIGIN, SHIPPED_HOST_RE, TURNSTILE_TEST_SITEKEY } from "./env.mjs";
 
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".mjs": "application/javascript; charset=utf-8",
@@ -34,9 +34,10 @@ export function configOverride(dir, { direct, kind }) {
   if (cfg.usage) { cfg.usage.url = url; cfg.usage.key = ANON_KEY; }
   if (cfg.cloud) { cfg.cloud.supabaseUrl = url; cfg.cloud.supabasePublishableKey = ANON_KEY; cfg.cloud.captchaSiteKey = ""; }
   // BOX-LOG's config is flat (cloud-config.js): the same three fields at the top level.
-  if (kind === "boxlog") { cfg.supabaseUrl = url; cfg.supabasePublishableKey = ANON_KEY; cfg.captchaProvider = ""; cfg.captchaSiteKey = ""; }
+  // BL-139: with CAPTCHA on, Cloudflare's test site key (env.mjs); the club app stays without one.
+  if (kind === "boxlog") { cfg.supabaseUrl = url; cfg.supabasePublishableKey = ANON_KEY; cfg.captchaProvider = "turnstile"; cfg.captchaSiteKey = TURNSTILE_TEST_SITEKEY; }
   // Q-81: the old app's newApp switch is served as shipped (on since 3.4.2), so the lab sees what members see.
-  return "// Written by scripts/lab. Local stack only. CAPTCHA off.\nwindow.HAIMUNIA_CONFIG = Object.freeze(" + JSON.stringify(cfg, null, 2) + ");\n";
+  return "// Written by scripts/lab. Local stack only.\nwindow.HAIMUNIA_CONFIG = Object.freeze(" + JSON.stringify(cfg, null, 2) + ");\n";
 }
 
 /**
