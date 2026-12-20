@@ -62,7 +62,7 @@ const counter = () => page.evaluate(() => {
 });
 const taps = () => page.evaluate(() => window.__taps);
 const typed = () => page.evaluate(() => window.__typed);
-const count = () => page.evaluate(() => entries.length); // eslint-disable-line no-undef
+const count = () => page.evaluate(() => entries.length);
 const wodCount = () => page.evaluate(() => wodEntries.length); // eslint-disable-line no-undef
 const momentOpen = () => page.evaluate(() => !!document.getElementById("momentOverlay")?.classList.contains("open"));
 async function home() {
@@ -79,7 +79,7 @@ async function home() {
   await counter();
 }
 const tap = async (sel) => { await page.locator(sel).first().click({ timeout: 5000 }); await page.waitForTimeout(80); };
-async function saved(n0, n) { await page.waitForFunction(([a, b]) => entries.length === a + b, [n0, n], { timeout: 5000 }); } // eslint-disable-line no-undef
+async function saved(n0, n) { await page.waitForFunction(([a, b]) => entries.length === a + b, [n0, n], { timeout: 5000 }); }
 
 // A: the same set again.
 await home();

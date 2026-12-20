@@ -114,7 +114,7 @@
   .composer__head{ display:flex; align-items:center; gap:8px; margin-bottom:6px; }
   .composer__head h2{ margin:0; flex:1; }
   .composer__lift{ display:inline-flex; align-items:center; gap:4px; min-height:44px; font:inherit; color:inherit; }
-  @media (min-height:560px){ .composer > [data-action="home-save"]{ position:sticky; bottom:calc(var(--bottom-wrap-h) + 8px); z-index:1; } }
+  @media (min-height:560px){ .composer > [data-action="home-save"]{ position:sticky; bottom:calc(var(--bottom-wrap-h, 92px) + 8px); z-index:1; } }
   .composer__last{ margin:0 0 14px; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
   .composer .chips{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap:10px; margin-top:14px; }
   .composer .chip{ min-height:64px; padding:10px 14px; border-radius:16px; background:var(--color-surface-2); text-align:start; display:flex; flex-direction:column; justify-content:center; gap:2px; color:var(--color-text); }
