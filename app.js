@@ -1582,6 +1582,9 @@ function loadHaptics() {
   s.onerror = () => { hapticsLoading = false; s.remove(); };
   document.head.appendChild(s);
 }
+// Not needed for the first screen: fetched once the page is idle (or at the first touch, whichever is first).
+(window.requestIdleCallback || setTimeout)(loadHaptics, { timeout: 3000 });
+document.addEventListener("pointerdown", loadHaptics, { once: true, passive: true });
 function weekMetSeen(weekStart) {
   try { return !!(JSON.parse(localStorage.getItem(MOMENT_WEEK_KEY) || "{}")[weekStart]); } catch (e) { return false; }
 }
@@ -9768,7 +9771,6 @@ async function init() {
   await bootYield();
   maybeShowIOSInstallBanner();
   loadIllustrations();
-  loadHaptics();
   // The sky follows the clock: the phase is stamped again whenever the app comes back to the front.
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") applyThemePref(); });
 
