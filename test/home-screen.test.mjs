@@ -2,6 +2,7 @@
 // recovery"). BL-102 (S4, brand/s4/proto.html "viewToday"): the greeting, the
 // personal week strip, the logging card open and prefilled from last time,
 // today's entries, the rest-day button and one "next" card. No feed on Home.
+import "./helpers/pin-now.mjs"; // BL-137: one fixed day unless TEST_NOW; the weekday guard runs every day
 import { test } from "node:test";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
