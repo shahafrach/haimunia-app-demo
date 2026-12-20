@@ -7,6 +7,7 @@
   --sheet-ease-in:cubic-bezier(.32,.72,0,1); --sheet-ease-out:cubic-bezier(.32,.72,0,1);
 }
 @media (prefers-reduced-motion: reduce){ :root{ --sheet-in-ms:0ms; --sheet-out-ms:0ms; --sheet-alert-ms:0ms; } }
+:root[data-motion-off]{ --sheet-in-ms:0ms; --sheet-out-ms:0ms; --sheet-alert-ms:0ms; }
 
 /* The scrim is its own layer, so the drag can fade it without touching the sheet. */
 .modal-overlay[data-sheet], .date-sheet-overlay[data-sheet]{ background:none; --sheet-dim:1; }

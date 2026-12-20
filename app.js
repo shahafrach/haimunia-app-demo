@@ -410,12 +410,12 @@ if (urlNotif) {
 // swipe-back, so the app always keeps one entry of its own; with none, the swipe left the app. Planted
 // after the notif and invite-code cleanups (a credential is scrubbed before anything is pushed).
 // WP-A: one listener reads the entry a pop lands on. A dialog's own pop belongs to the dialog listeners;
-// a drill-in screen's pop to BLNav (src/gestures.js); landing below the anchor plants it again.
+// a drill-in screen's pop to BLNav (src/gestures.js); any other pop plants the anchor again.
 try { history.pushState({ appAnchor: true }, ""); } catch (e) { /* history API unavailable in this embedding */ }
 window.addEventListener("popstate", (e) => {
   if (appDialogHistoryPushed) return; // declared later; read only once the script has run
   if (window.BLNav && window.BLNav.onPop(e.state)) return;
-  if (!e.state || !window.BLNav) { try { history.pushState({ appAnchor: true }, ""); } catch (err) { /* no history */ } }
+  if (!(e.state && typeof e.state.navDepth === "number")) { try { history.pushState({ appAnchor: true }, ""); } catch (err) { /* no history */ } }
 });
 // WP-A: drill-ins go through BLNav (slide, history entry, scroll memory) once it has loaded.
 const navPush = (key, open, close) => { if (window.BLNav) window.BLNav.push(key, open, close); else { open(); pageScrollTo(0); } };

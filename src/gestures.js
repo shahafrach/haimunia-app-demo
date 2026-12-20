@@ -16,7 +16,7 @@
 // Nothing here pins, nudges or reads scroll events (BL-130): offsets are read and written only at a switch.
 (function () {
   if (window.BLNav) return;
-  const reduced = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const reduced = () => (!!navigator.webdriver && !window.__blMotion) || !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const rtl = () => (document.documentElement.getAttribute("dir") || getComputedStyle(document.documentElement).direction) === "rtl";
   const DUR = 340, EASE = "cubic-bezier(.32,.72,0,1)", EDGE = 24, COMMIT_SHARE = 1 / 3, FLICK = 0.4;
 

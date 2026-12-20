@@ -26,6 +26,7 @@ async function open(width, height, touch) {
   const page = await context.newPage();
   const errors = await consoleErrorCollector(page);
   await installMockCloud(page);
+  await page.addInitScript(() => { window.__blMotion = true; }); // this check is about the motion
   await page.goto(target.url, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#app", { state: "visible", timeout: 15000 });
   await dismissWelcomeModal(page);

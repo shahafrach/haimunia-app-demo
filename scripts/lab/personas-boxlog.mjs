@@ -542,6 +542,7 @@ export async function T(E) {
   const { run } = E;
   const app = run.track(await openContext(E.browser, E.deviceKey, { ...E.combo, installed: true, passkey: "none" }));
   const page = app.page;
+  await page.addInitScript(() => { window.__blMotion = true; }); // the motion is what this persona checks
   await openApp(page, E.boxlog.url);
   await firstRun(page, "מחווה");
   await clearIncidentals(page);

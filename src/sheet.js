@@ -21,7 +21,11 @@
   const DETENTS = ["#notificationsOverlay", '[data-cloud-dialog="reactors"]'];
   /** Dismiss past this share of the sheet's height, or faster than this (px per ms) downward. */
   const DISMISS_SHARE = 0.3, DISMISS_VELOCITY = 0.5;
-  const reduced = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  // Automated browsers see the end state at once (geometry checks measure right after a tap), unless a check
+  // asks for the motion itself (window.__blMotion: ios-shell.mjs, lab persona T).
+  const still = !!navigator.webdriver && !window.__blMotion;
+  if (still) document.documentElement.setAttribute("data-motion-off", "");
+  const reduced = () => still || !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const desktop = () => document.documentElement.getAttribute("data-layout") === "desktop" && !!(window.matchMedia && window.matchMedia("(min-width: 1024px)").matches);
   const msVar = (name, fallback) => {
     if (reduced()) return 0;
