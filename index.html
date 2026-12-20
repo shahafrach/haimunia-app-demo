@@ -131,29 +131,29 @@
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
-      --bg:#152342; --surface:#1F3057; --surface2:#2A3D6B; --border:#425481;
-      --chalk:#F2ECE1; --steel:#A8B3C9; --red:#D8453C; --blue:#3E6FD9;
-      --yellow:#E0B23C; --green:#4B9B5F; --purple:#9B6FD9; --brass:#E8B98A;
-      --teal:#3FA7A0;
-      --energy:#E85D3D;
+      --bg:#0B0F19; --surface:rgba(20, 31, 56, 0.78); --surface2:rgba(30, 45, 80, 0.85); --border:rgba(255, 255, 255, 0.12);
+      --chalk:#F8FAFC; --steel:#94A3B8; --red:#EF4444; --blue:#3B82F6;
+      --yellow:#F59E0B; --green:#10B981; --purple:#A855F7; --brass:#FBBF24;
+      --teal:#14B8A6;
+      --energy:#FF5722;
       --avatar-ink:#1a0d08;
       --color-scheme:dark;
       --stripe-a:var(--energy); --stripe-b:#ffffff;
-      --shadow-card: 0 1px 0 rgba(255,255,255,.04) inset, 0 14px 28px -18px rgba(0,0,0,.65);
-      --shadow-sm: 0 1px 3px rgba(0,0,0,.4);
+      --shadow-card: 0 1px 0 rgba(255,255,255,.1) inset, 0 16px 36px -12px rgba(0,0,0,.7);
+      --shadow-sm: 0 2px 8px rgba(0,0,0,.45);
     }
   }
   :root[data-theme="dark"]{
-    --bg:#152342; --surface:#1F3057; --surface2:#2A3D6B; --border:#425481;
-    --chalk:#F2ECE1; --steel:#A8B3C9; --red:#D8453C; --blue:#3E6FD9;
-    --yellow:#E0B23C; --green:#4B9B5F; --purple:#9B6FD9; --brass:#E8B98A;
-    --teal:#3FA7A0;
-    --energy:#E85D3D;
+    --bg:#0B0F19; --surface:rgba(20, 31, 56, 0.78); --surface2:rgba(30, 45, 80, 0.85); --border:rgba(255, 255, 255, 0.12);
+    --chalk:#F8FAFC; --steel:#94A3B8; --red:#EF4444; --blue:#3B82F6;
+    --yellow:#F59E0B; --green:#10B981; --purple:#A855F7; --brass:#FBBF24;
+    --teal:#14B8A6;
+    --energy:#FF5722;
     --avatar-ink:#1a0d08;
     --color-scheme:dark;
     --stripe-a:var(--energy); --stripe-b:#ffffff;
-    --shadow-card: 0 1px 0 rgba(255,255,255,.04) inset, 0 14px 28px -18px rgba(0,0,0,.65);
-    --shadow-sm: 0 1px 3px rgba(0,0,0,.4);
+    --shadow-card: 0 1px 0 rgba(255,255,255,.1) inset, 0 16px 36px -12px rgba(0,0,0,.7);
+    --shadow-sm: 0 2px 8px rgba(0,0,0,.45);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   /* Headings carry no visual weight of their own here - every size/weight/
@@ -239,77 +239,69 @@
      element rather than each computing its own safe-area offset. Flush to
      the true bottom edge, not a floating pill inset from it - the safe-area
      inset is this bar's OWN bottom padding. */
-  .tabbar{ max-width:480px; margin:0 auto; display:flex; background:var(--surface); border-top:1px solid var(--border); padding:8px 10px calc(env(safe-area-inset-bottom,0px) + 8px); gap:2px; box-shadow:0 -4px 16px rgba(0,0,0,.18); }
-  .tabbtn{ position:relative; flex:1; min-width:0; min-height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:10px 2px 8px; border-radius:14px; font-weight:700; font-size:10.5px; color:var(--steel); border:1px solid transparent; transition:background-color .15s, color .15s; white-space:nowrap; }
-  .tabbtn.active{ background:color-mix(in srgb, var(--energy) 14%, transparent); color:var(--energy); box-shadow:var(--shadow-sm); }
-  /* A short energy-colored cap above the active tab: the tinted background
-     alone reads as "slightly different" at a glance mid-workout, which is
-     exactly when this bar has to answer "where am I?" without being studied. */
-  .tabbtn.active::before{ content:""; position:absolute; top:2px; left:50%; transform:translateX(-50%); width:20px; height:3px; border-radius:2px; background:var(--energy); }
-  .card{ background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:12px 14px; box-shadow:var(--shadow-card); }
-  .exercise-select{ width:100%; display:flex; align-items:center; justify-content:space-between; background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:14px 16px; margin-bottom:12px; box-shadow:var(--shadow-card); }
-  /* COMM-343: an explicit unchosen-exercise prompt (dashed, no category
-     dot - there's nothing to color yet) instead of the normal chosen look,
-     for whenever COMM-360 starts actually leaving selectedId unset. */
-  .exercise-select.log-empty-hint{ border-style:dashed; border-color:var(--brass); color:var(--brass); }
-  .dot{ width:8px; height:8px; border-radius:999px; flex-shrink:0; }
-  .stat-row{ display:flex; gap:8px; margin-bottom:16px; }
-  .stat-card{ flex:1; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:10px 12px; box-shadow:var(--shadow-card); }
-  /* COMM-343: the log screen's own est-1RM/best-hold/last-session cards get
-     a slightly heavier accent than a plain .stat-card elsewhere (progress/
-     history) - they're the reason this screen exists, not incidental data. */
-  .stat-hero{ border-color:var(--brass); background:color-mix(in srgb, var(--brass) 6%, var(--surface)); }
-  .stat-hero .stat-value{ font-size:18px; }
-  .stat-label{ color:var(--steel); font-size:11px; font-weight:600; }
-  .stat-value{ font-weight:800; font-size:16px; }
-  .bar-wrap{ background:var(--surface); border:1px solid var(--border); border-radius:20px; margin-bottom:16px; position:relative; overflow:hidden; transition:border-color .3s; box-shadow:var(--shadow-card); }
-  .bar-wrap.pr{ border-color:var(--brass); animation:pop .4s ease; }
-  .pr-flash{ position:absolute; inset:0; background-image:var(--stripe); display:flex; align-items:center; justify-content:center; gap:6px; color:#fff; font-weight:800; font-size:14px; z-index:1; text-shadow:0 1px 3px rgba(0,0,0,.5); }
-  @keyframes pop{ 0%{transform:scale(1);} 40%{transform:scale(1.04);} 100%{transform:scale(1);} }
-  .barbell{ display:flex; flex-direction:column; align-items:center; gap:10px; padding:14px 0; }
-  .bar-row{ display:flex; align-items:center; height:78px; }
-  .plate{ border-radius:3px; border:1px solid rgba(0,0,0,.35); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08); flex-shrink:0; transition:all .2s; position:relative; overflow:hidden; }
-  /* A metallic sheen layered over each plate's own weight-tier color (set
-     inline per plate by renderBarbell()) via a pseudo-element rather than a
-     background-image on .plate itself — an inline style="background:..."
-     always wins the cascade for that property and would blank out any
-     background-image set here, silently losing the real color coding. */
-  .plate::after{ content:""; position:absolute; inset:0; background-image:linear-gradient(180deg, rgba(255,255,255,.32), transparent 45%, rgba(0,0,0,.2)); pointer-events:none; }
-  .collar{ width:10px; height:10px; border-radius:2px; background:#4a4d54; flex-shrink:0; }
-  .sleeve{ width:46px; height:8px; background:#5a5e66; border-radius:2px; flex-shrink:0; }
-  .bar-center{ width:64px; height:20px; display:flex; align-items:center; justify-content:center; background:var(--surface2); border:1px solid var(--border); border-radius:6px; font-weight:700; font-size:13px; color:var(--brass); flex-shrink:0; direction:ltr; unicode-bidi:isolate; }
-  .bar-caption{ color:var(--steel); font-size:11px; }
-  .steppers{ display:flex; gap:8px; margin-bottom:16px; }
-  .stepper{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; gap:4px; }
-  .stepper-label{ color:var(--steel); font-size:11px; font-weight:600; white-space:nowrap; }
-  .stepper-box{ width:100%; min-width:0; display:flex; align-items:center; justify-content:space-between; background:var(--surface2); border-radius:14px; border:1px solid var(--border); }
-  .stepper-btn{ width:44px; height:44px; flex-shrink:0; display:flex; align-items:center; justify-content:center; transition:opacity .15s; }
-  .stepper-btn:active{ opacity:.6; }
-  .stepper-val{ font-weight:700; font-size:16px; min-width:0; text-align:center; background:transparent; border:none; padding:4px 0; flex:1 1 0; color:var(--chalk); }
-  .est-line{ text-align:center; color:var(--steel); font-size:12px; margin-bottom:20px; }
-  .est-line b{ color:var(--brass); font-weight:700; }
-  .section-label{ color:var(--steel); font-size:12px; font-weight:700; margin-bottom:10px; letter-spacing:.5px; }
-  .empty{ color:var(--steel); font-size:13px; text-align:center; padding:24px 0; }
-  .log-row{ display:flex; align-items:center; justify-content:space-between; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:10px 12px; box-shadow:var(--shadow-card); }
-  .log-list{ display:flex; flex-direction:column; gap:8px; }
-  .exercise-row{ width:100%; display:flex; align-items:center; justify-content:space-between; background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:12px 14px; text-align:right; transition:all .15s; margin-bottom:8px; box-shadow:var(--shadow-card); }
-  .exercise-row.active{ background:var(--surface2); border-color:var(--brass); }
-  .chart-card{ background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:16px; margin-bottom:16px; box-shadow:var(--shadow-card); }
-  .rep-table{ display:flex; gap:6px; margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
-  .rep-cell{ flex:1; background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:8px 4px; text-align:center; }
-  .rep-cell-label{ color:var(--steel); font-size:10px; font-weight:700; }
-  .rep-cell-val{ font-weight:700; font-size:13px; }
-  /* The save button and the tab bar are ONE fixed-position wrapper
-     (#bottomNavWrap, index.html), not two independently-fixed elements -
-     each computing its own `bottom` offset from env(safe-area-inset-bottom)
-     independently left a floating gap of page content showing underneath
-     on a device reporting a large inset (Noam's CHANGES.md has the real-
-     device repro). Nesting both inside one wrapper and applying the
-     safe-area inset exactly once, as .tabbar's own bottom padding, removes
-     the whole class of bug regardless of how large the inset is. */
-  #bottomNavWrap{ position:fixed; left:0; right:0; bottom:0; z-index:30; }
-  .bottom-bar{ display:flex; justify-content:center; background:linear-gradient(to top, var(--bg) 70%, transparent); padding:10px 16px 8px; }
-  .save-btn{ width:100%; max-width:448px; background:linear-gradient(180deg, color-mix(in srgb, var(--energy) 78%, white), var(--energy)); color:#1a0d08; font-family:'Anton',sans-serif; font-weight:400; letter-spacing:0.5px; font-size:19px; padding:16px 0; border-radius:16px; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 10px 26px -6px rgba(232,93,61,.5); transition:opacity .15s; }
+  /* Floating modern frosted bottom nav dock */
+  .tabbar{ max-width:440px; margin:0 auto 10px; display:flex; background:rgba(18, 28, 51, 0.88); backdrop-filter:blur(24px) saturate(200%); -webkit-backdrop-filter:blur(24px); border:1px solid var(--border); border-radius:26px; padding:6px 6px; gap:4px; box-shadow:0 16px 40px -8px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.12); }
+  .tabbtn{ position:relative; flex:1; min-width:0; min-height:48px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:8px 2px 6px; border-radius:18px; font-weight:700; font-size:11px; color:var(--steel); border:1px solid transparent; transition:all .2s cubic-bezier(0.34, 1.56, 0.64, 1); white-space:nowrap; }
+  .tabbtn:hover{ color:var(--chalk); background:rgba(255,255,255,.05); }
+  .tabbtn.active{ background:linear-gradient(135deg, rgba(255,87,34,.22), rgba(255,87,34,.08)); color:#FF6B4A; border-color:rgba(255,87,34,.35); box-shadow:0 4px 14px rgba(255,87,34,.25); transform:translateY(-1px); }
+  .tabbtn.active::before{ content:""; position:absolute; top:3px; left:50%; transform:translateX(-50%); width:16px; height:3px; border-radius:999px; background:var(--energy); box-shadow:0 0 8px var(--energy); }
+  .card{ background:var(--surface); backdrop-filter:blur(18px) saturate(180%); -webkit-backdrop-filter:blur(18px); border:1px solid var(--border); border-radius:20px; padding:14px 16px; box-shadow:var(--shadow-card); }
+  .exercise-select{ width:100%; display:flex; align-items:center; justify-content:space-between; background:linear-gradient(135deg, var(--surface) 0%, var(--surface2) 100%); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border:1px solid var(--border); border-radius:20px; padding:16px 18px; margin-bottom:14px; box-shadow:var(--shadow-card); transition:all .2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .exercise-select:hover{ border-color:var(--energy); transform:translateY(-1px); box-shadow:0 12px 28px -6px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.15); }
+  .exercise-select:active{ transform:scale(.98); }
+  .exercise-select.log-empty-hint{ border-style:dashed; border-color:var(--brass); color:var(--brass); background:rgba(245,158,11,.05); }
+  .dot{ width:10px; height:10px; border-radius:999px; flex-shrink:0; box-shadow:0 0 8px currentColor; }
+  .stat-row{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+  .stat-card{ background:var(--surface); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); border:1px solid var(--border); border-radius:18px; padding:12px 14px; box-shadow:var(--shadow-card); transition:transform .15s ease; }
+  .stat-hero{ border-color:rgba(245,158,11,.4); background:linear-gradient(135deg, rgba(245,158,11,.12) 0%, var(--surface) 100%); box-shadow:0 10px 24px -6px rgba(245,158,11,.2), inset 0 1px 0 rgba(255,255,255,.12); }
+  .stat-hero .stat-value{ font-size:20px; font-weight:800; letter-spacing:-.5px; }
+  .stat-label{ color:var(--steel); font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.3px; }
+  .stat-value{ font-weight:800; font-size:17px; }
+  /* Olympic Barbell 2.0 */
+  .bar-wrap{ background:radial-gradient(ellipse at 50% 0%, rgba(245,158,11,.12), transparent 70%), var(--surface); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); border:1px solid var(--border); border-radius:24px; margin-bottom:16px; position:relative; overflow:visible; transition:all .3s cubic-bezier(0.34, 1.56, 0.64, 1); box-shadow:0 16px 36px -10px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.12); }
+  .bar-wrap.pr{ border-color:#F59E0B; box-shadow:0 0 35px rgba(245,158,11,.5), inset 0 0 20px rgba(245,158,11,.25); animation:prGlow 1.2s infinite alternate ease-in-out; }
+  .pr-flash{ position:absolute; inset:0; border-radius:24px; background:linear-gradient(135deg, rgba(245,158,11,.92), rgba(232,93,61,.95)); display:flex; align-items:center; justify-content:center; gap:8px; color:#fff; font-weight:900; font-size:16px; z-index:2; text-shadow:0 2px 4px rgba(0,0,0,.5); letter-spacing:.5px; animation:pop .4s ease; box-shadow:0 0 25px rgba(245,158,11,.6); }
+  @keyframes prGlow{ 0%{ transform:scale(1); box-shadow:0 0 25px rgba(245,158,11,.4); } 100%{ transform:scale(1.02); box-shadow:0 0 45px rgba(245,158,11,.7), inset 0 0 25px rgba(245,158,11,.35); } }
+  @keyframes pop{ 0%{transform:scale(1);} 40%{transform:scale(1.05);} 100%{transform:scale(1);} }
+  .barbell{ display:flex; flex-direction:column; align-items:center; gap:12px; padding:16px 8px 12px; }
+  .bar-row{ display:flex; align-items:center; height:94px; justify-content:center; }
+  .plate{ border-radius:5px; border:1px solid rgba(0,0,0,.45); box-shadow:-2px 0 5px rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.4), inset 0 -2px 0 rgba(0,0,0,.4); flex-shrink:0; transition:all .25s cubic-bezier(0.34, 1.56, 0.64, 1); position:relative; overflow:hidden; }
+  .plate::after{ content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(255,255,255,.28) 0%, transparent 45%, rgba(0,0,0,.3) 100%); pointer-events:none; }
+  .collar{ width:12px; height:22px; border-radius:4px; background:linear-gradient(180deg, #E2E8F0 0%, #64748B 50%, #334155 100%); box-shadow:0 2px 6px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.6); border:1px solid #1E293B; flex-shrink:0; }
+  .sleeve{ width:48px; height:12px; background:repeating-linear-gradient(90deg, #64748B 0 2px, #94A3B8 2px 4px, #CBD5E1 4px 5px); border-radius:2px; box-shadow:inset 0 1px 2px rgba(255,255,255,.5), 0 2px 4px rgba(0,0,0,.5); flex-shrink:0; }
+  .bar-center{ min-width:70px; height:24px; padding:0 8px; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg, #94A3B8 0%, #475569 45%, #1E293B 100%); border:1px solid rgba(255,255,255,.4); border-radius:6px; font-family:'JetBrains Mono',monospace; font-weight:800; font-size:14px; color:#FFFFFF; flex-shrink:0; direction:ltr; unicode-bidi:isolate; box-shadow:0 2px 8px rgba(0,0,0,.6), inset 0 1px 1px rgba(255,255,255,.7); text-shadow:0 1px 2px rgba(0,0,0,.8); letter-spacing:.5px; }
+  .bar-caption{ color:var(--steel); font-size:12px; font-weight:600; }
+  /* Tactile Ergonomic Steppers */
+  .steppers{ display:flex; gap:10px; margin-bottom:18px; }
+  .stepper{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .stepper-label{ color:var(--steel); font-size:12px; font-weight:700; white-space:nowrap; text-transform:uppercase; letter-spacing:.3px; }
+  .stepper-box{ width:100%; min-width:0; display:flex; align-items:center; justify-content:space-between; background:var(--surface2); border-radius:18px; border:1px solid var(--border); box-shadow:0 4px 14px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.06); padding:3px; }
+  .stepper-btn{ width:46px; height:46px; border-radius:14px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:800; color:var(--chalk); transition:all .15s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .stepper-btn:hover{ background:rgba(255,255,255,.08); color:var(--energy); }
+  .stepper-btn:active{ transform:scale(.86); background:rgba(255,87,34,.25); }
+  .stepper-val{ font-family:'JetBrains Mono',monospace; font-weight:800; font-size:20px; min-width:0; text-align:center; background:transparent; border:none; padding:4px 0; flex:1 1 0; color:var(--chalk); letter-spacing:-.5px; }
+  .est-line{ text-align:center; color:var(--steel); font-size:13px; margin-bottom:20px; font-weight:600; }
+  .est-line b{ color:var(--brass); font-weight:800; font-size:14px; text-shadow:0 0 10px rgba(245,158,11,.3); }
+  .section-label{ color:var(--steel); font-size:12px; font-weight:800; margin-bottom:10px; letter-spacing:.6px; text-transform:uppercase; }
+  .empty{ color:var(--steel); font-size:13.5px; text-align:center; padding:28px 0; }
+  .log-row{ display:flex; align-items:center; justify-content:space-between; background:var(--surface); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); border:1px solid var(--border); border-radius:16px; padding:12px 14px; box-shadow:var(--shadow-card); transition:transform .15s ease; }
+  .log-row:hover{ transform:translateY(-1px); border-color:rgba(255,255,255,.2); }
+  .log-list{ display:flex; flex-direction:column; gap:10px; }
+  .exercise-row{ width:100%; display:flex; align-items:center; justify-content:space-between; background:var(--surface); backdrop-filter:blur(16px); border:1px solid var(--border); border-radius:18px; padding:14px 16px; text-align:right; transition:all .15s ease; margin-bottom:8px; box-shadow:var(--shadow-card); }
+  .exercise-row:hover{ border-color:var(--energy); }
+  .exercise-row.active{ background:var(--surface2); border-color:var(--brass); box-shadow:0 0 16px rgba(245,158,11,.25); }
+  .chart-card{ background:var(--surface); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border:1px solid var(--border); border-radius:22px; padding:18px; margin-bottom:18px; box-shadow:var(--shadow-card); }
+  .rep-table{ display:flex; gap:8px; margin-top:16px; padding-top:14px; border-top:1px solid var(--border); }
+  .rep-cell{ flex:1; background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:10px 4px; text-align:center; box-shadow:inset 0 1px 0 rgba(255,255,255,.05); }
+  .rep-cell-label{ color:var(--steel); font-size:10.5px; font-weight:700; text-transform:uppercase; }
+  .rep-cell-val{ font-weight:800; font-size:14px; font-family:'JetBrains Mono',monospace; }
+  #bottomNavWrap{ position:fixed; left:0; right:0; bottom:0; z-index:30; pointer-events:none; }
+  #bottomNavWrap > *{ pointer-events:auto; }
+  .bottom-bar{ display:flex; justify-content:center; background:linear-gradient(to top, var(--bg) 75%, transparent); padding:12px 16px 8px; }
+  /* High-energy Glowing Save Button */
+  .save-btn{ width:100%; max-width:440px; background:linear-gradient(135deg, #FF6B4A 0%, #FF5722 50%, #E64A19 100%); color:#FFFFFF; font-family:'Anton',sans-serif; font-weight:400; letter-spacing:1px; font-size:21px; padding:16px 0; border-radius:20px; display:flex; align-items:center; justify-content:center; gap:10px; border:1px solid rgba(255,255,255,.25); box-shadow:0 12px 30px -6px rgba(255,87,34,.6), inset 0 1px 0 rgba(255,255,255,.35); transition:all .2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .save-btn:hover{ transform:translateY(-2px); box-shadow:0 16px 36px -6px rgba(255,87,34,.7), inset 0 1px 0 rgba(255,255,255,.45); }
+  .save-btn:active{ transform:scale(.97); box-shadow:0 6px 16px rgba(255,87,34,.4); }
   .save-btn:active{ opacity:.85; }
   /* Shared tinted icon chip, reused by the Phase 2 nav menu and anywhere a
      generic gray icon badge would otherwise be re-derived inline per call

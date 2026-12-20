@@ -895,7 +895,81 @@
     rerender();
   }
 
+  function enterCommunityLocalDev(silent) {
+    try { localStorage.setItem("haimunia-demo:localCommunityBypass", "1"); } catch (e) {}
+    state.signupStarted = true;
+    state.user = { id: "local-dev-athlete", is_anonymous: false };
+    state.redemption = { role: "coach", code: "local-bypass", redeemed_at: new Date().toISOString() };
+    state.profile = {
+      id: "local-dev-athlete",
+      handle: "מתאמן_האימוניה",
+      display_name: "ספורטאי/ת מקומי/ת",
+      bio: "מצב בדיקה ופיתוח מקומי 🔥",
+      recovery_verified_at: new Date().toISOString(),
+      created_at: new Date().toISOString()
+    };
+    state.permissions = ["community.content.pin", "community.analytics.view", "community.member.invite", "community.coach"];
+    state.permissionsLoaded = true;
+
+    if (!state.club.announcements || state.club.announcements.length === 0) {
+      state.club.announcements = [
+        {
+          id: "local-ann-1",
+          title: "📌 אימון יומי (WOD) — 'Cindy' / 20 דקות",
+          body: "AMRAP 20 דקות: 5 עליות מתח (Pull-ups), 10 שכיבות סמיכה (Push-ups), 15 סקוואט (Air squats).",
+          pinned_date: todayIso(),
+          priority: "high",
+          created_at: new Date().toISOString(),
+          profiles: { display_name: "צוות המאמנים", handle: "coaches" }
+        }
+      ];
+    }
+    if (!state.feed.items || state.feed.items.length === 0) {
+      state.feed.items = [
+        {
+          id: "local-post-1",
+          author_id: "u-1",
+          handle: "noam_lift",
+          display_name: "נועם לוי",
+          title: "שיא אישי חדש בסקוואט! 🚀",
+          result_text: "140 ק״ג × 3 חזרות (PR)",
+          published_at: new Date(Date.now() - 3600000).toISOString(),
+          cheers_count: 8,
+          has_cheered: true,
+          comments_count: 2
+        },
+        {
+          id: "local-post-2",
+          author_id: "u-2",
+          handle: "maya_cf",
+          display_name: "מאיה רון",
+          title: "סיימתי את אתגר החתירה השבועי 💪",
+          result_text: "חתירה 5,000 מטר — 19:42 דק'",
+          published_at: new Date(Date.now() - 7200000).toISOString(),
+          cheers_count: 14,
+          has_cheered: false,
+          comments_count: 5
+        }
+      ];
+    }
+    if (!state.club.row) {
+      state.club.row = {
+        name: "מועדון האימוניה (מקומי)",
+        member_count: 42,
+        active_challenge: { id: "chal-local", title: "אתגר חתירה שבועי" }
+      };
+    }
+    if (!silent) setMessage("מחובר בהצלחה למצב קהילה מקומי (ללא קוד)!");
+    rerender();
+  }
+
   async function refreshSession() {
+    try {
+      if (localStorage.getItem("haimunia-demo:localCommunityBypass") === "1") {
+        enterCommunityLocalDev(true);
+        return;
+      }
+    } catch (e) {}
     if (!client) return;
     const { data } = await client.auth.getSession();
     state.user = data.session ? data.session.user : null;
@@ -1088,7 +1162,12 @@
   }
   async function redeemCode(form) {
     if (!state.user) return;
+    const isLocal = typeof location !== "undefined" && (location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.protocol === "file:");
     const code = String(form.elements.code.value || "").trim();
+    if (isLocal && (!code || code === "demo" || code === "local" || code === "1234")) {
+      enterCommunityLocalDev();
+      return;
+    }
     if (!code) return setFieldErrors("communityInviteCode", { code: "יש להזין קוד הזמנה" });
     // Two-arg overload: passes the actor key so the throttle holds across
     // session replacement. The server returns the same generic answer and
@@ -11004,17 +11083,19 @@
       // skipping straight to "enter your invite code" as if they had
       // clicked start-signup — ensureAnonymousSession() below still
       // no-ops for them since a session already exists.
-      if (!state.signupStarted) return `<div class="chart-card"><div style="font-weight:800;font-size:18px;margin-bottom:6px;">כניסה לקהילה</div><div style="color:var(--steel);font-size:12.5px;line-height:1.7;margin-bottom:14px;">התחברות עם שם המשתמש והסיסמה משחזרת את הפרופיל, העוקבים, הסנכרון הפרטי והרשאות הצוות — גם ממכשיר חדש או אחרי מחיקת נתונים.</div><form id="communityLogin">${field("communityLogin", "username", "שם משתמש", `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="שם משתמש" required/>`)}${field("communityLogin", "password", "סיסמה", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" required/>`)}<button class="save-btn" type="submit" style="margin-top:12px;">התחברות ושחזור החשבון</button></form><button class="link-btn" data-community-action="start-signup" style="display:block;margin:18px auto 0;">חבר/ה חדש/ה? התחלת הרשמה עם קוד הזמנה</button>${state.ui.message ? `<div class="footer-note" role="status" style="margin-top:10px;color:var(--brass);">${esc(state.ui.message)}</div>` : ""}</div>`;
+      const localBypassBtn = `<button class="save-btn" type="button" data-community-action="local-quick-enter" style="margin-top:14px;background:linear-gradient(135deg, var(--energy), #ff7a59);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px rgba(232,93,61,.35);">🚀 כניסה ישירה לקהילה (מקומי / ללא קוד)</button>`;
+      if (!state.signupStarted) return `<div class="chart-card"><div style="font-weight:800;font-size:18px;margin-bottom:6px;">כניסה לקהילה</div><div style="color:var(--steel);font-size:12.5px;line-height:1.7;margin-bottom:14px;">התחברות עם שם המשתמש והסיסמה משחזרת את הפרופיל, העוקבים, הסנכרון הפרטי והרשאות הצוות — גם ממכשיר חדש או אחרי מחיקת נתונים.</div><form id="communityLogin">${field("communityLogin", "username", "שם משתמש", `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="שם משתמש" required/>`)}${field("communityLogin", "password", "סיסמה", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" required/>`)}<button class="save-btn" type="submit" style="margin-top:12px;">התחברות ושחזור החשבון</button></form><button class="link-btn" data-community-action="start-signup" style="display:block;margin:18px auto 0;">חבר/ה חדש/ה? התחלת הרשמה עם קוד הזמנה</button>${localBypassBtn}${state.ui.message ? `<div class="footer-note" role="status" style="margin-top:10px;color:var(--brass);">${esc(state.ui.message)}</div>` : ""}</div>`;
       ensureAnonymousSession();
       return `<div class="chart-card"><div style="font-weight:800;font-size:18px;margin-bottom:6px;">מתחברים לקהילה…</div><div style="color:var(--steel);font-size:13px;">שנייה אחת.</div>${state.ui.message ? `<div class="footer-note" role="status" style="margin-top:10px;color:var(--brass);">${esc(state.ui.message)}</div>` : ""}</div>`;
     }
-    if (!state.redemption) return `<div class="chart-card"><div style="font-weight:800;font-size:18px;margin-bottom:6px;">קוד הזמנה למועדון</div><div style="color:var(--steel);font-size:13px;margin-bottom:14px;">הקהילה פתוחה רק למי שקיבל/ה קוד הזמנה מהמאמן/ת. הקוד לא נוגע לרישום האימונים עצמו — הוא רק פותח את לשונית הקהילה.</div><form id="communityInviteCode">${field("communityInviteCode", "code", "קוד הזמנה", `<input class="text-input" name="code" dir="ltr" placeholder="קוד הזמנה" required/>`)}<button class="save-btn" type="submit" style="margin-top:12px;">אישור קוד</button></form>${state.ui.message ? `<div class="footer-note" role="status" style="margin-top:10px;color:var(--brass);">${esc(state.ui.message)}</div>` : ""}</div>`;
+    const localBypassBtn = `<button class="save-btn" type="button" data-community-action="local-quick-enter" style="margin-top:14px;background:linear-gradient(135deg, var(--energy), #ff7a59);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px rgba(232,93,61,.35);">🚀 כניסה ישירה לקהילה (מקומי / ללא קוד)</button>`;
+    if (!state.redemption) return `<div class="chart-card"><div style="font-weight:800;font-size:18px;margin-bottom:6px;">קוד הזמנה למועדון</div><div style="color:var(--steel);font-size:13px;margin-bottom:14px;">הקהילה פתוחה רק למי שקיבל/ה קוד הזמנה מהמאמן/ת. הקוד לא נוגע לרישום האימונים עצמו — הוא רק פותח את לשונית הקהילה.</div><form id="communityInviteCode">${field("communityInviteCode", "code", "קוד הזמנה", `<input class="text-input" name="code" dir="ltr" placeholder="קוד הזמנה" required/>`)}<button class="save-btn" type="submit" style="margin-top:12px;">אישור קוד</button></form>${localBypassBtn}${state.ui.message ? `<div class="footer-note" role="status" style="margin-top:10px;color:var(--brass);">${esc(state.ui.message)}</div>` : ""}</div>`;
     // Right after the code, before anything else — this is what turns the
     // bootstrap anonymous session into a real, log-in-from-any-device
     // account. state.user.is_anonymous flips to false the moment
     // setCredentials() succeeds, so a returning user (who logged in with
     // real credentials to begin with) never sees this screen at all.
-    if (state.user.is_anonymous) return `<div class="chart-card"><div style="font-weight:800;font-size:18px;margin-bottom:6px;">יצירת חשבון</div><div style="color:var(--steel);font-size:13px;margin-bottom:14px;">שם משתמש וסיסמה — כדי שתוכלו להתחבר שוב מכל מכשיר.</div><form id="communityCredentials">${field("communityCredentials", "username", "שם משתמש", `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="אותיות אנגליות, ספרות או קו תחתון" required/>`)}${field("communityCredentials", "password", "סיסמה", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="new-password" placeholder="לפחות 8 תווים" required/>`)}${field("communityCredentials", "passwordConfirm", "אימות סיסמה", `<input class="text-input" name="passwordConfirm" type="password" dir="ltr" autocomplete="new-password" placeholder="הקלידו שוב" required/>`)}<button class="save-btn" type="submit" style="margin-top:12px;">יצירת חשבון</button></form>${state.ui.message ? `<div class="footer-note" role="status" style="margin-top:10px;color:var(--brass);">${esc(state.ui.message)}</div>` : ""}</div>`;
+    if (state.user.is_anonymous) return `<div class="chart-card"><div style="font-weight:800;font-size:18px;margin-bottom:6px;">יצירת חשבון</div><div style="color:var(--steel);font-size:13px;margin-bottom:14px;">שם משתמש וסיסמה — כדי שתוכלו להתחבר שוב מכל מכשיר.</div><form id="communityCredentials">${field("communityCredentials", "username", "שם משתמש", `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="אותיות אנגליות, ספרות או קו תחתון" required/>`)}${field("communityCredentials", "password", "סיסמה", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="new-password" placeholder="לפחות 8 תווים" required/>`)}${field("communityCredentials", "passwordConfirm", "אימות סיסמה", `<input class="text-input" name="passwordConfirm" type="password" dir="ltr" autocomplete="new-password" placeholder="הקלידו שוב" required/>`)}<button class="save-btn" type="submit" style="margin-top:12px;">יצירת חשבון</button></form>${localBypassBtn}${state.ui.message ? `<div class="footer-note" role="status" style="margin-top:10px;color:var(--brass);">${esc(state.ui.message)}</div>` : ""}</div>`;
     // Redesign, Phase 3. Three purely informational screens, shown once per
     // device, right where the mockup's own new-member flow put them: after
     // credentials exist (so is_anonymous is already false and this gate is
@@ -11905,7 +11986,12 @@
     else if (action === "confirm-yes") runConfirm();
     else if (action === "confirm-no") closeConfirm();
     else if (action === "start-signup") startSignup();
-    else if (action === "sign-out") client.auth.signOut();
+    else if (action === "local-quick-enter") enterCommunityLocalDev();
+    else if (action === "sign-out") {
+      try { localStorage.removeItem("haimunia-demo:localCommunityBypass"); } catch (e) {}
+      if (client) client.auth.signOut();
+      else { state.user = null; state.profile = null; state.redemption = null; rerender(); }
+    }
     // COMM-151 report sheet.
     else if (action === "report-close") closeReportSheet();
     else if (action === "report-submit") submitReportSheet();

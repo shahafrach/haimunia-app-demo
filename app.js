@@ -2260,18 +2260,20 @@ function renderBarbell(w) {
   const left = [...plates].reverse();
   const right = plates;
   const renderSide = (list) => list.map((p) =>
-    `<div class="plate" style="width:${p.w}px;height:${p.h}px;background:${p.color};"></div>`
+    `<div class="plate" title="${p.kg} kg" style="width:${p.w}px;height:${p.h}px;background:${p.color};">
+      ${p.h >= 45 ? `<span style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:900;color:rgba(255,255,255,0.95);transform:rotate(-90deg);white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,0.8);pointer-events:none;">${p.kg}</span>` : ""}
+    </div>`
   ).join("");
   return `
     <div class="barbell">
       <div class="bar-row">
         ${renderSide(left)}
         <div class="collar"></div><div class="sleeve"></div>
-        <div class="bar-center">${w}</div>
+        <div class="bar-center"><span style="font-size:10px;color:rgba(255,255,255,0.6);margin-inline-end:3px;">KG</span>${w}</div>
         <div class="sleeve"></div><div class="collar"></div>
         ${renderSide(right)}
       </div>
-      <span class="bar-caption">${w < barWeight ? `מתחת למשקל המוט (${barWeight} ק"ג)` : `מוט ${barWeight} ק"ג + ${plates.length} משקולות`}</span>
+      <span class="bar-caption">${w < barWeight ? `מתחת למשקל המוט (${barWeight} ק"ג)` : `מוט ${barWeight} ק"ג + ${plates.length} צלחות בכל צד`}</span>
     </div>`;
 }
 
