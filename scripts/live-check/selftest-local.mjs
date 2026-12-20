@@ -2,7 +2,7 @@
 //   * no token, or a wrong one: 401
 //   * a real member (no flag) cannot be inspected, given a session or deleted: 403
 //   * the sweep deletes a fresh test member when asked to (older_than_minutes 0), and nothing is left
-// Needs E2E_API_URL, E2E_DB_URL (loopback) and LIVE_CHECK_TOKEN (made on the runner).
+// Needs E2E_API_URL, E2E_DB_URL, E2E_SERVICE_KEY (the local stack's, loopback only) and LIVE_CHECK_TOKEN (made on the runner).
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { callFunction, functionUrl } from "./lib/target.mjs";
@@ -20,9 +20,17 @@ const status = async (headers, body) => (await fetch(functionUrl("local"), { met
 check(await status({}, { action: "sweep" }) === 401, "no token: 401");
 check(await status({ "x-live-check-token": "x".repeat(64) }, { action: "sweep" }) === 401, "a wrong token: 401");
 
-const real = randomUUID();
-psql(`insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data)
-      values ('00000000-0000-0000-0000-000000000000', '${real}', 'authenticated', 'authenticated', 'zz_livecheck_abcdef@members.haimuniya.invalid', '', now(), now() - interval '2 hours', now(), '{}')`);
+// A member with the reserved e-mail but WITHOUT the flag, made through the local Auth admin API (a raw auth.users
+// insert is not readable by GoTrue: its token columns would be NULL).
+const SERVICE = process.env.E2E_SERVICE_KEY || "";
+const authAdmin = async (method, p, body) => {
+  const res = await fetch(process.env.E2E_API_URL.replace(/\/$/, "") + "/auth/v1/admin/users" + p, { method, headers: { apikey: SERVICE, authorization: `Bearer ${SERVICE}`, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  if (!res.ok) throw new Error(`auth admin ${method}: HTTP ${res.status}`);
+  return res.status === 204 ? null : res.json();
+};
+const realUser = await authAdmin("POST", "", { email: "zz_livecheck_abcdef@members.haimuniya.invalid", password: randomUUID(), email_confirm: true });
+const real = realUser.id || (realUser.user && realUser.user.id);
+psql(`update auth.users set created_at = now() - interval '2 hours' where id = '${real}'`);
 try {
   for (const action of ["inspect", "session", "delete"]) {
     let msg = "";
@@ -33,7 +41,7 @@ try {
   check(!(swept.results || []).some((r) => r.user_id === real), "the sweep leaves that member alone");
   check(psql(`select count(*) from auth.users where id = '${real}'`) === "1", "and the member is still there");
 } finally {
-  psql(`delete from auth.users where id = '${real}'`);
+  await authAdmin("DELETE", "/" + real).catch(() => psql(`delete from auth.users where id = '${real}'`));
 }
 
 const made = await callFunction("local", { action: "create" });

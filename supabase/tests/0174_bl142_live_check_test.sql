@@ -38,14 +38,16 @@ select ok(exists (select 1 from pg_trigger where tgname = 'analytics_events_skip
   'analytics_events carries the skip trigger');
 select ok(not has_function_privilege('authenticated', 'public.analytics_events_skip_live_check()', 'execute'),
   'its function is not callable by a client');
--- The trigger body, exercised directly with a session of each kind (the table's other columns change over time,
--- so the insert itself is not spelled out here).
 select tests.set_auth('bbbbbbbb-1420-4000-8000-000000000001');
-select ok(public.live_check_member((select auth.uid())), 'a test session is seen as one inside a trigger');
+select lives_ok($$ insert into public.analytics_events (id, event_name) values ('bbbbbbbb-1420-4000-8000-0000000000e1', 'community.feed_open') $$,
+  'a test member''s usage event raises no error (the app is not disturbed)');
 select tests.clear_auth();
 select tests.set_auth(tests.uid('m1'));
-select ok(not public.live_check_member((select auth.uid())), 'a real session is not');
+select lives_ok($$ insert into public.analytics_events (id, event_name) values ('bbbbbbbb-1420-4000-8000-0000000000e2', 'community.feed_open') $$,
+  'a real member''s usage event is accepted');
 select tests.clear_auth();
+select is((select count(*)::int from public.analytics_events where id = 'bbbbbbbb-1420-4000-8000-0000000000e1'), 0, 'the test member''s event was dropped');
+select is((select count(*)::int from public.analytics_events where id = 'bbbbbbbb-1420-4000-8000-0000000000e2'), 1, 'the real member''s event was kept');
 
 -- 3. Reserved handle -----------------------------------------------------------------------------------------
 select lives_ok($$ insert into public.profiles (id, handle, display_name) values ('bbbbbbbb-1420-4000-8000-000000000001', 'zz_livecheck_a1b2c3', 'בדיקה חיה') $$,

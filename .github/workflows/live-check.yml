@@ -228,10 +228,15 @@ jobs:
           [ -n "$ANON" ] || ANON="$(val PUBLISHABLE_KEY)"
           [ -n "$ANON" ] || { echo "no anon or publishable key in supabase status"; exit 1; }
           echo "::add-mask::$ANON"
+          # The LOCAL stack's service key (made by `supabase start` on this runner), for selftest-local only.
+          SERVICE="$(val SERVICE_ROLE_KEY)"
+          [ -n "$SERVICE" ] || SERVICE="$(val SECRET_KEY)"
+          echo "::add-mask::$SERVICE"
           {
             echo "E2E_ANON_KEY=$ANON"
             echo "E2E_API_URL=$(val API_URL)"
             echo "E2E_DB_URL=$(val DB_URL)"
+            echo "E2E_SERVICE_KEY=$SERVICE"
           } >> "$GITHUB_ENV"
 
       - name: the live check, against the local stack
