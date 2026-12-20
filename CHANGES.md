@@ -1,3 +1,11 @@
+## 5.6.1: supabase-js 2.120.1, week tests on every weekday — 2026-12-20
+
+App version **5.6.0 → 5.6.1**. Branches: #306 (BL-137), #302, #303, #307 (BL-138), and this release. No migration.
+
+- **Supabase client (BL-138, #307):** the app's bundled Supabase client is 2.120.1 (was 2.118.0). No change to sign-in, Face ID, circles or sync. A failed "sign out everywhere" on the server now keeps you signed in on this device. jsdom 31.3.0 and eslint 10.17.0 for the tests.
+- **Week tests (BL-137, #306):** the welcome-back test failed every Sunday; the app was right and the test seeded the wrong day. Week tests now run on all seven weekdays and across month and year edges.
+- **Tools (#302, #303):** Playwright 1.66.0 for the browser checks, and the review action 1.0.298.
+
 ## 5.6.0: wave G, audit fixes, Hebrew lift names, faster boot — 2026-12-16
 
 Wave G of the BOX-LOG plan (`QUEUE.md` on branch `coord-boxlog`). App version **5.5.0 → 5.6.0**. Branches: #297 (BL-134), #296 (BL-133), #295 (BL-136), #298 (BL-135), merged together in #299, and this release. Migration: 202612160001 (BL-134).
