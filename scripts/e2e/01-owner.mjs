@@ -11,7 +11,7 @@
 import { startWorld } from "./lib/harness.mjs";
 import {
   uname, until, bootstrapToken, passWelcome, clearIncidentals, goHome, goCircle, goLog,
-  openMe, section, fillCredentials, signOutToLogin, recoverWithCode, logInAs, PASSWORD, fillProfile, createCircle, logSet, closeWeekMoment, acceptBackup, waitSynced, weekHero, openGear, closeSheet,
+  openMe, section, fillCredentials, localEntryIds, signOutToLogin, recoverWithCode, logInAs, PASSWORD, fillProfile, createCircle, logSet, closeWeekMoment, acceptBackup, waitSynced, weekHero, openGear, closeSheet,
   one, q, userId, memberId, count, sleep,
 } from "./lib/flows.mjs";
 
@@ -120,8 +120,7 @@ await world.step(dana, "first-set", "Log the first set ever (Back Squat 60 x 5)"
   s.check(!!firstSave.arrival, "the first-ever set gets the arrival card", firstSave.arrival);
   s.note("After the save: " + JSON.stringify(firstSave));
   const backup = await acceptBackup(s, dana);
-  s.check(backup, "the backup question appears after the first entry");
-  s.note(backup ? "Answered the backup question: yes (a PR needs the server to hold the history to carry a percent)." : "The backup question never appeared.");
+  s.check(backup === "signup", "the backup question was answered at sign-up and is not asked again", String(backup));
 }, { primary: ["#bottomBarBtn"], contrast: ["#bottomBarBtn", ".exercise-select span"] });
 
 // 7. Two more sets of the same lift -----------------------------------------------------------------
@@ -136,6 +135,22 @@ await world.step(dana, "baseline-sets", "Log the same lift twice more", async (s
   const synced = await waitSynced(USER, 3);
   s.check(!!synced, "all three entries reached the server (needed for the PR percent)");
 }, { primary: ["#bottomBarBtn"] });
+
+// 7b. A second device (BL-141) ------------------------------------------------------------------------
+// Dana signs in on a computer, a second browser context: the three sets she logged on the phone are there.
+await world.step(dana, "second-device", "Sign in on a second device and see the same sets", async (s) => {
+  const desk = await world.person("dana-desktop", { ua: "android" });
+  await desk.goto(world.baseUrl);
+  await passWelcome(s, desk, "דנה");
+  await desk.page.evaluate(() => window.switchAppTab("community"));
+  await desk.waitVisible('[data-community-action="show-login"]', 20000);
+  await desk.tap('[data-community-action="show-login"]');
+  s.check(await desk.waitVisible("#communityLogin", 8000), "the second device reaches the login form");
+  await logInAs(s, desk, { username: USER, password: PASSWORD });
+  const phone = await localEntryIds(dana);
+  const seen = await until(async () => { const ids = await localEntryIds(desk); return phone.every((id) => ids.includes(id)) ? ids : null; }, { timeout: 25000, every: 500 });
+  s.check(!!seen && phone.length >= 3, "the second device shows every set from the phone", JSON.stringify({ phone: phone.length, desk: seen ? seen.length : 0 }));
+});
 
 // 8. The PR ----------------------------------------------------------------------------------------------
 let momentOrder = null;

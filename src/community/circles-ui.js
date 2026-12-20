@@ -130,7 +130,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       // name; one password field with a show/hide switch.
       const joined = inAny ? state.circles.list[0] : null;
       const joinedLine = joined && joined.name ? `<div data-joined-circle="1" class="u-fw-700 u-fs-15 u-mb-10">${bidiText("הצטרפתם למעגל " + String(joined.name))}</div>` : "";
-      return gateCard(`${renderJoinProgress(1)}${joinedLine}<div class="u-fw-800 u-fs-18 u-mb-6">יצירת חשבון</div><div class="u-c-text-muted u-fs-13 u-lh-1_7 u-mb-14">${CREDENTIALS_INTRO_TEXT}</div><form id="communityCredentials">${field("communityCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" value="${esc(suggestedUsername())}" data-live-validate="username" data-live-validate-form="communityCredentials" required/>`)}${field("communityCredentials", "password", "סיסמה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT, ' data-live-validate="password" data-live-validate-form="communityCredentials"'))}<button class="u-mt-12 save-btn" type="submit">יצירת חשבון</button></form>${uiMessageHtml()}`);
+      return gateCard(`${renderJoinProgress(1)}${joinedLine}<div class="u-fw-800 u-fs-18 u-mb-6">יצירת חשבון</div><div class="u-c-text-muted u-fs-13 u-lh-1_7 u-mb-14">${CREDENTIALS_INTRO_TEXT}</div><form id="communityCredentials">${field("communityCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" value="${esc(suggestedUsername())}" data-live-validate="username" data-live-validate-form="communityCredentials" required/>`)}${field("communityCredentials", "password", "סיסמה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT, ' data-live-validate="password" data-live-validate-form="communityCredentials"'))}${signupBackupRowHtml()}<button class="u-mt-12 save-btn" type="submit">יצירת חשבון</button></form>${uiMessageHtml()}`);
     }
     if (!state.profile || !String(state.profile.display_name || "").trim()) {
       return gateCard(`${renderJoinProgress(2)}<div class="u-fw-800 u-fs-18 u-mb-6">איך יקראו לכם במעגל?</div><div class="u-c-text-muted u-fs-13 u-lh-1_7 u-mb-14">${CLUB_NAME_HINT_TEXT}</div>${profileFormHtml("communityProfile", {}, false)}${uiMessageHtml()}`);
@@ -145,6 +145,11 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     return "";
   }
 
+  // BL-141: the backup question is part of sign-up, one switch, on by default. Its answer is the
+  // S5 card's answer too (applySignupBackupChoice), so the log screen does not ask it again.
+  function signupBackupRowHtml() {
+    return `<div class="s4-rows u-mt-12" data-signup-backup="1"><label class="s4-row s4-row--switch"><span class="s4-row__main"><b>לגבות את היומן לחשבון ולראות אותו בכל מכשיר?</b><span>פרטי, רק אתם רואים אותו. משקל הגוף נשאר במכשיר.</span></span><input type="checkbox" role="switch" class="s4-switch" name="backup" checked aria-label="לגבות את היומן לחשבון ולראות אותו בכל מכשיר?"/></label></div>`;
+  }
   // The invite step: paste a link (or arrive with one). Errors are the Hebrew
   // for the server's status, never the raw string.
   function renderJoinStep() {
@@ -948,7 +953,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const inbox = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>', title: "ההתראות שקיבלתי", sub: unread ? (unread === 1 ? "התראה אחת חדשה" : `${unread} חדשות`) : "", attrs: `data-community-action="feed-notifications" aria-haspopup="dialog" aria-label="${esc("ההתראות שקיבלתי" + (unread ? (unread === 1 ? ", התראה אחת חדשה" : `, ${unread} חדשות`) : ""))}"`, end: (unread ? `<span class="tab-badge" aria-hidden="true">${unread}</span>` : "") + S4_CHEV })}</div>`;
     const security = meGroup("כניסה ושמירה", `${recoveryPanelHtml()}${passkeyPanelHtml()}${mfaPanelHtml()}`, ' id="meSecurity"');
     // BL-116: uploading the device's history is a backup, so it sits on the גיבוי page, under the cloud.
-    const migrate = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: "upload", title: "סנכרון היסטוריה פרטית", sub: "מעלה לענן אימונים מהיומן במכשיר הזה", attrs: 'data-community-action="migrate"' })}</div>`;
+    const migrate = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: "upload", title: "סנכרון היסטוריה פרטית", sub: "קורה לבד כשהגיבוי פעיל. כאן אפשר להעלות שוב", attrs: 'data-community-action="migrate"' })}</div>`;
     const profile = head + targetAndPauseHtml() + shareSettingsHtml() + renderSharePromptPrefPanel()
       + founderLinkPanelHtml() + renderBlockedMembersPanel();
     const account = `<div class="me-account">

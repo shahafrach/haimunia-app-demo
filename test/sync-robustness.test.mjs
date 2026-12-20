@@ -59,6 +59,8 @@ test("a real second pull only fetches records newer than the cursor left by the 
   const window = await bootCommunity(mock, { syncEnabled: true });
   window.document.getElementById("tabCommunityBtn").click();
   await waitFor(() => !!window.document.getElementById("communityHead"), 3000);
+  // BL-141: the first pull waits for the app to boot; it is done when the cursor is set.
+  await waitFor(() => window.communityFirstPullDone(), 3000);
 
   // A second record lands on the server after the first pull already
   // ran (and set its cursor).
@@ -69,8 +71,14 @@ test("a real second pull only fetches records newer than the cursor left by the 
   mock.client.from = (table) => {
     const chain = realFrom(table);
     if (table === "private_records") {
-      const realThen = chain.then.bind(chain);
-      chain.then = (resolve) => realThen((result) => { selectedRows = result.data; return resolve(result); });
+      // Only a read: BL-141's history upload writes to the same table on sign-in.
+      const realSelect = chain.select.bind(chain);
+      chain.select = (...args) => {
+        const sel = realSelect(...args);
+        const realThen = sel.then.bind(sel);
+        sel.then = (resolve, reject) => realThen((result) => { if (selectedRows === null) selectedRows = result.data; return resolve(result); }, reject);
+        return sel;
+      };
     }
     return chain;
   };

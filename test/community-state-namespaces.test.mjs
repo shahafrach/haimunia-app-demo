@@ -26,6 +26,8 @@ const src = cloudSource();
 // conscious decision, which is why it is spelled out rather than derived.
 const ROOT_SCALARS = [
   "configured", "client", "user", "profile", "redemption", "syncEnabled",
+  // BL-141: the last sync attempt failed ("upload" or "pull"); a fact about syncEnabled.
+  "syncError",
   "signupStarted", "communityDataLoaded", "communityDataLoading",
   "featureFlags",
   // Launch-readiness audit, CQ-006. Load-failure flags for the two root

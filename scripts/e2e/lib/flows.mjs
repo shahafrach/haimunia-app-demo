@@ -193,6 +193,9 @@ export async function fillCredentials(s, p, { username, password = PASSWORD }) {
   if (!ok) throw new Error("account form never opened; screen says: " + (await p.text()).slice(0, 200));
   await p.type('#communityCredentials input[name="username"]', username);
   await p.type('#communityCredentials input[name="password"]', password);
+  // BL-141: the backup question is part of sign-up, on by default.
+  const backupOn = await p.page.evaluate(() => { const i = document.querySelector('#communityCredentials input[name="backup"]'); return i ? i.checked : null; });
+  s.check(backupOn === true, "the account form asks to back up the log, with yes preselected", String(backupOn));
   await p.tap('#communityCredentials button[type="submit"]');
   // The recovery code, shown once: read it, tick "שמרתי", continue.
   p.recoveryCode = await saveRecoveryCode(s, p);
@@ -417,11 +420,18 @@ export async function afterSave(s, p, { timeout = 6000 } = {}) {
 }
 
 /** The backup question under the first entry. Answering yes is what lets a PR carry its percent. */
+// BL-141: a member who signed up answered at sign-up, so the card on the log screen does not ask
+// again: "signup" when sync is on with no card, "card" when the card asked and was answered yes.
 export async function acceptBackup(s, p) {
   const card = '[data-action="backup-consent-yes"]';
-  if (!(await p.waitVisible(card, 3000))) return false;
-  await p.tap(card);
-  return true;
+  if (await p.waitVisible(card, 3000)) { await p.tap(card); return "card"; }
+  const on = await p.page.evaluate(() => localStorage.getItem("haimunia-demo:cloudSyncEnabled") === "1");
+  return on ? "signup" : false;
+}
+
+/** The strength entries this device's log holds (ids). */
+export async function localEntryIds(p) {
+  return p.page.evaluate(async () => ((await window.buildBackupPayload()).entries || []).map((e) => e.id));
 }
 
 /** Wait until the server holds n of this person's strength entries. */

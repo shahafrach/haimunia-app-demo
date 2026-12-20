@@ -33,7 +33,8 @@ const cloudJs = fs.readFileSync(new URL("../cloud.js", import.meta.url), "utf8")
 const appJs = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
 
 function flushOutboxBody() {
-  const at = cloudJs.indexOf("async function flushOutbox()");
+  // BL-141: flushOutbox() is the lock and runOutboxFlush() the loop; the body is both.
+  const at = cloudJs.indexOf("function flushOutbox()");
   assert.ok(at > -1, "flushOutbox() must exist");
   // Ends at the community-outbox section header that follows it.
   const end = cloudJs.indexOf("// The community write queue", at);
@@ -43,12 +44,11 @@ function flushOutboxBody() {
 
 test("only one outbox flush runs at a time", () => {
   const body = flushOutboxBody();
-  assert.match(cloudJs, /let outboxFlushing = false;/, "there is an in-flight flag");
-  assert.match(body, /if \(outboxFlushing\) \{ outboxFlushQueued = true; return; \}/,
-    "a second flush defers instead of running concurrently");
-  assert.match(body, /outboxFlushing = true;/, "the flag is taken");
-  assert.match(body, /finally \{\s*outboxFlushing = false;\s*\}/,
-    "and always released, or one failed flush wedges syncing for the session");
+  assert.match(cloudJs, /let outboxFlushing = null;/, "there is an in-flight flush");
+  assert.match(body, /if \(outboxFlushing\) \{ outboxFlushQueued = true; return outboxFlushing; \}/,
+    "a second flush defers to the running one (and awaits it) instead of running concurrently");
+  assert.match(body, /outboxFlushing = runOutboxFlush\(\)\.finally\(\(\) => \{ outboxFlushing = null; \}\);/,
+    "the flush is taken, and always released, or one failed flush wedges syncing for the session");
 });
 
 test("a write queued DURING a flush is not dropped", () => {
@@ -57,7 +57,7 @@ test("a write queued DURING a flush is not dropped", () => {
   const body = flushOutboxBody();
   assert.match(body, /do \{\s*\n\s*outboxFlushQueued = false;/,
     "the flush loops rather than running once");
-  assert.match(body, /\} while \(outboxFlushQueued\);/,
+  assert.match(body, /\} while \(outboxFlushQueued && !offline\);/,
     "and re-runs when something was queued while it was busy");
 });
 
