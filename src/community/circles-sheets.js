@@ -18,8 +18,7 @@
     </div>`;
   }
 
-  // BL-107b (S4 "create" sheet): the kind as a segmented choice (radios, so the form keeps one value),
-  // the name, the emoji, and my weekly target as a stepper.
+  // BL-107b: the kind (radios), the name, the emoji, and my weekly target as a stepper.
   function createSheetHtml() {
     const type = uiDraft("circleCreate.type", "friends");
     const target = Math.max(1, Math.min(21, Number(uiDraft("circleCreate.target", 3)) || 3));
@@ -62,8 +61,7 @@
     </form>`);
   }
 
-  // ---- The gear sheet (BL-105; BL-12b's invite): code and QR made on a tap (#j=CODE), shown once, forgotten on
-  // close; target, members, owner settings, leave. BL-124: vendor/qrcode.js loads on demand (sw.js OPTIONAL_ASSETS).
+  // ---- The gear sheet: invite code and QR, target, members, settings, leave. vendor/qrcode.js loads on demand.
   let qrLibPromise = null;
   function loadQrLib() {
     if (typeof (/** @type {any} */ (window).qrcode) === "function") return Promise.resolve();
@@ -167,7 +165,6 @@
       return `<button class="c4-row c4-row--btn" data-community-action="c-pick" data-id="${esc(c.id)}" aria-current="${on ? "true" : "false"}" aria-pressed="${on ? "true" : "false"}"><span class="av av--lg" aria-hidden="true">${esc(c.emoji || "🙂")}</span><span class="c4-row__main"><b><bdi>${esc(c.name)}</bdi></b><span>${esc(c.type === "couple" ? "מעגל זוגי" : "מעגל חברים")}${n === 1 ? " · רק אני כאן" : n ? ` · ${n} חברים` : ""}</span></span>${on ? `<span class="c4-tag">מוצג</span>` : C4_ICONS.chev}</button>`;
     }).join("");
     return sheetFrame("circleSwitchTitle", "המעגלים שלי", `<div class="c4-rows">${rows}</div>
-      <p class="c4-note">${bidiText("מוצג מעגל אחד בכל פעם, והאפליקציה זוכרת את האחרון. כל אימון יכול להופיע בכמה מעגלים.")}</p>
       <div class="c4-btns"><button class="c4-secondary" data-community-action="c-create-open">${C4_ICONS.plus}יצירת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">${C4_ICONS.qr}הצטרפות בקוד</button></div>`);
   }
 
@@ -200,7 +197,7 @@
   function shareSheetHtml(sheet) {
     const day = sheet.day;
     const list = sheet.loading || !sheet.picked
-      ? `<div class="empty" aria-busy="true">טוען…</div>`
+      ? c4SkelRows(Math.min(3, state.circles.list.length || 1))
       : circlePickListHtml(sheet.picked, "data-share-pick", (c) => {
         const d = CirclesCore.effectiveDefaults(c);
         return d.show_weights ? "עם משקלים" : "בלי משקלים מוחלטים";
@@ -251,7 +248,7 @@
     return `<div role="status" aria-live="polite" data-share-bar="1" data-dock="1" class="u-position-fixed u-inset-inline-0 u-bottom-calc-bottom-nav-reserve-n-108 u-d-flex u-jc-center u-p-0-16 u-z-index-60">
       <div class="u-maxw-448 u-w-100pct u-bg-surface u-bd-1-solid-accent u-r-14 u-p-10-14 u-sh-card-shadow u-d-flex u-ai-center u-gap-10 u-fwr-wrap">
         <span class="u-fs-13 u-fw-700 u-flex-1-1-auto u-minw-0">${bidiText(text)}</span>
-        <button class="chip-btn" data-community-action="c-share-bar-change" data-day="${esc(b.day)}">שינוי</button>
+        ${b.queued ? "" : `<button class="chip-btn" data-community-action="c-share-bar-undo">ביטול</button>`}<button class="chip-btn" data-community-action="c-share-bar-change" data-day="${esc(b.day)}">שינוי</button>
         <button class="u-c-text-muted icon-btn" data-community-action="c-share-bar-close" aria-label="סגירה"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div></div>`;
   }
@@ -269,22 +266,26 @@
     state.circles.sheet = { kind: "medal", body: body, picked: state.circles.list.map((c) => c.id), saving: false, error: "" };
     rerender();
   }
+  // Optimistic: the sheet closes and says so at once; a failure opens it again with the reason.
   async function sendMedal() {
     const s = state.circles.sheet;
     if (!s || s.kind !== "medal" || s.saving) return;
     if (!s.picked.length) { s.error = "בחרו לפחות מעגל אחד"; return rerender(); }
     s.saving = true;
     s.error = "";
-    rerender();
+    state.circles.sheet = null;
+    setMessage("המדליה שותפה");
     const res = await postTextToCircles(s.picked.slice(), s.body);
     s.saving = false;
-    if (res.failed && !res.sent && !res.queued) { s.error = failText("השיתוף נכשל, אפשר לנסות שוב", res.error); return rerender(); }
-    state.circles.sheet = null;
+    if (res.failed && !res.sent && !res.queued) {
+      s.error = failText("השיתוף נכשל, אפשר לנסות שוב", res.error);
+      if (!state.circles.sheet) state.circles.sheet = s;
+      return setMessage(s.error);
+    }
     track(A.ACHIEVEMENT_SHARED, { member_achievement_id: null, code: null, source: "app_share_button" });
     for (const id of s.picked) delete state.circles.feed[id];
     setMessage(res.queued && !res.sent ? "המדליה תישלח למעגלים כשהחיבור יחזור" : "המדליה שותפה");
   }
-
   // ---- The click vocabulary -----------------------------------------------------------
   function openCircleSheetFor(kind, clubId) {
     const prefix = { create: "circleCreate.", settings: "circleSettings.", invite: "circleInvite.", gear: "circleInvite." }[kind];
@@ -324,8 +325,7 @@
       }
       case "c-section": setSection(el.dataset.section); return true;
       case "c-create-open":
-        // BL-121: anyone signed up may create a circle. Not signed up yet: sign up first (no invite
-        // step), then straight to the create sheet (renderFirstCircle opens it once).
+        // BL-121: anyone signed up may create; not signed up yet, sign-up first, then the create sheet.
         {
           const signedUp = !!(state.user && !state.user.is_anonymous);
           const ready = (state.user && inCircles()) || (signedUp && state.profile && String(state.profile.display_name || "").trim() && state.profile.recovery_verified_at);
@@ -346,6 +346,7 @@
       case "c-founder-copy": copyFounderLink(); return true;
       case "c-invite-share": shareInvite(el.dataset.scope === "screen" ? screenInviteFor(circleById(id)) : null); return true;
       case "c-invite-copy": copyInvite(el.dataset.scope === "screen" ? screenInviteFor(circleById(id)) : null); return true;
+      case "c-invite-quick": { const h = screenInviteFor(circleById(id)); if (h && h.link) shareInvite(h); else openCircleSheetFor("gear", id); return true; }
       case "c-screen-invite": { const h = screenInviteFor(circleById(id)); if (h) createInvite(null, h); return true; }
       case "c-leave-ask": {
         const c = circleById(id);
@@ -381,6 +382,7 @@
       case "c-share-open": openShareSheet(el.dataset.day); return true;
       case "c-share-bar-change": openShareSheet(el.dataset.day); return true;
       case "c-share-bar-close": dismissShareBar(); return true;
+      case "c-share-bar-undo": undoDayShare(); return true;
       case "c-share-apply": applySharePick(); return true;
       case "c-medal-send": sendMedal(); return true;
       case "c-emoji-pick": {

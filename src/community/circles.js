@@ -663,10 +663,7 @@
     return { queued, error: failed };
   }
 
-  /**
-   * Called by app.js after a save. opts.refreshOnly: an edit, which only
-   * updates the circles that already hold this day.
-   */
+  // Called by app.js after a save. opts.refreshOnly: an edit, only the circles that hold the day.
   /** Day and circle pairs this device already shared ("YYYY-MM-DD|club"), so a later set is not a new share. */
   const sharedDays = new Set();
   async function postWorkoutToCircles(type, id, opts) {
@@ -705,11 +702,9 @@
     showShareBar({ day: item.day, title: item.lines.length === 1 ? item.lines[0].title : "האימון", names: sent, queued: result.queued });
   }
   window.postWorkoutToCircles = postWorkoutToCircles;
-  // The ids of the member's circles, for the rest of the app (and for tests,
-  // which cannot reach the shared lexical scope from outside).
+  // The ids of the member's circles, for the rest of the app and for tests.
   window.communityCircleIds = function () { return state.circles.list.map((c) => c.id); };
-  // Re-read the member's circles (their settings, the benchmark pick): what a
-  // screen does after something changed elsewhere.
+  // Re-read the member's circles after something changed elsewhere.
   window.circlesReload = async function () { await loadMyCircles(); rerender(); };
 
   // A deleted set changes the day: the circles that hold it get the shorter
@@ -912,34 +907,45 @@
   }
 
   // ---- Reactions: three kinds ------------------------------------------------------
+  // Optimistic: the pill flips at once. A second tap while the first is in flight is the undo: the
+  // calls settle to the member's last wish, and a failure puts back what the server holds, out loud.
   const circleReactionBusy = {};
+  const reactionWish = {};
+  function setReactionMine(postId, kind, on) {
+    const r = reactionStateFor(postId);
+    const had = r.mine.indexOf(kind) >= 0;
+    if (had === on) return;
+    r.counts[kind] = Math.max(0, Number(r.counts[kind] || 0) + (on ? 1 : -1));
+    r.mine = on ? r.mine.concat(kind) : r.mine.filter((k) => k !== kind);
+    state.engagement.reactions[postId] = r;
+  }
   async function reactToPost(postId, kind) {
     if (!state.user || !postId || CIRCLES.REACTION_KINDS.indexOf(kind) < 0) return;
-    const busyKey = postId + ":" + kind;
-    if (circleReactionBusy[busyKey]) return;
-    circleReactionBusy[busyKey] = true;
-    const before = reactionStateFor(postId);
-    const had = before.mine.indexOf(kind) >= 0;
-    const optimistic = {
-      loaded: before.loaded, list: before.list,
-      counts: Object.assign({}, before.counts, { [kind]: Math.max(0, Number(before.counts[kind] || 0) + (had ? -1 : 1)) }),
-      mine: had ? before.mine.filter((k) => k !== kind) : before.mine.concat(kind),
-    };
-    state.engagement.reactions[postId] = optimistic;
+    const key = postId + ":" + kind;
+    const want = reactionStateFor(postId).mine.indexOf(kind) < 0;
+    setReactionMine(postId, kind, want);
+    reactionWish[key] = want;
     state.engagement.reactionError = null;
     rerender();
-    const { queued, error } = await communityRpc("toggle_reaction", { p_post_id: postId, p_kind: kind });
-    circleReactionBusy[busyKey] = false;
-    if (queued) { await refreshOutboxState(); return rerender(); }
-    if (error) {
-      state.engagement.reactions[postId] = before;
-      state.engagement.reactionError = postId;
-      setMessage(error.message === "rate_limited" ? "יותר מדי לחיצות, נסו שוב בעוד כמה דקות" : "לא ניתן היה להגיב כרגע");
-      return;
+    if (circleReactionBusy[key]) return;
+    circleReactionBusy[key] = true;
+    let held = !want;
+    while (reactionWish[key] !== held) {
+      const { queued, error } = await communityRpc("toggle_reaction", { p_post_id: postId, p_kind: kind });
+      if (error) {
+        setReactionMine(postId, kind, held);
+        state.engagement.reactionError = postId;
+        setMessage(error.message === "rate_limited" ? "יותר מדי לחיצות, נסו שוב בעוד כמה דקות" : "לא ניתן היה להגיב כרגע");
+        break;
+      }
+      held = !held;
+      if (queued) await refreshOutboxState();
+      else if (held && window.HaimuniaEvents && window.PRODUCT_EVENTS && window.PRODUCT_EVENTS.REACTION_CREATED) {
+        try { window.HaimuniaEvents.emit(window.PRODUCT_EVENTS.REACTION_CREATED, { post_id: postId }); } catch (e) { /* the bus is optional */ }
+      }
     }
-    if (!had && window.HaimuniaEvents && window.PRODUCT_EVENTS && window.PRODUCT_EVENTS.REACTION_CREATED) {
-      try { window.HaimuniaEvents.emit(window.PRODUCT_EVENTS.REACTION_CREATED, { post_id: postId }); } catch (e) { /* the bus is optional */ }
-    }
+    circleReactionBusy[key] = false;
+    rerender();
   }
 
   // ---- Trained together --------------------------------------------------------------

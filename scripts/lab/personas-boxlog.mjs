@@ -214,6 +214,27 @@ export async function L(E) {
   });
   await run.step("2 Noa signs in on her phone", async (t) => { await openApp(page, E.boxlog.url); await firstRun(page, "נועה"); await signIn(page, a, t); });
   await run.screen(page, "circle-feed");
+  // WP-E (iOS audit I-21): the long-press menu and the optimistic reaction, in the real engine.
+  await run.step("2b a held post opens its menu; a reaction answers at once", async (t) => {
+    if (!(await page.evaluate(() => typeof window.EntryMenu !== "undefined" || !!document.querySelector('script[src="./src/entry-menu.js"]')))) {
+      return t.check(true, "BOX-LOG at this ref has no long-press menu yet (src/entry-menu.js)");
+    }
+    await page.waitForFunction(() => !!window.EntryMenu, null, { timeout: 10000 }).catch(() => {});
+    const head = page.locator("#content .c4-feed [data-post-id] .post-head").first();
+    const b = await head.boundingBox();
+    const at = { pointerType: "touch", isPrimary: true, button: 0, clientX: b.x + b.width / 2, clientY: b.y + b.height / 2 };
+    await head.dispatchEvent("pointerdown", at);
+    await sleep(650);
+    await head.dispatchEvent("pointerup", at);
+    t.check(await page.locator("[data-entry-menu] [role=menuitem]").first().waitFor({ timeout: 3000 }).then(() => true, () => false), "a 450 ms hold opens the menu with its actions");
+    await page.keyboard.press("Escape");
+    await sleep(300);
+    const pill = page.locator('#content .c4-feed [data-community-action="react"]').first();
+    const t0 = Date.now();
+    await pill.click();
+    const ms = await page.waitForFunction(() => document.querySelector('#content .c4-feed [data-community-action="react"]').getAttribute("aria-pressed") === "true", null, { timeout: 1500, polling: 10 }).then(() => Date.now() - t0, () => -1);
+    t.check(ms >= 0, "the reaction is pressed before the server answers", `${ms} ms`);
+  });
   await run.step("3 the week: the two of them side by side", async (t) => {
     // S4 (BL-105): "השבוע שלנו" is the circle page itself, with one legend entry per member ("אני" for the viewer).
     await tab(page, "circle");
@@ -267,6 +288,27 @@ export async function M(E) {
     t.check(await page.locator(".c4-feed [data-post-id]").filter({ hasText: "דנה" }).first().waitFor({ timeout: 15000 }).then(() => true, () => false), "Dana's post is in the feed");
   });
   await run.screen(page, "circle-feed");
+  // WP-E (iOS audit I-21): the long-press menu and the optimistic reaction, in the real engine.
+  await run.step("2b a held post opens its menu; a reaction answers at once", async (t) => {
+    if (!(await page.evaluate(() => typeof window.EntryMenu !== "undefined" || !!document.querySelector('script[src="./src/entry-menu.js"]')))) {
+      return t.check(true, "BOX-LOG at this ref has no long-press menu yet (src/entry-menu.js)");
+    }
+    await page.waitForFunction(() => !!window.EntryMenu, null, { timeout: 10000 }).catch(() => {});
+    const head = page.locator("#content .c4-feed [data-post-id] .post-head").first();
+    const b = await head.boundingBox();
+    const at = { pointerType: "touch", isPrimary: true, button: 0, clientX: b.x + b.width / 2, clientY: b.y + b.height / 2 };
+    await head.dispatchEvent("pointerdown", at);
+    await sleep(650);
+    await head.dispatchEvent("pointerup", at);
+    t.check(await page.locator("[data-entry-menu] [role=menuitem]").first().waitFor({ timeout: 3000 }).then(() => true, () => false), "a 450 ms hold opens the menu with its actions");
+    await page.keyboard.press("Escape");
+    await sleep(300);
+    const pill = page.locator('#content .c4-feed [data-community-action="react"]').first();
+    const t0 = Date.now();
+    await pill.click();
+    const ms = await page.waitForFunction(() => document.querySelector('#content .c4-feed [data-community-action="react"]').getAttribute("aria-pressed") === "true", null, { timeout: 1500, polling: 10 }).then(() => Date.now() - t0, () => -1);
+    t.check(ms >= 0, "the reaction is pressed before the server answers", `${ms} ms`);
+  });
   await run.step("3 the week: each against their own target, no ranking", async (t) => {
     // S4 (BL-105): the week is the circle page's "השבוע שלנו"; my target is mine, and nothing ranks.
     await tab(page, "circle");

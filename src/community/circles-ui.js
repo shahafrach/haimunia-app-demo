@@ -1,8 +1,6 @@
 // @ts-check
 "use strict";
-// ---- Circles: the screens --------------------------------------------------
-// Home, Circle, Me and their gate (docs/design/decisions.md); sheets: circles-sheets.js. Classic
-// <script> before cloud.js; reads the shared scope (state, esc...) inside functions only.
+// ---- Circles: the screens (Home, Circle, Me and their gate); sheets: circles-sheets.js. Classic <script>.
 
   const EMOJI_CHOICES = ["🔥", "💪", "🏋️", "🤸", "🏃", "🚴", "🧗", "🥇", "🌟", "🐺", "🦁", "🌿"];
 
@@ -44,11 +42,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     return `<div class="u-m-12-0-4 field-label">למעגלים</div><div class="log-list">${rows}</div>`;
   }
 
-  // ---- The gate -----------------------------------------------------------------
-  // No server config. Offline it is almost always a first boot with no cached
-  // cloud-config.js (sw.js keeps the last good one): say so. Online it is a
-  // deploy without a project, and a member must never read developer setup
-  // steps (audit H1); those live in COMMUNITY_SETUP.md.
+  // ---- The gate: no server config says so in member words (offline, or no project) ----------
   function gateNotConfigured() {
     const offline = typeof navigator !== "undefined" && navigator.onLine === false;
     const title = offline ? "אין חיבור כרגע" : "המעגלים לא זמינים כרגע";
@@ -60,19 +54,18 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function gateCard(inner) { return `<div class="chart-card">${inner}</div>`; }
   // What signing up involves, said before it starts (shown on both pre-signup screens).
   function signupExplainerHtml() {
-    return `<div data-signup-explainer="1" class="u-bd-1-solid-border-strong u-r-radius-control u-p-12-14 u-mb-16 u-fs-13_5 u-lh-1_7">
-      <div class="u-fw-800 u-mb-4">איך ההרשמה עובדת</div>
+    // I-20: folded, one line until asked; the list stays for who wants it before starting.
+    return `<details data-signup-explainer="1" class="u-mt-16 u-fs-13_5 u-lh-1_7 c4-more">
+      <summary>איך ההרשמה עובדת</summary>
       <ul class="u-m-0 u-ps-18">
         <li>${bidiText("בוחרים שם כניסה וסיסמה. בלי אימייל ובלי מספר טלפון.")}</li>
         <li>${bidiText("מקבלים קוד שחזור אחד, ושומרים אותו. איתו מאפסים סיסמה שנשכחה.")}</li>
         ${passkeyReady() && passkeyRegSplit() ? `<li>${bidiText("מיד אחרי ההרשמה אפשר להפעיל כניסה עם " + passkeyName() + ", בלי סיסמה.")}</li>` : ""}
         <li>${bidiText("נשארים מחוברים במכשיר עד שמתנתקים.")}</li>
-      </ul></div>`;
+      </ul></details>`;
   }
 
-  // Whatever stands between the member and their circles, or "" when nothing
-  // does. One function for Home, Circle and Me: they all need an account, a
-  // profile and a circle before they have anything to show.
+  // What stands between the member and their circles, or "" (one function for Home, Circle and Me).
   function renderCircleGate(opts) {
     if (!configured) return gateNotConfigured();
     // Two-step login: a password-only session owes the code, and nothing else shows until it is given.
@@ -87,7 +80,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const inAny = state.circles.list.length > 0;
     // BL-07 (club Q-79): until the stored session is read, no sign-up pitch flashes on Circle or Me.
     if (client && !state.sessionChecked) {
-      return gateCard(`<div data-gate-pending="1" class="u-fw-800 u-fs-18 u-mb-6">טוענים את המעגלים…</div><div class="u-c-text-muted u-fs-13">שנייה אחת.</div>`);
+      return c4SkelScreen(' data-gate-pending="1"', opts);
     }
     if (!state.user || (state.user.is_anonymous && !state.signupStarted && !state.redemption && !inAny)) {
       // An invite link opened by someone with no session: say what they were
@@ -104,16 +97,10 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       }
       if (!state.signupStarted && state.ui.recovery.view === "form") return recoveryFormHtml();
       if (!state.signupStarted && state.ui.gateView !== "login") {
-        return gateCard(`<div data-gate-pitch="1" class="u-fw-800 u-fs-20 u-mb-8">המעגלים שלכם</div>
-          <div class="u-c-text u-fs-15 u-lh-1_5 u-mb-12">${bidiText("מעגל הוא זוג או כמה חברים, סגור לכל השאר. רואים זה את האימונים, השיאים והשבוע של זה.")}</div>
-          <div class="u-c-text-muted u-fs-14 u-lh-1_6 u-mb-18">${bidiText("מצטרפים למעגל בקישור הזמנה שמקבלים מחבר/ה במעגל, או יוצרים מעגל משלכם. הקישור לא נוגע ליומן האימונים הפרטי שלכם.")}</div>
-          ${signupExplainerHtml()}
-          <button class="save-btn" data-community-action="start-signup">יש לי קישור הזמנה</button>
-          <button class="u-w-100pct u-mt-10 c4-secondary" data-community-action="c-create-open">יצירת מעגל</button>
-          <div class="u-d-flex u-ai-center u-jc-center u-gap-10 u-fwr-wrap u-mt-18">
-            <span class="u-c-text-muted u-fs-14">${bidiText("כבר יש לכם חשבון?")}</span>
-            <button class="gate-alt" data-community-action="show-login">התחברות</button>
-          </div>${uiMessageHtml()}`);
+        // I-20: one line, one primary ("יש לי קוד"), create as the second, sign-in as a text link.
+        return c4EmptyCard("המעגלים שלכם", "זוג או כמה חברים, סגור לכל השאר. היומן הפרטי שלכם נשאר במכשיר.",
+          `<button class="save-btn" data-community-action="start-signup">יש לי קוד</button><button class="c4-secondary" data-community-action="c-create-open">יצירת מעגל</button>`,
+          `<button class="gate-alt" data-community-action="show-login">כבר יש לי חשבון</button>${signupExplainerHtml()}${uiMessageHtml()}`, ' data-gate-pitch="1"');
       }
       if (!state.signupStarted) {
         return gateCard(`<button class="gate-back" data-community-action="gate-back" aria-label="חזרה"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -129,11 +116,9 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       return gateCard(`<div class="u-fw-800 u-fs-18 u-mb-6">בעיה בטעינת החשבון</div><div class="u-c-text-muted u-fs-13 u-mb-14">לא הצלחנו לטעון את פרטי החשבון והמעגלים. ייתכן שזו בעיית רשת זמנית.</div><button class="save-btn" data-community-action="retry-join-load">נסו שוב</button>`);
     }
     if (!state.circles.loaded && (state.circles.loading || !state.redemption)) {
-      return gateCard(`<div class="u-fw-800 u-fs-18 u-mb-6">טוענים את המעגלים…</div><div class="u-c-text-muted u-fs-13">שנייה אחת.</div>`);
+      return c4SkelScreen("", opts);
     }
-    // No circle and no bootstrap code: the only way in is an invite.
-    // Me needs no circle: a member who has left their last one must still be
-    // able to reach sign-out, export and account deletion.
+    // No circle and no bootstrap code: an invite is the way in; Me needs no circle (sign-out, export, delete).
     const meWithoutCircle = !!(opts && opts.allowNoCircle && !state.user.is_anonymous && state.profile && String(state.profile.display_name || "").trim());
     // An account in no circle with no first-owner code (left the last one): my week and a join card
     // (BL-105). The sign-up path keeps the step.
@@ -190,7 +175,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const form = `${j.error ? `<div class="u-m-12-0-0 field-error" role="alert" data-join-error="1">${esc(j.error)}</div>` : ""}
       <form id="circleJoin" class="c4-joinform">${field("circleJoin", "link", "קוד או קישור הזמנה", `<input class="text-input" name="link" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" value="${esc(j.draft || "")}" data-circle-join-draft required/>`)}<button class="primary-btn" type="submit"${j.busy ? " disabled" : ""}>${j.busy ? "מצטרפים…" : "הצטרפות"}</button></form>
       <div class="c4-btns"><button class="c4-secondary" data-community-action="c-create-open">${C4_ICONS.plus}יצירת מעגל</button></div>${uiMessageHtml()}`;
-    return c4NoCircleHtml(form);
+    return c4NoCircleHtml(form, "");
   }
 
   // The way to Me from a screen that has no avatar: for a member with an
@@ -212,12 +197,9 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   // Signed in, a profile, but in no circle (a member who opened a first-owner
   // code, or one who left their last circle).
   function renderFirstCircle() {
-    // A friend who arrived with a founder link (or the owner's first-circle
-    // link) lands on the create-circle sheet, once. Closing it leaves the
-    // button below.
     landOnCreateOnce();
     const err = state.circles.join.error ? `<div class="u-mt-10 field-error" role="alert">${esc(state.circles.join.error)}</div>` : "";
-    return c4NoCircleHtml(`<div class="c4-btns"><button class="primary-btn" data-community-action="c-create-open">יצירת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button></div>${err}${uiMessageHtml()}`);
+    return c4NoCircleHtml(err + uiMessageHtml());
   }
 
   // The profile: display name and emoji, nothing else (decisions.md).
@@ -249,18 +231,10 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
 
   // ---- Home ---------------------------------------------------------------------------
-  //
-  // Home is about me, Circle is about us (docs/circles/decisions.md, "Home and
-  // recovery"). Everything on Home except the last card comes from the private log on
-  // this device, so it draws the same for someone signed out, signed in with no circle,
-  // and signed in with circles. The circle gate, feed, week and invites are the Circle
-  // tab's: Home never calls renderCircleGate.
   function homeSignedIn() {
     return !!(state.user && !state.user.is_anonymous && state.profile && String(state.profile.display_name || "").trim());
   }
-  // ---- "הבא בתור" (BL-80) --------------------------------------------------------------
-  // One card, the single most useful next step, with two buttons. What was acted on today
-  // and the rest days live in localStorage on this device only, never on the server.
+  // ---- "הבא בתור" (BL-80): one card, the single next thing ----------------------------------
   const NEXT_UP_KEY = "haimunia-demo:nextUp";
   const REST_DAYS_KEY = "haimunia-demo:restDays";
   function nextUpToday() { return typeof todayISO === "function" ? todayISO() : CirclesCore.jerusalemDay(new Date()); }
@@ -318,11 +292,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     }
   }
 
-  // ---- S4 Home (BL-102, brand/s4/proto.html "viewToday") ---------------------------------------
-  // One main thing: the logging card, open. Above it the greeting and the personal week strip
-  // (the target as "how many left", small marks of the circle's members under each day); under
-  // it today's entries, the rest-day button and one "next" card. No feed on Home: the circle
-  // lives on מעגלים, and the strip opens it.
+  // ---- S4 Home (BL-102): one main thing, log today ----------------------------------------
   const WEEKDAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
   const WEEK_LETTERS = ["א", "ב", "ג", "ד", "ה", "ו", "ש"];
   const HOME_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
@@ -337,9 +307,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     if (!(state.user && !state.user.is_anonymous)) return `${lead} הכול נשאר במכשיר שלכם, בלי חשבון.`;
     return state.circles.list.length ? `${lead} המעגל רואה רק מה שתבחרו לשתף.` : `${lead} היומן נשמר גם בחשבון שלכם.`;
   }
-  // First run: nothing logged yet.
-  // BL-120: the short tour of the three tabs, offered on Home too, where a first run now lands.
-  // The backup question after the first save is asked where that save happened, Home included (BL-120).
+  // First run: nothing logged yet; the line says what is true for this member (BL-112).
   function homeConsentHtml() { return typeof renderBackupConsentCard === "function" ? renderBackupConsentCard() : ""; }
   function homeTourHtml() { return typeof renderTourCard === "function" ? renderTourCard() : ""; }
   function homeFirstRunHtml() {
@@ -348,10 +316,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       <p class="home-first__text">${bidiText(homeFirstRunLine())}</p></section>`;
   }
 
-  // BL-07 (club Q-79): what Home knows about the member's circles. "list" and "none" come from this session's own
-  // load (the profile loads before it); "signed-out" once the session check says no member is here, or the member has
-  // not finished signing up; otherwise "unknown" (the session, the profile or the list is still loading, a two-step
-  // code is owed, or the load failed). Create and join show only for "none" and "signed-out".
+  // BL-07: what Home knows about the circles: "list", "none", "signed-out" or "unknown" (still loading).
   const HOME_NO_CIRCLE_LINE = "יחד זה קל יותר. מעגל הוא זוג או כמה חברים, בלי טבלאות.";
   function homeCirclesState() {
     if (!state.sessionChecked) return "unknown";
@@ -479,15 +444,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
   function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }
 
-  // ---- מעגלים (BL-105, brand/s4/proto.html "viewCircles") --------------------------------------
-  // One circle at a time. Its name is the switcher; the gear opens invite, target, members and
-  // leave. The hero is "השבוע שלנו": seven days, the avatars of who trained on each day, joined
-  // when they trained together, a moon on my rest day. It says who trained and never who trained
-  // more: no counts per person, no order but the members' own. Under it my three numbers, the
-  // month's challenge as a calm card, and the feed with the three reactions.
-  // Every number here comes from data the app already has: the feed's posts (who trained, which
-  // day), the confirmed training partners of those posts, the private log on this device (my days,
-  // my rest days, the weeks I met my target) and my target for this circle.
+  // ---- מעגלים (BL-105): one circle at a time; the name switches, the gear manages, the week leads ----
   const C4_ICONS = {
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
@@ -497,12 +454,11 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2M20 14v6h-6M17 17v3"/></svg>',
     share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>',
     door: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4H6v16h8M10 12h11M18 9l3 3-3 3"/></svg>',
+    personPlus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/></svg>',
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
   };
   const C4_TINTS = ["sky", "sage", "lilac", "sun"];
-  // A member's tint: I am sun; the others take sky, sage, lilac, sun in the order they joined the
-  // circle on screen. Before the roster loads, a stable pick from the id, so a tint never flickers
-  // between two renders of the same list.
+  // A member's tint: I am sun; the others by join order, a stable pick from the id before the roster loads.
   function circleTintFor(userId) {
     if (!userId) return "";
     if (state.user && userId === state.user.id) return "sun";
@@ -547,9 +503,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const month = heMonth;
     return a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ב${month(b)}` : `${a.getDate()} ב${month(a)} – ${b.getDate()} ב${month(b)}`;
   }
-  // Who trained on each day of the week in circle c, as groups: one group per workout post with its
-  // confirmed partners (two or more people = trained together), one per member otherwise. Me from
-  // the log on this device, and my rest day as a moon. Each person once a day.
+  // Who trained on each day of the week in circle c, as groups:
   function c4WeekPeople(c, week) {
     const me = state.user ? state.user.id : "me";
     const myEmoji = (state.profile && state.profile.emoji) || (typeof window.communityProfileEmoji === "function" && window.communityProfileEmoji()) || "💪";
@@ -634,9 +588,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       const open = c4OpenDay === i;
       if (open) detail = `<p class="c4-daysay" role="status" data-week-day-detail="${i}">${bidiText(said)}</p>`;
       lines.push(`<li>${bidiText(said)}</li>`);
-      // A pointer tap on the column opens the day. At 320px a column is narrower than 44px, so the
-      // keyboard and screen-reader way in is the list below the strip, rows of 44px (WCAG 2.5.5,
-      // the equivalent-control exception); the column itself stays a list item with its sentence.
+      // A pointer tap on the column opens the day.
       return `<div class="c4-day${d.today ? " is-today" : d.future ? " is-future" : ""}${open ? " is-open" : ""}" role="listitem" data-community-action="c-week-day" data-i="${i}" aria-label="${esc(said)}"><span class="dl" aria-hidden="true">${d.today ? "היום" : WEEK_LETTERS[i]}</span><div class="col">${parts.join("")}</div></div>`;
     }).join("");
     return `<div class="c4-wk" role="list" aria-label="השבוע, יום אחר יום">${cols}</div>${detail}<details class="c4-days"><summary>מי התאמן, יום אחר יום</summary><ul>${lines.join("")}</ul></details>`;
@@ -681,9 +633,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const kind = (n) => (n > 0 ? String(n) : `<span aria-hidden="true">—</span><span class="sr-only">עוד אין</span>`);
     return `<div class="c4-stats">${paused ? stat("—", "בהפסקה השבוע", ' data-stat="target"') : target ? stat(`<bdi>${done}/${target}</bdi>`, "היעד השבועי שלי", ' data-stat="target"') : stat(`<span aria-hidden="true">—</span>`, "יעד שבועי: עוד לא נקבע", ' data-stat="target" data-target-unset="1"')}${stat(kind(met), "שבועות ביעד, סך הכול", ' data-stat="weeks-met"')}${c ? stat(kind(c4TogetherCount(people)), "אימונים יחד השבוע", ' data-stat="together"') : ""}</div>`;
   }
-  // Per member of circle c: "paused" (circle_week says so, or my own pause), or "back" when they trained
-  // this week, not last week, and were in the circle before last week. From the feed this phone read;
-  // when it does not reach back to last week, nobody is "back" (unknown is not a return).
+  // Per member of circle c: "paused", or "back" (trained this week, not last week). Unknown is not a return.
   function c4MemberMarks(c, week) {
     const out = {};
     if (!c || !week || !week.length) return out;
@@ -745,12 +695,12 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const n = Array.isArray(roster) ? roster.length : 0;
     const stack = (roster || []).slice(0, 4).map((m) => c4Av(m.emoji, circleTintFor(m.user_id))).join("");
     const kind = c.type === "couple" ? "מעגל זוגי" : "כל אחד מול היעד שלו";
-    return `<p class="c4-sub">${stack ? `<span class="stack">${stack}</span>` : ""}<span>${n === 1 ? (c.type === "couple" ? "רק אני כאן · " + esc(kind) : "רק אני כאן") : (n ? `<span class="num">${n}</span> חברים · ` : "") + esc(kind)}${c.mode === "weekly_competition" ? " · תחרות שבועית באחוזים" : ""}</span></p>
+    // Invite in 2 taps: with others in the circle, "הזמנה" sends this session's ready code at once.
+    const invite = !c4IsAlone(c) && canInvite(c) ? `<button class="chip-btn c4-invite-btn" data-community-action="c-invite-quick" data-id="${esc(c.id)}">${C4_ICONS.personPlus}הזמנה</button>` : "";
+    return `<p class="c4-sub">${stack ? `<span class="stack">${stack}</span>` : ""}<span>${n === 1 ? (c.type === "couple" ? "רק אני כאן · " + esc(kind) : "רק אני כאן") : (n ? `<span class="num">${n}</span> חברים · ` : "") + esc(kind)}${c.mode === "weekly_competition" ? " · תחרות שבועית באחוזים" : ""}</span>${invite}</p>
       ${c.welcome_line ? `<p class="c4-welcome" data-welcome-line="1">${bidiText(c.welcome_line)}</p>` : ""}`;
   }
-  // The month's challenge: the circle's benchmark of the month, a calm card. "רישום התוצאה" opens
-  // the form in place (section "benchmark"); others' results show only after mine (the database
-  // decides, decisions.md).
+  // The month's challenge: the circle's benchmark, a calm card; others' results show only after mine.
   function c4ChallengeHtml(c) {
     if (!c.benchmark_enabled) return "";
     const current = benchmarkIsCurrent(c);
@@ -775,27 +725,50 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function c4FeedHtml(c) {
     return `<section class="c4-sec c4-feed" aria-labelledby="c4FeedTitle"><div class="sec-h"><h2 id="c4FeedTitle">מה קורה במעגל</h2></div>${feedSectionHtml(c)}</section>`;
   }
-  // No circle: my own week in the same card, then one card to start or join a circle.
-  function c4NoCircleHtml(extra) {
-    return c4OursHtml(null) + `<section class="card c4-invite" data-circles-empty="1" aria-labelledby="c4InviteTitle"><div class="c4-art" aria-hidden="true"><span></span><span></span>${illHtml("rings", "art")}</div>
-      <h2 id="c4InviteTitle">יחד זה קל יותר</h2><p class="c4-invite__text">${bidiText("מעגל הוא זוג או כמה חברים. רואים מי התאמן השבוע, מגיבים, וממשיכים יחד. בלי טבלאות ובלי ניקוד.")}</p>
-      ${extra || `<div class="c4-btns"><button class="primary-btn" data-community-action="c-create-open">יצירת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button></div>`}</section>
-      <p class="c4-foot">${bidiText("הרישום עובד גם לבד. הכול נשמר אצלכם.")}</p>`;
+  // One empty state, the same card everywhere there is no circle: art, title, one line, two buttons.
+  function c4EmptyCard(title, line, btns, extra, attrs) {
+    return `<section class="card c4-invite" data-circles-empty="1"${attrs || ""} aria-labelledby="c4InviteTitle"><div class="c4-art" aria-hidden="true"><span></span><span></span>${illHtml("rings", "art")}</div>
+      <h2 id="c4InviteTitle">${esc(title)}</h2><p class="c4-invite__text">${bidiText(line)}</p>${btns ? `<div class="c4-btns">${btns}</div>` : ""}${extra || ""}</section>`;
+  }
+  const C4_NO_CIRCLE_LINE = "מעגל הוא זוג או כמה חברים. רואים מי התאמן השבוע, מגיבים, וממשיכים יחד. בלי טבלאות ובלי ניקוד.";
+  // No circle: my own week, then the one card.
+  function c4NoCircleHtml(extra, btns) {
+    return c4OursHtml(null) + c4EmptyCard("יחד זה קל יותר", C4_NO_CIRCLE_LINE,
+      btns === undefined ? `<button class="primary-btn" data-community-action="c-create-open">יצירת מעגל</button><button class="c4-secondary" data-community-action="c-join-open">הצטרפות בקוד</button>` : btns, extra);
+  }
+  // Loading: the shapes of what is coming (the week, then two posts), never a jump or a blank.
+  function c4SkelLine(w, h, more) { return `<span class="u-d-block ${w} ${h} skeleton-block${more ? " " + more : ""}"></span>`; }
+  function c4SkelFeed() { return `<div class="log-list" aria-busy="true"><span class="sr-only">טוען…</span>${renderPostCardSkeleton()}${renderPostCardSkeleton()}</div>`; }
+  function c4SkelRows(n) {
+    let rows = "";
+    for (let i = 0; i < n; i++) rows += `<div class="c4-row" aria-hidden="true"><span class="av av--lg skeleton-block"></span><span class="c4-row__main">${c4SkelLine("u-w-110", "u-h-12")}${c4SkelLine("u-w-64", "u-h-10", "u-mt-6")}</span></div>`;
+    return `<div class="c4-rows" aria-busy="true"><span class="sr-only">טוען…</span>${rows}</div>`;
+  }
+  function c4SkelScreen(attrs, opts) {
+    if (opts && opts.allowNoCircle) return `<div${attrs}>${c4SkelRows(2)}</div>`;
+    return `<div class="c4" aria-busy="true"${attrs}><span class="sr-only">טוענים את המעגלים…</span><section class="c4-ours" aria-hidden="true">${c4SkelLine("u-w-110", "u-h-12")}${c4SkelLine("u-w-70pct", "u-h-28", "u-mt-7")}<div class="c4-wk">${"<div class=\"c4-day\"><div class=\"col skeleton-block\"></div></div>".repeat(7)}</div></section><div class="c4-sec c4-feed">${c4SkelFeed()}</div></div>`;
   }
 
   function feedSectionHtml(c) {
     const f = state.circles.feed[c.id] || { rows: [], done: true, loaded: false, loading: false, error: false };
-    // The cards are the posts the client holds (state.posts.held): loadFeed()
-    // fills it from circle_feed, in the order they are drawn, and window.holdPosts
-    // is the one other way in.
+    // The cards: state.posts.held, filled by loadFeed() in the order they are drawn.
     const held = Array.isArray(state.posts.held) ? state.posts.held : [];
     if (held.length) {
       const cards = held.map((p) => renderPostCard(p)).join("");
       return `<div class="log-list" id="communityHeldPosts">${cards}</div>${f.done ? "" : `${f.error ? `<p class="u-ta-center u-mt-10 field-error" role="alert" data-load-failed="feed-more">טעינת הפוסטים הקודמים נכשלה.</p>` : ""}<button class="u-m-10-auto u-d-block chip-btn" data-community-action="c-feed-more"${f.loading ? " disabled" : ""}>${f.loading ? "טוען…" : f.error ? "נסו שוב" : "עוד"}</button>`}`;
     }
-    if (!state.circles.feed[c.id] || (!f.loaded && f.loading)) return `<div class="empty" aria-busy="true">טוען…</div>`;
+    if (!state.circles.feed[c.id] || (!f.loaded && f.loading)) return c4SkelFeed();
     if (f.error && !f.loaded) return `<div class="card c4-error" role="alert" data-load-failed="feed"><p>לא הצלחנו לטעון את מה שקורה במעגל.</p><button class="chip-btn" data-community-action="c-feed-retry">נסו שוב</button></div>`;
-    return `<div class="empty" data-empty="feed">${esc(c.type === "couple" ? "עוד אין כלום כאן. אימון שתשמרו יופיע אצל שניכם." : "עוד אין כלום במעגל. שיא שתשתפו, או אימון בהגדרת שיתוף מלאה, יופיעו כאן.")}</div>`;
+    return c4EmptyFeedHtml(c);
+  }
+  // The feed's empty state by situation: alone, a circle of several (share today), more than one circle.
+  function c4EmptyFeedHtml(c) {
+    const today = typeof todayISO === "function" ? todayISO() : CirclesCore.jerusalemDay(new Date());
+    const mine = typeof window.communityDaySummary === "function" ? window.communityDaySummary(today) : null;
+    const share = !c4IsAlone(c) && mine && mine.lines && mine.lines.length ? `<button class="chip-btn" data-community-action="c-share-open" data-day="${esc(today)}">שיתוף האימון של היום</button>` : "";
+    const other = state.circles.list.length > 1 ? `<button class="chip-btn" data-community-action="c-switch-open" aria-haspopup="dialog">מעגל אחר</button>` : "";
+    const line = c4IsAlone(c) ? "עוד אין כלום כאן. אחרי שמישהו יצטרף, האימונים יופיעו פה." : c.type === "couple" ? "עוד אין כלום כאן. אימון שתשמרו יופיע אצל שניכם." : "עוד אין כלום במעגל. אימון או שיא שתשתפו יופיעו כאן.";
+    return `<div class="empty" data-empty="feed"><p class="u-m-0">${esc(line)}</p>${share || other ? `<div class="chip-row c4-empty-acts">${share}${other}</div>` : ""}</div>`;
   }
 
   function circleBenchmarkSectionHtml(c) {
@@ -808,7 +781,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       return ownerPick + `<div class="empty" data-empty="benchmark">${esc(circleIsOwner(c) ? "בחרו בנצ'מרק לחודש הזה." : "בעל/ת המעגל עוד לא בחר/ה בנצ'מרק לחודש הזה.")}</div>`;
     }
     const b = state.circles.benchmark[c.id];
-    if (!b || (!b.loaded && b.loading)) return ownerPick + `<div class="empty" aria-busy="true">טוען…</div>`;
+    if (!b || (!b.loaded && b.loading)) return ownerPick + c4SkelRows(2);
     // BL-27: a failed load says so and offers נסו שוב; it never falls through to the empty form.
     if (b.error && !b.loaded) return ownerPick + `<div class="card c4-error" role="alert" data-load-failed="benchmark"><p>לא הצלחנו לטעון את תוצאות הבנצ'מרק.</p><button class="chip-btn" data-community-action="c-bench-retry">נסו שוב</button></div>`;
     const mineRow = b.rows.find((r) => r.user_id === state.user.id);
@@ -838,13 +811,10 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     try { const best = typeof formatWodBest === "function" ? formatWodBest(id) : "—"; return best && best !== "—" ? best : ""; } catch (e) { return ""; }
   }
 
-  // The roster in the gear sheet: avatar on its tint, name, the owner's mark; an owner can remove
-  // anyone but an owner.
-  // The roster in the gear sheet: owners first, then the join order; avatar on its tint, name, the
-  // owner's line. An owner removes with a quiet row action ("הסרה"), and a confirm names the cost.
+  // The roster in the gear sheet: owners first, then join order; an owner removes with a confirm.
   function membersSectionHtml(c) {
     const list = state.circles.members[c.id];
-    if (!list) return `<div class="empty" aria-busy="true">טוען…</div>`;
+    if (!list) return c4SkelRows(2);
     const owner = circleIsOwner(c);
     const sorted = list.slice().sort((a, b) => (a.role === "owner" ? 0 : 1) - (b.role === "owner" ? 0 : 1));
     return `<div class="c4-rows">${sorted.map((m) => `<div class="c4-row" data-member="${esc(m.user_id)}">${c4Av(m.emoji, circleTintFor(m.user_id), "av--lg")}<span class="c4-row__main"><b>${bidiText(m.display_name || "חבר/ה")}${m.user_id === state.user.id ? " (אני)" : ""}</b>${m.role === "owner" ? `<span>${esc(c.type === "couple" ? "בעלות משותפת" : "פתחו את המעגל")}</span>` : ""}</span>
@@ -856,9 +826,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const roster = c && state.circles.members[c.id];
     return Array.isArray(roster) && roster.length === 1;
   }
-  // The invite as the screen's first card (BL-116): the code, its QR, "שליחת הזמנה" (the phone's own
-  // share sheet, the copy when there is none) and the copy as the quiet second. A member who cannot
-  // invite is told who can.
+  // The invite as the screen's first card (BL-116):
   function c4AloneInviteHtml(c) {
     const h = typeof screenInviteFor === "function" ? screenInviteFor(c) : null;
     const head = `<p class="c4-eyebrow">הזמנה למעגל</p><h2 id="c4AloneTitle">${esc(c.type === "couple" ? "מזמינים את בן או בת הזוג" : "מזמינים חברים")}</h2>`;
@@ -880,23 +848,20 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function renderCircleScreen() {
     const gate = renderCircleGate();
     // Signed out, the pitch to sign up sits under my own week: the log works alone.
-    if (gate) return circleScene("community", "מעגלים", (/data-gate-pitch="1"/.test(gate) ? c4OursHtml(null) : "") + gate);
+    if (gate) return circleScene("community", "מעגלים", gate);
     const c = currentCircle();
     if (!c) return circleScene("community", "מעגלים", renderFirstCircle(), c4HeadHtml(null));
-    // BL-116: alone in the circle, the screen is the invite. Nothing "together" is counted, there is
-    // no week to share with anyone and no challenge to compare: my own week, then the feed.
-    // BL-127: on a wide screen the week and its numbers stand beside the feed (dkSplit, app.js).
+    // The invite code is made once a session per circle, so "הזמנה" shares on the first tap.
+    if (canInvite(c) && Array.isArray(state.circles.members[c.id])) setTimeout(() => prepareScreenInvite(c.id), 0);
+    ptrInstall();
+    // BL-116: alone in the circle, the screen is the invite, then my week and the feed (BL-127: side by side on desktop).
     const inner = c4IsAlone(c)
       ? c4SubHtml(c) + pendingTagsHtml() + dkSplit(c4AloneInviteHtml(c) + c4OursHtml(null), c4FeedHtml(c), "circle")
       : c4SubHtml(c) + pendingTagsHtml() + dkSplit(c4OursHtml(c) + sharingWeekButtonHtml(c) + c4ChallengeHtml(c), c4FeedHtml(c), "circle");
     return circleScene("community", c.name, `<div class="c4">${inner}</div>`, c4HeadHtml(c));
   }
 
-  // ---- Me ---------------------------------------------------------------------------------
-  // ---- Me (BL-107b, S4 "pageMe") ------------------------------------------------------------
-  // Grouped list cards: a quiet heading, one card of rows, a switch or a stepper at the row's end.
-  // The switches are real checkboxes with role="switch" (one control, the same change events), drawn
-  // as S4 switches. Settings is folded in (renderSettingsBody, app.js): nothing here repeats it.
+  // ---- Me (BL-107b): grouped list cards, a switch or a stepper at the row's end -------------------
   function meSwitchRow(label, sub, attrs, on, ariaLabel) {
     return `<label class="s4-row s4-row--switch"><span class="s4-row__main"><b>${esc(label)}</b>${sub ? `<span>${sub}</span>` : ""}</span><input type="checkbox" role="switch" class="s4-switch" ${attrs}${on ? " checked" : ""} aria-label="${esc(ariaLabel || label)}"/></label>`;
   }
@@ -963,9 +928,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // BL-116: Me is an index of pages (app.js renderMePages); the circles layer gives the pages it owns.
     const pages = (own) => (typeof renderMePages === "function" ? renderMePages(own) : typeof renderSettingsBody === "function" ? renderSettingsBody() : "");
     const gate = renderCircleGate({ allowNoCircle: true });
-    // BL-120: signed out, Me leads with who I am on this device (name and emoji), then its own pages,
-    // and the sign-up card comes after them instead of pushing תצוגה, גיבוי and אודות down. A gate the
-    // member opened (login, recovery, a code to save, an invite) stays on top.
+    // BL-120: signed out, Me leads with my name and emoji on this device; an opened gate stays on top.
     if (gate && meSignedOutPitch()) return circleScene("me", "אני", `<div class="me-s4">${meLocalProfileRow()}${pages(null)}<div class="me-signup" data-me-signup="1">${gate}</div></div>`);
     if (gate) return circleScene("me", "אני", `<div class="me-s4">${gate}${pages(null)}</div>`);
     const p = state.profile || {};
@@ -1015,12 +978,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   window.communityProfileName = function () {
     return state.user && !state.user.is_anonymous && state.profile && state.profile.display_name ? String(state.profile.display_name) : "";
   };
-  /**
-   * BL-75: the days of one month ("YYYY-MM") I trained together with a circle member, from what this
-   * device already holds (the loaded feeds and their confirmed partners; nothing is asked for). The
-   * same "together" as c4WeekPeople: a workout post whose author and partners are two or more people,
-   * me among them. null outside a circle, so the recap says nothing about it there.
-   */
+  /** BL-75: the days of one month ("YYYY-MM") I trained together with a circle member, from what this device already holds (the loaded feeds and their confirmed partners; nothing is asked for). */
   window.communityTogetherDays = function (month) {
     if (!state.user || !state.circles || !state.circles.list.length) return null;
     const me = state.user.id;
@@ -1045,3 +1003,57 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const t = cur ? c.mine.targets[cur.id] : 0;
     return typeof t === "number" && t > 0 ? t : 0;
   };
+
+  // ---- Pull to refresh (I-22): the circle feed only; a pull past 64px at the top reads it again ----
+  let ptrOn = false;
+  function ptrInstall() {
+    if (ptrOn || typeof document === "undefined" || !document.body) return;
+    ptrOn = true;
+    const ring = document.createElement("div");
+    ring.className = "c4-ptr";
+    ring.setAttribute("aria-hidden", "true");
+    ring.appendChild(document.createElement("span")).className = "c4-ptr__ring";
+    document.body.appendChild(ring);
+    let y0 = -1, p = 0, busy = false;
+    const show = (v) => { p = v; ring.style.setProperty("--p", String(Math.min(1, v / 64))); ring.classList.toggle("is-on", v > 0); };
+    const top = () => (typeof pageScrollTop === "function" ? pageScrollTop() : window.scrollY) <= 0;
+    const here = () => typeof tab !== "undefined" && tab === "community" && !!currentCircle() && !state.circles.sheet && !document.querySelector(".modal-overlay.open, [data-entry-menu]");
+    document.addEventListener("touchstart", (e) => { y0 = !busy && e.touches.length === 1 && here() && top() ? e.touches[0].clientY : -1; }, { passive: true });
+    document.addEventListener("touchmove", (e) => {
+      if (y0 < 0) return;
+      const d = e.touches[0].clientY - y0;
+      if (d <= 0 || !top()) { if (p) show(0); if (d < 0) y0 = -1; return; }
+      show(Math.min(96, d * 0.5));
+    }, { passive: true });
+    const end = async () => {
+      if (y0 < 0) return;
+      y0 = -1;
+      if (p < 64) return show(0);
+      busy = true;
+      ring.classList.add("is-busy");
+      await Promise.all([circleRefresh(), new Promise((r) => setTimeout(r, 450))]);
+      busy = false;
+      ring.classList.remove("is-busy");
+      show(0);
+    };
+    document.addEventListener("touchend", end, { passive: true });
+    document.addEventListener("touchcancel", end, { passive: true });
+  }
+  async function circleRefresh() {
+    const c = currentCircle();
+    if (!c) return;
+    await Promise.all([loadFeed(c.id, false), loadWeek(c.id), loadMembers(c.id)]);
+  }
+  window.circleRefresh = circleRefresh;
+
+  // The long-press menus (src/entry-menu.js) load after the first screen, when the phone is idle.
+  function loadEntryMenu() {
+    if (window.EntryMenu || document.querySelector('script[src="./src/entry-menu.js"]')) return;
+    const s = document.createElement("script");
+    s.src = "./src/entry-menu.js";
+    s.onerror = () => s.remove();
+    document.head.appendChild(s);
+  }
+  if (typeof window !== "undefined" && typeof document !== "undefined") {
+    window.addEventListener("load", () => (window.requestIdleCallback ? window.requestIdleCallback(loadEntryMenu, { timeout: 3000 }) : setTimeout(loadEntryMenu, 1500)));
+  }

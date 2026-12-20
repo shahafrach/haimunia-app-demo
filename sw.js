@@ -95,6 +95,9 @@ const OPTIONAL_ASSETS = [
   "./assets/ill/rings.svg",
   "./assets/ill/rope.svg",
   "./assets/ill/rower.svg",
+  // I-21: the long-press menus, loaded on demand after the first screen (circles-ui.js loadEntryMenu).
+  "./src/entry-menu.js",
+  "./src/entry-menu.css",
   // Loaded on demand by the invite QR (circles-sheets.js loadQrLib), not at boot (BL-124).
   "./vendor/qrcode.js",
   // WP-C: the nav bar's large title, loaded after the first paint by theme-init.js.

@@ -76,7 +76,7 @@ const FILES = [
   path.join(root, "theme-init.js"),
   path.join(root, "sw.js"),
   path.join(root, "frame-guard.js"),
-  ...walk(path.join(root, "src")).filter((f) => f.endsWith(".js")),
+  ...walk(path.join(root, "src")).filter((f) => f.endsWith(".js") || f.endsWith(".css")),
   // BL-132: the illustrations carry classes only; app-styles.css colors them.
   ...walk(path.join(root, "assets/ill")).filter((f) => f.endsWith(".svg")),
 ];

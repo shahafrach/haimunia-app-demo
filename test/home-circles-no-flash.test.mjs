@@ -90,7 +90,7 @@ test("BL-07: before the session check answers, Home, Circle and Me show no sign-
   noDoors(window, "session unknown");
   window.document.getElementById("tabCommunityBtn").click();
   await waitFor(() => !!window.document.querySelector("[data-gate-pending]"), 2000);
-  assert.doesNotMatch(window.document.body.textContent, /יש לי קישור הזמנה|הצטרפות למעגל/);
+  assert.doesNotMatch(window.document.body.textContent, /יש לי קישור הזמנה|יש לי קוד|הצטרפות למעגל/);
   release();
   await waitFor(() => !window.document.querySelector("[data-gate-pending]"), 3000);
 });

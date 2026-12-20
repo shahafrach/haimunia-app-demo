@@ -60,13 +60,12 @@ test("post deletion goes through the post_delete RPC behind the undo window, and
   const fn = src.slice(src.indexOf("async function postDeleteViaMenu("), src.indexOf("async function", src.indexOf("async function postDeleteViaMenu(") + 10));
   assert.match(fn, /deferCommunityDelete\(\{/, "it goes out through the undo window, not straight from the tap");
   assert.match(fn, /client\.rpc\("post_delete", \{ post_id: postId \}\)/, "and through the RPC that checks the caller");
-  const menu = src.slice(src.indexOf("function postMenuHtml("), src.indexOf("function postActionsHtml("));
-  assert.match(menu, /if \(own\) \{/, "the menu branches on whether the post is the caller's own");
-  assert.match(menu, /mi\("post-delete", "מחיקה", post\.id, true\)/, "the author is offered delete, marked destructive");
-  // Reports went with the moderation queue (docs/circles/decisions.md): what
-  // is left for everyone else is blocking the author.
-  assert.match(menu, /\} else \{[\s\S]*mi\("block", "חסימת החבר\/ה", post\.author_id, true\)/, "and everyone else is offered block, not delete");
-  assert.doesNotMatch(menu, /mi\("report"/, "no report action remains");
+  // WP-E: one list of a post's actions (postMenuItems) feeds the ⋯ menu and the long-press menu.
+  const menu = src.slice(src.indexOf("function postMenuItems("), src.indexOf("function postActionsHtml("));
+  assert.match(menu, /if \(!postIsOwn\(post\)\) return post\.author_id \? \[it\("block", "חסימת החבר\/ה", post\.author_id, true\)\] : \[\];/, "everyone else is offered block, not delete");
+  assert.match(menu, /it\("post-delete", "מחיקה", post\.id, true\)/, "the author is offered delete, marked destructive");
+  assert.match(menu, /const items = postMenuItems\(post\)\.map/, "the ⋯ menu draws that one list");
+  assert.doesNotMatch(menu, /it\("report"/, "no report action remains");
   assert.doesNotMatch(src, /<div class="chip-row post-actions">\s*<button class="chip-btn" data-community-action="delete-post"/,
     "no card may put a delete chip back into the action row");
   assert.match(src, /askConfirm\(\{ title: "מחיקת פוסט".*action: "post-delete-rpc", payload: \{ postId: el\.dataset\.id \} \}\)/);
