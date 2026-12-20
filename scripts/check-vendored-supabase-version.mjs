@@ -60,6 +60,14 @@ if (vendored !== declared) {
 // `sha256sum vendor/supabase.js`, paste it here, and say in the PR why the
 // bundle changed. That is the whole control - it makes an unexplained edit
 // impossible to land quietly.
+// 2.120.1 re-vendor (BL-138, replaces Dependabot #305): same procedure.
+// `npm pack @supabase/supabase-js@2.118.0` was unpacked and its
+// `dist/umd/supabase.js` hashed: exactly the ee3be8de19...ed3d3 pinned for
+// 2.118.0, so nothing local sat on top of it. 2.120.1's `dist/umd/supabase.js`
+// was copied in unchanged; its first 2KB are byte-identical to 2.118.0's and
+// the version marker is present as a bare local (`sr=\`2.120.1\``), so the
+// regex above still matches. 223362 bytes, up from 218252.
+//
 // 2.118.0 re-vendor (replaces Dependabot #111, which bumped package.json
 // without re-vendoring): `npm pack @supabase/supabase-js@2.118.0`, its
 // `dist/umd/supabase.js` copied in unchanged (no build step of our own). The
@@ -90,7 +98,7 @@ if (vendored !== declared) {
 // version marker match below is real (`Hn=\`2.115.0\`` present in the
 // bundle) before pinning this hash - not just copying whatever the
 // dependency bump proposed.
-const EXPECTED_SHA256 = "ee3be8de192b97cb1d73d1e95d6b82bb1f6b658c0f97c4ef757fc331996ed3d3";
+const EXPECTED_SHA256 = "cd6b2c20154d569a06b18f3e73493db0e2d59b2ae44dd8317a046a8613ca5246";
 const actualSha = createHash("sha256").update(readFileSync(path.join(root, "vendor", "supabase.js"))).digest("hex");
 if (actualSha !== EXPECTED_SHA256) {
   console.error(`vendor/supabase.js content does not match its pinned hash.

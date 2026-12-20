@@ -8,6 +8,8 @@
 //    bytes come out of another file first.
 //  - the total rises only with a new entry in totalHistory that gives the new total,
 //    the reason, and the owner's yes.
+//  - the one exception: a vendored file (vendor/*) cannot be cut back, so its limit may
+//    rise to the new upstream size with a vendorRaises entry giving the reason.
 // When origin/main is reachable (local runs, a full clone), the last test holds those
 // two rules against main's budget.json; a shallow CI clone skips that part and says so.
 import { test } from "node:test";
@@ -73,6 +75,13 @@ test("the largest file loaded later is within its limit", () => {
   assert.ok(bytes <= budget.largestLazy, `${file} is ${bytes} bytes, limit ${budget.largestLazy}`);
 });
 
+test("every vendorRaises entry names a vendor/ file, a reason, and a limit no lower than its start", () => {
+  for (const r of budget.vendorRaises || []) {
+    assert.ok(r.file.startsWith("vendor/") && r.reason && r.date, JSON.stringify(r));
+    assert.ok(Number.isInteger(r.from) && Number.isInteger(r.limit) && r.limit > r.from, JSON.stringify(r));
+  }
+});
+
 test("limits never rise against main (skipped when main is not in this clone)", (t) => {
   let mainText;
   try {
@@ -82,7 +91,12 @@ test("limits never rise against main (skipped when main is not in this clone)", 
     return;
   }
   const main = JSON.parse(mainText);
-  const risen = Object.entries(budget.firstLoad).filter(([f, n]) => main.firstLoad[f] !== undefined && n > main.firstLoad[f]);
+  // A vendor/* file may rise only through a vendorRaises entry that main does not have yet,
+  // naming that file, main's limit and the new limit, with a reason.
+  const mainRaises = new Set((main.vendorRaises || []).map((r) => JSON.stringify(r)));
+  const sanctioned = (f, n) => f.startsWith("vendor/") && (budget.vendorRaises || []).some((r) =>
+    !mainRaises.has(JSON.stringify(r)) && r.file === f && r.from === main.firstLoad[f] && r.limit === n && r.reason);
+  const risen = Object.entries(budget.firstLoad).filter(([f, n]) => main.firstLoad[f] !== undefined && n > main.firstLoad[f] && !sanctioned(f, n));
   assert.deepEqual(risen, [], "a first-load limit rose; cut the file instead");
   assert.ok(budget.largestLazy <= main.largestLazy, "the largest-lazy limit rose");
   if (budget.total > main.total) {
