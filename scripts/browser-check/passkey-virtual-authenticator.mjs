@@ -118,6 +118,7 @@ check("Me: an account with a passkey is told so, the second-phone button is quie
 // The virtual authenticator answers the quiet autofill offer at once; switched off here so the button's own
 // tap is what signs in (passkey-signin.mjs covers the quiet offer).
 await page.evaluate(() => { PublicKeyCredential.isConditionalMediationAvailable = () => Promise.resolve(false); window.__va.length = 0; });
+/* global endSessionAndForgetPush */ // src/community/notifications.js, the app's sign-out
 await page.evaluate(() => endSessionAndForgetPush());
 await page.waitForFunction(() => !state.user, null, { timeout: 10000 });
 await switchTab(page, "tabCommunityBtn");

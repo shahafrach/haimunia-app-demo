@@ -296,6 +296,8 @@ export async function N(E) {
       else t.skip("this WebKit has no navigator.userActivation to read");
       await old.page.evaluate(() => { window.__labCreateError = "InvalidStateError"; });
     }
+    // In the page: passkey.js's shared-scope state and app.js's rerender.
+    /* global passkeyEnroll, rerender */
     await old.page.evaluate(() => { passkeyEnroll.done = false; passkeyEnroll.count = 0; passkeyEnroll.error = ""; rerender(); });
     const again = await old.page.waitForSelector('#passkeyPanel [data-passkey-enroll="ready"]', { timeout: 20000 }).then(() => true, () => false);
     if (!again) { t.check(false, "Me offers Face ID again", await old.page.locator("#passkeyPanel").first().innerText().catch(() => "no #passkeyPanel")); return; }
