@@ -399,9 +399,8 @@ test("turning it back ON is confirmed too - a toggle that only answers in one di
   const window = await bootedPanel({ localStorage: { "haimunia-demo:backupOptOut": "1" } });
   const toast = await tapCommunityAction(window, "backup-enable");
   assert.match(toast, /הופעל/);
-  // enableSyncIfAllowed() only flips the flag - it pushes nothing logged
-  // while backup was off - so the promise is about the NEXT save.
-  assert.match(toast, /מהשמירה הבאה/, "and does not imply a retroactive upload that never happens");
+  // BL-141: turning it on uploads the log already on the device, and the toast says so.
+  assert.match(toast, /האימונים במכשיר עולים לחשבון/, "the toast promises the upload that now happens");
 });
 
 test("HONESTY AT THE MOMENT OF OPTING OUT: the card states the two things a member wrongly assumes it did", async () => {
