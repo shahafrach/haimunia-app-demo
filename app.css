@@ -810,11 +810,8 @@
   .notif-group-body{ padding-inline-start:var(--space-sm); }
   #notificationsOverlay .modal-sheet{ background:var(--sheet-bg); }
 
-/* ---- מעגלים (BL-105, S4 proto "viewCircles") ----------------------------------------------
-   The circle's name is the switcher, the gear opens its sheet. "השבוע שלנו" is the hero: seven
-   columns, member avatars on their tints, joined when they trained together, a moon for my rest
-   day. Then three numbers, the calm challenge card and the feed. rem type, tokens only, logical
-   properties, every control 44px or more; at 200% text it reflows (columns keep their avatars). */
+/* ---- מעגלים (BL-105): the name switches, the gear manages, "השבוע שלנו" leads, then the feed.
+   rem type, tokens only, logical properties, every control 44px or more, reflows at 200%. */
   .c4-head{ flex-direction:row !important; align-items:center; justify-content:space-between; gap:10px; }
   .c4-head .scene-page__title{ min-width:0; margin:0; font-size:min(1.625rem, 8.5vw); }
   .cswitch{ display:inline-flex; align-items:center; gap:8px; min-height:48px; max-width:100%; text-align:start; color:var(--color-text); font:inherit; }
@@ -822,6 +819,10 @@
   .cswitch svg{ width:22px; height:22px; flex:none; color:var(--color-text-muted); }
   .c4-gear{ width:44px; height:44px; flex:none; display:grid; place-items:center; border-radius:var(--radius-pill); background:var(--color-surface); box-shadow:var(--shadow-1); color:var(--color-text); }
   .c4-gear svg{ width:24px; height:24px; }
+  .c4-invite-btn{ display:inline-flex; align-items:center; gap:6px; min-height:44px; margin-inline-start:auto; } .c4-invite-btn svg{ width:18px; height:18px; }
+  .c4-gear:active, .reaction-pill:active, .c4-secondary:active{ transform:scale(.94); }
+  .c4-empty-acts{ justify-content:center; margin-top:10px; }
+  @media (prefers-reduced-motion: reduce){ .c4-gear:active, .reaction-pill:active, .c4-secondary:active{ transform:none; } }
   .c4-sub{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:4px 0 0; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
   .c4-welcome{ margin:8px 0 0; font-size:0.9375rem; line-height:1.55; }
   .stack{ display:inline-flex; flex:none; }
@@ -917,7 +918,6 @@
   .c4-secondary{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:52px; margin-top:10px; padding:0 12px; border-radius:16px; background:var(--color-surface-2); color:var(--color-text); font-weight:700; font-size:1rem; }
   .c4-btns .c4-secondary{ margin-top:0; }
   .c4-secondary svg, .primary-btn svg{ width:20px; height:20px; flex:none; }
-  .c4-foot{ margin:16px 0 0; text-align:center; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
   /* The gear and switcher sheets. */
   .c4-group-h{ margin:22px 6px 8px; font-weight:700; font-size:0.875rem; color:var(--color-text-muted); }
   .c4-note{ margin:8px 6px 0; font-size:0.9375rem; line-height:1.45; color:var(--color-text-muted); }

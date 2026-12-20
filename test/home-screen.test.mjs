@@ -53,7 +53,7 @@ test("signed out: the week strip, the open logging card prefilled from last time
   const card = $(window, '[data-home-circles="none"]');
   assert.ok(card, "no circle: the next card invites to one");
   assert.equal(card.querySelectorAll("button").length, 2, "create and join");
-  for (const gateText of ["הוזמנת להצטרף", "יש לי קישור הזמנה", "התחברות", "קישור הזמנה"]) assert.ok(!t.includes(gateText), "no gate copy on Home: " + gateText);
+  for (const gateText of ["הוזמנת להצטרף", "יש לי קישור הזמנה", "יש לי קוד", "התחברות", "קישור הזמנה"]) assert.ok(!t.includes(gateText), "no gate copy on Home: " + gateText);
   assert.equal(window.document.getElementById("communityHead"), null, "no signed-in header");
 });
 

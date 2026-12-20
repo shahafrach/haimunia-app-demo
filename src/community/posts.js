@@ -135,48 +135,18 @@
     opts = opts || {};
     const authorless = !!opts.authorless;
     const name = authorless ? (opts.clubName || "המעגל") : (postAuthorName(post) || "חבר/ה");
-    // opts.markIcon lets one authorless post type stand out from the generic
-    // "ח" club mark every other authorless type (system, new-member) still
-    // shares - used by the announcement card so a club notice reads at a
-    // glance instead of looking like any other club-voice row in the feed.
+    // opts.markIcon: the announcement card's own mark instead of the club mark.
     const avatar = opts.markIcon
       ? `<span aria-hidden="true" class="u-w-40 u-h-40 u-fs-17 avatar-badge post-mark-icon">${opts.markIcon}</span>`
-      // Feed polish pass: 36px -> 40px, matching the reference mockup's
-      // heavier avatar weight relative to the rest of the card - scoped to
-      // just this one call site (the main feed card's own head), not every
-      // other 36px avatar in the app (comments, directory rows, etc. keep
-      // their own deliberate, smaller-context sizing).
       : authorless ? CLUB_MARK_HTML : memberAvatarHtml(post, name, 40);
     const roleBadge = "";
-    // THE NAME AND THE BADGE ARE SIBLINGS NOW, not a badge nested inside the
-    // name. Measured on a 390px phone: the badge was inside the name's own
-    // <button>, so "מאמן/ת ראשי/ת" wrapped to a second line WITH the name and
-    // picked up .link-btn's underline on the way. As a sibling in a flex row
-    // it is `flex:0 0 auto` - it never shrinks, never wraps - and the name
-    // beside it is free to ellipse on one line (.post-author-row,
-    // index.html). The title attribute is what gives back what the ellipsis
-    // takes away, for a mouse; the full name is in the DOM either way, so a
-    // screen reader was never reading the truncation.
-    //
-    // The inline style block is gone rather than trimmed: `font:inherit`
-    // there was silently overriding .post-author's own font-size, and every
-    // other property it set is now in the class, where the ellipsis rules it
-    // has to cooperate with also live.
+    // Name and badge are siblings: the name ellipses on one line, the title gives it back to a mouse.
     const nameLink = `<div class="post-author" title="${esc(name)}">${esc(name)}</div>`;
     const nameHtml = `<div class="post-author-row">${nameLink}${roleBadge}</div>`;
     return `<div class="post-head">${avatar}<div class="post-head-text">${nameHtml}<div class="post-time">${esc(relativeTime(postTimestamp(post)))}${postTypeTagHtml(post, opts)}</div></div>${opts.hideMenu ? "" : postMenuHtml(post)}</div>`;
   }
 
-  // ONE CARD, and this is the part of it a member reads first: who, when, and
-  // what KIND of thing this is. Every type gets a label - a small tag on the
-  // time line, not a `· word` glued to the timestamp, which is how it used to
-  // read and which made "הודעת מועדון" look like part of the date.
-  //
-  // opts.badge still wins where a renderer already had a better word for its
-  // own card than the generic type name (the announcement card's
-  // "הודעת מועדון", the coach card's "מאמן/ת"), so no existing label text
-  // changes - only where it is drawn and that the eleven types that never had
-  // one now do too.
+  // Who, when and what kind: every type gets a small tag on the time line; opts.badge wins.
   const POST_TYPE_LABELS = {
     POST_TEXT: "",
     POST_PHOTO: "תמונה",
@@ -192,50 +162,28 @@
   }
   function postTypeTagHtml(post, opts) {
     const label = postTypeLabel(post, opts);
-    // A plain post with nothing structured in it is not a "kind" of anything,
-    // so POST_TEXT deliberately maps to "" and renders no tag at all rather
-    // than a tag reading "פוסט" on nine cards out of ten.
     return label ? ` <span class="post-type-tag">${esc(label)}</span>` : "";
   }
 
-  // ONE BODY ORDER, for every type: media first when there is any, then the
-  // member's own words, then whatever structured result the type adds.
-  //
-  // Before this, each of the fourteen renderers chose its own order - the
-  // text card put the caption above the photo, the photo card put it below,
-  // the workout card put the result above both and the PR card put the media
-  // last - so two cards carrying the same three things read as two different
-  // layouts while scrolling past them. `result` is the only thing a renderer
-  // still decides, and it is always last.
+  // One body order for every type: media, the member's words, then the type's result.
   function postCardBody(post, result) {
     return postBodyHtml(post) + (result || "");
   }
 
+  // A post's actions, one list for the ⋯ menu and the long-press menu (src/entry-menu.js).
+  function postMenuItems(post) {
+    if (!post || !post.id) return [];
+    const it = (action, label, id, danger) => ({ action, label, id, danger: !!danger });
+    if (!postIsOwn(post)) return post.author_id ? [it("block", "חסימת החבר/ה", post.author_id, true)] : [];
+    return (postCanTagPartners(post) ? [it("post-tag-partners", "מי התאמן/ה איתי", post.id)] : [])
+      .concat(it("post-edit-caption", "עריכת כיתוב", post.id), it("post-delete", "מחיקה", post.id, true));
+  }
   function postMenuHtml(post) {
     if (!post || !post.id) return "";
     const id = esc(post.id);
-    const own = postIsOwn(post);
     const open = state.posts.openMenu === post.id;
-    const mi = (action, label, dataId, danger) =>
-      `<button class="post-menu-item${danger ? " danger" : ""}" role="menuitem" data-community-action="${action}" data-id="${esc(dataId)}">${esc(label)}</button>`;
-    let items = "";
-    if (own) {
-      // 202609220005. Own workout posts only, and only while the club has
-      // the module on - postCanTagPartners() is the same three conditions
-      // post_tag_training_partners() enforces.
-      if (postCanTagPartners(post)) items += mi("post-tag-partners", "מי התאמן/ה איתי", post.id);
-      items += mi("post-edit-caption", "עריכת כיתוב", post.id);
-      items += mi("post-delete", "מחיקה", post.id, true);
-    } else {
-      if (post.author_id) items += mi("block", "חסימת החבר/ה", post.author_id, true);
-    }
-    // aria-haspopup="menu", not "true": "true" is the legacy alias for
-    // "menu" and says nothing about WHICH pattern opens, and this one really
-    // is a menu - role="menu" with role="menuitem" children, arrow keys and
-    // Escape (see the keydown handler in cloud.js). aria-controls points the
-    // screen reader at the panel the button owns, and the panel is labelled
-    // by the button, so it is announced as "עוד פעולות, תפריט" rather than
-    // as an unnamed group of buttons.
+    const items = postMenuItems(post).map((m) => `<button class="post-menu-item${m.danger ? " danger" : ""}" role="menuitem" data-community-action="${m.action}" data-id="${esc(m.id)}">${esc(m.label)}</button>`).join("");
+    // A real menu: role="menu" items, arrow keys and Escape (postMenuKeydown).
     const menuId = `postMenu-${id}`;
     const btnId = `postMenuBtn-${id}`;
     return `<div class="post-menu-wrap">
@@ -567,10 +515,6 @@
     </article>`;
   }
 
-  // Both of these used to be the whole difference between two "types": the
-  // text card printed the caption first, the photo card printed it second.
-  // postCardBody() settles it for all fourteen, so the two are now the same
-  // card and differ only in the type tag their head carries.
   function renderTextPostCard(post) { return postCardShell(post, postCardBody(post)); }
   function renderPhotoPostCard(post) { return postCardShell(post, postCardBody(post)); }
 
@@ -666,12 +610,7 @@
       <div class="empty">לא ניתן להציג את הפוסט הזה</div>
     </article>`;
   }
-  // The loading card. Shaped like the card it stands in for - avatar, name,
-  // time, a media block, two text lines and an action row - so the feed does
-  // not visibly jump when the real rows land on top of it. Every block is
-  // .skeleton-block, which is one token-built rule in index.html (and one
-  // @media (prefers-reduced-motion) guard on its shimmer), not an inline
-  // background repeated six times here.
+  // The loading card, shaped like a post card so the feed does not jump when the rows land.
   function renderPostCardSkeleton() {
     return `<article class="chart-card post-card" aria-hidden="true"><div class="post-head"><span class="u-w-40 u-h-40 u-r-50pct avatar-badge skeleton-block"></span><div class="post-head-text"><div class="u-w-110 u-h-12 skeleton-block"></div><div class="u-w-64 u-h-10 u-mt-6 skeleton-block"></div></div></div><div class="u-h-150 u-r-12 u-mt-10 skeleton-block"></div><div class="u-h-11 u-mt-12 skeleton-block"></div><div class="u-h-11 u-w-70pct u-mt-7 skeleton-block"></div><div class="u-h-28 u-w-150 u-r-999 u-mt-14 skeleton-block"></div></article>`;
   }
@@ -704,19 +643,7 @@
 
 
   // ---- Per-post action menu (COMM-108) ----------------------------------
-  // FOCUS IS PART OF THE MENU, not an extra.
-  //
-  // rerender() rebuilds the tab with one innerHTML write, so the button that
-  // was just tapped no longer exists by the time this returns - which on a
-  // keyboard left focus on <body> with a menu open and nothing to arrow
-  // through, and left it on <body> again when the menu closed. Opening moves
-  // focus to the first item (what role="menu" promises), closing puts it back
-  // on the button that owns the menu, which is where a keyboard user expects
-  // to be when a popup goes away.
-  //
-  // Both lookups are by id and both are guarded: rerender() is synchronous
-  // here, but a caller that closes a menu from a screen where the card is no
-  // longer rendered must not throw.
+  // Opening moves focus to the first item, closing puts it back on the button (rerender rebuilds both).
   function focusPostMenuFirstItem(id) {
     const menu = document.getElementById(`postMenu-${id}`);
     const first = menu && menu.querySelector(".post-menu-item");
@@ -733,10 +660,7 @@
     if (wasOpen) focusPostMenuButton(id);
     else focusPostMenuFirstItem(id);
   }
-  // Arrow-key movement inside an open menu, and the close that returns focus.
-  // Called from cloud.js's one document keydown listener - there is no second
-  // listener attached per render, which a rebuilt-on-every-render DOM would
-  // otherwise accumulate.
+  // Arrow keys inside an open menu; called from cloud.js's one keydown listener.
   function postMenuKeydown(e) {
     const id = state.posts.openMenu;
     if (!id) return false;
@@ -771,16 +695,7 @@
     const e = state.posts.captionEdit;
     if (!e) return;
     const body = cleanPostBody(e.body);
-    // A TEXT-ONLY POST CANNOT BE EMPTIED. Live bug hunt, fresh round 3
-    // (2026-09-15): the save button stayed enabled on an emptied caption and
-    // fired the RPC anyway. The server refuses it ("a post needs text or at
-    // least one photo", 202609060007), so today the member only sees a failed
-    // round trip - but this repo's own history includes production running
-    // twenty migrations behind the code, and a guard that exists only in a
-    // migration is a guard that can be absent in production. Every sibling
-    // editor already checks locally: saveCommentEdit() refuses an empty
-    // comment, and the composer disables Publish for empty text with no
-    // photo. This is the one that did not.
+    // A text-only post cannot be emptied: checked here too, not only by the server.
     const post = findFeedPost(e.postId);
     const hasPhoto = !!(post && Array.isArray(post.media) && post.media.length);
     if (!body && !hasPhoto) {
@@ -788,17 +703,21 @@
       rerender();
       return;
     }
-    const { error } = await client.rpc("post_edit_caption", { post_id: e.postId, body });
-    if (error) { setMessage(failText("עריכת הכיתוב נכשלה", error)); return; }
+    // Optimistic: the card shows the new words at once; a failure puts the old ones and the editor back.
+    const was = post ? post.body : null;
     if (post) post.body = body;
     state.posts.captionEdit = null;
-    setMessage("הכיתוב עודכן");
     rerender();
+    const { error } = await client.rpc("post_edit_caption", { post_id: e.postId, body });
+    if (error) {
+      if (post) post.body = was;
+      state.posts.captionEdit = e;
+      setMessage(failText("עריכת הכיתוב נכשלה", error));
+      return;
+    }
+    setMessage("הכיתוב עודכן");
   }
-  // The second half of the twin deletePost() names above. The optimistic
-  // hide was already here — it just ran AFTER the RPC returned, so there was
-  // nothing to undo by the time the post left the screen. It now runs first
-  // and the RPC is what waits.
+  // Hidden at once with an undo; the RPC runs when the undo window closes.
   async function postDeleteViaMenu(postId) {
     const snapshot = Array.isArray(state.posts.held) ? state.posts.held.slice() : null;
     deferCommunityDelete({
@@ -811,6 +730,26 @@
         rerender();
       },
     });
+  }
+
+  // The bar's ביטול: the day leaves the circles it just went to, in one tap (and stays out of them).
+  async function undoDayShare() {
+    const b = state.circles.shareBar;
+    if (!b || b.queued) return;
+    state.circles.shareBar = null;
+    const ids = state.circles.list.filter((c) => b.names.indexOf(circleName(c.id)) >= 0).map((c) => c.id);
+    for (const id of ids) setSkip(b.day, id, true);
+    setMessage("השיתוף בוטל");
+    let problem = null;
+    for (const p of (await postedCircleIds(b.day)) || []) {
+      if (ids.indexOf(p.club_id) < 0) continue;
+      const { error } = await client.rpc("post_delete", { post_id: p.id });
+      if (error) problem = error;
+    }
+    for (const id of ids) delete state.circles.feed[id];
+    const c = currentCircle();
+    if (c && ids.indexOf(c.id) >= 0) loadFeed(c.id);
+    setMessage(problem ? failText("ביטול השיתוף נכשל", problem) : "השיתוף בוטל");
   }
 
   // ---- PR share prompt (COMM-105) --------------------------------------

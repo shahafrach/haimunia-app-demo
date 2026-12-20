@@ -53,7 +53,7 @@ test("a cold arriving member lands on a choice screen whose PRIMARY action is th
   // almost everybody needs. This is the whole inversion.
   const primaries = [...content.querySelectorAll(".save-btn")];
   assert.equal(primaries.length, 1, "the gate must offer exactly one primary action, so there is no ambiguity about the main path");
-  assert.equal(primaries[0].textContent.trim(), "יש לי קישור הזמנה");
+  assert.equal(primaries[0].textContent.trim(), "יש לי קוד"); // I-20 (iOS audit): the short name
   assert.equal(primaries[0].getAttribute("data-community-action"), "start-signup");
 
   // ...and it is NOT a login form. Before this change, a member who has
@@ -74,15 +74,12 @@ test("the invite-code screen's own reassurance moves UP to the gate verbatim, be
   // stops a nervous member concluding she has done something wrong. They
   // existed already - one screen further in, where the panic had already
   // happened.
-  assert.match(text, /בקישור הזמנה שמקבלים מחבר\/ה במעגל/);
-  // BL-121: anyone may open a circle of their own; the gate says so and offers it.
-  assert.match(text, /או יוצרים מעגל משלכם/);
+  // I-20 (iOS audit, 2026-12-20): one line says what a circle is and that the private log stays on the
+  // phone; then "יש לי קוד" and "יצירת מעגל" (BL-121: anyone may open one).
+  assert.match(text, /זוג או כמה חברים, סגור לכל השאר/);
+  assert.match(text, /היומן הפרטי שלכם נשאר במכשיר/, "what bounds the circle - your log stays on the phone - is on the FIRST screen");
   assert.ok(content.querySelector('[data-community-action="c-create-open"]'), "the gate offers to create a circle");
-  assert.match(text, /הקישור לא נוגע ליומן האימונים הפרטי שלכם/,
-    "the sentence that bounds the invite code - it does not touch your workout log - must be on the FIRST screen");
-  // And a plain statement of what the tab even is, which the old gate never
-  // made at all.
-  assert.match(text, /מעגל הוא זוג או כמה חברים/);
+  assert.equal(content.querySelectorAll("[data-circles-empty] p").length, 1, "one line, not paragraphs");
 });
 
 test("the staff sentence is deleted from the gate and rewritten in member terms on the login screen", async () => {
