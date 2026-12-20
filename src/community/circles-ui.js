@@ -1012,7 +1012,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const ring = document.createElement("div");
     ring.className = "c4-ptr";
     ring.setAttribute("aria-hidden", "true");
-    ring.innerHTML = '<span class="c4-ptr__ring"></span>';
+    ring.appendChild(document.createElement("span")).className = "c4-ptr__ring";
     document.body.appendChild(ring);
     let y0 = -1, p = 0, busy = false;
     const show = (v) => { p = v; ring.style.setProperty("--p", String(Math.min(1, v / 64))); ring.classList.toggle("is-on", v > 0); };
