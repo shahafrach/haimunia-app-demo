@@ -118,12 +118,12 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     if (!state.circles.loaded && (state.circles.loading || !state.redemption)) {
       return c4SkelScreen("", opts);
     }
-    // No circle and no bootstrap code: an invite is the way in; Me needs no circle (sign-out, export, delete).
+    // No circle and no code: an invite is the way in; Me needs no circle.
     const meWithoutCircle = !!(opts && opts.allowNoCircle && !state.user.is_anonymous && state.profile && String(state.profile.display_name || "").trim());
     // An account in no circle with no first-owner code (left the last one): my week and a join card
     // (BL-105). The sign-up path keeps the step.
     if (!inAny && !state.redemption && !j.token && !state.user.is_anonymous && state.profile && String(state.profile.display_name || "").trim() && state.profile.recovery_verified_at && !(opts && opts.allowNoCircle)) return renderNoCircleJoin();
-    // BL-121: someone who tapped "יצירת מעגל" skips the invite step; anyone signed up may create a circle.
+    // BL-121: after "יצירת מעגל" the invite step is skipped; any member may create.
     if (!inAny && !state.redemption && !meWithoutCircle && !state.circles.createIntent) return renderJoinStep();
     if (state.user.is_anonymous) {
       // BL-120: the circle the invite opened, by name, once the link checked out; a suggested login
@@ -211,7 +211,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function profileFormHtml(formId, p, showExtras) {
     const name = uiDraft(formId + ".displayName", p.display_name || "");
     const emoji = uiDraft(formId + ".emoji", p.emoji || "🙂");
-    // On Me (showExtras) the form sits inside the profile card's "עריכה" (BL-106): no card or title of its own.
+    // On Me (showExtras) the form sits in the profile card's "עריכה" (BL-106).
     return `<form id="${formId}"${showExtras ? ' class="me-edit-form"' : ""}>
       ${field(formId, "displayName", CLUB_NAME_LABEL, `<input class="text-input" name="displayName" dir="auto" value="${esc(name)}" data-draft="${formId}.displayName" placeholder="למשל דנה כהן" maxlength="40" required/>`)}
       ${field(formId, "emoji", "האימוג'י שלכם", `<input class="text-input" name="emoji" dir="auto" value="${esc(emoji)}" data-draft="${formId}.emoji" maxlength="16" required/>`)}
@@ -399,7 +399,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       <div class="next-card__body"><p class="next-card__eyebrow">${eyebrow}</p><p class="next-card__text">${body}</p><div class="next-card__actions">${actions}</div></div></section>`;
     if (configured && (known === "none" || known === "signed-out")) {
       const here = known === "none";
-      // BL-121: signed out, "יצירת מעגל" still creates: c-create-open starts sign-up and ends on the create sheet.
+      // BL-121: signed out, "יצירת מעגל" signs up, then opens the create sheet.
       const create = `data-community-action="c-create-open"`;
       const join = here ? `data-community-action="c-join-open"` : `data-action="switch-tab" data-tab="community"`;
       return card("הבא בתור", bidiText(HOME_NO_CIRCLE_LINE), `<button class="chip-btn" ${create}>יצירת מעגל</button><button class="chip-btn" ${join}>הצטרפות בקוד</button>`, ' data-home-circles="none"');
@@ -677,7 +677,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     }
     const total = people.reduce((n, d) => n + d.groups.reduce((k, g) => k + g.people.length, 0), 0);
     const roster = state.circles.members[c.id] || [];
-    // BL-123: a paused member is "בהפסקה"; one who trains again after a week without, a quiet "חזרה טובה".
+    // BL-123: a paused member is "בהפסקה"; back after a week off, "חזרה טובה".
     // A word beside the name, never a count or an order.
     const marks = c4MemberMarks(c, week);
     const legend = roster.length ? `<div class="c4-legend">${roster.map((m) => `<span data-member-mark="${marks[m.user_id] || ""}">${c4Av(m.emoji, circleTintFor(m.user_id))}${state.user && m.user_id === state.user.id ? "אני" : bidiText(m.display_name || "חבר/ה")}${marks[m.user_id] === "paused" ? '<small class="c4-mark">בהפסקה</small>' : marks[m.user_id] === "back" ? '<small class="c4-mark c4-mark--back">חזרה טובה</small>' : ""}</span>`).join("")}<span>${C4_ICONS.link}מחוברים: התאמנו יחד</span></div>` : "";
@@ -859,7 +859,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // The invite code is made once a session per circle, so "הזמנה" shares on the first tap.
     if (canInvite(c) && Array.isArray(state.circles.members[c.id])) setTimeout(() => prepareScreenInvite(c.id), 0);
     ptrInstall();
-    // BL-116: alone in the circle, the screen is the invite, then my week and the feed (BL-127: side by side on desktop).
+    // BL-116: alone in the circle, the invite leads (BL-127: side by side on desktop).
     const inner = c4IsAlone(c)
       ? c4SubHtml(c) + pendingTagsHtml() + dkSplit(c4AloneInviteHtml(c) + c4OursHtml(null), c4FeedHtml(c), "circle")
       : c4SubHtml(c) + pendingTagsHtml() + dkSplit(c4OursHtml(c) + sharingWeekButtonHtml(c) + c4ChallengeHtml(c), c4FeedHtml(c), "circle");
@@ -895,7 +895,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const row = (c) => {
       const cur = mine.targets[c.id] || 0;
       const n = cur || c4MyTarget(c);
-      // BL-116: unset reads "—" (the stepper's first tap sets the default), never a number that was not chosen.
+      // BL-116: unset reads "—" until the first tap, never an unchosen number.
       return `<div class="s4-row s4-row--static" data-target-row="${esc(c.id)}"><span class="s4-row__main"><b>${many ? `<bdi>${esc(c.name)}</bdi>` : "אימונים בשבוע"}</b><span>${cur ? (many ? "אימונים בשבוע" : "כל אימון נספר") : "עוד לא נקבע"}</span></span>
         <span class="s4-step" role="group" aria-label="${esc("יעד שבועי ב" + c.name)}"><button type="button" data-community-action="c-target-step" data-id="${esc(c.id)}" data-delta="-1" aria-label="פחות אימונים בשבוע"${cur && n <= 1 ? " disabled" : ""}>${C4_ICONS.minus}</button><span class="num" data-target-value="${esc(c.id)}" aria-live="polite">${cur ? n : "—"}</span><button type="button" data-community-action="c-target-step" data-id="${esc(c.id)}" data-delta="1" aria-label="יותר אימונים בשבוע"${n >= 21 ? " disabled" : ""}>${C4_ICONS.plus}</button></span></div>`;
     };

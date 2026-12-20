@@ -1382,30 +1382,9 @@ function celebrateFirstLog(label) {
   });
 }
 let celebrationOpenerEl = null;
-// UX audit: a celebration rendered on top of the 5-screen onboarding
-// explainer and hid it — both are .modal-overlay at the same z-index:50, so
-// two open at once stack by DOM order, not by which one is logically on top
-// (cloud.js hit the identical class of bug, see COMM-234 there). The
-// walkthrough is a flow you step through, not something to be interrupted,
-// so a celebration that lands while it is open is held and replayed on
-// close instead of being dropped: the badge is already marked seen by the
-// time we get here, so dropping it would silently swallow it.
-//
-// Generalised past the one overlay that was caught: the rule is that at most
-// one .modal-overlay carries .open at a time, so the celebration waits for
-// ANY registered app dialog, not just the explainer. The dialog registry
-// (registerAppDialog / APP_DIALOGS, further down this file) already knows
-// which ones are open, so this is a gate in front of existing infrastructure
-// rather than new bookkeeping.
-//
-// Two entries are excluded, both deliberately:
-//   - "celebration" itself, or it could never open.
-//   - "welcome", the boot-time first-run sheet. It owns focus and traps it,
-//     so no logging action is reachable while it is up; and its own exit
-//     path (saveWelcomeForm) closes it before running the achievement check,
-//     so gating on it would only ever defer popups that cannot occur through
-//     the UI. Onboarding, which that same exit path opens straight after, IS
-//     included — that is the stack the audit actually photographed.
+// UX audit: at most one .modal-overlay is open at a time, so a celebration that lands while any registered
+// app dialog is open waits and replays on close (the badge is already seen; dropping it would swallow it).
+// Excluded: "celebration" itself, and "welcome", which closes before the achievement check runs.
 const CELEBRATION_NON_BLOCKING_DIALOGS = ["celebration", "welcome"];
 let deferredCelebration = null;
 function blockingDialogOpen() {
@@ -2580,27 +2559,9 @@ async function saveSet(sanityConfirmed) {
   // BL-63: an edit to a set deleted since this tab loaded it is not saved (delete wins).
   if (existing && await deletedLocallySince("strength_entry", existing.id, recordLastChange(existing))) { dropDeletedElsewhere("set", existing.id); return; }
   try { await dbPut(entry); storageOK = true; } catch (e) { noteStorageError(e); render(); return; }
-  // Three separate gates stand between "the arithmetic says record" and a
-  // full-screen card, all from the same finding: praise that costs nothing
-  // teaches the member that praise from this app means nothing.
-  //
-  // 1. Editing NEVER re-fires a celebration, in either direction. Correcting
-  //    the audit's 300 kg typo down to 30 fired "שיא אישי חדש!" a second
-  //    time, for the LOWER number, because repRecordFor/bestEst1RM exclude
-  //    the row being edited — with the inflated value out of the way, every
-  //    corrected value looks like a record against what is left. A
-  //    correction is not an achievement, whatever the arithmetic says.
-  // 2. Nothing is a personal record until there is something to beat: design
-  //    spec 5.3.1 puts that at 3 prior entries for the same exercise, in
-  //    step with PR_TIERS' bronze rung moving from need 1 to need 3. With no
-  //    history every set is trivially a record, which is exactly how a
-  //    member earns five medals before they have done anything.
-  // The stored isPR flag stays honest under all of this (against everything
-  // else on file this really is the best set, and the chart and the flame
-  // read that flag); only the praise is withheld. celebratablePrEntryIds()
-  // (above) applies this same MIN_ENTRIES_BEFORE_PR rule wherever a PR gets
-  // counted or badged instead — "שיאים החודש" and the achievement engine's
-  // prTotal both read through it now, not the raw flag.
+  // Praise must mean something: (1) an edit never re-fires a celebration (a corrected typo is not an
+  // achievement); (2) nothing is a record before MIN_ENTRIES_BEFORE_PR prior entries (spec 5.3.1). The
+  // stored isPR flag stays honest; only the praise is withheld (celebratablePrEntryIds counts the same way).
   // BL-122: entries on EARLIER days, so the sets of a lift's first session never count as "before".
   const priorForExercise = entriesFor(selectedId, editId).filter((e) => (e.type === "duration") === (logEntryType === "duration") && e.date < date).length;
   // BL-122: one record a lift a day. A set that beats an earlier set of the same day that was already
