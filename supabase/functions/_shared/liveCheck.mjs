@@ -25,6 +25,8 @@ export const LIVE_CHECK_DOMAIN = "members.haimuniya.invalid";
 export const MIN_TOKEN_LENGTH = 32;
 export const MAX_TEST_MEMBERS = 5;
 export const SWEEP_DEFAULT_MINUTES = 60;
+// Calls a minute, all callers together (a full run makes about 40, most of them inspect polls). Counted in the database.
+export const CALLS_PER_MINUTE = 120;
 const EMAIL_RE = /^zz_livecheck_[0-9a-f]{6,10}@members\.haimuniya\.invalid$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const ACTIONS = Object.freeze(["create", "session", "inspect", "delete", "sweep"]);
@@ -56,6 +58,9 @@ function clampMinutes(v) {
 
 /**
  * One request. deps (all async, injected so the tests need no network):
+ *   hit(max)                          -> true while this minute's calls are within max (live_check_hit)
+ *   reserve(username, max)            -> void, throws "too_many_test_members" (live_check_reserve, advisory lock)
+ *   bind(username, id) / release(username, id) -> void (the registry, live_check_members)
  *   listUsers()                       -> [{ id, email, app_metadata, created_at }]
  *   getUser(id)                       -> user or null
  *   createUser({ email, password, app_metadata }) -> { id }
@@ -64,7 +69,7 @@ function clampMinutes(v) {
  *   deleteAsMember(session)           -> void   (rpc delete_my_account with the member's own session)
  *   deleteByAdmin(id)                 -> void   (fallback when the member path fails)
  *   inspect(id)                       -> { strength_entry, wod_entry, reminder_days, profile }
- *   leftovers(id)                     -> { "schema.table.column": n }
+ *   leftovers(id)                     -> { "schema.table.column": n }, only for a registered test member
  *   randomHex(n)                      -> n hex characters
  * Returns { status, body }.
  */
@@ -72,16 +77,29 @@ export async function handleLiveCheck({ authorization, token, body }, deps) {
   if (!isLiveCheckCaller(authorization, token)) return { status: 401, body: { error: "unauthorized" } };
   const action = body && typeof body.action === "string" ? body.action : "";
   if (!ACTIONS.includes(action)) return { status: 400, body: { error: "unknown_action" } };
+  if (!(await deps.hit(CALLS_PER_MINUTE))) return { status: 429, body: { error: "rate_limited" } };
 
   if (action === "create") {
-    const existing = (await deps.listUsers()).filter(isTestMember);
-    if (existing.length >= MAX_TEST_MEMBERS) return { status: 429, body: { error: "too_many_test_members", count: existing.length } };
     const username = newUsername(deps.randomHex(6));
+    try { await deps.reserve(username, MAX_TEST_MEMBERS); }
+    catch (e) {
+      if (/too_many_test_members/.test(String((e && e.message) || e))) return { status: 429, body: { error: "too_many_test_members" } };
+      throw e;
+    }
     const email = `${username}@${LIVE_CHECK_DOMAIN}`;
-    const created = await deps.createUser({ email, password: deps.randomHex(48), app_metadata: { live_check: true } });
-    await deps.createProfile(created.id, username);
-    const session = await deps.mintSession(email);
-    return { status: 200, body: { user_id: created.id, username, session } };
+    let created = null;
+    try {
+      created = await deps.createUser({ email, password: deps.randomHex(48), app_metadata: { live_check: true } });
+      await deps.bind(username, created.id);
+      await deps.createProfile(created.id, username);
+      const session = await deps.mintSession(email);
+      return { status: 200, body: { user_id: created.id, username, session } };
+    } catch (e) {
+      // Half made: undo it, then report.
+      if (created) { try { await deps.deleteByAdmin(created.id); } catch (e2) { /* the sweep tries again */ } }
+      if (!created) { try { await deps.release(username, null); } catch (e2) { /* freed after an hour */ } }
+      throw e;
+    }
   }
 
   if (action === "sweep") {
@@ -98,7 +116,8 @@ export async function handleLiveCheck({ authorization, token, body }, deps) {
   const user = await deps.getUser(id);
 
   if (action === "delete") {
-    if (!user) return { status: 200, body: { user_id: id, deleted: false, already_gone: true, leftovers: await deps.leftovers(id) } };
+    // Not in auth: nothing to delete, and no scan is run for a uuid that is not a known test member.
+    if (!user) return { status: 200, body: { user_id: id, deleted: false, already_gone: true } };
     if (!isTestMember(user)) return { status: 403, body: { error: "not_a_test_member" } };
     return { status: 200, body: await deleteMember(user, deps) };
   }
@@ -120,6 +139,9 @@ async function deleteMember(user, deps) {
     via = "admin";
     try { await deps.deleteByAdmin(user.id); } catch (e2) { error += " | admin: " + String((e2 && e2.message) || e2).slice(0, 160); via = "failed"; }
   }
-  const leftovers = await deps.leftovers(user.id);
-  return { user_id: user.id, deleted: via !== "failed", via, error, leftovers, clean: Object.keys(leftovers || {}).length === 0 };
+  // The registry row is what lets live_check_leftovers count this uuid at all; it is freed right after.
+  let leftovers = null;
+  try { leftovers = await deps.leftovers(user.id); } catch (e) { error += " | leftovers: " + String((e && e.message) || e).slice(0, 160); }
+  if (via !== "failed") { try { await deps.release(null, user.id); } catch (e) { /* freed by the next reserve */ } }
+  return { user_id: user.id, deleted: via !== "failed", via, error, leftovers, clean: !!leftovers && Object.keys(leftovers).length === 0 };
 }

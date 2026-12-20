@@ -3,7 +3,8 @@
 --   2. analytics_events: a test member's row is dropped; a real member's row is kept.
 --   3. profiles: the handle prefix zz_livecheck_ is reserved for test members.
 --   4. circle_members: a test member and a real member never share a circle.
---   5. live_check_leftovers: counts what still names a member; service_role only.
+--   5. live_check_reserve / bind / release: the registry and its atomic cap; live_check_hit: calls a minute.
+--   6. live_check_leftovers: counts what still names a REGISTERED test member, refuses any other uuid; service_role only.
 
 \set rls_helpers_included true
 create extension if not exists pgtap with schema extensions;
@@ -53,9 +54,9 @@ select is((select count(*)::int from public.analytics_events where id = 'bbbbbbb
 select lives_ok($$ insert into public.profiles (id, handle, display_name) values ('bbbbbbbb-1420-4000-8000-000000000001', 'zz_livecheck_a1b2c3', 'בדיקה חיה') $$,
   'a test member gets the reserved handle');
 select throws_ok($$ insert into public.profiles (id, handle, display_name) values ('bbbbbbbb-1420-4000-8000-000000000002', 'zz_livecheck_ffffff', 'x') $$,
-  '23514', 'handle_reserved', 'a member with only the prefix in the e-mail does not');
+  '23505', 'handle_reserved', 'a member with only the prefix in the e-mail does not (23505, like a taken handle)');
 select throws_ok($$ update public.profiles set handle = 'zz_livecheck_m1' where id = tests.uid('m1') $$,
-  '23514', 'handle_reserved', 'a real member cannot rename into the prefix');
+  '23505', 'handle_reserved', 'a real member cannot rename into the prefix');
 
 -- 4. Circle isolation --------------------------------------------------------------------------------------------
 insert into public.clubs (id, name, type, created_by) values ('bbbbbbbb-1420-4000-8000-0000000000c1', 'bl142 real circle', 'friends', tests.uid('m1'));
@@ -68,11 +69,27 @@ insert into public.circle_members (club_id, user_id, role) values ('bbbbbbbb-142
 select throws_ok($$ insert into public.circle_members (club_id, user_id) values ('bbbbbbbb-1420-4000-8000-0000000000c2', tests.uid('m2')) $$,
   'P0001', 'live_check_isolation', 'a real member cannot join a test member''s circle');
 
--- 5. Leftovers -------------------------------------------------------------------------------------------------
+-- 5. Registry, cap, rate ----------------------------------------------------------------------------------------
+select ok(not has_table_privilege('authenticated', 'public.live_check_members', 'select')
+      and not has_table_privilege('anon', 'public.live_check_members', 'select'), 'no client reads the registry');
+select ok(not has_function_privilege('authenticated', 'public.live_check_reserve(text, integer)', 'execute')
+      and not has_function_privilege('authenticated', 'public.live_check_hit(integer)', 'execute'), 'no client reserves or counts calls');
+delete from public.live_check_members;
+select lives_ok($$ select public.live_check_reserve('zz_livecheck_a1b2c3', 2) $$, 'a first reservation');
+select lives_ok($$ select public.live_check_bind('zz_livecheck_a1b2c3', 'bbbbbbbb-1420-4000-8000-000000000001') $$, 'bound to its user');
+select lives_ok($$ select public.live_check_reserve('zz_livecheck_000001', 2) $$, 'a second one, inside the cap');
+select throws_ok($$ select public.live_check_reserve('zz_livecheck_000002', 2) $$, 'P0001', 'too_many_test_members', 'the cap holds');
+select throws_ok($$ select public.live_check_reserve('dana', 9) $$, '23514', null, 'only a reserved username');
+select lives_ok($$ select public.live_check_release('zz_livecheck_000001', null) $$, 'release by username');
+delete from public.live_check_rate;
+select ok(public.live_check_hit(2) and public.live_check_hit(2) and not public.live_check_hit(2), 'the third call in a minute is refused at 2');
+
+-- 6. Leftovers -------------------------------------------------------------------------------------------------
 select ok(not has_function_privilege('authenticated', 'public.live_check_leftovers(uuid)', 'execute')
       and not has_function_privilege('anon', 'public.live_check_leftovers(uuid)', 'execute'),
   'leftovers: no client role');
 select ok(has_function_privilege('service_role', 'public.live_check_leftovers(uuid)', 'execute'), 'leftovers: service_role');
+select throws_ok($$ select public.live_check_leftovers(tests.uid('m1')) $$, 'P0001', 'not_a_test_member', 'a real member''s rows are never counted');
 select ok(public.live_check_leftovers('bbbbbbbb-1420-4000-8000-000000000001') ? 'public.profiles.id'
       and public.live_check_leftovers('bbbbbbbb-1420-4000-8000-000000000001') ? 'auth.users.id'
       and public.live_check_leftovers('bbbbbbbb-1420-4000-8000-000000000001') ? 'public.circle_members.user_id',
@@ -81,7 +98,7 @@ delete from public.circle_members where user_id = 'bbbbbbbb-1420-4000-8000-00000
 delete from public.clubs where created_by = 'bbbbbbbb-1420-4000-8000-000000000001';
 delete from public.profiles where id = 'bbbbbbbb-1420-4000-8000-000000000001';
 delete from auth.users where id = 'bbbbbbbb-1420-4000-8000-000000000001';
-select is(public.live_check_leftovers('bbbbbbbb-1420-4000-8000-000000000001'), '{}'::jsonb, 'after the deletion nothing is left');
+select is(public.live_check_leftovers('bbbbbbbb-1420-4000-8000-000000000001'), '{}'::jsonb, 'after the deletion nothing is left (the registry row itself is not counted)');
 
 select * from finish();
 rollback;

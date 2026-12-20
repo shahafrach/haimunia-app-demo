@@ -20,7 +20,7 @@ if (!process.env.LIVE_CHECK_TOKEN) {
 let bad = 0;
 const report = (r) => {
   const left = r.leftovers ? Object.keys(r.leftovers) : [];
-  const ok = (r.deleted || r.already_gone) && left.length === 0;
+  const ok = !!r.already_gone || (!!r.deleted && r.clean === true);
   if (!ok) bad++;
   console.log(`${ok ? "clean" : "NOT CLEAN"}  ${r.user_id}  ${r.already_gone ? "already gone" : "deleted via " + r.via}${r.error ? " (" + r.error + ")" : ""}${left.length ? "  left: " + JSON.stringify(r.leftovers) : ""}`);
 };

@@ -56,12 +56,13 @@ jobs:
     permissions:
       contents: read
       issues: write
-    env:
-      LIVE_CHECK_TOKEN: ${{ secrets.LIVE_CHECK_TOKEN }}
+    # LIVE_CHECK_TOKEN is given to the three steps that call the function (the check, the cleanup, the sweep) and to
+    # nothing else: not npm ci, not the Playwright install, not the issue step.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -75,6 +76,7 @@ jobs:
       - name: the live check
         working-directory: scripts/live-check
         env:
+          LIVE_CHECK_TOKEN: ${{ secrets.LIVE_CHECK_TOKEN }}
           REQUESTED_MODE: ${{ inputs.mode }}
         run: |
           MODE="${REQUESTED_MODE:-full}"
@@ -91,11 +93,15 @@ jobs:
       - name: delete this run's test member again
         if: always()
         working-directory: scripts/live-check
+        env:
+          LIVE_CHECK_TOKEN: ${{ secrets.LIVE_CHECK_TOKEN }}
         run: node cleanup.mjs --target live
 
       - name: sweep test members older than an hour
         if: always()
         working-directory: scripts/live-check
+        env:
+          LIVE_CHECK_TOKEN: ${{ secrets.LIVE_CHECK_TOKEN }}
         run: node cleanup.mjs --target live --sweep
 
       - name: summary
@@ -137,6 +143,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -169,6 +177,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -205,7 +215,8 @@ jobs:
           umask 077
           TOKEN="$(openssl rand -hex 32)"
           echo "::add-mask::$TOKEN"
-          echo "LIVE_CHECK_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          # In a file only the two steps that call the function read, not in GITHUB_ENV.
+          printf '%s' "$TOKEN" > "$RUNNER_TEMP/live-check.token"
           ENV_FILE="$RUNNER_TEMP/fn.env"
           printf 'LIVE_CHECK_TOKEN=%s\nRECOVERY_CODE_HMAC_SECRET=%s\n' "$TOKEN" "$(openssl rand -hex 32)" > "$ENV_FILE"
           # As in e2e.yml: the local Edge runtime resolves a different esm.sh build than the lockfiles record;
@@ -241,12 +252,12 @@ jobs:
 
       - name: the live check, against the local stack
         working-directory: scripts/live-check
-        run: node run.mjs --target local --mode full
+        run: LIVE_CHECK_TOKEN="$(cat "$RUNNER_TEMP/live-check.token")" node run.mjs --target local --mode full
 
       - name: the sweep removes a test member, and refuses a real one
         if: always()
         working-directory: scripts/live-check
-        run: node selftest-local.mjs
+        run: LIVE_CHECK_TOKEN="$(cat "$RUNNER_TEMP/live-check.token")" node selftest-local.mjs
 
       - name: functions log
         if: failure()

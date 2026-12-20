@@ -9,7 +9,7 @@
 // SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and SUPABASE_ANON_KEY are injected by the runtime. No CORS: a browser
 // never calls this function.
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
-import { handleLiveCheck } from "../_shared/liveCheck.mjs";
+import { handleLiveCheck, isLiveCheckCaller } from "../_shared/liveCheck.mjs";
 
 const NO_SESSION = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
 
@@ -24,20 +24,31 @@ Deno.serve(async (req: Request) => {
     new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   if (req.method !== "POST") return reply(405, { error: "method_not_allowed" });
 
+  // Auth first, before the body is read or any client is made. An unset or short secret admits nobody: 401.
+  const token = Deno.env.get("LIVE_CHECK_TOKEN") || "";
+  const header = req.headers.get("x-live-check-token");
+  if (!isLiveCheckCaller(header, token)) return reply(401, { error: "unauthorized" });
+
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const token = Deno.env.get("LIVE_CHECK_TOKEN") || "";
-  const header = req.headers.get("x-live-check-token");
-  // Refuse before any client is made: an unconfigured function answers like a wrong token.
-  if (!supabaseUrl || !serviceRoleKey || !anonKey) return reply(header && token ? 500 : 401, { error: header && token ? "not_configured" : "unauthorized" });
+  if (!supabaseUrl || !serviceRoleKey || !anonKey) return reply(500, { error: "not_configured" });
 
   const admin = createClient(supabaseUrl, serviceRoleKey, NO_SESSION);
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { /* the handler answers unknown_action */ }
 
+  const rpc = async (fn: string, args: Record<string, unknown>) => {
+    const { data, error } = await admin.rpc(fn, args);
+    if (error) throw new Error(error.message);
+    return data;
+  };
   const deps = {
     randomHex,
+    hit: async (max: number) => (await rpc("live_check_hit", { p_max: max })) === true,
+    reserve: (username: string, max: number) => rpc("live_check_reserve", { p_username: username, p_max: max }),
+    bind: (username: string, id: string) => rpc("live_check_bind", { p_username: username, p_user: id }),
+    release: (username: string | null, id: string | null) => rpc("live_check_release", { p_username: username, p_user: id }),
     async listUsers() {
       const out: unknown[] = [];
       for (let page = 1; page <= 20; page++) {

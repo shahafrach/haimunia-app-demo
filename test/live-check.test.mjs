@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert";
 import fs from "node:fs";
-import { handleLiveCheck, isLiveCheckCaller, isTestMember, newUsername, MAX_TEST_MEMBERS } from "../supabase/functions/_shared/liveCheck.mjs";
+import { handleLiveCheck, isLiveCheckCaller, isTestMember, newUsername, MAX_TEST_MEMBERS, CALLS_PER_MINUTE } from "../supabase/functions/_shared/liveCheck.mjs";
 import { failureBody, ISSUE_TITLE } from "../scripts/live-check/issue.mjs";
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -15,6 +15,11 @@ function deps(users = [], calls = []) {
   return {
     calls,
     randomHex: (n) => "abcdef0123456789abcdef0123456789abcdef0123456789".slice(0, n),
+    hit: async () => true,
+    reserved: [],
+    reserve: async function (u, max) { if (this.reserved.length >= max) throw new Error("too_many_test_members"); this.reserved.push(u); calls.push(["reserve", u, max]); },
+    bind: async (u, id) => { calls.push(["bind", u, id]); },
+    release: async (u, id) => { calls.push(["release", u, id]); },
     listUsers: async () => users,
     getUser: async (id) => users.find((u) => u.id === id) || null,
     createUser: async (p) => { calls.push(["createUser", p]); return { id: ID }; },
@@ -23,7 +28,7 @@ function deps(users = [], calls = []) {
     deleteAsMember: async () => { calls.push(["deleteAsMember"]); },
     deleteByAdmin: async (id) => { calls.push(["deleteByAdmin", id]); },
     inspect: async () => ({ strength_entry: 1, wod_entry: 1, reminder_days: [0, 3], profile: true }),
-    leftovers: async () => ({}),
+    leftovers: async (id) => { calls.push(["leftovers", id]); return {}; },
   };
 }
 const call = (body, d, header = TOKEN) => handleLiveCheck({ authorization: header, token: TOKEN, body }, d);
@@ -47,17 +52,35 @@ test("a test member needs the service-role flag AND the reserved e-mail", () => 
   assert.ok(newUsername("abcdef").length <= 24, "inside the 3 to 24 handle rule");
 });
 
-test("create: flagged user, reserved handle, a session; capped at MAX_TEST_MEMBERS", async () => {
+test("create: reserved under the atomic cap, flagged user bound to the registry, reserved handle, a session", async () => {
   const d = deps();
   const out = await call({ action: "create" }, d);
   assert.equal(out.status, 200);
   assert.equal(out.body.username, "zz_livecheck_abcdef");
+  assert.deepEqual(d.calls.map((c) => c[0]).slice(0, 4), ["reserve", "createUser", "bind", "createProfile"], "the place is taken before the user exists");
+  assert.equal(d.calls.find((c) => c[0] === "reserve")[2], MAX_TEST_MEMBERS);
   const created = d.calls.find((c) => c[0] === "createUser")[1];
   assert.deepEqual(created.app_metadata, { live_check: true });
   assert.equal(created.email, "zz_livecheck_abcdef@members.haimuniya.invalid");
-  assert.deepEqual(d.calls.find((c) => c[0] === "createProfile").slice(1), [ID, "zz_livecheck_abcdef"]);
-  const many = Array.from({ length: MAX_TEST_MEMBERS }, (_, i) => testUser({ id: ID.slice(0, -1) + i }));
-  assert.equal((await call({ action: "create" }, deps(many))).status, 429);
+  const full = deps();
+  full.reserved = Array(MAX_TEST_MEMBERS).fill("x");
+  const capped = await call({ action: "create" }, full);
+  assert.equal(capped.status, 429);
+  assert.ok(!full.calls.some((c) => c[0] === "createUser"), "no user is made past the cap");
+  const half = deps();
+  half.createProfile = async () => { throw new Error("boom"); };
+  await assert.rejects(call({ action: "create" }, half), /boom/);
+  assert.ok(half.calls.some((c) => c[0] === "deleteByAdmin"), "a half-made member is deleted at once");
+});
+
+test("at most CALLS_PER_MINUTE calls a minute, counted before any work", async () => {
+  const d = deps();
+  d.hit = async (max) => { assert.equal(max, CALLS_PER_MINUTE); return false; };
+  const out = await call({ action: "create" }, d);
+  assert.equal(out.status, 429);
+  assert.equal(out.body.error, "rate_limited");
+  assert.equal(d.calls.length, 0);
+  assert.equal((await call({ action: "sweep" }, d, "wrong")).status, 401, "auth is checked before the count");
 });
 
 test("a real member is refused for every per-member action; delete of a gone member only reports leftovers", async () => {
@@ -66,12 +89,14 @@ test("a real member is refused for every per-member action; delete of a gone mem
     const d = deps([real]);
     const out = await call({ action, user_id: ID }, d);
     assert.equal(out.status, 403, action);
-    assert.ok(!d.calls.some((c) => /delete|mintSession/.test(c[0])), `${action} touched nothing`);
+    assert.ok(!d.calls.some((c) => /delete|mintSession|leftovers/.test(c[0])), `${action} touched nothing and counted nothing`);
   }
   assert.equal((await call({ action: "inspect", user_id: "not-a-uuid" }, deps())).status, 400);
-  const gone = await call({ action: "delete", user_id: ID }, deps([]));
+  const goneDeps = deps([]);
+  const gone = await call({ action: "delete", user_id: ID }, goneDeps);
   assert.equal(gone.status, 200);
   assert.equal(gone.body.already_gone, true);
+  assert.ok(!goneDeps.calls.some((c) => c[0] === "leftovers"), "no scan for a uuid that is not a test member");
 });
 
 test("delete goes through the member's own delete_my_account, falls back to the admin path, and reports leftovers", async () => {
@@ -79,6 +104,7 @@ test("delete goes through the member's own delete_my_account, falls back to the 
   const out = await call({ action: "delete", user_id: ID }, d);
   assert.equal(out.body.via, "delete_my_account");
   assert.equal(out.body.clean, true);
+  assert.deepEqual(d.calls.slice(-2).map((c) => c[0]), ["leftovers", "release"], "leftovers while the registry row exists, then it is freed");
   const failing = deps([testUser()]);
   failing.deleteAsMember = async () => { throw new Error("rate_limited"); };
   failing.leftovers = async () => ({ "public.profiles.id": 1 });
@@ -102,6 +128,7 @@ test("the Edge Function is wired: config.toml, deploy list, packaging", () => {
   assert.match(read(".github/workflows/deploy-edge-functions.yml"), /options: \[all,[^\]]*\blive-check\b/);
   const index = read("supabase/functions/live-check/index.ts");
   assert.match(index, /handleLiveCheck/);
+  assert.ok(index.indexOf("isLiveCheckCaller(header, token)") < index.indexOf("req.json()") && index.indexOf("isLiveCheckCaller(header, token)") < index.indexOf("createClient(supabaseUrl"), "auth before the body and before any client");
   assert.match(index, /LIVE_CHECK_TOKEN/);
   assert.match(index, /rpc\("delete_my_account"\)/, "the product's own deletion path");
   assert.doesNotMatch(index, /Access-Control-Allow-Origin|console\./i, "no CORS (no browser calls it), no logging");
@@ -109,12 +136,18 @@ test("the Edge Function is wired: config.toml, deploy list, packaging", () => {
 
 test("the migration: the predicate, three guards and the leftovers count; no client role gets any of them", () => {
   const sql = read("supabase/migrations/202612200002_bl142_live_check.sql");
-  for (const fn of ["live_check_member(uuid)", "analytics_events_skip_live_check()", "profiles_reserve_live_check_handle()", "circle_members_live_check_isolation()", "live_check_leftovers(uuid)"]) {
+  for (const fn of ["live_check_member(uuid)", "analytics_events_skip_live_check()", "profiles_reserve_live_check_handle()", "circle_members_live_check_isolation()", "live_check_leftovers(uuid)",
+    "live_check_reserve(text, integer)", "live_check_bind(text, uuid)", "live_check_release(text, uuid)", "live_check_hit(integer)"]) {
     assert.match(sql, new RegExp(`revoke all on function public\\.${fn.replace(/[()]/g, "\\$&")} from public, anon, authenticated;`), fn);
   }
   assert.match(sql, /grant execute on function public\.live_check_leftovers\(uuid\) to service_role;/);
   assert.doesNotMatch(sql, /grant [^;]* to (anon|authenticated)/);
-  assert.equal((sql.match(/security definer set search_path = ''/g) || []).length, 5);
+  assert.equal((sql.match(/security definer set search_path = ''/g) || []).length, 9);
+  assert.match(sql, /pg_advisory_xact_lock/, "the cap is taken under a lock");
+  assert.match(sql, /if not exists \(select 1 from public\.live_check_members m where m\.user_id = p_user\)/, "leftovers only for a registered test member");
+  for (const t of ["live_check_members", "live_check_rate"]) {
+    assert.match(sql, new RegExp(`alter table public\\.${t} enable row level security;\\nrevoke all on public\\.${t} from public, anon, authenticated;`), t);
+  }
   assert.match(sql, /raw_app_meta_data ->> 'live_check'/, "the flag is app_metadata (service role), never user_metadata");
   assert.ok(fs.existsSync(new URL("../supabase/tests/0174_bl142_live_check_test.sql", import.meta.url)), "pgTAP test");
 });
@@ -130,6 +163,9 @@ test("the workflow: daily, issues only on the live job, cleanup always, no secre
   assert.match(yml, /if: success\(\)[\s\S]*node issue\.mjs pass/);
   assert.match(yml, /!scripts\/live-check\/artifacts\/member\.json/, "the member file is not uploaded");
   assert.doesNotMatch(yml, /echo[^\n]*\$\{?LIVE_CHECK_TOKEN/, "the token is never echoed");
+  assert.doesNotMatch(yml.split("steps:")[0] + yml.split("live:")[1].split("steps:")[0], /LIVE_CHECK_TOKEN: \$\{\{ secrets/, "no job-level token");
+  assert.equal((yml.match(/LIVE_CHECK_TOKEN: \$\{\{ secrets\.LIVE_CHECK_TOKEN \}\}/g) || []).length, 3, "only the check, the cleanup and the sweep get it");
+  assert.equal((yml.match(/actions\/checkout@/g) || []).length, (yml.match(/persist-credentials: false/g) || []).length, "no checkout keeps credentials");
   assert.match(yml, /pr-readonly:[\s\S]*--mode read-only/);
   assert.doesNotMatch(yml.split("pr-readonly:")[1].split("pr-local:")[0], /secrets\./, "the PR jobs use no repository secret");
   assert.doesNotMatch(yml.split("pr-local:")[1], /secrets\./);
@@ -154,4 +190,12 @@ test("the issue text names the failed step, its screenshot and the log tail", ()
   assert.match(body, /artifacts\/2/);
   assert.match(body, /FAIL {2}04 wod/);
   assert.match(failureBody({ results: null, log: "", runUrl: "u" }), /failed before or outside the check/);
+});
+
+test("a display name that maps to the reserved prefix is treated as a taken handle, not as a failed save", () => {
+  // The database answers 23505 (the taken-handle code), so the client's own candidate walk handles it unchanged.
+  assert.match(read("supabase/migrations/202612200002_bl142_live_check.sql"), /raise exception 'handle_reserved' using errcode = '23505';/);
+  const auth = read("src/community/auth.js");
+  assert.match(auth, /if \(!error \|\| error\.code !== "23505"\) break;/, "the next candidate is tried");
+  assert.match(auth, /if \(error\.code === "23505"\) setFieldErrors\(formId, \{ displayName: "השם הזה כבר תפוס/, "and the normal message is shown");
 });

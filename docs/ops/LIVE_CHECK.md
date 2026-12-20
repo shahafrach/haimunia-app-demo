@@ -37,7 +37,11 @@ short secret admits nobody, and every other caller gets 401. On the server it us
 - count the member's synced rows, delete the member, and sweep old test members.
 
 Every per-member action refuses any member who lacks **both** marks. Only the service role can write
-`app_metadata`, so no member can mark an account as a test account.
+`app_metadata`, so no member can mark an account as a test account. The token is checked before the body is read,
+and an unset or short secret answers 401. Calls are capped at 120 a minute, counted in the database
+(`live_check_hit`). At most 5 test members exist at once: the place is taken under an advisory lock
+(`live_check_reserve`) before the user is made. In the workflow, only the check, cleanup and sweep steps get the
+token, and no checkout keeps credentials.
 
 **Why not (b), a Turnstile test widget.** Cloudflare's test site keys only pass when the server checks them with
 the matching test *secret*. Production's Supabase holds the real secret. A test widget on production would mean
@@ -64,7 +68,10 @@ sign-in with the CAPTCHA runs in lab persona N.
 The database enforces this (migration `202612200002_bl142_live_check.sql`, pgTAP `0174`), not only the script:
 
 - `analytics_events`: a test member's row is dropped. The browser also blocks those requests.
-- `profiles`: the handle prefix `zz_livecheck_` is reserved for test members.
+- `profiles`: the handle prefix `zz_livecheck_` is reserved for test members. A member whose name maps to it gets
+  23505, like a taken handle, so the profile form tries its next candidate and shows the usual message.
+- `live_check_members`: the registry of test members. `live_check_leftovers` counts rows only for a uuid in it and
+  refuses any other. A `delete` for a uuid that is not in auth returns `already_gone` and scans nothing.
 - `circle_members`: a test member and a real member can never share a circle, in either direction. The test member
   joins no circle at all.
 
