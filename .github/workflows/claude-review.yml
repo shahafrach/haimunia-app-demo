@@ -150,7 +150,7 @@ jobs:
         # what that test exists to prevent. To take a newer version, re-resolve
         # the tag (`git ls-remote https://github.com/anthropics/claude-code-action refs/tags/v1^{}`)
         # and update both the SHA and the version in this comment.
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
@@ -243,7 +243,7 @@ jobs:
         if: github.event_name != 'pull_request' && steps.auth.outputs.present == 'true' && steps.source.outputs.fork != 'true'
         # Same pin, same reason - see the version comment on the step above.
         # These two SHAs are twins: bump them together.
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: |
