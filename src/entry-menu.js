@@ -201,6 +201,8 @@
     if (!open) return;
     const { root, t } = open;
     open = null;
+    // Only the lift of the finger that opened the menu is swallowed, never a later tap.
+    swallowUntil = 0;
     root.classList.remove("is-open");
     root.removeEventListener("keydown", keys);
     setTimeout(() => root.remove(), reduced() ? 0 : 180);
@@ -251,6 +253,7 @@
     return true;
   }
   document.addEventListener("pointerdown", (e) => {
+    if (!open) swallowUntil = 0;
     if (open || e.pointerType === "mouse" || !e.isPrimary) return;
     const el = rowOf(e.target);
     if (!el) return;

@@ -109,6 +109,13 @@ async function openCircle(opts = {}) {
   const back = await page.evaluate(() => document.activeElement && document.activeElement.id);
   check("Escape closes it and focus goes back to the post's ⋯", back === "postMenuBtn-p1", back);
   check("the finger's lift did not open anything else", !(await page.$(".post-menu")));
+  // A tap right after the menu closed is a tap: only the opening finger's lift is swallowed.
+  const quick = '#content [data-post-id="p1"] [data-community-action="react"]';
+  await page.locator(quick).first().click();
+  const flipped = await page.waitForFunction((q) => document.querySelector(q).getAttribute("aria-pressed") === "true", quick, { timeout: 1000 }).then(() => true, () => false);
+  check("a tap right after closing the menu still reacts", flipped);
+  await page.locator(quick).first().click();
+  await page.waitForTimeout(600);
 
   // Keyboard way in: Shift+F10 on the focused ⋯ opens the same menu.
   await page.focus("#postMenuBtn-p1");
