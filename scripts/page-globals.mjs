@@ -5,4 +5,7 @@ export const PAGE_GLOBALS = [
   "applyFieldValue", "closeNotifications", "closeTermSheet", "closeWodBuilder", "dbSetSetting",
   "entries", "loadFirstOpenDate", "loadLastSeenVersion", "markFreshSignIn", "openAchievements", "openHeaderNotifications",
   "openNotifications", "passkeyEnroll", "render", "rerender", "state", "switchAppTab", "unseenReleaseNotes",
+  // BL-142, scripts/live-check: the session, the WOD save path and the reminder setting the live check drives.
+  "APP_VERSION", "allWods", "client", "loadReminderPrefs", "saveReminder", "saveWod", "selectedWodId", "wodById",
+  "wodEntries", "wodMinutes", "wodRx",
 ];

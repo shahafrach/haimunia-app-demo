@@ -1,0 +1,256 @@
+# The daily live check (BL-142): a real browser against the LIVE site, box-log.pages.dev, and its Supabase project.
+# docs/ops/LIVE_CHECK.md: what each step checks, what it cannot check and why, and the owner's set-up.
+#
+#   live        every morning (03:37 UTC) and on demand. A throwaway test member (zz_livecheck_<hex>, flagged by the
+#               service role) logs a set, a WOD and a setting; a second browser sees them synced; Face ID is turned
+#               on with Chromium's virtual authenticator and tried on a third browser; the share card renders; the
+#               app reloads offline from the service worker; the site's APP_VERSION matches main. Then the member is
+#               deleted and live_check_leftovers proves nothing is left.
+#   pr-local    on a PR that changes the check: the same script against a local stack, with the live-check function
+#               served locally and a token made on the runner for this job only.
+#   pr-readonly on a PR that changes the check: the read-only steps against the live site. Every request to
+#               Supabase is blocked in the browser, so nothing is written; no secret is used.
+#
+# CAPTCHA (Turnstile) stays enforced on production. The browser starts signed in with a session the live-check
+# Edge Function makes on the server (admin generateLink + verify): the CAPTCHA is neither bypassed nor weakened.
+#
+# Any failure of the live job opens, or comments on, one issue titled "Live check failed" (the step, the error, the
+# screenshot in the run's artifact, the end of the log). The owner gets GitHub's notification. The next green run
+# closes it.
+#
+# Cleanup runs whatever happened: the script deletes its member in a finally block, the workflow deletes it again,
+# then sweeps every test member older than an hour.
+#
+# One secret: LIVE_CHECK_TOKEN (the same value as the Edge Function secret of the same name). Without it the live
+# job runs the read-only steps and says so in a warning.
+name: live-check
+on:
+  schedule:
+    # 03:37 UTC (05:37 in Israel): off the hour, before anyone trains.
+    - cron: "37 3 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "full (test member, writes and deletes) or read-only (nothing reaches Supabase)"
+        required: true
+        default: full
+        type: choice
+        options: [full, read-only]
+  pull_request:
+    paths:
+      - 'scripts/live-check/**'
+      - 'supabase/functions/live-check/**'
+      - 'supabase/functions/_shared/liveCheck.mjs'
+      - 'supabase/migrations/202612200001_bl142_live_check.sql'
+      - '.github/workflows/live-check.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: false
+jobs:
+  live:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      issues: write
+    env:
+      LIVE_CHECK_TOKEN: ${{ secrets.LIVE_CHECK_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/live-check/package-lock.json
+      - run: npm ci
+        working-directory: scripts/live-check
+      - run: npx playwright install --with-deps chromium
+        working-directory: scripts/live-check
+
+      - name: the live check
+        working-directory: scripts/live-check
+        env:
+          REQUESTED_MODE: ${{ inputs.mode }}
+        run: |
+          MODE="${REQUESTED_MODE:-full}"
+          if [ -z "$LIVE_CHECK_TOKEN" ] && [ "$MODE" = "full" ]; then
+            echo "::warning::LIVE_CHECK_TOKEN is not set: read-only steps only (docs/ops/LIVE_CHECK.md, owner set-up)."
+            MODE=read-only
+          fi
+          set +e
+          node run.mjs --target live --mode "$MODE" 2>&1 | tee "$RUNNER_TEMP/run.log"
+          rc=${PIPESTATUS[0]}
+          mkdir -p artifacts && cp "$RUNNER_TEMP/run.log" artifacts/run.log
+          exit "$rc"
+
+      - name: delete this run's test member again
+        if: always()
+        working-directory: scripts/live-check
+        run: node cleanup.mjs --target live
+
+      - name: sweep test members older than an hour
+        if: always()
+        working-directory: scripts/live-check
+        run: node cleanup.mjs --target live --sweep
+
+      - name: summary
+        if: always()
+        working-directory: scripts/live-check
+        run: |
+          [ -f artifacts/summary.md ] && cat artifacts/summary.md >> "$GITHUB_STEP_SUMMARY"
+          true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: artifact
+        if: always()
+        with:
+          name: live-check
+          path: |
+            scripts/live-check/artifacts
+            !scripts/live-check/artifacts/member.json
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: open or update the "Live check failed" issue
+        if: failure()
+        working-directory: scripts/live-check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: node issue.mjs fail
+
+      - name: close the issue after a green run
+        if: success()
+        working-directory: scripts/live-check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node issue.mjs pass
+
+  pr-readonly:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/live-check/package-lock.json
+      - run: npm ci
+        working-directory: scripts/live-check
+      - run: npx playwright install --with-deps chromium
+        working-directory: scripts/live-check
+      # The site serves main, so the version is main's, not this branch's.
+      - name: main's APP_VERSION
+        run: |
+          git fetch -q --depth=1 origin main
+          v="$(git show FETCH_HEAD:app.js | sed -n 's/.*\bAPP_VERSION = "\([^"]*\)".*/\1/p' | head -n 1)"
+          echo "EXPECTED_APP_VERSION=$v" >> "$GITHUB_ENV"
+      - name: read-only steps against the live site
+        working-directory: scripts/live-check
+        run: node run.mjs --target live --mode read-only
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: live-check-readonly
+          path: scripts/live-check/artifacts
+          retention-days: 7
+          if-no-files-found: warn
+
+  pr-local:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/live-check/package-lock.json
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 2.116.0
+      - run: npm ci
+        working-directory: scripts/live-check
+      - run: npx playwright install --with-deps chromium
+        working-directory: scripts/live-check
+
+      # The same start as e2e.yml: one retry after 60 s, only on the registry's rate limit.
+      - name: start the local stack (applies every migration)
+        run: |
+          set +e
+          node scripts/lab/postgrest-pin.mjs .
+          supabase start 2>&1 | tee "$RUNNER_TEMP/start.log"
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ] && grep -q "Rate exceeded" "$RUNNER_TEMP/start.log"; then
+            echo "::warning::registry rate limit while pulling the stack's images; one retry in 60 s"
+            supabase stop --no-backup || true
+            sleep 60
+            supabase start
+            rc=$?
+          fi
+          exit "$rc"
+
+      # A token made on the runner for this job only (never printed, never a repository secret).
+      - name: serve the live-check Edge Function
+        run: |
+          set +x
+          umask 077
+          TOKEN="$(openssl rand -hex 32)"
+          echo "::add-mask::$TOKEN"
+          echo "LIVE_CHECK_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          ENV_FILE="$RUNNER_TEMP/fn.env"
+          printf 'LIVE_CHECK_TOKEN=%s\nRECOVERY_CODE_HMAC_SECRET=%s\n' "$TOKEN" "$(openssl rand -hex 32)" > "$ENV_FILE"
+          # As in e2e.yml: the local Edge runtime resolves a different esm.sh build than the lockfiles record;
+          # the lockfiles are verified by test.yml's edge-function-lockfiles job.
+          rm -f supabase/functions/*/deno.lock
+          nohup supabase functions serve --env-file "$ENV_FILE" > "$RUNNER_TEMP/functions.log" 2>&1 &
+          for i in $(seq 1 60); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:54321/functions/v1/live-check" || true)"
+            [ "$code" = "401" ] && break
+            sleep 2
+          done
+          echo "live-check answered an unauthenticated POST with $code"
+          [ "$code" = "401" ] || { tail -n 30 "$RUNNER_TEMP/functions.log"; exit 1; }
+
+      - name: read the local stack's address and key
+        run: |
+          supabase status -o env > "$RUNNER_TEMP/stack.env"
+          val() { sed -n "s/^$1=\"\(.*\)\"\$/\1/p" "$RUNNER_TEMP/stack.env" | head -n 1; }
+          ANON="$(val ANON_KEY)"
+          [ -n "$ANON" ] || ANON="$(val PUBLISHABLE_KEY)"
+          [ -n "$ANON" ] || { echo "no anon or publishable key in supabase status"; exit 1; }
+          echo "::add-mask::$ANON"
+          {
+            echo "E2E_ANON_KEY=$ANON"
+            echo "E2E_API_URL=$(val API_URL)"
+            echo "E2E_DB_URL=$(val DB_URL)"
+          } >> "$GITHUB_ENV"
+
+      - name: the live check, against the local stack
+        working-directory: scripts/live-check
+        run: node run.mjs --target local --mode full
+
+      - name: the sweep removes a test member, and refuses a real one
+        if: always()
+        working-directory: scripts/live-check
+        run: node selftest-local.mjs
+
+      - name: functions log
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP/functions.log" || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: live-check-local
+          path: scripts/live-check/artifacts
+          retention-days: 7
+          if-no-files-found: warn
