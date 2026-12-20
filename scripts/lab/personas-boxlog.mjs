@@ -8,6 +8,7 @@
 //   M  friends: owner + member, together mode                N  new phone: Face ID sign-in (BL-11)
 //   O  older user, text 200%     P  offline     Q  version update     R  two tabs
 //   S  reading another circle's data (must fail)
+//   T  sheets and back gestures (WP-A): a sheet dragged down, a screen swiped back from the right edge
 //
 // A persona that needs an unmerged queue row is SKIP with the row's ID, never a silent pass.
 import { randomBytes } from "node:crypto";
@@ -522,6 +523,64 @@ export async function S(E) {
   return { expectConsole: [/status of 4\d\d/] };
 }
 
+// ---- T: sheets and back gestures (WP-A, src/sheet.js and src/gestures.js) ------------------------------------------
+// One finger as TouchEvent-shaped events, so WebKit runs the same gesture code an iPhone does.
+const swipe = (page, sel, x0, y0, x1, y1, steps, gap) => page.evaluate(async (a) => {
+  const el = a.sel ? document.querySelector(a.sel) : document.elementFromPoint(a.x0, a.y0);
+  const fire = (type, x, y) => {
+    const e = new Event(type, { bubbles: true, cancelable: true });
+    const tt = [{ clientX: x, clientY: y, target: el }];
+    Object.defineProperty(e, "touches", { value: type === "touchend" ? [] : tt });
+    Object.defineProperty(e, "changedTouches", { value: tt });
+    (el || document.body).dispatchEvent(e);
+  };
+  fire("touchstart", a.x0, a.y0);
+  for (let i = 1; i <= a.steps; i++) { await new Promise((r) => setTimeout(r, a.gap)); fire("touchmove", a.x0 + ((a.x1 - a.x0) * i) / a.steps, a.y0 + ((a.y1 - a.y0) * i) / a.steps); }
+  fire("touchend", a.x1, a.y1);
+}, { sel, x0, y0, x1, y1, steps, gap });
+export async function T(E) {
+  const { run } = E;
+  const app = run.track(await openContext(E.browser, E.deviceKey, { ...E.combo, installed: true, passkey: "none" }));
+  const page = app.page;
+  await openApp(page, E.boxlog.url);
+  await firstRun(page, "מחווה");
+  await clearIncidentals(page);
+  await run.step("1 a sheet: presented, follows a drag, a flick down closes it", async (t) => {
+    const ready = await page.waitForFunction(() => !!window.BLSheet && !!window.BLNav, null, { timeout: 10000 }).then(() => true, () => false);
+    if (!ready) { t.check(false, "the sheet system loaded (src/sheet.js)"); return; }
+    await page.evaluate(() => window.openPicker());
+    await sleep(700);
+    const g = await page.evaluate(() => { const o = document.getElementById("pickerOverlay"); const gr = o.querySelector(".sheet-grabber"); const r = gr ? gr.getBoundingClientRect() : null; return { kind: o.getAttribute("data-sheet"), x: r ? r.x + r.width / 2 : 0, y: r ? r.y + 2 : 0 }; });
+    t.check(g.kind === "sheet" && g.y > 0, "the picker is a sheet with a grabber", JSON.stringify(g));
+    await swipe(page, "#pickerOverlay .sheet-grabber", g.x, g.y, g.x, g.y + 60, 6, 60);
+    await sleep(700);
+    t.check(await isOpen(page, "pickerOverlay"), "a short slow drag settles it back");
+    await swipe(page, "#pickerOverlay .sheet-grabber", g.x, g.y, g.x, g.y + 240, 5, 12);
+    t.check(!(await isOpen(page, "pickerOverlay")), "a flick down closes it");
+    await sleep(600);
+    t.check(await page.evaluate(() => getComputedStyle(document.getElementById("pickerOverlay")).display === "none" && !document.querySelector("[data-layer-inert]")), "it is hidden and the page is live again");
+  });
+  await run.step("2 a Me page: pushed, swiped back from the right edge, and the system back", async (t) => {
+    await page.locator("#meAvatarBtn").first().click();
+    await sleep(400);
+    await page.locator('[data-action="me-open-page"]').first().click();
+    await sleep(600);
+    t.check(await page.evaluate(() => window.BLNav.depth() === 1 && history.state && history.state.navDepth === 1), "opening a page pushes one screen and one history entry");
+    const w = await page.evaluate(() => innerWidth);
+    await swipe(page, null, w - 6, 400, w - 280, 405, 10, 16);
+    await sleep(800);
+    t.check(await page.evaluate(() => window.BLNav.depth() === 0 && !!document.querySelector("[data-me-index]:not([hidden])")), "an edge swipe from the right edge pops back");
+    await page.locator('[data-action="me-open-page"]').first().click();
+    await sleep(600);
+    await page.evaluate(() => history.back());
+    await sleep(800);
+    t.check(await page.evaluate(() => window.BLNav.depth() === 0 && !!document.querySelector("[data-me-index]:not([hidden])")), "the system back pops it once");
+  });
+  await run.screen(page, "me-after-back");
+  await app.ctx.close();
+  return {};
+}
+
 export const PERSONAS = [
   { key: "K", title: "BOX-LOG: solo, no circle", fn: K },
   { key: "L", title: "BOX-LOG: couple, the week side by side, weights hidden", fn: L },
@@ -532,4 +591,5 @@ export const PERSONAS = [
   { key: "Q", title: "BOX-LOG: version update", fn: Q },
   { key: "R", title: "BOX-LOG: two tabs", fn: R },
   { key: "S", title: "BOX-LOG: reading another circle's data must fail", fn: S, combos: (c) => c.text === 100 && c.theme === "light" },
+  { key: "T", title: "BOX-LOG: sheets and back gestures", fn: T, combos: (c) => c.theme === "light" },
 ];
