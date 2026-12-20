@@ -93,7 +93,16 @@ export async function openContext(browser, deviceKey, opts) {
       window.__labCreates = 0;
       const c = navigator.credentials || {};
       Object.defineProperty(navigator, "credentials", { configurable: true, value: {
-        create: () => { window.__labCreates++; return Promise.resolve(cred("create")); },
+        // BL-146: whether the call ran inside the tap's user activation (WebKit refuses one that did not), and a
+        // DOMException a persona can ask for, as the owner's iPhone gave on 5.6.2 (InvalidStateError).
+        create: () => {
+          window.__labCreates++;
+          const ua = navigator.userActivation;
+          (window.__labCreateActive = window.__labCreateActive || []).push(ua ? ua.isActive : null);
+          const err = window.__labCreateError;
+          if (err) { window.__labCreateError = ""; return Promise.reject(new DOMException("lab: " + err, err)); }
+          return Promise.resolve(cred("create"));
+        },
         get: () => Promise.reject(Object.assign(new Error("no credential in the mock"), { name: "NotAllowedError" })),
         store: c.store ? c.store.bind(c) : async () => {},
       } });

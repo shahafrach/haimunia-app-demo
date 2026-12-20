@@ -13,6 +13,9 @@ const EMAIL = "dana@members.haimuniya.invalid";
 
 function webauthn(window, mock, opts = {}) {
   const log = [];
+  // BL-146: `tap.on` is true only while a test's .click() is being dispatched (jsdom dispatches synchronously),
+  // so a ceremony call that records inTap: true ran inside the tap, with nothing awaited before it.
+  const tap = opts.tap || { on: false };
   window.PublicKeyCredential = function PublicKeyCredential() {};
   window.PublicKeyCredential.isConditionalMediationAvailable = async () => opts.conditional !== false;
   Object.defineProperty(window.navigator, "credentials", {
@@ -24,12 +27,13 @@ function webauthn(window, mock, opts = {}) {
           log.push(entry);
           return new Promise((resolve, reject) => o.signal.addEventListener("abort", () => { entry.aborted = true; log.push({ kind: "abort" }); reject(new window.DOMException("aborted", "AbortError")); }));
         }
-        log.push({ kind: "get", hasSignal: !!o.signal });
+        log.push({ kind: "get", hasSignal: !!o.signal, inTap: tap.on });
         if (opts.cancel) return Promise.reject(new window.DOMException("The operation either timed out or was not allowed.", "NotAllowedError"));
         return Promise.resolve({ id: "cred-1", toJSON: () => ({ id: "cred-1", type: "public-key" }) });
       },
       create(o) {
-        log.push({ kind: "create", name: o.publicKey.user.name });
+        log.push({ kind: "create", name: o.publicKey.user.name, inTap: tap.on });
+        if (opts.createError) return Promise.reject(new window.DOMException("refused by the test", opts.createError));
         return Promise.resolve({ id: "new-1", toJSON: () => ({ id: "new-1", type: "public-key" }) });
       },
     },
@@ -309,3 +313,82 @@ test("login: a cancelled Face ID keeps the typed username", async () => {
   await waitFor(() => !!window.document.querySelector("[data-passkey-error]"), 4000);
   assert.equal(window.document.getElementById("communityLogin").elements.username.value, "dana");
 });
+
+// ---- BL-146: Face ID setup on the owner's iPhone ------------------------------------------------------------
+
+function tapIn(tap, el) { tap.on = true; try { el.click(); } finally { tap.on = false; } }
+
+async function meFresh(opts = {}) {
+  const mock = member();
+  mock.setUser({ id: "u1", is_anonymous: false, email: EMAIL });
+  const window = await bootCommunity(mock, { syncEnabled: false });
+  const tap = { on: false };
+  const log = webauthn(window, mock, Object.assign({ tap }, opts));
+  if (opts.passkeys) mock.client.auth._listPasskeys = async () => { log.push({ kind: "list" }); return { data: opts.passkeys, error: null }; };
+  const reports = [];
+  const a = window.HaimuniaAnalytics;
+  const real = a.recordClientError;
+  a.recordClientError = (kind, err, info) => { reports.push({ kind, name: err && err.name, info }); return real(kind, err, info); };
+  window.switchAppTab("me");
+  window.render();
+  await waitFor(() => !!window.document.getElementById("passkeyPanel"), 4000);
+  window.document.querySelector('[data-community-action="passkey-reauth-open"]').click();
+  await waitFor(() => !!window.document.getElementById("communityPasskeyReauth"), 2000);
+  const form = window.document.getElementById("communityPasskeyReauth");
+  form.elements.password.value = "Abcdefgh12";
+  form.dispatchEvent(new window.Event("submit", { cancelable: true, bubbles: true }));
+  await waitFor(() => !!window.document.querySelector('[data-passkey-enroll="ready"]'), 4000);
+  return { window, mock, log, tap, reports };
+}
+
+test("BL-146: credentials.create and credentials.get both run inside the tap, nothing awaited first", async () => {
+  const { window, log, tap } = await meFresh();
+  tapIn(tap, window.document.querySelector('[data-passkey-enroll="ready"]'));
+  await waitFor(() => !!window.document.querySelector("[data-passkey-enrolled]"), 4000);
+  const created = log.find((e) => e.kind === "create");
+  assert.equal(created.inTap, true, "create() was called inside the tap");
+  assert.ok(kinds(log).indexOf("reg-options") < kinds(log).indexOf("create"), "the registration options were fetched before the tap");
+
+  const mock2 = member();
+  const w2 = await bootCommunity(mock2, { syncEnabled: false });
+  const tap2 = { on: false };
+  const log2 = webauthn(w2, mock2, { tap: tap2, conditional: false });
+  w2.document.getElementById("tabCommunityBtn").click();
+  await openCommunityLogin(w2);
+  await waitFor(() => !!w2.document.querySelector('[data-passkey-signin="ready"]'), 4000);
+  tapIn(tap2, w2.document.querySelector('[data-passkey-signin="ready"]'));
+  const got = log2.find((e) => e.kind === "get");
+  assert.equal(got && got.inTap, true, "get() was called inside the tap");
+  assert.ok(kinds(log2).indexOf("auth-options") < kinds(log2).indexOf("get"), "the challenge (and its CAPTCHA token) came before the tap");
+});
+
+test("BL-146: the phone already holds this account's passkey (InvalidStateError): Me says Face ID is on, no error", async () => {
+  const { window, log, tap, reports } = await meFresh({ createError: "InvalidStateError" });
+  tapIn(tap, window.document.querySelector('[data-passkey-enroll="ready"]'));
+  await waitFor(() => !!window.document.querySelector('[data-passkey-enrolled="already"]'), 4000);
+  assert.match(window.document.getElementById("passkeyPanel").textContent, /כבר פעיל בטלפון הזה/);
+  assert.equal(window.document.querySelector("#passkeyPanel [data-passkey-error]"), null);
+  assert.ok(!kinds(log).includes("reg-verify"));
+  assert.equal(reports.length, 0, "not a failure, so nothing is reported");
+});
+
+test("BL-146: an account that already has a passkey is told so, and a second phone is the quiet option", async () => {
+  const { window, log } = await meFresh({ passkeys: [{ id: "pk-1", friendly_name: "iPhone" }] });
+  await waitFor(() => !!window.document.querySelector("[data-passkey-active]"), 4000);
+  assert.ok(kinds(log).includes("list"));
+  const btn = window.document.querySelector('[data-passkey-enroll="ready"]');
+  assert.equal(btn.textContent, "הפעלה גם בטלפון נוסף");
+  assert.ok(!btn.classList.contains("primary"), "quiet, not the page's primary");
+});
+
+for (const [name, re] of [["NotAllowedError", /בוטלה או שהזמן עבר/], ["NotSupportedError", /לא מאפשר כאן כניסה/], ["SecurityError", /box-log\.pages\.dev/]]) {
+  test(`BL-146: create() fails with ${name}: the member reads why, and the class goes to the client error report`, async () => {
+    const { window, log, tap, reports } = await meFresh({ createError: name });
+    tapIn(tap, window.document.querySelector('[data-passkey-enroll="ready"]'));
+    await waitFor(() => !!window.document.querySelector("#passkeyPanel [data-passkey-error]"), 4000);
+    assert.match(window.document.querySelector("#passkeyPanel [data-passkey-error]").textContent, re);
+    assert.ok(!kinds(log).includes("reg-verify"));
+    assert.ok(reports.some((r) => r.name === name && /passkey\.js$/.test(r.info.filename)), JSON.stringify(reports));
+    await waitFor(() => kinds(log).filter((k) => k === "reg-options").length >= 2, 4000);
+  });
+}
