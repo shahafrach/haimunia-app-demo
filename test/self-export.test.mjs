@@ -129,6 +129,7 @@ const SELF_EXPORT_NOT_READ = Object.freeze({
   "invites.created_by": "account: self_export_account, without the code hash",
   "invites.redeemed_by": "account: self_export_account",
   "invites.revoked_by": "account: self_export_account",
+  "live_check_members.user_id": "BL-142: the daily live check's test members only, never a real member",
 });
 function notRead() { return new Map(Object.entries(SELF_EXPORT_NOT_READ)); }
 
