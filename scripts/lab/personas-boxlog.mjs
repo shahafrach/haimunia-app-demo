@@ -53,6 +53,16 @@ async function clearIncidentals(page) {
     break;
   }
 }
+/** WP-C: scrolled to the end, the bottom of the last visible control in #content and the top of the bottom stack. */
+const layoutAtEnd = (page) => page.evaluate(async () => {
+  window.scrollTo(0, document.documentElement.scrollHeight);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const bar = Math.round(document.getElementById("bottomNavWrap").getBoundingClientRect().top);
+  const els = [...document.querySelectorAll("#content :is(button, a[href], input, select, textarea)")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+  const last = Math.round(Math.max(0, ...els.map((e) => e.getBoundingClientRect().bottom)));
+  window.scrollTo(0, 0);
+  return { last, bar };
+});
 async function tab(page, name) { await clearIncidentals(page); for (const sel of TABS[name]) { await page.locator(sel).first().click(); await sleep(400); } }
 
 /** Sign in from the Circle tab: "התחברות", the username and the password. */
@@ -143,6 +153,24 @@ export async function K(E) {
   await run.screen(page, "circle-gate");
   await run.step("5 Progress", async (t) => { await tab(page, "progress"); t.check(await visible(page, "#content"), "Progress is on the screen"); });
   await run.screen(page, "progress");
+  await run.step("5b WP-C: nothing under the tab bar, and the large title collapses into the nav bar", async (t) => {
+    for (const name of ["home", "days", "progress"]) {
+      await tab(page, name);
+      const m = await layoutAtEnd(page);
+      t.check(m.last <= m.bar, `${name}: the last control ends above the tab bar`, JSON.stringify(m));
+    }
+    await tab(page, "days");
+    const nav = await page.evaluate(async () => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      await new Promise((r) => setTimeout(r, 500));
+      const n = document.querySelector(".navbar"), h = document.querySelector("#content > .scene-page h1");
+      const tall = document.documentElement.scrollHeight > innerHeight + 200;
+      const out = { tall, o: n ? +getComputedStyle(n).opacity : -1, same: !!n && !!h && n.textContent.trim() === h.textContent.replace(/\s+/g, " ").trim() };
+      window.scrollTo(0, 0);
+      return out;
+    });
+    t.check(!nav.tall || (nav.o > 0.9 && nav.same), "scrolled, the nav bar shows the large title", JSON.stringify(nav));
+  });
   await run.step("6 nothing of the log went to the server, and body weight never left the phone", async (t) => {
     const sent = allBodies(run).filter((b) => /private_records|workout_posts|post_/.test(b.path));
     t.check(sent.length === 0, "no account: the set stays on the phone", sent.slice(0, 3).map((b) => b.method + " " + b.path).join(", "));
