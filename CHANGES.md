@@ -1,3 +1,9 @@
+## 5.6.2: Face ID sign-in works again — 2026-12-20
+
+App version **5.6.1 → 5.6.2**. Branches: #309 (BL-139), and this release. No migration.
+
+- **Face ID sign-in (BL-139, #309):** since CAPTCHA was switched on (2026-12-11), every Face ID sign-in was refused before the phone asked for the face. Each Face ID request now carries its own CAPTCHA token, and a challenge older than two minutes is fetched again with a fresh one. The local test stack and the lab now run with CAPTCHA on, like production, and a test compares their auth settings with production's.
+
 ## 5.6.1: supabase-js 2.120.1, week tests on every weekday — 2026-12-20
 
 App version **5.6.0 → 5.6.1**. Branches: #306 (BL-137), #302, #303, #307 (BL-138), and this release. No migration.

@@ -42,6 +42,14 @@ export const CHROMIUM_PATH = process.env.LAB_CHROMIUM_PATH || "";
 export const APP_CONFIG = { club: [CLUB_DIR, "app-config.js"], old: [OLD_DIR, "app-config.js"], boxlog: [BOXLOG_DIR, "cloud-config.js"] };
 
 export const FAKE_HOST = "lab-local.supabase.co";
+// BL-139: BOX-LOG runs with CAPTCHA on, as on production: Cloudflare's invisible always-pass test site key, a widget
+// answered on this machine with Cloudflare's test token, and the stack's always-pass test secret (config.toml).
+export const TURNSTILE_TEST_SITEKEY = "1x00000000000000000000BB";
+export const TURNSTILE_SCRIPT_RE = /^https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/;
+export const TURNSTILE_STUB = `window.turnstile = {
+  render: function (el, o) { setTimeout(function () { if (o && o.callback) o.callback("XXXX.DUMMY.TOKEN.XXXX"); }, 0); return "lab-widget"; },
+  execute: function () {}, reset: function () {}, remove: function () {},
+};`;
 export const FAKE_ORIGIN = "https://" + FAKE_HOST;
 export const SHIPPED_HOST_RE = /[a-z0-9]{20}\.supabase\.co/g;
 

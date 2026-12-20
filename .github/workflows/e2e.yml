@@ -10,9 +10,9 @@
 #   scripts/e2e/02-friend.mjs   Yoav: WhatsApp invite, sign-up, reactions, trained together, leave, rejoin
 #   scripts/e2e/03-privacy.mjs  Noa and Avi: couple limit, circle isolation, no weights or body weight on the wire, offline, deletion
 #
-# CAPTCHA IS OFF here. The local stack has no Turnstile secret and the widget
-# needs challenges.cloudflare.com; the override config the tests write has an
-# empty captchaSiteKey. Production enforces Turnstile. docs/qa/user-tests-2026-10.md says so too.
+# CAPTCHA IS ON here, as on production (BL-139): the local stack holds Cloudflare's always-pass test secret
+# (supabase/config.toml), the page the test site key, and the harness answers the widget script with one that
+# hands out Cloudflare's test token, which Auth still verifies. An auth call without a token fails these tests.
 #
 # Screenshots (dark Classic and a light palette, one pair per step), per-step
 # results and the PR card images are uploaded as the e2e-user-tests artifact.
@@ -59,7 +59,8 @@ jobs:
         run: |
           grep -E '^enable_anonymous_sign_ins = true' supabase/config.toml
           grep -E '^enable_confirmations = false' supabase/config.toml
-          if grep -E '^\[auth\.captcha\]' supabase/config.toml; then echo "a CAPTCHA section is in config.toml"; exit 1; fi
+          # BL-139: CAPTCHA on, as on production (test keys; test/auth-config-parity.test.mjs holds the rest).
+          grep -A1 -E '^\[auth\.captcha\]' supabase/config.toml | grep -E '^enabled = true' 
 
       - run: npm ci
         working-directory: scripts/e2e

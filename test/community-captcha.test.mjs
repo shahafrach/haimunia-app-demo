@@ -38,6 +38,27 @@ test("all three auth entry points are gated by the challenge", () => {
   assert.equal(bare.length, 0, "no ungated signInAnonymously() call remains");
 });
 
+// BL-139: Face ID sign-in failed for everyone because POST /passkeys/authentication/options is behind the
+// server's verifyCaptcha too, and the call went out without a token. Every call to an auth method that GoTrue
+// protects with CAPTCHA (the list the mock mirrors) must sit directly inside withCaptcha. New ones included.
+test("every CAPTCHA-protected auth call in the community layer goes through withCaptcha", async () => {
+  const { CAPTCHA_PROTECTED_AUTH } = await import("./helpers/mockSupabase.mjs");
+  const names = Object.keys(CAPTCHA_PROTECTED_AUTH);
+  assert.ok(names.includes("_startPasskeyAuthentication"));
+  let calls = 0;
+  for (const name of names) {
+    const re = new RegExp(String.raw`client\.auth\.${name}\(`, "g");
+    let m;
+    while ((m = re.exec(cloudJs))) {
+      calls++;
+      const before = cloudJs.slice(Math.max(0, m.index - 160), m.index);
+      assert.match(before, /withCaptcha\(\(captchaToken\) =>\s*\n?\s*(withStepLimit\()?$/,
+        `${name} at offset ${m.index} is called without withCaptcha: ...${before.slice(-80)}`);
+    }
+  }
+  assert.ok(calls >= 5, "found the known call sites (anonymous, 3 password, passkey options): " + calls);
+});
+
 test("the club ships WITH a captcha site key, and it is a real Turnstile one", () => {
   // Was: "captchaSiteKey ships empty; enabling it is a deliberate deploy-time
   // act". It stayed empty from 2026-09-07 (the owner declined) until
