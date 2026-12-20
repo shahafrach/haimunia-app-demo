@@ -767,7 +767,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const mine = typeof window.communityDaySummary === "function" ? window.communityDaySummary(today) : null;
     const share = !c4IsAlone(c) && mine && mine.lines && mine.lines.length ? `<button class="chip-btn" data-community-action="c-share-open" data-day="${esc(today)}">שיתוף האימון של היום</button>` : "";
     const other = state.circles.list.length > 1 ? `<button class="chip-btn" data-community-action="c-switch-open" aria-haspopup="dialog">מעגל אחר</button>` : "";
-    const line = c4IsAlone(c) ? "כשמישהו יצטרף, האימונים של שניכם יופיעו כאן." : c.type === "couple" ? "עוד אין כלום כאן. אימון שתשמרו יופיע אצל שניכם." : "עוד אין כלום במעגל. אימון או שיא שתשתפו יופיעו כאן.";
+    const line = c4IsAlone(c) ? "עוד אין כלום כאן. אחרי שמישהו יצטרף, האימונים יופיעו פה." : c.type === "couple" ? "עוד אין כלום כאן. אימון שתשמרו יופיע אצל שניכם." : "עוד אין כלום במעגל. אימון או שיא שתשתפו יופיעו כאן.";
     return `<div class="empty" data-empty="feed"><p class="u-m-0">${esc(line)}</p>${share || other ? `<div class="chip-row c4-empty-acts">${share}${other}</div>` : ""}</div>`;
   }
 
