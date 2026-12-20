@@ -1,0 +1,57 @@
+/* WP-A (I-01): one presentation for every sheet and dialog. src/sheet.js marks an overlay with
+   data-sheet (its kind: sheet, page or alert) and data-sheet-state (in, out) and, while it enters, data-sheet-enter, and its panel with
+   data-sheet-panel. Loaded with sheet.js after the first render; until then overlays show as before.
+   Every color is a token. Reduced motion: nothing moves (the durations are zero). */
+:root{
+  --sheet-in-ms:500ms; --sheet-out-ms:320ms; --sheet-alert-ms:260ms;
+  --sheet-ease-in:cubic-bezier(.32,.72,0,1); --sheet-ease-out:cubic-bezier(.32,.72,0,1);
+}
+@media (prefers-reduced-motion: reduce){ :root{ --sheet-in-ms:0ms; --sheet-out-ms:0ms; --sheet-alert-ms:0ms; } }
+
+/* The scrim is its own layer, so the drag can fade it without touching the sheet. */
+.modal-overlay[data-sheet], .date-sheet-overlay[data-sheet]{ background:none; --sheet-dim:1; }
+.modal-overlay[data-sheet]::before, .date-sheet-overlay[data-sheet]::before{ content:""; position:absolute; inset:0; z-index:-1; background:var(--color-scrim); opacity:var(--sheet-dim); transition:opacity var(--sheet-in-ms) var(--sheet-ease-in); pointer-events:none; }
+/* Entering: keyframes, which run on an overlay that was not drawn a moment ago (a transition would not). */
+[data-sheet][data-sheet-enter]::before{ animation:sheetScrimIn var(--sheet-in-ms) var(--sheet-ease-in) both; }
+[data-sheet]:not(#_)[data-sheet-enter] [data-sheet-panel]{ animation:sheetUp var(--sheet-in-ms) var(--sheet-ease-in) both; }
+[data-sheet="alert"]:not(#_)[data-sheet-enter] [data-sheet-panel]{ animation:sheetSettle var(--sheet-alert-ms) var(--sheet-ease-in) both; }
+@keyframes sheetScrimIn{ from{ opacity:0; } }
+@keyframes sheetUp{ from{ transform:translate3d(0,100%,0); } }
+@keyframes sheetSettle{ from{ transform:scale(1.08); opacity:0; } }
+@keyframes sheetFade{ from{ transform:scale(.96); opacity:0; } }
+/* Leaving: from wherever it is (a drag leaves it part way down) to off screen. */
+@keyframes sheetScrimOut{ to{ opacity:0; } }
+@keyframes sheetDown{ to{ transform:translate3d(0,100%,0); } }
+@keyframes sheetFadeOut{ to{ transform:scale(.96); opacity:0; } }
+[data-sheet][data-sheet-state="out"]::before{ animation:sheetScrimOut var(--sheet-out-ms) var(--sheet-ease-out) both; }
+/* Closing: still drawn while it slides away, never tappable. */
+[data-sheet][data-sheet-state="out"]{ display:flex !important; pointer-events:none; }
+.sheet-ghost{ z-index:49; }
+
+/* The panel. Sheets and pages slide up; alerts fade and settle. */
+/* A drag released: it settles on its detent, or back, with the same curve. */
+[data-sheet]:not(#_) [data-sheet-panel]{ transition:transform var(--sheet-in-ms) var(--sheet-ease-in); }
+[data-sheet]:not(#_)[data-sheet-state="out"] [data-sheet-panel]{ animation:sheetDown var(--sheet-out-ms) var(--sheet-ease-out) both; }
+[data-sheet="alert"]:not(#_)[data-sheet-state="out"] [data-sheet-panel]{ animation:sheetFadeOut var(--sheet-alert-ms) var(--sheet-ease-out) both; }
+/* While the finger holds it, it follows the finger exactly. */
+[data-sheet]:not(#_)[data-sheet-drag] [data-sheet-panel], [data-sheet]:not(#_)[data-sheet-drag]::before{ transition:none; animation:none; }
+/* One animation system: the done sheet and the celebration drop their own entrance. */
+[data-sheet]:not(#_) .moment-sheet, [data-sheet]:not(#_) .celebration-sheet{ animation:none; }
+
+/* The grabber: the sign that the sheet moves. */
+.sheet-grabber{ flex-shrink:0; align-self:center; width:36px; height:5px; margin:6px auto -2px; border-radius:3px; background:var(--color-hair); }
+.confirm-sheet > .sheet-grabber{ display:none; }
+
+/* Desktop: sheets are centered dialogs (app.css desktop block). They fade and settle, with no grabber. */
+@media (min-width:1024px){
+  :root[data-layout="desktop"] [data-sheet]:not(#_)[data-sheet-state="out"] [data-sheet-panel]{ animation:sheetFadeOut var(--sheet-alert-ms) var(--sheet-ease-out) both; }
+  :root[data-layout="desktop"] [data-sheet]:not(#_)[data-sheet-enter] [data-sheet-panel]{ animation:sheetFade var(--sheet-alert-ms) var(--sheet-ease-in) both; }
+  :root[data-layout="desktop"] .sheet-grabber, :root[data-layout="desktop"] .confirm-sheet::before{ display:none; }
+}
+
+/* WP-A (I-02, I-08): push and pop. The leaving screen is a still copy above or below the live one. */
+.nav-snap{ position:fixed; inset:0; z-index:25; overflow:hidden; pointer-events:none; background:var(--color-bg); }
+.nav-snap > *{ position:absolute; inset-inline:0; }
+.nav-snap--under{ z-index:1; }
+.nav-snap--over{ box-shadow:var(--shadow-3); }
+.nav-dim{ position:fixed; inset:0; z-index:2; background:var(--color-scrim); pointer-events:none; opacity:0; }
