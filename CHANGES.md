@@ -1,3 +1,11 @@
+## 5.6.3: the log syncs between devices, the date chip opens the calendar — 2026-12-20
+
+App version **5.6.2 → 5.6.3**. Branches: #312 (BL-140), #314 (BL-141), and this release. Migration: 202612200001 (BL-141).
+
+- **Sync between devices (BL-141, #314):** sign-up asks once to back the log up to the account (yes preselected), and a yes uploads everything already on the phone. Every device pulls the account's log when it opens and when you come back to it. Settings, dismissals, session notes and WOD tags sync too (new record type 'setting'). Body weight, sign-in state and the transfer code stay on the device. A failed upload or pull says so and offers נסו שוב. Deleting the account releases the phone's log for a new account.
+- **Achievements (BL-141, #314):** the app no longer asks the server for medals before you are in a circle (it was refused every time).
+- **Date chip (BL-140, #312):** the "היום" chip on Home opens the date sheet; the set and every "עוד סט" save on the day you pick. The date sheet now opens over another sheet too (the box-start date in the profile).
+
 ## 5.6.2: Face ID sign-in works again — 2026-12-20
 
 App version **5.6.1 → 5.6.2**. Branches: #309 (BL-139), and this release. No migration.
