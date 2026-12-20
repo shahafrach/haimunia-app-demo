@@ -3,6 +3,7 @@
 // stay pending until confirmed, the week (circle_week) as percent of each
 // member's OWN target with paused members marked, and the benchmark of the
 // month with its results locked until the member has logged theirs.
+import "./helpers/pin-now.mjs"; // BL-137: one fixed day unless TEST_NOW; the weekday guard runs every day
 import { test } from "node:test";
 import assert from "node:assert";
 import { createCirclesMock, bootCircle, waitFor, tick, click, membership, club, ME, FRIEND, CIRCLE_A, CIRCLE_B } from "./helpers/circles.mjs";
