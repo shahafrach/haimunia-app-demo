@@ -1,11 +1,7 @@
 /* app.css: the app stylesheet. It was the <style id="app-css"> block in index.html until BL-25
    moved it here so style-src can drop 'unsafe-inline'. Loaded right after tokens.css, precached in
    sw.js REQUIRED_ASSETS. */
-/* ---- Base ----------------------------------------------------------------
-   Everything below reads semantic or component tokens from the block above and
-   nothing else: no color literal, no primitive. Colors, sizes and radii that a
-   rule needs and no token names are a sign the token is missing, not that the
-   rule may invent one. */
+/* ---- Base: semantic and component tokens only, no literal. ---- */
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   h1, h2, h3{ margin:0; font:inherit; }
   h1, h2, h3, .modal-title, .settings-block-title, .who-name{ font-family:var(--font-display); }
@@ -18,16 +14,15 @@
   body{ min-height:100svh; background-image:var(--page-art); background-repeat:no-repeat; -webkit-font-smoothing:antialiased; }
   button, input, textarea, select{ font-family:inherit; }
   button{ background:none; border:none; color:inherit; cursor:pointer; padding:0; }
-  input{ font-size:16px; }
-  html[data-text-scale="large"]{ zoom:var(--text-scale); }
+  input{ font-size:max(16px, 1rem); }
+  /* גדול: the in-app override of the system size, text only (no zoom), so bars and safe areas keep their geometry. */
+  html[data-text-scale="large"]{ font-size:120%; }
   button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible{ outline:2px solid var(--color-focus); outline-offset:2px; }
-/* Weights, reps and times: Heebo's digits are already one width, tabular-nums keeps
-   them so in every browser. direction:ltr + isolate keeps "102.5", "3:42" and
-   "5+12" in reading order inside Hebrew text. */
+/* Numbers: tabular, LTR-isolated inside Hebrew. */
   /* S4's display voice (BL-100): Rubik 600 for page titles, headings and the hero numbers.
      Assistant stays for everything else. */
   .scene-page__title, .home-intro__greeting, .week-ring-label .big, .moment-pr-value, .celebration-title, .e1rm-value, .display-num{ font-family:var(--font-display); font-weight:600; letter-spacing:-.01em; }
-  .scene-page__title, .home-intro__greeting{ font-size:var(--text-display); line-height:1.15; }
+  .scene-page__title, .home-intro__greeting, .journal-head__name{ font-size:var(--text-large-title); line-height:1.1; }
   /* BL-107: every number and every heading in Rubik; body text stays Assistant. */
   h1, h2, h3, .modal-title, .section-label, .ach-section-title{ font-family:var(--font-display); font-weight:600; }
   .mono, .num, .tnum, .cal-daynum, .stat-value{ font-family:var(--font-display); }
@@ -45,12 +40,12 @@
   button:disabled, input:disabled, textarea:disabled, select:disabled{ opacity:.45; cursor:default; }
 
 /* ---- Shell ---------------------------------------------------------------- */
-  #app{ max-width:480px; margin:0 auto; padding:calc(max(env(safe-area-inset-top,0px), 28px) + 12px) var(--page-inline) calc(env(safe-area-inset-bottom,0px) + var(--bottom-nav-reserve)); overflow-x:hidden; position:relative; }
-  body::before{ content:""; position:fixed; top:0; inset-inline:0; height:env(safe-area-inset-top,0px); background:var(--bar-bg); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); z-index:40; pointer-events:none; }
+  #app{ max-width:480px; margin:0 auto; padding:var(--app-top) max(var(--page-inline), env(safe-area-inset-left,0px), env(safe-area-inset-right,0px)) var(--content-end); overflow-x:clip; position:relative; }
+  body::before{ content:""; position:fixed; top:0; inset-inline:0; height:env(safe-area-inset-top,0px); background:var(--bar-bg); -webkit-backdrop-filter:var(--bar-filter); backdrop-filter:var(--bar-filter); z-index:40; pointer-events:none; }
   @media (display-mode: standalone){ body::before { height:max(env(safe-area-inset-top,0px), 28px); } }
   /* BL-101 (S4): the header is the avatar (and the "what's new" sparkle while there is news), at the
      inline end of the screen's title row. It takes no row of its own: the title row leaves room. */
-  .header{ position:absolute; z-index:2; top:calc(max(env(safe-area-inset-top,0px), 28px) + 12px); inset-inline-end:var(--page-inline); display:flex; align-items:center; gap:var(--space-sm); }
+  .header{ position:absolute; z-index:2; top:var(--app-top); inset-inline-end:var(--page-inline); display:flex; align-items:center; gap:var(--space-sm); }
   .header .icon-chip{ width:44px; height:44px; border-radius:var(--radius-pill); background:var(--color-surface); border:0; box-shadow:var(--shadow-1); color:var(--color-text); }
   .header-avatar{ width:48px; height:48px; flex:none; display:grid; place-items:center; border-radius:var(--radius-pill); background:var(--color-surface); box-shadow:var(--shadow-1); font-size:var(--text-avatar); line-height:1; color:var(--color-text); font-family:var(--font-display); font-weight:600; }
   .header-avatar.is-current{ box-shadow:0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-accent); }
@@ -72,7 +67,7 @@
    the photo hero left every tab). Home's title is the greeting (.home-intro below). */
   .scene-page{ position:relative; margin:0; }
   .scene-page__intro{ margin:0 0 var(--space-md); }
-  .scene-page__title{ font-weight:800; font-size:var(--text-display); line-height:1.15; color:var(--color-text); margin:0; display:flex; align-items:center; gap:10px; }
+  .scene-page__title{ font-weight:800; font-size:var(--text-large-title); line-height:1.1; color:var(--color-text); margin:0; display:flex; align-items:center; gap:10px; }
   .scene-page__title > span:has(svg){ display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:var(--radius-pill); background:var(--color-success); color:var(--color-bg); flex-shrink:0; }
   .scene-page__subtitle{ font-size:var(--text-body); font-weight:600; color:var(--color-text-muted); margin:4px 0 0; }
   .scene-sheet{ position:relative; padding:0; }
@@ -82,7 +77,7 @@
   #welcomeOverlay .scene-page{ padding-block-start:0; margin-inline:0; min-height:0; }
   #welcomeOverlay .scene-page::before, #welcomeOverlay .scene-page::after{ content:none; }
   #welcomeOverlay .scene-page__intro{ flex-shrink:0; position:static; color:var(--color-text); opacity:1; margin:0 0 var(--space-md); }
-  #welcomeOverlay .scene-page__title{ color:var(--color-text); font-size:var(--text-display); }
+  #welcomeOverlay .scene-page__title{ color:var(--color-text); font-size:var(--text-large-title); }
   #welcomeOverlay .scene-sheet{ flex-shrink:0; margin-block-start:0; min-height:0; padding:0; border-radius:0; box-shadow:none; background:none; }
   /* ---- Home in S4 tokens (BL-100) ------------------------------------------------------
      The Iron Ledger Home (BL-93) re-dressed in S4: paper, white layered cards, Rubik for numbers
@@ -95,7 +90,7 @@
   .home-intro__date{ margin:0; min-width:0; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
   .home-intro__actions{ display:flex; align-items:center; gap:var(--space-sm); flex-shrink:0; }
   .home-intro__avatar{ width:48px; height:48px; font-size:var(--text-avatar); background:var(--color-surface); border:0; border-radius:var(--radius-pill); box-shadow:var(--shadow-1); }
-  .home-intro__greeting{ margin:var(--space-xs) 0 0; font-size:var(--text-display); line-height:1.15; overflow-wrap:anywhere; }
+  .home-intro__greeting{ margin:0; font-size:var(--text-large-title); line-height:1.1; overflow-wrap:anywhere; }
   .home-greet{ display:inline; min-height:44px; padding:0; border:0; background:none; font:inherit; color:inherit; text-align:start; cursor:pointer; }
   /* The week strip (BL-102, S4 .week): my days, the target as what is left, the circle's marks. */
   .week{ display:flex; flex-direction:column; align-items:stretch; gap:10px; width:100%; min-height:56px; margin-top:18px; padding:12px 14px; border-radius:var(--radius-card); background:color-mix(in srgb, var(--color-surface) 60%, transparent); color:var(--color-text); text-align:start; }
@@ -206,7 +201,7 @@
   .bl-wm{ display:inline-flex; align-items:center; direction:ltr; font-family:var(--font-display); font-weight:700; line-height:1; letter-spacing:.04em; color:var(--color-text); }
 
 /* ---- Cards ---------------------------------------------------------------- */
-  .card, .chart-card, .stat-card, .log-row, .exercise-select, .exercise-row, .movement-btn, .report-row, .settings-block, .cal-panel, .who, .wodbuild-card-details, .wodbuild-card-moves, .movecheck-row, .post-menu{ background:var(--card-bg); border:1px solid var(--card-border); box-shadow:var(--card-shadow); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); }
+  .card, .chart-card, .stat-card, .log-row, .exercise-select, .exercise-row, .movement-btn, .report-row, .settings-block, .cal-panel, .who, .wodbuild-card-details, .wodbuild-card-moves, .movecheck-row, .post-menu{ background:var(--card-bg); border:1px solid var(--card-border); box-shadow:var(--card-shadow); }
   .card{ border-radius:var(--card-radius); padding:12px 14px; }
   .chart-card{ border-radius:var(--radius-sheet); padding:var(--space-md); margin-bottom:var(--space-md); }
   .stat-card{ flex:1 1 5.5rem; min-width:0; border-radius:var(--radius-control); padding:10px 12px; }
@@ -287,7 +282,7 @@
   .rx-btn .term-sub{ font-size:var(--text-caption); margin-top:1px; }
   .rx-btn.active-rx .term-sub, .rx-btn.active-scaled .term-sub, .rx-btn.active-plus .term-sub, .rx-btn.active-type .term-sub{ color:inherit; }
   .wod-desc{ color:var(--color-text-muted); font-size:var(--text-caption); margin-top:2px; }
-  .wod-desc--en{ font-size:11px; }
+  .wod-desc--en{ font-size:.6875rem; }
   .text-input{ width:100%; min-height:var(--hit-min); background:var(--input-bg); border:1px solid var(--input-border); border-radius:var(--radius-control); padding:10px 12px; color:var(--color-text); font-size:var(--text-body); }
   .text-input[aria-invalid="true"]{ border-color:var(--color-danger); }
   input[type="datetime-local"], input[type="time"]{ -webkit-appearance:none; appearance:none; min-width:0; max-width:100%; }
@@ -395,33 +390,33 @@
 
 /* ---- Bottom stack: save bar, tab bar, toast, install dock ------------------- */
   #bottomNavWrap{ position:fixed; inset-inline:0; bottom:0; z-index:30; }
-  /* Installed phone (BL-129, as the owner's Home app): the document scrolls, the stack is fixed to bottom:0.
-     iOS 26 sizes a locked document 59 pt short (status-bar inset), so the document is at least 100lvh tall.
-     Keyboard: app.js syncVisibleViewport sets :root[data-vv] and --vv-bottom, and the bottom chrome moves by it. */
+  /* BL-129: the document scrolls, the stack is fixed to bottom:0, the document at least 100lvh (iOS 26 sizes it 59 pt short); app.js moves the chrome by --vv-bottom over the keyboard. */
   @media (display-mode: standalone){
     body{ min-height:100vh; min-height:100lvh; }
   }
   :root[data-vv] :is(#bottomNavWrap, [data-dock], .modal-overlay){ translate:0 var(--vv-bottom, 0px); }
   :root[data-vv] body::before{ translate:0 var(--vv-top, 0px); }
-  /* Whatever floats above the bottom bars (the circles' share bar and status toast) sits on top of
-     them, whatever they hold: the tab bar alone, plus the save bar, plus the install dock. app.js
-     writes the bars' height to --bottom-wrap-h. Without this the share bar sat over the save
-     button for its 12 seconds (docs/qa/user-tests-2026-10.md, finding 4). */
-  [data-dock]{ bottom:calc(var(--bottom-wrap-h, 92px) + 8px) !important; }
-  /* A control the browser scrolls into view (a keyboard tab, a focused field, scrollIntoView) must
-     land above the bars, not under them. */
-  html{ scroll-padding-bottom:var(--bottom-nav-reserve); }
+  /* What floats over the bars (share bar, status toast) sits above the measured stack (app.js --bottom-wrap-h). */
+  [data-dock]{ bottom:calc(var(--bottom-wrap-h, var(--tabbar-h)) + 8px) !important; }
+  /* Scrolled-to controls and #app's end clear the bars (tokens.css --content-end). */
+  html{ scroll-padding-block:calc(var(--app-top) + 44px) var(--content-end); }
   .bottom-bar{ display:flex; justify-content:center; background:linear-gradient(to top, var(--color-bg) 70%, transparent); padding:10px var(--space-md) var(--space-sm); }
   #appToastDock{ position:absolute; inset-inline:0; bottom:100%; pointer-events:none; }
   .install-dock{ background:var(--color-bg); padding:10px 12px 2px; }
   .install-dock-card{ max-width:448px; margin:0 auto; background:var(--color-surface-raised); border:1px solid var(--color-border); border-radius:var(--radius-sheet); padding:var(--space-md); box-shadow:var(--shadow-2); }
-  body:has(#bottomNavWrap .install-dock[style*="block"]) #app{ padding-bottom:calc(env(safe-area-inset-bottom,0px) + var(--bottom-nav-reserve) + var(--install-dock-reserve)); }
-/* Three tabs (BL-101, S4): היום, יומן, מעגלים. Icon over label; the active tab sits on a soft cobalt pill. */
-  .tabbar{ max-width:480px; margin:0 auto; display:grid; grid-template-columns:repeat(3, 1fr); align-items:start; background:var(--bar-bg); border-top:1px solid var(--color-border); padding:var(--space-sm) 18px calc(env(safe-area-inset-bottom,0px) + var(--space-sm)); gap:var(--space-xs); box-shadow:none; -webkit-backdrop-filter:var(--bar-filter); backdrop-filter:var(--bar-filter); }
-  .tabbtn{ position:relative; isolation:isolate; min-width:0; min-height:56px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:6px 2px; border-radius:16px; font-weight:600; font-size:var(--text-tab); color:var(--tab-inactive); border:0; background:none; }
+/* Three tabs (BL-101): one floating pill in every style; its height is reserved before app.js fills it (I-19). */
+  .tabbar{ position:relative; isolation:isolate; min-height:var(--tabbar-h); max-width:480px; margin:0 auto; display:grid; grid-template-columns:repeat(3, 1fr); align-items:start; gap:var(--space-xs); padding:var(--space-sm) max(var(--space-md), env(safe-area-inset-left,0px), env(safe-area-inset-right,0px)) calc(var(--safe-b) + var(--space-sm)); }
+  .tabbar::before{ content:""; position:absolute; z-index:-1; inset:var(--space-xs) max(var(--space-sm), env(safe-area-inset-left,0px), env(safe-area-inset-right,0px)) calc(var(--safe-b) + var(--space-xs)); border-radius:var(--radius-sheet); background:var(--bar-bg); box-shadow:var(--shadow-2); -webkit-backdrop-filter:var(--bar-filter); backdrop-filter:var(--bar-filter); }
+  .tabbtn{ position:relative; isolation:isolate; min-width:0; min-height:56px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--space-xs); padding:var(--space-xs) 2px; border-radius:16px; font-weight:600; font-size:var(--text-tab); color:var(--tab-inactive); border:0; background:none; }
   .tabbtn svg{ width:26px; height:26px; }
   .tabbtn.active{ color:var(--tab-active); }
   .tabbtn.active::before{ content:""; position:absolute; inset:4px 18%; border-radius:14px; background:var(--tab-active-bg); z-index:-1; }
+  @media (orientation:landscape) and (max-height:500px){
+    :root{ --tabbar-h:calc(52px + var(--safe-b)); --app-top:calc(env(safe-area-inset-top,0px) + var(--space-md)); }
+    .tabbar{ padding-block:var(--space-xs) calc(var(--safe-b) + var(--space-xs)); }
+    .tabbtn{ min-height:44px; flex-direction:row; gap:var(--space-sm); }
+    .tabbtn svg{ width:22px; height:22px; }
+  }
   .tab-badge{ display:inline-flex; align-items:center; justify-content:center; min-width:16px; height:16px; padding:0 4px; margin-inline-start:6px; border-radius:var(--radius-pill); background:var(--btn-danger-bg); color:var(--btn-danger-fg); font-size:10px; font-weight:800; }
   /* The יומן segments (BL-101): one segmented control, S4's .seg. */
   .seg{ display:flex; gap:4px; padding:4px; border-radius:var(--radius-control); background:var(--color-surface-2); }
@@ -635,7 +630,7 @@
   .journal-head__av{ flex:none; display:grid; place-items:center; min-width:64px; min-height:64px; border-radius:var(--radius-pill); }
   .av--lg{ width:64px; height:64px; font-size:34px; background:var(--color-tint-sun); box-shadow:var(--shadow-1); }
   .journal-head__text{ flex:1; min-width:0; }
-  .journal-head__name{ margin:0; font-family:var(--font-display); font-weight:600; font-size:1.625rem; line-height:1.15; overflow-wrap:anywhere; }
+  .journal-head__name{ margin:0; font-family:var(--font-display); font-weight:600; font-size:var(--text-large-title); line-height:1.1; overflow-wrap:anywhere; }
   .journal-head__sub{ margin:2px 0 0; font-size:0.9375rem; font-weight:600; color:var(--color-text-muted); }
   .journal-seg > button{ font-size:0.9375rem; }
   .rows.records{ margin-bottom:var(--space-lg); }
@@ -738,7 +733,7 @@
   .medal-name{ font-size:var(--text-caption); font-weight:700; color:var(--color-text); margin-top:6px; line-height:1.3; }
   .medal-badge.locked .medal-name{ color:var(--color-text-muted); }
   .medal-progress{ font-size:var(--text-caption); font-weight:700; color:var(--color-text); margin-top:4px; }
-  .medal-rule{ font-size:11px; color:var(--color-text-muted); margin-top:2px; line-height:1.3; overflow-wrap:anywhere; }
+  .medal-rule{ font-size:.6875rem; color:var(--color-text-muted); margin-top:2px; line-height:1.3; overflow-wrap:anywhere; }
   .ach-summary{ text-align:center; padding:var(--space-xs) 0 18px; }
   .ach-summary-level{ font-weight:800; font-size:var(--text-body); color:var(--color-accent); letter-spacing:.3px; margin-bottom:2px; }
   .ach-summary-num{ font-weight:700; font-size:var(--text-headline); color:var(--color-text); }
@@ -751,7 +746,7 @@
   .ach-section-title{ font-weight:800; font-size:var(--text-body); color:var(--color-text); }
   .ach-row{ display:flex; gap:14px; overflow-x:auto; padding-bottom:var(--space-xs); -webkit-overflow-scrolling:touch; }
   .ach-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(72px,1fr)); gap:var(--space-md) var(--space-sm); }
-  .term-mark{ display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; border:1px solid var(--color-text-muted); color:var(--color-text-muted); font-size:11px; font-weight:700; line-height:1; margin-inline-start:var(--space-xs); vertical-align:middle; position:relative; background:none; flex-shrink:0; }
+  .term-mark{ display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; border:1px solid var(--color-text-muted); color:var(--color-text-muted); font-size:.6875rem; font-weight:700; line-height:1; margin-inline-start:var(--space-xs); vertical-align:middle; position:relative; background:none; flex-shrink:0; }
   .term-mark::after{ content:""; position:absolute; inset:-12px; }
   .term-sheet-term{ font-size:var(--text-headline); font-weight:800; line-height:1.2; }
   .term-sheet-gloss{ font-size:var(--text-body); font-weight:700; margin-top:var(--space-xs); line-height:1.4; }
@@ -761,8 +756,8 @@
   .term-glossary-item{ padding:12px 0; border-bottom:1px solid var(--color-border); }
   .term-glossary-item:last-child{ border-bottom:none; }
   .chip-row{ display:flex; gap:var(--space-sm); flex-wrap:wrap; margin-top:12px; }
-  .admin-tag{ display:inline-flex; align-items:center; font-size:10px; font-weight:800; letter-spacing:.3px; color:var(--color-accent); background:var(--color-accent-soft); border:1px solid var(--color-accent); border-radius:var(--radius-pill); padding:2px 9px; margin-inline-start:var(--space-sm); }
-  .tag{ display:inline-flex; align-items:center; font-size:10px; font-weight:800; letter-spacing:.3px; border-radius:var(--radius-pill); padding:2px 9px; margin-inline-start:var(--space-sm); border:1px solid transparent; }
+  .admin-tag{ display:inline-flex; align-items:center; font-size:.625rem; font-weight:800; letter-spacing:.3px; color:var(--color-accent); background:var(--color-accent-soft); border:1px solid var(--color-accent); border-radius:var(--radius-pill); padding:2px 9px; margin-inline-start:var(--space-sm); }
+  .tag{ display:inline-flex; align-items:center; font-size:.625rem; font-weight:800; letter-spacing:.3px; border-radius:var(--radius-pill); padding:2px 9px; margin-inline-start:var(--space-sm); border:1px solid transparent; }
 
 /* ---- Posts, reactions, notifications ------------------------------------------------- */
   .post-card{ padding:var(--space-md); }
@@ -771,8 +766,8 @@
   .post-author-row{ display:flex; align-items:center; gap:6px; min-width:0; }
   .post-author{ font-weight:800; font-size:var(--text-label); color:var(--color-text); min-width:0; max-width:100%; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .post-author.link-btn{ text-decoration:none; display:block; min-height:0; padding:0; font-size:var(--text-label); }
-  .post-author-row .badge-tag{ flex:0 0 auto; font-size:9.5px; padding:1px 6px; }
-  .post-time{ color:var(--color-text-muted); font-size:11px; }
+  .post-author-row .badge-tag{ flex:0 0 auto; font-size:.5938rem; padding:1px 6px; }
+  .post-time{ color:var(--color-text-muted); font-size:.6875rem; }
   .post-title{ font-size:var(--text-body); margin-bottom:var(--space-xs); }
   .post-result{ color:var(--color-pr); font-weight:700; }
   .post-actions{ margin-top:12px; }
@@ -784,13 +779,13 @@
   .post-card[data-post-type="POST_CHALLENGE"]{ border-top:3px solid var(--color-progress); }
   .post-card[data-post-type="POST_EVENT"]{ border-top:3px solid var(--color-info); }
   .reaction-strip{ display:flex; align-items:center; gap:6px; margin-top:var(--space-sm); }
-  .badge-tag{ display:inline-block; vertical-align:middle; font-size:10px; font-weight:800; color:var(--color-on-pr); background:var(--color-pr-fill); border:1.5px solid var(--color-pr); border-radius:var(--radius-pill); padding:1px 7px; white-space:nowrap; text-decoration:none; }
+  .badge-tag{ display:inline-block; vertical-align:middle; font-size:.625rem; font-weight:800; color:var(--color-on-pr); background:var(--color-pr-fill); border:1.5px solid var(--color-pr); border-radius:var(--radius-pill); padding:1px 7px; white-space:nowrap; text-decoration:none; }
   .post-menu-wrap{ position:relative; margin-inline-start:auto; flex:0 0 auto; }
   .post-menu{ position:absolute; inset-inline-end:0; top:calc(100% + 6px); z-index:60; min-width:172px; max-width:min(240px, calc(100vw - 48px)); background:var(--color-surface-raised); border-radius:var(--radius-control); padding:var(--space-xs); box-shadow:var(--shadow-2); }
   .post-menu-item{ display:flex; align-items:center; width:100%; text-align:start; padding:10px 12px; background:none; border:0; border-radius:var(--radius-sm); color:var(--color-text); font-size:var(--text-label); line-height:1.4; min-height:44px; cursor:pointer; }
   .post-menu-item:hover, .post-menu-item:focus-visible{ background:var(--color-surface-sunken); }
   .post-menu-item.danger{ color:var(--color-danger); }
-  .post-type-tag{ display:inline-block; vertical-align:baseline; margin-inline-start:6px; padding:1px 7px; border-radius:var(--radius-pill); background:var(--color-surface-sunken); color:var(--color-text-muted); font-size:10px; font-weight:800; letter-spacing:.02em; }
+  .post-type-tag{ display:inline-block; vertical-align:baseline; margin-inline-start:6px; padding:1px 7px; border-radius:var(--radius-pill); background:var(--color-surface-sunken); color:var(--color-text-muted); font-size:.625rem; font-weight:800; letter-spacing:.02em; }
   .post-result-block{ margin-top:10px; }
   .post-result-block:first-child{ margin-top:0; }
   .reaction-pill{ display:inline-flex; align-items:center; gap:6px; background:var(--color-accent-soft); border-color:var(--color-accent); color:var(--color-accent); font-weight:800; }
@@ -816,7 +811,7 @@
    day. Then three numbers, the calm challenge card and the feed. rem type, tokens only, logical
    properties, every control 44px or more; at 200% text it reflows (columns keep their avatars). */
   .c4-head{ flex-direction:row !important; align-items:center; justify-content:space-between; gap:10px; }
-  .c4-head .scene-page__title{ min-width:0; margin:0; font-size:min(1.625rem, 8.5vw); }
+  .c4-head .scene-page__title{ min-width:0; margin:0; }
   .cswitch{ display:inline-flex; align-items:center; gap:8px; min-height:48px; max-width:100%; text-align:start; color:var(--color-text); font:inherit; }
   .cswitch .t{ min-width:0; overflow-wrap:break-word; }
   .cswitch svg{ width:22px; height:22px; flex:none; color:var(--color-text-muted); }
@@ -1326,7 +1321,7 @@
 /* ---- Former inline styles (BL-25): strict CSP, so one-off declarations are u-* classes, one declaration each;
    :not(#_) twice makes each outrank the selectors above as the style attribute did. Prefer component classes. */
 /* Components that held a computed style="" before BL-25. Same rank as the u-* rules below. */
-.pct-chip:not(#_):not(#_){ background:var(--color-surface-sunken); border:1px solid var(--color-border); border-radius:10px; padding:6px 10px; font-size:12.5px; font-weight:700; color:var(--color-text-muted); min-height:44px; cursor:pointer; }
+.pct-chip:not(#_):not(#_){ background:var(--color-surface-sunken); border:1px solid var(--color-border); border-radius:10px; padding:6px 10px; font-size:.7812rem; font-weight:700; color:var(--color-text-muted); min-height:44px; cursor:pointer; }
 /* Plate sizes per side, heaviest first (PLATE_DEFS in src/constants.js names the ids). */
 .plate--25:not(#_):not(#_){ width:15px; height:78px; background:var(--plate-25); }
 .plate--20:not(#_):not(#_){ width:15px; height:70px; background:var(--plate-20); }
@@ -1523,22 +1518,22 @@
 .u-fs-0_9375rem:not(#_):not(#_){ font-size:0.9375rem; }
 .u-fs-10:not(#_):not(#_){ font-size:10px; }
 .u-fs-10_5:not(#_):not(#_){ font-size:10.5px; }
-.u-fs-11:not(#_):not(#_){ font-size:11px; }
-.u-fs-11_5:not(#_):not(#_){ font-size:11.5px; }
-.u-fs-12:not(#_):not(#_){ font-size:12px; }
-.u-fs-12_5:not(#_):not(#_){ font-size:12.5px; }
-.u-fs-13:not(#_):not(#_){ font-size:13px; }
-.u-fs-13_5:not(#_):not(#_){ font-size:13.5px; }
-.u-fs-14:not(#_):not(#_){ font-size:14px; }
-.u-fs-15:not(#_):not(#_){ font-size:15px; }
-.u-fs-16:not(#_):not(#_){ font-size:16px; }
-.u-fs-17:not(#_):not(#_){ font-size:17px; }
-.u-fs-18:not(#_):not(#_){ font-size:18px; }
-.u-fs-19:not(#_):not(#_){ font-size:19px; }
-.u-fs-20:not(#_):not(#_){ font-size:20px; }
-.u-fs-24:not(#_):not(#_){ font-size:24px; }
-.u-fs-26:not(#_):not(#_){ font-size:26px; }
-.u-fs-44:not(#_):not(#_){ font-size:44px; }
+.u-fs-11:not(#_):not(#_){ font-size:.6875rem; }
+.u-fs-11_5:not(#_):not(#_){ font-size:.7188rem; }
+.u-fs-12:not(#_):not(#_){ font-size:.75rem; }
+.u-fs-12_5:not(#_):not(#_){ font-size:.7812rem; }
+.u-fs-13:not(#_):not(#_){ font-size:.8125rem; }
+.u-fs-13_5:not(#_):not(#_){ font-size:.8438rem; }
+.u-fs-14:not(#_):not(#_){ font-size:.875rem; }
+.u-fs-15:not(#_):not(#_){ font-size:.9375rem; }
+.u-fs-16:not(#_):not(#_){ font-size:1rem; }
+.u-fs-17:not(#_):not(#_){ font-size:1.0625rem; }
+.u-fs-18:not(#_):not(#_){ font-size:1.125rem; }
+.u-fs-19:not(#_):not(#_){ font-size:1.1875rem; }
+.u-fs-20:not(#_):not(#_){ font-size:1.25rem; }
+.u-fs-24:not(#_):not(#_){ font-size:1.5rem; }
+.u-fs-26:not(#_):not(#_){ font-size:1.625rem; }
+.u-fs-44:not(#_):not(#_){ font-size:2.75rem; }
 .u-fs-9:not(#_):not(#_){ font-size:9px; }
 .u-fw-600:not(#_):not(#_){ font-weight:600; }
 .u-fw-700:not(#_):not(#_){ font-weight:700; }

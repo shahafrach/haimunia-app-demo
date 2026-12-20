@@ -91,6 +91,8 @@ const OPTIONAL_ASSETS = [
   "./assets/ill/rower.svg",
   // Loaded on demand by the invite QR (circles-sheets.js loadQrLib), not at boot (BL-124).
   "./vendor/qrcode.js",
+  // WP-C: the nav bar's large title, loaded after the first paint by theme-init.js.
+  "./src/large-title.js",
   // Settings links to these two styled pages (app.js), not the raw .md
   // source files - precaching the .md files meant the actual legal pages
   // a member taps were never cached and silently fell back to the network

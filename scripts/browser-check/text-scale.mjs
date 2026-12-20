@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 // Accessibility: text size preference (רגיל / גדול), for members
-// who can't read the app's smaller labels. Implemented as CSS zoom on
-// <html> rather than font-size, specifically so it scales every literal px
-// value already baked into this app's inline styles, not just text in rem.
-// The one real risk with zoom is position:fixed modals — zoom doesn't
-// establish a new containing block the way transform would, so this
-// verifies a fixed overlay's inset:0 still covers the real viewport (not
-// scaled away) while its own content still scales with the rest of the
+// who can't read the app's smaller labels. WP-C (iOS audit I-10): a root
+// font-size of 120% over the system size (html{font:-apple-system-body}),
+// not zoom: every type step is rem, so the text grows and the bars, safe
+// areas and fixed sheets keep their geometry. This verifies a fixed
+// overlay's inset:0 still covers the real viewport while its content
+// grows with the rest of the
 // page, and that nothing overflows horizontally at the larger size.
 //
 // Usage:
@@ -52,12 +51,13 @@ check("no horizontal overflow at the default size", await noOverflow());
 const xlargeOffered = await page.evaluate(() => !!document.querySelector("[data-action='set-text-scale'][data-pref='xlarge']"));
 check("the removed xlarge option is not offered anywhere in the UI", !xlargeOffered);
 
-// Measure a real element's rendered size before/after switching to large —
-// this is the actual proof zoom is doing something, not just that the
-// attribute got set.
+// Measure a real element's rendered text before/after switching to large —
+// the proof the override reaches the text, not just that the attribute got
+// set. WP-C: גדול is a root font-size of 120% (text only, as iOS Text Size),
+// no longer zoom, so the control's text grows while its 44px box may not.
 const measureFooterLabel = () => page.evaluate(() => {
   const el = document.querySelector("[data-action='set-text-scale'][data-pref='normal']");
-  return el ? el.getBoundingClientRect().height : null;
+  return el ? parseFloat(getComputedStyle(el).fontSize) : null;
 });
 
 // Theme/text-scale live in the settings screen now, reached through the
@@ -78,7 +78,7 @@ const heightAfter = await measureFooterLabel();
 // large is 1.2x — threshold set comfortably below that (not 1.3x, which was
 // calibrated for the removed 1.45x xlarge step) so this doesn't false-fail
 // on rounding.
-check("the control's own rendered size actually grew (zoom is applying, not just the attribute)", heightAfter > heightBefore * 1.1, `${heightBefore} -> ${heightAfter}`);
+check("the control's own text actually grew (the override is applying, not just the attribute)", heightAfter > heightBefore * 1.1, `${heightBefore} -> ${heightAfter}`);
 
 check("no horizontal overflow on the main tab at the larger size", await noOverflow());
 await page.evaluate(() => window.switchAppTab("home")); // BL-107b: Settings is Me; leaving it is a tab change
