@@ -95,6 +95,13 @@ export async function dismissFirstLogArrival(page, { timeout = 8000 } = {}) {
   } catch {
     return null; // not this scenario's first entry - nothing to clear
   }
+  // BL-149: the card slides up (src/sheet.js marks it data-sheet-enter until the motion ends). A click
+  // during the slide can land where the button was, on the card body, which does not close it; on a
+  // loaded CI runner that left the card open. Tap once it has settled, as a member's thumb would.
+  await page.waitForFunction(
+    () => !document.getElementById("celebrationOverlay")?.hasAttribute("data-sheet-enter"),
+    null, { timeout: 5000 },
+  ).catch(() => {});
   const text = await page.evaluate(() =>
     document.getElementById("celebrationOverlay").innerText.replace(/\s+/g, " ").trim());
   await page.click("#celebrationOverlay button[data-action='close-celebration']");

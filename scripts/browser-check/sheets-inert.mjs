@@ -43,6 +43,7 @@ const state = () => page.evaluate(() => ({
   marks: document.querySelectorAll("[data-layer-inert]").length,
   activeTab: document.querySelector("#bottomTabBar .tabbtn.active")?.dataset.tab || null,
 }));
+// BL-150: with no circle the bar has היום and יומן; יומן (data-tab="calendar") is the tab tapped.
 async function tapTab(t) {
   const b = await page.evaluate((tab) => { const r = document.querySelector(`#bottomTabBar [data-tab="${tab}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, t);
   await page.mouse.click(b.x, b.y);
@@ -58,7 +59,7 @@ for (const id of ids) {
   await frame();
   const open = await state();
   const sheetInert = await page.evaluate((i) => document.getElementById(i).closest("[inert]") !== null && !document.getElementById(i).matches("#settingsOverlay[inert]:not([data-layer-inert])"), id);
-  await tapTab("community");
+  await tapTab("calendar");
   const afterTap = await state();
   await page.evaluate((i) => document.getElementById(i).classList.remove("open"), id);
   await frame();
@@ -67,8 +68,8 @@ for (const id of ids) {
     bad.push({ id, open, afterTap: afterTap.activeTab, closed });
 }
 check(`every body-level sheet (${ids.length}) makes the page and the bars inert, the tab bar ignores the tap, and closing removes every mark`, ids.length >= 10 && bad.length === 0, JSON.stringify(bad).slice(0, 400));
-await tapTab("community");
-check("after the sheets, the tab bar takes the tap", (await state()).activeTab === "community");
+await tapTab("calendar");
+check("after the sheets, the tab bar takes the tap", (await state()).activeTab === "calendar");
 
 // 2. A sheet from Me for real (BL-107b: Settings is part of Me; the support sheet is the sheet), then the app confirm on top
 await page.evaluate(() => window.switchAppTab("home"));
@@ -103,8 +104,8 @@ await page.waitForTimeout(300);
 for (let i = 0; i < 2 && await page.evaluate(() => !!document.getElementById("meSheet")); i++) { await page.keyboard.press("Escape"); await page.waitForTimeout(600); }
 const afterSettings = await state();
 check("Settings closed: no inert left (besides Settings' own closed state), the tab bar takes the tap", afterSettings.marks === 0 && !afterSettings.shell && !afterSettings.wrap, JSON.stringify(afterSettings));
-await tapTab("community");
-check("... and the tab switches", (await state()).activeTab === "community");
+await tapTab("calendar");
+check("... and the tab switches", (await state()).activeTab === "calendar");
 
 // 3. a sheet inside #content, and a confirm on top
 await page.evaluate(() => window.switchAppTab("home"));

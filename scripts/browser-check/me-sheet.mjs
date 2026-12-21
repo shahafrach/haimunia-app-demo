@@ -41,6 +41,7 @@ async function signedIn(name, engine, browser) {
   await page.locator("#meAvatarBtn").tap();
   await page.waitForTimeout(700);
   const rows = await page.evaluate(() => [...document.querySelectorAll("#meSheet [data-action=me-open-page]")].map((b) => b.dataset.page));
+  check(`${name} signed in, in a circle: three tabs`, await page.evaluate(() => [...document.querySelectorAll("#bottomTabBar .tabbtn")].filter((b) => !b.hidden).length === 3));
   check(`${name} signed in: Me lists the account's pages`, ["profile", "security", "notif", "display", "backup", "about"].every((r) => rows.includes(r)), rows.join(","));
   for (const id of rows) {
     await page.locator(`#meSheet [data-action=me-open-page][data-page="${id}"]`).tap();
@@ -50,6 +51,17 @@ async function signedIn(name, engine, browser) {
     await page.locator(`[data-me-page="${id}"] [data-action="me-close-page"]`).tap();
     await page.waitForTimeout(450);
   }
+  // In a circle the מעגלים tab is there, and its avatar opens Me as a sheet with the tab bar under it.
+  await page.locator("#meSheet .me-sheet__done").first().tap(); await page.waitForTimeout(700);
+  await page.locator("#tabCommunityBtn").tap(); await page.waitForTimeout(700);
+  await page.locator("#meAvatarBtn:visible, .journal-head__av:visible").first().tap(); await page.waitForTimeout(700);
+  const cg = await page.evaluate(() => {
+    const p = document.querySelector("#meSheet.open .me-sheet__panel"); if (!p) return null;
+    const r = p.getBoundingClientRect(), bar = document.getElementById("bottomNavWrap").getBoundingClientRect();
+    const hit = document.elementFromPoint(bar.left + bar.width / 2, Math.min(innerHeight - 40, bar.top + 20));
+    return { h: Math.round(r.height), top: Math.round(r.top), barCovered: !document.getElementById("bottomNavWrap").contains(hit) };
+  });
+  check(`${name} signed in: #tabCommunityBtn: the avatar opens Me as a full-height sheet over the tab bar`, !!cg && cg.h > 700 && cg.top < 90 && cg.barCovered, JSON.stringify(cg));
   check(`${name} signed in: no console errors`, errors.length === 0, errors.join(" | "));
   await context.close();
 }
@@ -99,24 +111,24 @@ async function run(name, engine, browser) {
     await settle();
   }
 
-  // The tab bar: three items, none of them Me, and every route reachable.
-  const bar = await page.evaluate(() => [...document.querySelectorAll("#bottomTabBar [data-action=switch-tab]")].map((b) => b.dataset.tab));
-  check(`${name}: ` + "the tab bar has three items and Me is not one of them", bar.length === 3 && !bar.includes("me"), bar.join(","));
-  const routes = await page.evaluate(() => {
-    const seen = new Set();
-    document.querySelectorAll("#bottomTabBar [data-tab]").forEach((b) => seen.add(b.dataset.tab));
-    return [...seen];
-  });
+  // The tab bar: BL-150 (solo first), a member in no circle has two items, none of them Me;
+  // circles is reached from Me's one row. Every route is reachable.
+  const bar = await page.evaluate(() => [...document.querySelectorAll("#bottomTabBar [data-action=switch-tab]")].filter((b) => !b.hidden).map((b) => b.dataset.tab));
+  check(`${name}: ` + "with no circle the tab bar has two items and Me is not one of them", bar.length === 2 && !bar.includes("me") && !bar.includes("community"), bar.join(","));
+  const routes = [...bar];
+  await tapAvatar();
+  if (await page.locator('[data-me-circles="1"]').count()) routes.push("community");
+  await page.locator("#meSheet .me-sheet__done").first().tap(); await settle();
   // יומן's segments, Home's full-log link and the avatar reach the rest.
   await page.tap("#tabJournalBtn"); await settle();
   const segs = await page.evaluate(() => [...document.querySelectorAll(".journal-seg [data-tab]")].map((b) => b.dataset.tab));
   await page.tap("#tabHomeBtn"); await settle();
   const addLink = await page.evaluate(() => !!document.querySelector('#content [data-action="switch-tab"][data-tab="add"]'));
   const reach = new Set([...routes, ...segs, ...(addLink ? ["add"] : [])]);
-  for (const r of ["home", "add", "calendar", "history", "medals", "wod", "community"]) check(`${name}: ` + `route ${r} is reachable without Me`, reach.has(r));
+  for (const r of ["home", "add", "calendar", "history", "medals", "wod", "community"]) check(`${name}: ` + `route ${r} is reachable${r === "community" ? " (Me's circles row)" : " without Me"}`, reach.has(r));
 
   // From every tab: the avatar opens the sheet; the tab bar is under it; each row opens its page (2 taps).
-  for (const t of ["#tabHomeBtn", "#tabJournalBtn", "#tabCommunityBtn"]) {
+  for (const t of ["#tabHomeBtn", "#tabJournalBtn"]) {
     await page.tap(t); await settle();
     await tapAvatar();
     check(`${name}: ` + `${t}: tap 1, the avatar, opens Me as a sheet`, await meOpen());

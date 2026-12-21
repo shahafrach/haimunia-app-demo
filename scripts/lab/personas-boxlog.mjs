@@ -68,17 +68,29 @@ const layoutAtEnd = (page) => page.evaluate(async () => {
   window.scrollTo(0, 0);
   return { last, bar };
 });
-async function tab(page, name) { await clearIncidentals(page); for (const sel of TABS[name]) { await page.locator(sel).first().click(); await sleep(400); } }
+async function tab(page, name) {
+  await clearIncidentals(page);
+  if (name === "circle" && !(await page.locator("#tabCommunityBtn").first().isVisible())) { await meCirclesRow(page); return; }
+  for (const sel of TABS[name]) { await page.locator(sel).first().click(); await sleep(400); }
+}
+/** BL-150 (solo first): a member in no circle has no מעגלים tab; Me's one circles row opens the screen. */
+async function meCirclesRow(page) {
+  await page.locator("#tabHomeBtn").first().click(); await sleep(400);
+  await page.locator("#meAvatarBtn:visible, .journal-head__av:visible").first().click();
+  await page.locator('[data-me-circles="1"]').first().click();
+  await sleep(400);
+}
+const visibleTabs = (page) => page.evaluate(() => [...document.querySelectorAll("#bottomTabBar .tabbtn")].filter((b) => !b.hidden).length);
 
 /** Sign in from the Circle tab: "התחברות", the username and the password. */
 async function signIn(page, who, t, { settle = "" } = {}) {
   await tab(page, "circle");
-  await page.locator('[data-community-action="show-login"]').first().click();
-  await page.waitForSelector("#communityLogin", { timeout: 10000 });
+  await page.locator('[data-community-action="show-login"]:visible').first().click();
+  await page.waitForSelector("#communityLogin:visible", { timeout: 10000 });
   if (settle) await page.waitForSelector(settle, { timeout: 15000 }).catch(() => {});
-  await page.locator('#communityLogin input[name="username"]').fill(who.username);
-  await page.locator('#communityLogin input[name="password"]').fill(who.password);
-  await page.press('#communityLogin input[name="password"]', "Enter");
+  await page.locator('#communityLogin:visible input[name="username"]').fill(who.username);
+  await page.locator('#communityLogin:visible input[name="password"]').fill(who.password);
+  await page.press('#communityLogin:visible input[name="password"]', "Enter");
   // S4 (BL-105): signed in to a circle, the Circle tab opens on its "השבוע שלנו" (leave is in the gear sheet now).
   // BL-116: a circle with only me in it opens on its invite instead.
   const inCircle = await page.waitForSelector('[data-circle-week="ours"], [data-circle-alone]', { timeout: 25000 }).then(() => true, () => false);
@@ -143,6 +155,9 @@ export async function K(E) {
     await firstRun(page, "סולו");
     await tab(page, "home");
     t.check(await visible(page, "#content"), "Home is on the screen");
+    // BL-150 (solo first): no circle, so two tabs and no circles card on Home.
+    t.check(await visibleTabs(page) === 2, "two tabs with no circle", String(await visibleTabs(page)));
+    t.check(await page.locator('[data-home-circles="none"]').count() === 0, "no circles card on Home");
   });
   await run.screen(page, "home");
   await run.step("3 the first set, no account", async (t) => {
@@ -169,7 +184,8 @@ export async function K(E) {
     t.check(await page.waitForSelector("[data-lift-page]", { timeout: 8000 }).then(() => true, () => false), "the lift's name opens its progress");
   });
   await run.step("4 the Circle tab without an account: create or join, and sign in", async (t) => {
-    await tab(page, "circle");
+    await tab(page, "circle"); // BL-150: through Me's circles row
+    t.check(await page.locator('#content [data-community-action="c-create-open"]').count() > 0, "Me's circles row opens create and join");
     t.check(await page.locator('[data-community-action="show-login"]').count() > 0, "the sign-in is offered");
     t.check(await page.locator('[data-circle-week="ours"]').count() === 0, "no circle is shown");
   });

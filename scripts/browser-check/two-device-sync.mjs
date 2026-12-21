@@ -58,12 +58,13 @@ async function boot(page, url) {
   await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
   await dismissWelcomeModal(page);
 }
-// Sign-up through Home's "יצירת מעגל" (BL-121): credentials, recovery code, name.
+// BL-150 (solo first): sign-up through Me's "גיבוי וסנכרון" pitch, "יצירת חשבון": credentials, recovery code, name.
 async function openSignup(page) {
   await page.evaluate(() => window.switchAppTab("home"));
-  const create = '[data-home-circles="none"] [data-community-action="c-create-open"]';
-  await page.waitForSelector(create, { timeout: 8000 });
-  await page.click(create);
+  await page.click("#meAvatarBtn");
+  const start = '#meSheet [data-gate-solo] [data-community-action="start-signup"]';
+  await page.waitForSelector(start, { state: "visible", timeout: 8000 });
+  await page.click(start);
   await page.waitForSelector("#communityCredentials", { timeout: 10000 });
 }
 async function finishSignup(page, username) {
@@ -74,7 +75,8 @@ async function finishSignup(page, username) {
   await page.waitForSelector("#communityProfile", { timeout: 10000 });
   await page.fill('#communityProfile input[name="displayName"]', username);
   await page.click('#communityProfile button[type="submit"]');
-  await page.waitForSelector("#circleCreate", { timeout: 10000 });
+  // A solo sign-up ends signed in with no circle step (BL-150). Me's profile page reuses the form id, hidden.
+  await page.waitForFunction(() => ![...document.querySelectorAll("#communityProfile, #circleCreate, #circleJoin")].some((el) => el.getClientRects().length && !el.closest("[hidden]")), null, { timeout: 10000 });
 }
 const records = (page) => page.evaluate(() => window.__mock.db.private_records || []);
 

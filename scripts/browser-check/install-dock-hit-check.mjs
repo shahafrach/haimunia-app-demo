@@ -94,7 +94,8 @@ async function satisfyInstallGate(page) {
 const CONTROLS = [
   ["the save CTA (#bottomBarBtn)", "#bottomBarBtn"],
   ["the first tab button", "#bottomTabBar .tabbtn:first-child"],
-  ["the last tab button", "#bottomTabBar .tabbtn:last-child"],
+  // BL-150: with no circle the last tab (מעגלים) is hidden, so this is the last VISIBLE tab.
+  ["the last tab button", "#bottomTabBar .tabbtn:nth-last-child(1 of .tabbtn:not([hidden]))"],
 ];
 
 const target = await resolveTarget();

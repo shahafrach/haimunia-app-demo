@@ -5524,10 +5524,8 @@ function renderTourCard() {
     <button class="u-minh-64 u-mb-12 exercise-row tour-offer" data-action="open-onboarding">
       <div class="u-ta-start">
         <div class="u-fw-700 u-fs-13_5 u-c-text">סיור קצר במסכים</div>
-        <!-- "שלוש" is a claim about the explainer's contents, so it is pinned
-             rather than trusted: scripts/browser-check/first-run-sequence.mjs
-             asserts the overlay has exactly three rows, one per tab (BL-120). -->
-        <div class="u-c-text-muted u-fs-12_5 u-mt-2">דקה, ומכירים את שלוש הלשוניות</div>
+        <!-- The count is pinned: first-run-sequence.mjs asserts one overlay row per tab (BL-120, BL-150). -->
+        <div class="u-c-text-muted u-fs-12_5 u-mt-2">דקה, ומכירים את שתי הלשוניות</div>
       </div>
       <span class="u-c-text-muted u-fsh-0">${ICONS.chevronsLeft}</span>
     </button>`;

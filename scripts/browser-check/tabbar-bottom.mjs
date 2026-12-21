@@ -107,7 +107,9 @@ async function barOnEveryTab(page) {
   const tabs = await page.$$eval("#bottomTabBar [data-tab]", (bs) => bs.map((b) => b.dataset.tab));
   // BL-101: three tabs; the log (with its save bar) is a route under היום, measured too.
   for (const t of [...tabs, "add"]) {
-    if (tabs.includes(t)) await page.click(`#bottomTabBar [data-tab="${t}"]`);
+    // BL-150: with no circle the מעגלים tab is hidden; Me's circles row opens it (switchAppTab), measured the same.
+    const shown = tabs.includes(t) && await page.isVisible(`#bottomTabBar [data-tab="${t}"]`);
+    if (shown) await page.click(`#bottomTabBar [data-tab="${t}"]`);
     else await page.evaluate((r) => window.switchAppTab(r), t);
     await page.waitForTimeout(250);
     out[t] = await page.evaluate(() => {
@@ -162,7 +164,7 @@ async function barOnEveryTab(page) {
     const m = await model(page, SH);
     const labels = await page.evaluate(() => {
       let n = 0, clipped = 0;
-      for (const b of document.querySelectorAll("#bottomTabBar .tabbtn")) {
+      for (const b of document.querySelectorAll("#bottomTabBar .tabbtn:not([hidden])")) { // BL-150: no circle, two tabs
         const range = document.createRange(); range.selectNodeContents(b);
         const rects = [...range.getClientRects()].filter((x) => x.height > 0);
         n++; if (!rects.length || rects.some((x) => x.bottom > innerHeight + 0.5)) clipped++;
@@ -170,7 +172,7 @@ async function barOnEveryTab(page) {
       return { n, clipped };
     });
     check(`installed, iOS 26 web view (${label}): the document reaches the screen's 852, the bar on bottom:0 with the home-indicator padding, every label whole`,
-      modelOk(m) && labels.n === 3 && labels.clipped === 0, JSON.stringify({ ...m, ...labels }));
+      modelOk(m) && labels.n === 2 && labels.clipped === 0, JSON.stringify({ ...m, ...labels }));
   };
   await seen("first load");
   const bars = await barOnEveryTab(page);
