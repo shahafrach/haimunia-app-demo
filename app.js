@@ -1322,10 +1322,46 @@ function mergeHeldMoment(held, next) {
   out.level = Math.max(Number(a.level) || 0, Number(b.level) || 0);
   out.medalLine = b.medalLine || a.medalLine || out.medalLine;
   const prRecord = out === b || (out.entry && b.entry && out.entry.id === b.entry.id) ? next.prRecord : held.prRecord;
-  return { model: out, opts: next.opts || held.opts, prRecord: prRecord || undefined };
+  // BL-151: the sheet it replaced stays underneath, so undoing the newer save brings the older one back.
+  return { model: out, opts: next.opts || held.opts, prRecord: prRecord || undefined, prior: held };
+}
+// BL-151 (QA P1-1): the entry a done sheet stands for, a set (model.entry) or a WOD (model.wodEntryId).
+function momentEntryId(model) {
+  return model ? (model.entry && model.entry.id) || model.wodEntryId || null : null;
+}
+/** Is this set or WOD still in the log? A deleted or undone one is never shown or shared as a record. */
+function recordAlive(id) {
+  if (!id) return false;
+  return entries.some((e) => e.id === id) || wodEntries.some((e) => e.id === id);
+}
+// Ids deleted or undone on this device in this session (an undo of the delete takes one back out).
+const removedRecordIds = new Set();
+/** For the share doors: false only for an entry known to be deleted or undone, and not back since. */
+function recordNotGone(id) {
+  return !(id && removedRecordIds.has(String(id)) && !recordAlive(String(id)));
+}
+window.haimuniaRecordAlive = recordNotGone;
+// A held done sheet without the layers whose entry fails keep(id) (merged sheets keep their prior).
+function heldMomentKept(held, keep) {
+  if (!held) return null;
+  const prior = heldMomentKept(held.prior, keep);
+  const id = momentEntryId(held.model);
+  if (id && !keep(id)) return prior;
+  return prior === (held.prior || null) ? held : Object.assign({}, held, { prior: prior || undefined });
+}
+// A deleted or undone entry: drop every held or pending share of it (the held done sheet, the open
+// sheet's held record, the circles' record prompt). Called by deleteEntry and deleteWodEntry.
+function forgetHeldFor(id) {
+  if (!id) return;
+  removedRecordIds.add(String(id));
+  deferredMoment = heldMomentKept(deferredMoment, (x) => x !== id);
+  if (momentState && momentState.prRecord && momentState.prRecord.record_id === id) momentState.prRecord = undefined;
+  if (typeof window.communityForgetRecord === "function") { try { window.communityForgetRecord(id); } catch (e) { /* the community layer owns its own failures */ } }
 }
 function flushDeferredCelebration() {
   if (homeCardHolds()) return;
+  // BL-151: a held sheet whose entry left the log since (an undo, a delete, a sync) never opens.
+  deferredMoment = heldMomentKept(deferredMoment, recordAlive);
   if (deferredMoment && !blockingDialogOpen()) {
     const held = deferredMoment;
     deferredMoment = null;
@@ -3006,19 +3042,45 @@ function paintToast() {
 }
 // Wave 5.8: the toast never covers a control of the logging card. Its slot is the top (under the status bar and
 // the offline pill); when a control is there, it sits just above the docked bar instead. Again on every scroll.
+// BL-151 (QA P2-1): the top slot starts under the nav bar while that shows (the bar is drawn over the dock). Large
+// text tries the slots again with the text on 2 lines, then 1 (the full text is still read out: role="status"). With
+// no free place left, it sits over the tab bar, never over the card. A control already under the bar is not covered.
+const TOAST_FITS = ["", "toast-card--tight", "toast-card--line"];
 function placeToast() {
   const bar = document.getElementById("appToastBar"), card = bar && bar.firstElementChild;
   if (!card) return;
+  const dock = document.getElementById("appToastDock"), nav = document.getElementById("bottomNavWrap");
+  const navbar = document.querySelector(".navbar");
+  let top = 0;
+  if (navbar) {
+    const cs = getComputedStyle(navbar);
+    if (cs.display !== "none" && cs.visibility !== "hidden" && Number(cs.opacity) > 0) top = Math.round(navbar.getBoundingClientRect().bottom) + 8;
+  }
+  if (dock) dock.style.setProperty("--toast-top", top + "px");
   const ctl = document.querySelectorAll("[data-home-composer] :is(button, input), #content .stepper :is(button, input)"); // and the full log's and the WOD's steppers
-  const hits = () => { const t = card.getBoundingClientRect(); return [...ctl].some((c) => { const r = c.getBoundingClientRect(); return r.width > 0 && r.bottom > t.top && r.top < t.bottom && r.right > t.left && r.left < t.right; }); };
-  bar.classList.remove("toast-rail--low");
+  const navTop = nav ? nav.getBoundingClientRect().top : innerHeight;
+  const hits = () => {
+    const t = card.getBoundingClientRect();
+    return [...ctl].some((c) => { const r = c.getBoundingClientRect(); const bottom = Math.min(r.bottom, navTop); return r.width > 0 && bottom > r.top && bottom > t.top && r.top < t.bottom && r.right > t.left && r.left < t.right; });
+  };
+  bar.classList.remove("toast-rail--low", "toast-rail--over");
+  card.classList.remove(...TOAST_FITS.filter(Boolean));
   if (!ctl.length || !hits()) return;
-  const save = document.querySelector('[data-home-composer] > [data-action="home-save"]'), nav = document.getElementById("bottomNavWrap");
-  const navTop = nav ? nav.getBoundingClientRect().top : innerHeight, sr = save && save.getBoundingClientRect();
+  const save = document.querySelector('[data-home-composer] > [data-action="home-save"]'), sr = save && save.getBoundingClientRect();
   const edge = sr && sr.bottom > navTop - 12 && sr.top < navTop ? sr.top : navTop; // שמירה stuck to the bar is part of it
   bar.style.setProperty("--toast-low", Math.max(0, innerHeight - edge + 8) + "px");
-  bar.classList.add("toast-rail--low");
-  if (hits()) bar.classList.remove("toast-rail--low");
+  for (const fit of TOAST_FITS) {
+    card.classList.remove(...TOAST_FITS.filter(Boolean));
+    if (fit) card.classList.add(fit);
+    bar.classList.remove("toast-rail--low");
+    if (!hits()) return;
+    bar.classList.add("toast-rail--low");
+    if (!hits()) return;
+  }
+  // Over the tab bar: the card's top just under the bar's top, or flush with the screen's foot when taller.
+  bar.classList.remove("toast-rail--low");
+  bar.style.setProperty("--toast-low", Math.max(0, innerHeight - navTop - 4 - card.offsetHeight) + "px"); // offsetHeight: the pop-in scale is not its size
+  bar.classList.add("toast-rail--over");
 }
 window.addEventListener("scroll", () => { if (document.getElementById("appToastBar")) requestAnimationFrame(placeToast); }, { passive: true });
 function renderToastBar() {
@@ -3056,6 +3118,7 @@ function dropDeletedElsewhere(kind, id) {
     entries = entries.filter((e) => e.id !== id);
     if (editingEntryId === id) { editingEntryId = null; logDate = todayISO(); logDateExplicitlyChosen = false; }
   }
+  forgetHeldFor(id); // BL-151: deleted on another device, so never held or shared here either
   showToast(DELETED_ELSEWHERE_TOAST);
   render();
 }
@@ -3364,11 +3427,12 @@ async function deleteEntry(id) {
   entries = entries.filter((e) => e.id !== id);
   if (editSheet && editSheet.id === id) { editSheet = null; editSheetOpener = null; }
   if (editingEntryId === id) { editingEntryId = null; logDate = todayISO(); logDateExplicitlyChosen = false; }
+  forgetHeldFor(id);
   try { await dbDelete(id); } catch (e) { noteStorageError(e); }
   if (removed) {
     const mov = movementById(removed.exerciseId);
-    offerUndo(`נמחק: \u2068${mov ? movementHeName(mov) : "הסט"}\u2069, ${setText(removed)}`, () => restoreEntry(removed));
-    refreshCommunityWorkoutDay(removed.date);
+    const dayGone = refreshCommunityWorkoutDay(removed.date);
+    offerUndo(`נמחק: \u2068${mov ? movementHeName(mov) : "הסט"}\u2069, ${setText(removed)}`, () => restoreEntry(removed, dayGone));
   }
   render();
 }
@@ -3378,13 +3442,17 @@ async function deleteEntry(id) {
 // last-modified stamp, so the restore is newer than the delete everywhere: in
 // this tab's own check, on another device's pull, and on the server
 // (private_records_reject_stale_write and private_records_delete_wins).
-async function restoreEntry(entry) {
+// BL-151 (QA P2-3): dayGone, the delete's own refresh of the circles (a promise of the circles whose
+// day post it removed). The undo puts the day back in those circles and the fuller summary in the rest.
+async function restoreEntry(entry, dayGone) {
   try { await dbRemoveDeletion("strength_entry", entry.id); } catch (e) { noteStorageError(e); }
+  removedRecordIds.delete(String(entry.id));
   entry = { ...entry, updatedAt: Date.now() };
   entries = entries.filter((e) => e.id !== entry.id);
   entries.unshift(entry);
   entries.sort((a, b) => (b.ts || 0) - (a.ts || 0));
   try { await dbPut(entry); storageOK = true; } catch (e) { noteStorageError(e); }
+  restoreCommunityWorkoutDay(entry.date, dayGone);
   render();
 }
 
@@ -4648,9 +4716,17 @@ function offerCommunityWorkoutShare(type, id, isEdit) {
 }
 // A deleted set changes the day it was on: the circles that hold that day's
 // summary get the shorter one, or lose it when nothing is left.
+// Returns a promise of the circle ids whose day post the refresh removed (BL-151: the undo needs them).
 function refreshCommunityWorkoutDay(day) {
-  if (typeof window.refreshWorkoutDayInCircles !== "function" || !day) return;
-  try { window.refreshWorkoutDayInCircles(day); } catch (e) { /* see above */ }
+  if (typeof window.refreshWorkoutDayInCircles !== "function" || !day) return Promise.resolve([]);
+  try { return Promise.resolve(window.refreshWorkoutDayInCircles(day)).then((ids) => (Array.isArray(ids) ? ids : []), () => []); } catch (e) { return Promise.resolve([]); }
+}
+// The other half (BL-151, QA P2-3): an undone delete puts the day back the way the delete took it away.
+async function restoreCommunityWorkoutDay(day, dayGone) {
+  if (typeof window.restoreWorkoutDayInCircles !== "function" || !day) return;
+  let gone = [];
+  try { gone = (await dayGone) || []; } catch (e) { gone = []; }
+  try { await window.restoreWorkoutDayInCircles(day, gone); } catch (e) { /* see above */ }
 }
 
 const TEXT_SCALE_KEY = "haimunia-demo:textScale";
@@ -5126,6 +5202,7 @@ async function saveWod(sanityConfirmed) {
     // A benchmark PR is level 2, any other WOD PR level 1; both open the moment.
     if (celebratePR) {
       const model = buildMomentModel(entry.date, { wodPr: { name: wodTitle(w), result: wodScoreText(entry), ...wodHero(entry), benchmark: BENCHMARK_WOD_IDS.includes(w.id), rx: entry.rx } });
+      model.wodEntryId = entry.id; // BL-151: an undone WOD never opens its held sheet
       openWorkoutMoment(model);
       celebrateAfterSave(null, null);
     } else {
@@ -5216,15 +5293,16 @@ async function deleteWodEntry(id) {
   wodEntries = wodEntries.filter((e) => e.id !== id);
   if (wodSheet && wodSheet.id === id) { wodSheet = null; wodSheetOpener = null; releaseScrollLockIfLastDialog(); }
   if (editingWodEntryId === id) { editingWodEntryId = null; wodLogDate = todayISO(); wodLogDateExplicitlyChosen = false; }
+  forgetHeldFor(id);
   try { await dbDeleteWodEntry(id); } catch (e) { noteStorageError(e); }
   if (removed) {
     const w = wodById(removed.wodId);
-    offerUndo(`נמחק: \u2068${wodRowText(removed)}\u2069`, () => restoreWodEntry(removed));
-    refreshCommunityWorkoutDay(removed.date);
+    const dayGone = refreshCommunityWorkoutDay(removed.date);
+    offerUndo(`נמחק: \u2068${wodRowText(removed)}\u2069`, () => restoreWodEntry(removed, dayGone));
   }
   render();
 }
-async function restoreWodEntry(entry) {
+async function restoreWodEntry(entry, dayGone) {
   // Live bug hunt (2026-09-11): the WOD this entry belongs to can be deleted
   // AFTER this undo was offered - deleteCustomWod()'s own history guard only
   // sees wodEntries as they are at the moment of deletion, and an entry
@@ -5239,11 +5317,13 @@ async function restoreWodEntry(entry) {
     return;
   }
   try { await dbRemoveDeletion("wod_entry", entry.id); } catch (e) { noteStorageError(e); } // BL-63, see restoreEntry
+  removedRecordIds.delete(String(entry.id));
   entry = { ...entry, updatedAt: Date.now() };
   wodEntries = wodEntries.filter((e) => e.id !== entry.id);
   wodEntries.unshift(entry);
   wodEntries.sort((a, b) => (b.ts || 0) - (a.ts || 0));
   try { await dbPutWodEntry(entry); storageOK = true; } catch (e) { noteStorageError(e); }
+  restoreCommunityWorkoutDay(entry.date, dayGone); // BL-151, see restoreEntry
   render();
 }
 
@@ -6599,6 +6679,21 @@ const HOME_DAY_LABELS = ["היום", "אתמול", "שלשום"];
 let homeComposer = { step: "pick", mode: "strength", ex: null };
 const kgText = (n) => (Math.round(Number(n) * 100) / 100).toString();
 function homeLastLift() { return entries.find((e) => e.type !== "duration" && movementById(e.exerciseId)) || null; }
+// BL-151 (QA P2-4): what the repeat card logs. A ramped session is replayed in order, each set with its
+// own weight: the next set after the ones already done today, never the last (heaviest) set first.
+// A session of one entry (one set, or "5×5" in one row) repeats that entry whole, as before.
+function homeRepeatSet() {
+  const src = homeLastLift();
+  if (!src) return null;
+  const day = todayISO();
+  const last = lastSessionFor(src.exerciseId, day);
+  const whole = { exerciseId: src.exerciseId, weight: Number(src.weight) || 0, reps: Number(src.reps) || 1, sets: Math.max(1, Number(src.sets) || 1), type: src.type };
+  if (!last || last.single || !last.sets.length) return whole;
+  const done = entries.filter((e) => e.exerciseId === src.exerciseId && e.date === day && e.type !== "duration")
+    .reduce((k, e) => k + Math.max(1, Number(e.sets) || 1), 0);
+  const next = last.sets[done];
+  return next ? { exerciseId: src.exerciseId, weight: next.weight, reps: next.reps, sets: 1, type: src.type } : whole;
+}
 function homeRecentLiftIds(limit) {
   const out = [];
   for (const e of entries) {
@@ -6770,12 +6865,19 @@ async function homeSave() {
   homeSaveInFlow();
 }
 // The docked שמירה never covers the steppers (axe target-size).
+// BL-151 (QA P2-2): and שמירה itself stays clear of the tab bar (landscape, where it is not docked): its foot at
+// most 8 px above the bar's top, safe area included, so a tap on it never lands on יומן.
 function homeSaveInFlow() {
   const btn = document.querySelector('[data-home-composer="num"] > [data-action="home-save"]');
   const st = btn && btn.parentElement.querySelector(".steppers");
   if (!st) return;
   const gap = st.getBoundingClientRect().bottom + 16 - btn.getBoundingClientRect().top;
   if (gap > 1) window.scrollBy(0, gap);
+  const nav = document.getElementById("bottomNavWrap");
+  if (!nav) return;
+  const under = btn.getBoundingClientRect().bottom - (nav.getBoundingClientRect().top - 8);
+  if (under > 1) window.scrollBy(0, under);
+  if (document.getElementById("appToastBar")) placeToast();
 }
 /** The sets saved in this card for its lift, oldest first; one deleted elsewhere (or undone) drops out. */
 function homeSetEntries(c) {
@@ -6785,7 +6887,7 @@ function homeSetEntries(c) {
 const HOME_PICK = () => ({ step: "pick", mode: "strength", ex: null });
 // "שוב כמו בפעם הקודמת" and the repeat icon on today's rows: one tap, the same set again.
 async function homeRepeat(entryId) {
-  const src = entryId ? entries.find((e) => e.id === entryId) : homeLastLift();
+  const src = entryId ? entries.find((e) => e.id === entryId) : homeRepeatSet();
   if (!src || !movementById(src.exerciseId)) return;
   // "עוד אחד כזה" joins the day's sets of that lift (homeStartLift picks them up).
   homeStartLift(src.exerciseId);
@@ -7002,7 +7104,7 @@ function renderHomeComposer() {
       <button type="button" class="chip chip--ghost" data-action="open-wod-builder" data-name="" data-home-wod-today><b>WOD של היום</b><span>מהלוח</span></button>
       <button type="button" class="chip chip--ghost" data-action="switch-tab" data-tab="wod"><b>מהספרייה</b><span>בנצ'מרקים ושלי</span></button></div>`;
   } else {
-    const last = homeLastLift();
+    const last = homeRepeatSet();
     const lastM = last && movementById(last.exerciseId);
     // WP-DAILY-3 (P3-2): the lift's name opens its page; the rest of the card repeats the set.
     const repeat = last && lastM ? `<div class="repeat">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<button type="button" class="repeat__lift" data-action="home-lift-page" data-id="${esc(lastM.id)}"><bdi>${esc(movementHeName(lastM))}</bdi><span class="sr-only">: ההתקדמות</span></button><span class="num">${bidiUnit(setText(last))}</span></span><button type="button" class="repeat__go" data-action="home-repeat" aria-label="${esc(`רישום שוב: ${movementHeName(lastM)}, ${setText(last)}`)}">רישום</button></div>` : "";
@@ -9212,7 +9314,8 @@ document.addEventListener("click", (e) => {
     const held = momentState && momentState.prRecord;
     const day = held && momentState.model.entry ? momentState.model.entry.date : null;
     closeMoment();
-    if (held && typeof window.communitySharePrFromDone === "function") window.communitySharePrFromDone(held, day);
+    // BL-151: a record whose set was deleted or undone is never shared.
+    if (held && recordNotGone(held.record_id) && typeof window.communitySharePrFromDone === "function") window.communitySharePrFromDone(held, day);
   }
   else if (action === "done-share") { if (momentState) { momentState.step = "share"; paintMoment(); setTimeout(() => { const i = document.getElementById("doneShareLine"); if (i) i.focus(); }, 50); } }
   else if (action === "done-share-back") { if (momentState) { const i = document.getElementById("doneShareLine"); if (i) momentState.line = String(i.value || "").trim().slice(0, 80); momentState.step = "done"; momentState.share = "none"; paintMoment(); } }

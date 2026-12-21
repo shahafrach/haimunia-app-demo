@@ -712,21 +712,44 @@
 
   // A deleted set changes the day: the circles that hold it get the shorter
   // summary, or lose the post when nothing is left.
+  // Returns the ids of the circles whose day post it removed (BL-151: the undo puts exactly those back).
   async function refreshWorkoutDayInCircles(day) {
-    if (!client || !state.user || !inCircles()) return;
+    if (!client || !state.user || !inCircles()) return [];
     const summary = typeof window.communityDaySummary === "function" ? window.communityDaySummary(day) : null;
     const posted = await postedCircleIds(day);
-    if (!posted || !posted.length) return;
+    if (!posted || !posted.length) return [];
     if (!summary || !summary.lines.length) {
-      for (const p of posted) await client.rpc("post_delete", { post_id: p.id });
-      return;
+      const removed = [];
+      for (const p of posted) {
+        const { error } = await client.rpc("post_delete", { post_id: p.id });
+        if (!error) removed.push(p.club_id);
+      }
+      return removed;
     }
     const ids = new Set(posted.map((p) => p.club_id));
     const rows = state.circles.list.filter((c) => ids.has(c.id))
       .map((c) => CIRCLES.workoutPostRow(summary, c, CIRCLES.effectiveDefaults(c), state.user.id)).filter(Boolean);
     if (rows.length) await writeDayRows(rows);
+    return [];
   }
   window.refreshWorkoutDayInCircles = refreshWorkoutDayInCircles;
+  // BL-151 (QA P2-3): the undo of a delete. The circles that still hold the day get the fuller
+  // summary; the circles whose post the delete removed (removedIds) get it back, through the owner's
+  // own restore (day_post_restore, an explicit act like BL-109's re-tick). No other circle is touched.
+  async function restoreWorkoutDayInCircles(day, removedIds) {
+    if (!client || !state.user || !inCircles()) return;
+    await refreshWorkoutDayInCircles(day);
+    const ids = new Set(Array.isArray(removedIds) ? removedIds : []);
+    if (!ids.size) return;
+    const summary = typeof window.communityDaySummary === "function" ? window.communityDaySummary(day) : null;
+    if (!summary || !summary.lines.length) return;
+    const rows = state.circles.list.filter((c) => ids.has(c.id))
+      .map((c) => CIRCLES.workoutPostRow(summary, c, CIRCLES.effectiveDefaults(c), state.user.id)).filter(Boolean);
+    if (!rows.length) return;
+    const result = await writeDayRows(rows, { restore: true });
+    if (result.error) setMessage(failText("שיתוף האימון נכשל", result.error));
+  }
+  window.restoreWorkoutDayInCircles = restoreWorkoutDayInCircles;
 
   // The confirmation bar after a save, and the per-workout control.
   let shareBarTimer = null;
@@ -872,6 +895,9 @@
   // chose to show weights in that circle (circles-core.js prShareArgs).
   async function sharePrToCircles(record, clubIds, note) {
     const results = { sent: 0, queued: 0, failed: 0, error: null };
+    // BL-151 (QA P1-1): the one door to pr_share. A set deleted or undone since it was held is not a record.
+    const rid = record && String(record.record_id || record.id || "");
+    if (typeof window.haimuniaRecordAlive === "function" && !window.haimuniaRecordAlive(rid)) return results;
     for (const id of clubIds) {
       const c = circleById(id);
       const args = c ? CIRCLES.prShareArgs(record, c, note) : null;

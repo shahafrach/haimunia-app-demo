@@ -20,5 +20,5 @@
 .net-pill.is-ok svg{ color:var(--color-success); }
 /* Desktop: centred over the page, beside the side rail. */
 @media (min-width:1024px){ :root[data-layout="desktop"] .net-pill{ inset-inline-start:var(--rail-w); max-inline-size:calc(100vw - var(--rail-w) - 32px); } }
-:root[data-net="down"]:not([data-vv]) #appToastDock{ inset-block-start:calc(env(safe-area-inset-top,0px) + 42px); }
+:root[data-net="down"]:not([data-vv]) #appToastDock{ inset-block-start:max(calc(env(safe-area-inset-top,0px) + 42px), var(--toast-top, 0px)); }
 @media (prefers-reduced-motion: reduce){ .net-pill{ transform:none; transition:opacity var(--motion-fast) linear; } }

@@ -838,6 +838,8 @@
       // is what stops the second of two PRs in one session from asking again.
       if (prPromptDismissedSet().has(String(recordId))) return false;
       if (prPromptOnCooldownFor(record.movement)) return false;
+      // BL-151: the set was deleted or undone while the offer waited.
+      if (typeof window.haimuniaRecordAlive === "function" && !window.haimuniaRecordAlive(String(recordId))) return false;
       state.posts.prPrompt = { record: Object.assign({}, record, { record_id: recordId }), note: "", showNote: false, publishing: false, error: "",
         // Ticked: the circles whose share settings take PRs. The member can
         // change that for this one record; the settings stay as they were.
@@ -855,6 +857,8 @@
     if (!record || record.trivial) return;
     const recordId = String(record.record_id || record.id || "");
     if (!recordId || prPromptDismissedSet().has(recordId)) return;
+    // BL-151: never for a set that was deleted or undone (circles.js sharePrToCircles checks again).
+    if (typeof window.haimuniaRecordAlive === "function" && !window.haimuniaRecordAlive(recordId)) return;
     // Ticked, and a circle that takes records (or one the member ticked by hand): the old prompt's rule.
     const ids = typeof window.communityDoneCircles === "function" ? window.communityDoneCircles(day, true).filter((c) => c.on && c.takesPr).map((c) => c.id) : [];
     rememberPrDismissed(recordId);
@@ -871,6 +875,14 @@
     for (const id of ids) delete state.circles.feed[id];
     rerender();
   };
+  // BL-151 (QA P1-1): a deleted or undone set takes its open record prompt with it (app.js deleteEntry).
+  window.communityForgetRecord = function (recordId) {
+    const p = state.posts.prPrompt;
+    if (!p || String(p.record.record_id) !== String(recordId)) return;
+    state.posts.prPrompt = null;
+    rerender();
+    sharePromptClosed();
+  };
   function dismissPrPrompt() {
     if (state.posts.prPrompt) rememberPrDismissed(state.posts.prPrompt.record.record_id);
     state.posts.prPrompt = null;
@@ -880,6 +892,8 @@
   async function sharePrPrompt() {
     const p = state.posts.prPrompt;
     if (!p || p.publishing) return;
+    // BL-151: the set left the log while the prompt was open (a delete on another device, then a pull).
+    if (typeof window.haimuniaRecordAlive === "function" && !window.haimuniaRecordAlive(String(p.record.record_id))) return window.communityForgetRecord(p.record.record_id);
     if (!p.picked || !p.picked.length) { p.error = "בחרו לפחות מעגל אחד"; return rerender(); }
     p.publishing = true;
     p.error = "";
