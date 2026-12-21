@@ -244,7 +244,8 @@
   // The one share control of an earned medal: into the circles, named and with the SHARE_ICONS
   // stroke icon. There is no card for a medal, so no share out of the app.
   function communityMedalShareHtml(m) {
-    if (!m) return "";
+    // BL-150 (solo first): no circle, no share control and no "shared" mark.
+    if (!m || !state.circles.list.length) return "";
     if (m.shared) return `<span class="medal-shared">שותף למעגל</span>`;
     if (!m.canShare) return "";
     return `<button class="chip-btn" data-community-action="ach-share-later" data-id="${esc(m.id)}" data-code="${esc(m.code)}">${SHARE_ICONS.club} שיתוף למעגל</button>`;

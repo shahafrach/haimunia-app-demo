@@ -98,7 +98,9 @@ test("every row sits under the one circles heading", async () => {
   const window = await bootCommunity(mock, { syncEnabled: false });
   await openCenter(window);
   const t = centerText(window);
-  assert.equal(t.split("מעגלים").length - 1, 1, "one heading, once");
+  // BL-150: the one category is headed "התראות" (a member in no circle gets reminders too).
+  assert.equal(window.document.querySelectorAll("[data-notif-center] .ach-section").length, 1, "one heading, once");
+  assert.doesNotMatch(t, /מעגלים/, "no circle heading");
   assert.match(t, /תיוג לאימון משותף/);
   assert.match(t, /כרטיס השבוע מוכן/);
   assert.doesNotMatch(t, /אימונים\s*$|קהילה/, "the gym-era headings are gone");

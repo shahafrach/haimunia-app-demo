@@ -46,7 +46,9 @@ test("the club profile asks for exactly one name", () => {
     "the gate and Me share one profile form, which asks for the circle name once");
   // The label that describes what the club sees belongs on the field the club
   // actually shows.
-  assert.match(cloudJs, /field\(formId, "displayName", CLUB_NAME_LABEL/);
+  // BL-150: the circle label where there are circles, "השם שלכם" for a member in none.
+  assert.match(cloudJs, /field\(formId, "displayName", nameLabel/);
+  assert.match(cloudJs, /const nameLabel = circlesContext\(\) \? CLUB_NAME_LABEL : SOLO_NAME_LABEL;/);
 });
 
 test("a real name with a space is accepted and becomes the club name", async () => {

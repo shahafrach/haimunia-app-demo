@@ -420,6 +420,9 @@
   .tabbtn svg{ width:26px; height:26px; }
   .tabbtn.active{ color:var(--tab-active); }
   .tabbtn.active::before{ content:""; position:absolute; inset:4px 18%; border-radius:14px; background:var(--tab-active-bg); z-index:-1; }
+  /* BL-150: a member in no circle has two tabs; the מעגלים tab is in the markup, hidden. */
+  .tabbtn[hidden]{ display:none; }
+  .tabbar:has(> .tabbtn[hidden]){ grid-template-columns:repeat(2, 1fr); }
   @media (orientation:landscape) and (max-height:500px){
     :root{ --tabbar-h:calc(52px + var(--safe-b)); --app-top:calc(env(safe-area-inset-top,0px) + var(--space-md)); }
     .tabbar{ padding-block:var(--space-xs) calc(var(--safe-b) + var(--space-xs)); }

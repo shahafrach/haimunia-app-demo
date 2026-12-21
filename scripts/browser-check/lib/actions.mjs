@@ -297,6 +297,12 @@ export async function switchTab(page, tabId) {
     }
     return;
   }
+  // BL-150 (solo first): a member in no circle has no מעגלים tab; Me's circles row (or an invite link)
+  // opens the screen, and switchAppTab is what that row does.
+  if (tabId === "tabCommunityBtn" && await page.evaluate(() => !!document.getElementById("tabCommunityBtn")?.hidden)) {
+    await page.evaluate(() => window.switchAppTab("community"));
+    return;
+  }
   await page.click(await railOr(page, `#${tabId}`));
 }
 // BL-127: from 1024px the bottom tab bar is not displayed and the side rail carries the tabs and Me.
