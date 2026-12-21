@@ -707,17 +707,6 @@
   window.postWorkoutToCircles = postWorkoutToCircles;
   // The ids of the member's circles, for the rest of the app and for tests.
   window.communityCircleIds = function () { return state.circles.list.map((c) => c.id); };
-  // BL-150 (solo first): the one gate for every circle surface outside the circle screens (the
-  // מעגלים tab, Home, the header, Me, notifications). A member in no circle sees none of them. While
-  // the list is still loading, the last list this device saw answers, so the tab never blinks away.
-  function hasCircles() {
-    if (state.circles.list.length) return true;
-    if (state.sessionChecked && !state.user) return false;
-    if (state.user && state.circles.loaded) return false;
-    const hint = readHomeCirclesHint();
-    return !!(hint && hint.length);
-  }
-  window.communityHasCircles = hasCircles;
   // Re-read the member's circles after something changed elsewhere.
   window.circlesReload = async function () { await loadMyCircles(); rerender(); };
 

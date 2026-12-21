@@ -8443,12 +8443,8 @@ registerAppDialog("support", { overlayId: "supportOverlay", isOpen: () => docume
 // Automatic activation (moving focus also switches the tab) matches how
 // every tab here already switches on click, not on a separate confirm step.
 function tablistTabs(tablist) {
-  // Unlike a dialog's focus trap, a tablist here never mixes visible and
-  // hidden tabs in the same DOM query - every rendered [role="tab"] in a
-  // given tablist is on-screen whenever the tablist itself is, so this
-  // only needs to skip a parked/disabled one (the feed scope filter's
-  // "coming soon" chip carries no role="tab" at all, but stay defensive).
-  return Array.from(tablist.querySelectorAll('[role="tab"]')).filter((t) => !t.disabled);
+  // Skips a disabled tab, and a hidden one: the מעגלים tab of a member in no circle (BL-150).
+  return Array.from(tablist.querySelectorAll('[role="tab"]')).filter((t) => !t.disabled && !t.hidden);
 }
 document.addEventListener("keydown", (e) => {
   const tab = e.target.closest && e.target.closest('[role="tab"]');

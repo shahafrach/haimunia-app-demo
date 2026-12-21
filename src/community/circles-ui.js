@@ -55,22 +55,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function netOff() { return typeof navigator !== "undefined" && navigator.onLine === false; }
   function c4Off(attr, what) { return `<div class="card c4-error" data-load-failed="${attr}" data-offline="1"><p>אין חיבור. ${what} יופיע כשהחיבור יחזור.</p></div>`; }
   function gateCard(inner) { return `<div class="chart-card">${inner}</div>`; }
-  // BL-150 (solo first): is this sign-up or screen about circles? Only for a member in a circle, or one
-  // who came by an invite link, tapped "יש לי קוד" or "יצירת מעגל", or holds a first-owner code.
-  // Otherwise an account is backup and sync of the member's own log, and no circle is named.
-  function circlesContext() {
-    const c = state.circles;
-    return !!((typeof window.communityHasCircles === "function" && window.communityHasCircles())
-      || c.join.token || c.joinIntent || c.createIntent || c.founderLanding || state.redemption);
-  }
-  const SOLO_NAME_LABEL = "השם שלכם";
-  // Me, signed out: an account is backup and sync between the member's own devices (BL-150).
-  function soloSignupPitchHtml() {
-    return `<section class="card c4-invite" data-gate-pitch="1" data-gate-solo="1" aria-labelledby="soloSignupTitle">
-      <h2 id="soloSignupTitle">גיבוי וסנכרון בין המכשירים שלכם</h2><p class="c4-invite__text">${bidiText("היומן נשמר בחשבון פרטי ומופיע בכל מכשיר שלכם. בלי אימייל ובלי טלפון.")}</p>
-      <div class="c4-btns"><button class="save-btn" data-community-action="start-signup">יצירת חשבון</button></div>
-      <button class="gate-alt" data-community-action="show-login">כבר יש לי חשבון</button>${signupExplainerHtml()}${uiMessageHtml()}</section>`;
-  }
   // What signing up involves, said before it starts (shown on both pre-signup screens).
   function signupExplainerHtml() {
     // I-20: folded, one line until asked; the list stays for who wants it before starting.
@@ -145,8 +129,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // (BL-105). The sign-up path keeps the step.
     if (!inAny && !state.redemption && !j.token && !state.user.is_anonymous && state.profile && String(state.profile.display_name || "").trim() && state.profile.recovery_verified_at && !(opts && opts.allowNoCircle)) return renderNoCircleJoin();
     // BL-121: after "יצירת מעגל" the invite step is skipped; any member may create.
-    // BL-150: on Me the invite step only for who came by a link or asked to join; a plain sign-up there
-    // goes on to the account (backup and sync). The מעגלים screen keeps the step.
+    // BL-150: on Me only by a link or "יש לי קוד"; a plain sign-up goes on to the account.
     if (!inAny && !state.redemption && !meWithoutCircle && !state.circles.createIntent && (!(opts && opts.allowNoCircle) || j.token || state.circles.joinIntent)) return renderJoinStep();
     const solo = !circlesContext();
     if (state.user.is_anonymous) {
@@ -171,9 +154,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
 
   // BL-141: the backup question is part of sign-up, one switch, on by default. Its answer is the
-  const SOLO_CREDENTIALS_TEXT = "שם וסיסמה לכניסה, כדי שהיומן יגובה ויופיע בכל מכשיר שלכם. שם הכניסה הוא רק בשבילכם.";
-  const SOLO_NAME_HINT_TEXT = "השם שיופיע באפליקציה. אפשר שם מלא עם רווחים, בעברית או באנגלית. זה לא שם הכניסה לחשבון.";
-  const SOLO_RECOVERY_TEXT = "שם המשתמש והסיסמה שהגדרתם הם דרך השחזור: הם מאפשרים להתחבר לאותו יומן מכל מכשיר, גם אחרי החלפת טלפון.";
   function signupBackupRowHtml() {
     return `<div class="s4-rows u-mt-12" data-signup-backup="1"><label class="s4-row s4-row--switch"><span class="s4-row__main"><b>לגבות את היומן לחשבון ולראות אותו בכל מכשיר?</b><span>פרטי, רק אתם רואים אותו. משקל הגוף נשאר במכשיר.</span></span><input type="checkbox" role="switch" class="s4-switch" name="backup" checked aria-label="לגבות את היומן לחשבון ולראות אותו בכל מכשיר?"/></label></div>`;
   }
@@ -238,7 +218,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const name = uiDraft(formId + ".displayName", p.display_name || "");
     const emoji = uiDraft(formId + ".emoji", p.emoji || "🙂");
     // On Me (showExtras) the form sits in the profile card's "עריכה" (BL-106).
-    // BL-150: the label names circles only where there are circles.
     const nameLabel = circlesContext() ? CLUB_NAME_LABEL : SOLO_NAME_LABEL;
     return `<form id="${formId}"${showExtras ? ' class="me-edit-form"' : ""}>
       ${field(formId, "displayName", nameLabel, `<input class="text-input" name="displayName" dir="auto" value="${esc(name)}" data-draft="${formId}.displayName" placeholder="למשל דנה כהן" maxlength="40" required/>`)}
@@ -393,12 +372,11 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // BL-106: weeks met, lifetime (the one count: src/progress.js weeksMetEver), once there is one.
     const met = sum.weeksMet > 0 ? ` · ${esc(window.BoxLogProgress.weeksMetLine(sum.weeksMet))}` : "";
     const sub = c ? `<span class="wsub">${esc(c.emoji || "")} <bdi>${esc(c.name)}</bdi>${met}</span>` : `<span class="wsub">השבוע שלי${met}</span>`;
-    // BL-150: with no circle the week opens the log's days, not the circles.
     const where = c ? `מעבר למעגל ${c.name}` : "מעבר ליומן";
     // The button's name is its own words (WCAG 2.5.3, label in name), then, for a screen reader only,
     // who trained on which day and where the tap goes.
     const more = [...said, where].join(". ");
-    const open = live && c ? `data-community-action="c-open-circle" data-id="${esc(c.id)}"` : c ? `data-action="switch-tab" data-tab="community"` : `data-action="switch-tab" data-tab="calendar"`;
+    const open = live && c ? `data-community-action="c-open-circle" data-id="${esc(c.id)}"` : `data-action="switch-tab" data-tab="${c ? "community" : "calendar"}"`;
     const circlesAttr = known === "list" ? "list" : known === "unknown" ? (hinted && hinted.length ? "hint" : "pending") : "";
     return `<button class="week" data-home-week="1" data-week-ring="strip"${circlesAttr ? ` data-home-circles="${circlesAttr}"` : ""}${circlesAttr === "pending" ? ' aria-busy="true"' : ""} data-weeks-met="${sum.weeksMet || 0}" ${open}>
       <span class="w-txt"><span data-week-next="1">${bidiText(line)}</span>${sub}<span class="sr-only"> ${esc(more)}</span></span>
@@ -422,7 +400,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const known = homeCirclesState();
     const card = (eyebrow, body, actions, attrs) => `<section class="card next-card" aria-label="הבא בתור"${attrs || ""}><span class="next-card__glyph">${HOME_TARGET}</span>${attrs ? illHtml("rope", "spot") : ""}
       <div class="next-card__body"><p class="next-card__eyebrow">${eyebrow}</p><p class="next-card__text">${body}</p><div class="next-card__actions">${actions}</div></div></section>`;
-    // BL-150 (solo first): no circle, no card. Circles are reached from Me and from an invite link.
+    // BL-150: no circle, no card.
     if (known === "none" || known === "signed-out") return "";
     const pr = homeSignedIn() ? circlePrsForNextUp().find((p) => !nextUpSeen().includes("pr:" + p.id)) : null;
     if (pr) {
@@ -951,8 +929,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const terms = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: "help", title: "כל המונחים", attrs: 'data-community-action="term-glossary-open"' })}</div>`;
     // Who I am in one card; "עריכה" opens the name and emoji in place (BL-106).
     const n = state.circles.list.length;
-    // BL-150: with no circle, the account's sync, never circles.
-    const where = n ? (n === 1 ? "במעגל אחד" : `ב-${n} מעגלים`) : (typeof window.cloudSyncActive === "function" && window.cloudSyncActive() ? "מסונכרן" : "");
+    const where = n ? (n === 1 ? "במעגל אחד" : `ב-${n} מעגלים`) : window.cloudSyncActive() ? "מסונכרן" : "";
     const head = `<details class="card me-card" id="communityHead" data-me-edit="1"${state.ui.meEditOpen ? " open" : ""}>
       <summary class="me-card__sum"><span class="me-card__av" aria-hidden="true">${esc(p.emoji || "🙂")}</span><span class="me-card__who"><span class="me-card__name">${bidiText(p.display_name || "")}</span>${where ? `<span class="me-card__sub">${esc(where)}</span>` : ""}</span><span class="me-card__edit">עריכה</span></summary>
       ${profileFormHtml("communityProfile", p, true)}
@@ -963,7 +940,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const security = meGroup("כניסה ושמירה", `${recoveryPanelHtml()}${passkeyPanelHtml()}${mfaPanelHtml()}`, ' id="meSecurity"');
     // BL-116: uploading the device's history is a backup, so it sits on the גיבוי page, under the cloud.
     const migrate = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: "upload", title: "סנכרון היסטוריה פרטית", sub: "העלאה חוזרת של מה שבמכשיר", attrs: 'data-community-action="migrate"' })}</div>`;
-    // BL-150: the share prompt and the founder link are circle things; a member in none sees neither.
     const profile = head + targetAndPauseHtml() + shareSettingsHtml() + (n ? renderSharePromptPrefPanel() + founderLinkPanelHtml() : "") + renderBlockedMembersPanel();
     const account = `<div class="me-account">
           <button class="s4-btn" data-community-action="sign-out">התנתקות</button>
@@ -984,13 +960,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   window.renderCommunityApp = function () { resetTermMarkBudget(); return renderCircleScreen(); };
   window.renderHomeApp = function () { resetTermMarkBudget(); return renderHomeScreen(); };
   window.renderMeApp = function () { resetTermMarkBudget(); return renderMeScreen(); };
-  /** BL-150 (solo first): Me's one calm way into circles, for a member in none: it opens the מעגלים
-   *  screen, which offers create and join (and sign-up first, signed out). "" in a circle or with no server. */
-  window.communityMeCirclesRowHtml = function () {
-    if (!configured || (typeof window.communityHasCircles === "function" && window.communityHasCircles())) return "";
-    const ico = typeof ICONS !== "undefined" && ICONS.circlesIcon ? ICONS.circlesIcon : "";
-    return s4Row({ icon: ico, title: "מעגלים", sub: "אימון עם חברים, לא חובה", attrs: 'data-action="switch-tab" data-tab="community" data-me-circles="1"' });
-  };
   /** The display name the circles see, for the nav card and Settings; "" without a profile (audit M7). */
   /** The member's emoji for the header avatar (BL-101); "" without a profile. */
   window.communityProfileEmoji = function () {

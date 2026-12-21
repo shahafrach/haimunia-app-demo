@@ -2026,6 +2026,31 @@
     } catch (e) { return false; }
   };
   window.cloudSyncActive = function () { return !!(state.user && state.syncEnabled); };
+  // BL-150 (solo first): the one gate for circle surfaces outside the circle screens. While the list
+  // loads, the device's last list answers, so the tab never blinks away.
+  function circlesShown() {
+    if (state.circles.list.length) return true;
+    if ((state.sessionChecked && !state.user) || (state.user && state.circles.loaded)) return false;
+    const hint = readHomeCirclesHint();
+    return !!(hint && hint.length);
+  }
+  window.communityHasCircles = circlesShown;
+  // Is this sign-up about circles (a circle, an invite, "יש לי קוד", "יצירת מעגל", a first-owner code)?
+  function circlesContext() {
+    const c = state.circles;
+    return !!(circlesShown() || c.join.token || c.joinIntent || c.createIntent || c.founderLanding || state.redemption);
+  }
+  function soloSignupPitchHtml() {
+    return `<section class="card c4-invite" data-gate-pitch="1" data-gate-solo="1" aria-labelledby="soloSignupTitle">
+      <h2 id="soloSignupTitle">גיבוי וסנכרון בין המכשירים שלכם</h2><p class="c4-invite__text">${bidiText("היומן נשמר בחשבון פרטי ומופיע בכל מכשיר שלכם. בלי אימייל ובלי טלפון.")}</p>
+      <div class="c4-btns"><button class="save-btn" data-community-action="start-signup">יצירת חשבון</button></div>
+      <button class="gate-alt" data-community-action="show-login">כבר יש לי חשבון</button>${signupExplainerHtml()}${uiMessageHtml()}</section>`;
+  }
+  // Me's one way into circles for a member in none: the מעגלים screen (create and join).
+  window.communityMeCirclesRowHtml = function () {
+    if (!configured || circlesShown()) return "";
+    return s4Row({ icon: typeof ICONS !== "undefined" ? ICONS.circlesIcon : "", title: "מעגלים", sub: "אימון עם חברים, לא חובה", attrs: 'data-action="switch-tab" data-tab="community" data-me-circles="1"' });
+  };
   // A signed-up account (not the anonymous session mid sign-up): what the
   // פנייה form in app.js needs, whether or not backup sync is on.
   window.cloudSignedIn = function () { return !!(state.user && !state.user.is_anonymous); };

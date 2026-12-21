@@ -362,6 +362,11 @@
   const LOGIN_IDENTIFIER_LABEL = LOGIN_NAME_LABEL;
   const CLUB_NAME_LABEL = "השם שרואים במעגל";
   const CREDENTIALS_INTRO_TEXT = "שם וסיסמה לכניסה, כדי שתוכלו להיכנס לחשבון שוב מכל מכשיר. שם הכניסה הוא רק בשבילכם ואף אחד במעגל לא רואה אותו; את השם שחברי המעגל כן יראו בוחרים בשלב הבא, והוא יכול להיות אחר לגמרי.";
+  // BL-150: the same steps for a plain backup-and-sync account, with no circle named.
+  const SOLO_NAME_LABEL = "השם שלכם";
+  const SOLO_CREDENTIALS_TEXT = "שם וסיסמה לכניסה, כדי שהיומן יגובה ויופיע בכל מכשיר שלכם. שם הכניסה הוא רק בשבילכם.";
+  const SOLO_NAME_HINT_TEXT = "השם שיופיע באפליקציה. אפשר שם מלא עם רווחים, בעברית או באנגלית. זה לא שם הכניסה לחשבון.";
+  const SOLO_RECOVERY_TEXT = "שם המשתמש והסיסמה שהגדרתם הם דרך השחזור: הם מאפשרים להתחבר לאותו יומן מכל מכשיר, גם אחרי החלפת טלפון.";
   const CLUB_NAME_HINT_TEXT = "זה השם שחברי המעגל יראו לידכם. אפשר שם מלא עם רווחים, בעברית או באנגלית. זה לא שם הכניסה לחשבון.";
   // The value setCredentials() will actually save, not the raw keystrokes: it
   // trims and lower-cases before validating, so "Dana_K" is accepted and

@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 import { startStaticServer } from "./lib/server.mjs";
 import { projectRoot } from "./lib/target.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
-import { dismissWelcomeModal } from "./lib/actions.mjs";
+import { dismissWelcomeModal, switchTab } from "./lib/actions.mjs";
 
 let failed = false;
 function check(label, ok, detail = "") {
@@ -39,7 +39,7 @@ try {
   await dismissWelcomeModal(page);
   const configured = await page.evaluate(() => !!(window.HAIMUNIA_CONFIG && window.HAIMUNIA_CONFIG.supabaseUrl));
   check("offline: the app boots with the cached config, not an empty one", configured);
-  await page.click("#tabCommunityBtn");
+  await switchTab(page, "tabCommunityBtn");
   await page.waitForTimeout(500);
   const text = await page.evaluate(() => document.getElementById("content").textContent || "");
   check("offline: the Circle tab shows no developer setup text", !/COMMUNITY_SETUP|cloud-config|Supabase/.test(text), text.slice(0, 120).replace(/\s+/g, " "));

@@ -50,9 +50,9 @@
   // COMM-141. Rows older than this are not walked by default.
   const NOTIF_RECENT_DAYS = 90;
 
-  // One category: everything is about a circle.
+  // One category (BL-150: named for what it is, a member in no circle gets reminders too).
   const NOTIF_CATEGORIES = [
-    { id: "community", label: "מעגלים" },
+    { id: "community", label: "התראות" },
   ];
 
   // Every notification type the client renders. `pref` is the
@@ -88,10 +88,8 @@
     { key: "weekly_digest",    label: "סיכום התקדמות שבועי" },
   ];
   const NOTIF_PREF_KEYS = new Set(NOTIF_PREF_TYPES.map((t) => t.key));
-  // BL-150 (solo first): a member in no circle is offered only the types about their own log.
-  const NOTIF_SOLO_TYPES = new Set(["workout_reminder", "weekly_digest"]);
-  function notifInCircles() { return typeof window.communityHasCircles === "function" && window.communityHasCircles(); }
-  function notifPrefTypesShown() { return notifInCircles() ? NOTIF_PREF_TYPES : NOTIF_PREF_TYPES.filter((t) => NOTIF_SOLO_TYPES.has(t.key)); }
+  // BL-150: in no circle, only the member's own log.
+  const notifPrefTypesShown = () => circlesShown() ? NOTIF_PREF_TYPES : NOTIF_PREF_TYPES.filter((t) => /^(workout_reminder|weekly_digest)$/.test(t.key));
   const NOTIF_CHANNELS = ["push", "in_app", "off"];
 
   // The one place that says how a type is delivered given the member's stored
@@ -225,7 +223,7 @@
   function pushAskGateReason(opts) {
     if (!opts || opts.userAction !== true) return "אפשר להפעיל התראות רק מתוך פעולה באפליקציה.";
     if (!isStandalonePwa()) return "כדי לקבל התראות יש להוסיף את האפליקציה למסך הבית ולפתוח אותה משם.";
-    if (!pushAskEarned()) return notifInCircles() ? "נבקש הרשאת התראות אחרי האימון הראשון שתרשמו, או אחרי ההצטרפות למעגל." : "נבקש הרשאת התראות אחרי האימון הראשון שתרשמו.";
+    if (!pushAskEarned()) return "נבקש הרשאת התראות אחרי האימון הראשון שתרשמו" + (circlesShown() ? ", או אחרי ההצטרפות למעגל." : ".");
     return null;
   }
   // push_permission. The browser's own answer, recorded as it stands.
@@ -898,7 +896,7 @@
       body = NOTIF_CATEGORIES.map((cat) => {
         const rows = c.rows.filter((r) => notifRowCategory(r) === cat.id);
         if (!rows.length) return "";
-        return `<div class="u-mt-14 ach-section">${sectionHead("var(--color-info)", notifInCircles() ? cat.label : "התראות")}<div class="log-list">${renderNotifCategoryRows(rows)}</div></div>`;
+        return `<div class="u-mt-14 ach-section">${sectionHead("var(--color-info)", cat.label)}<div class="log-list">${renderNotifCategoryRows(rows)}</div></div>`;
       }).join("");
     }
     const moreHtml = c.rows.length && !c.end
@@ -968,7 +966,7 @@
       : "";
     const reasonHtml = pushReason
       ? `<div data-notif-push-reason class="u-c-text-muted u-fs-12 u-lh-1_6 u-mb-8">${esc(pushReason)} ההתראות יופיעו בפעמון.</div>` : "";
-    const introHtml = notifInCircles() ? "כל ההתראות כבויות עד שתדליקו אותן, חוץ מעידוד על פוסט שלכם. מקבלים התראה רק על מעגל שעדיין חברים בו, ואף פעם לא ממי שחסמתם. עידוד על אותו פוסט מגיע לכל היותר פעם בשעה." : "כל ההתראות כבויות עד שתדליקו אותן.";
+    const introHtml = "כל ההתראות כבויות עד שתדליקו אותן" + (circlesShown() ? ", חוץ מעידוד על פוסט שלכם. מקבלים התראה רק על מעגל שעדיין חברים בו, ואף פעם לא ממי שחסמתם. עידוד על אותו פוסט מגיע לכל היותר פעם בשעה." : ".");
     return `<section class="s4-group" id="notifPrefs"><h2 class="s4-group__h">התראות</h2>
       ${reasonHtml}
       ${deviceStatusHtml}
@@ -978,24 +976,10 @@
     </section>`;
   }
 
-  // WHAT TO DO ABOUT IT. The self-test's own bug report: it answered "לא
-  // אושרה הרשאת התראות" and stopped there, which tells a member what the
-  // browser said and nothing about what they can do - and on a phone the
-  // answer is not in this app at all, it is two screens deep in the OS, in a
-  // different place on each platform. Both platforms are listed rather than
-  // the detected one: communityPlatformBucket() reads a user-agent string,
-  // an iPad reporting as a Mac is a known case, and a member reading two
-  // short lines and picking their own phone cannot be sent to the wrong
-  // settings screen by a sniff that guessed wrong.
-  //
-  // The iPhone line leads with the home-screen step on purpose: Safari on
-  // iOS grants web push ONLY to an installed PWA, so for an iPhone member
-  // reading this in a browser tab there is no permission to allow yet and
-  // the Settings route would simply not list the app.
-  //
-  // The retry is the same runPushSelfTest() the button above it runs; it is
-  // repeated here so the next step and the control that takes it are in one
-  // place, instead of asking the member to scroll back up past the failure.
+  // WHAT TO DO ABOUT IT: the self-test's denied-permission answer said nothing about the next step, which
+  // lives in the OS settings, in a different place on each platform. Both are listed (a user-agent sniff
+  // can guess wrong; an iPad reports as a Mac). iPhone leads with the home-screen step: iOS grants web push
+  // only to an installed PWA. The retry repeats runPushSelfTest() beside the steps.
   function pushPermissionHelpHtml() {
     const line = (device, steps) =>
       `<div class="u-mt-6"><b class="u-c-text">${device}</b><div>${steps}</div></div>`;
