@@ -706,6 +706,7 @@ export async function U(E) {
     // Chromium's Pixel 7 is no iPhone; WebKit's iPhone 15 must find its own image.
     if (E.deviceKey === "webkit") t.check(h.mine.length >= 1 && h.mineOk && h.mine[0].includes(h.style + "-"), "this iPhone has a launch image in the style on screen, and it loads", h.mine.join(" "));
   });
+  await run.screen(page, "voiceover-home");
   await run.step("2 VoiceOver: a sheet takes focus and gives it back; a save and an undo are said", async (t) => {
     t.check(await page.waitForFunction(() => !!document.getElementById("blAnnounce"), null, { timeout: 10000 }).then(() => true, () => false), "the announcer is on the page before anything is said");
     await page.evaluate(() => { window.__said = []; new MutationObserver(() => { const s = document.getElementById("blAnnounce").textContent.trim(); if (s) window.__said.push(s); }).observe(document.getElementById("blAnnounce"), { childList: true, subtree: true, characterData: true }); });
@@ -722,14 +723,16 @@ export async function U(E) {
     await sleep(300);
     await page.locator('#pickerOverlay .movement-btn[data-id="back-squat"]').first().click();
     await page.waitForSelector('[data-home-composer="num"]', { timeout: 5000 });
+    // A first-ever save opens the arrival sheet, which takes focus and is read as a dialog; the next one is a toast.
     await page.locator('[data-action="home-save"]').first().click();
     await sleep(1200);
     await clearIncidentals(page);
     if (await isOpen(page, "momentOverlay")) { await page.locator('#momentOverlay [data-action="close-moment"]').first().click(); await sleep(400); }
+    await page.evaluate(() => { window.__said.length = 0; });
+    await page.locator('[data-action="home-save"]').first().click();
+    await sleep(1200);
     let said = await page.evaluate(() => window.__said.slice());
     t.check(said.some((x) => /נשמר|שיא/.test(x)), "the save is said", said.join(" | "));
-    await page.locator('[data-action="home-save"]').first().click();
-    await sleep(1000);
     const undo = page.locator('[data-action="toast-action"]').first();
     if (await undo.isVisible().catch(() => false)) {
       await page.evaluate(() => { window.__said.length = 0; });
@@ -739,7 +742,6 @@ export async function U(E) {
       t.check(said.some((x) => /נמחק|בוטל/.test(x)), "the undo is said", said.join(" | "));
     } else t.check(false, "the save offers an undo");
   });
-  await run.screen(page, "voiceover-home");
   await app.ctx.close();
   return {};
 }
