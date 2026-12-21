@@ -1638,7 +1638,7 @@ function renderMomentBody(m) {
   if (pr) {
     const label = pr.kind === "e1rm" ? "1RM משוער חדש" : `שיא ב-${pr.reps} חזרות`;
     const gain = pr.pct > 0 ? `<span class="prband__up"><span class="num">+${esc(pr.pct.toFixed(1))}%</span> מהשיא הקודם${pr.from > 0 ? ` (<span class="num">${esc(halfKg(pr.from))}</span>)` : ""}</span>` : "";
-    band = `<section class="moment-pr prband" role="status" aria-label="${esc(`${label}: ${halfKg(pr.to)} ק״ג`)}"><span class="prband__rg" aria-hidden="true"></span><span class="prband__rg" aria-hidden="true"></span><span class="prband__rg" aria-hidden="true"></span>
+    band = `<section class="moment-pr prband" role="status" aria-label="${esc(`שיא חדש · ${label}: ${halfKg(pr.to)} ק״ג`)}"><span class="prband__rg" aria-hidden="true"></span><span class="prband__rg" aria-hidden="true"></span><span class="prband__rg" aria-hidden="true"></span>
       <span class="pr-badge sr-only">${DONE_ICONS.star}<span>שיא חדש</span></span>
       <p class="prband__label">${esc(label)}</p><p class="prband__big"><span class="num" id="momentPrNum" data-from="${esc(String(pr.from))}" data-to="${esc(String(pr.to))}">${esc(halfKg(pr.to))}</span></p><p class="prband__unit">ק״ג</p>${gain}</section>`;
   } else if (m.prs[0] || m.wodPr) {

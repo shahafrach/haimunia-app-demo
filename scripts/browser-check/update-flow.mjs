@@ -111,8 +111,9 @@ try {
     bumpSwVersion("0.0.2-check-visible");
     await page.evaluate(() => Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true }));
     await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
-    await page.waitForTimeout(1000);
-    const bannerShown = await page.evaluate(() => document.getElementById("updateBanner").style.display === "block");
+    // BL-144: the new worker installs before the banner shows, and its precache list is the app's whole file set;
+    // a fixed second was a race on a loaded machine. Wait for the banner, up to 8 s.
+    const bannerShown = await page.waitForFunction(() => document.getElementById("updateBanner").style.display === "block", null, { timeout: 8000 }).then(() => true, () => false);
     check("banner shows while actively visible", bannerShown);
 
     // The exact repro: real unsaved input sitting in a form, then one

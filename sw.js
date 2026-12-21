@@ -103,10 +103,13 @@ const OPTIONAL_ASSETS = [
   "./src/entry-menu.css",
   // Loaded on demand by the invite QR (circles-sheets.js loadQrLib), not at boot (BL-124).
   "./vendor/qrcode.js",
-  // WP-C: the nav bar's large title, loaded after the first paint by theme-init.js.
+  // WP-C: the nav bar's large title, loaded after the first paint by theme-init.js; BL-144: the install head
+  // (launch images and touch icons for Add to Home Screen) and the VoiceOver layer, the same way.
   "./src/large-title.js",
   "./src/offline.js",
   "./src/offline.css",
+  "./src/install-head.js",
+  "./src/voiceover.js",
   // Settings links to these two styled pages (app.js), not the raw .md
   // source files - precaching the .md files meant the actual legal pages
   // a member taps were never cached and silently fell back to the network
@@ -121,6 +124,8 @@ const OPTIONAL_ASSETS = [
   "./apple-touch-icon.png",
   "./assets/app-icon.svg",
   "./icon-512-maskable.png",
+  // BL-144: the push badge (monochrome: Android draws a badge from its alpha only).
+  "./icons/icon-mono-96.png",
   "./assets/fonts/rubik-hebrew-wght.woff2",
   "./assets/fonts/rubik-latin-wght.woff2",
   "./assets/fonts/assistant-hebrew-wght.woff2",
@@ -197,7 +202,7 @@ self.addEventListener("message", (e) => {
       self.registration.showNotification("BOX-LOG", {
         body: "זו התראת בדיקה. ההתראות במכשיר הזה עובדות.",
         icon: "./icon-192.png",
-        badge: "./icon-192-maskable.png",
+        badge: "./icons/icon-mono-96.png", // BL-144: a badge is drawn from its alpha only
         // A tag, so a member who taps the button twice replaces the first
         // test notification instead of stacking two identical ones.
         tag: "haimunia-push-self-test",
@@ -241,7 +246,7 @@ self.addEventListener("push", (e) => {
   const options = {
     body: payload.body || "",
     icon: payload.icon || "./icon-192.png",
-    badge: payload.badge || "./icon-192-maskable.png",
+    badge: payload.badge || "./icons/icon-mono-96.png",
     tag: payload.tag || undefined,
     // Read back by notificationclick below — the deep link is the whole
     // reason this notification exists, so it travels with the
