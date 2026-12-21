@@ -120,7 +120,7 @@ test("a failed, errored, expired or timed-out challenge REFUSES the request inst
 test("a failed challenge is retryable rather than locking the member out for the session", () => {
   // ensureAnonymousSession() sets a one-shot guard; on a captcha failure it
   // has to release it, or the member is stuck until they reload.
-  const fn = cloudJs.slice(cloudJs.indexOf("async function ensureAnonymousSession()"));
+  const fn = cloudJs.slice(cloudJs.indexOf("async function ensureAnonymousSession("));
   const body = fn.slice(0, fn.indexOf("\n  }") + 4);
   assert.match(body, /anonSignInAttempted = false;/,
     "the one-shot guard is released so the member can try the challenge again");

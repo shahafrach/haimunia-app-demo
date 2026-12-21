@@ -111,7 +111,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
           ${passkeySignInHtml("login")}<form id="communityLogin">${field("communityLogin", "username", LOGIN_IDENTIFIER_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username webauthn" placeholder="${esc(LOGIN_IDENTIFIER_LABEL)}" required/>`)}${field("communityLogin", "password", "סיסמה", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" required/>`)}<button class="u-mt-12 save-btn" type="submit">התחברות</button></form>
           ${uiMessageHtml()}${LOGIN_RECOVERY_NOTE}`);
       }
-      ensureAnonymousSession();
+      ensureAnonymousSession({ fromRender: true });
+      if (anonSignInFailedNow()) return gateCard(`<div class="u-fw-800 u-fs-18 u-mb-6">לא הצלחנו להתחבר</div><div class="c4-btns"><button class="save-btn" data-community-action="start-signup">נסו שוב</button><button class="c4-secondary" data-community-action="gate-back">חזרה</button></div>`);
       return gateCard(`<div class="u-fw-800 u-fs-18 u-mb-6">מתחברים…</div><div class="u-c-text-muted u-fs-13">שנייה אחת.</div>${uiMessageHtml()}`);
     }
     if ((state.profileLoadError && !state.profile) || (state.redemptionLoadError && !state.redemption) || (state.circles.loadError && !state.circles.loaded)) {
