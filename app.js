@@ -3008,7 +3008,7 @@ function paintToast() {
 function placeToast() {
   const bar = document.getElementById("appToastBar"), card = bar && bar.firstElementChild;
   if (!card) return;
-  const ctl = document.querySelectorAll("[data-home-composer] :is(button, input)");
+  const ctl = document.querySelectorAll("[data-home-composer] :is(button, input), #content .stepper :is(button, input)"); // and the full log's and the WOD's steppers
   const hits = () => { const t = card.getBoundingClientRect(); return [...ctl].some((c) => { const r = c.getBoundingClientRect(); return r.width > 0 && r.bottom > t.top && r.top < t.bottom && r.right > t.left && r.left < t.right; }); };
   bar.classList.remove("toast-rail--low");
   if (!ctl.length || !hits()) return;
