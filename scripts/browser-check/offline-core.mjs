@@ -15,7 +15,7 @@
 // BROWSER=webkit runs it in WebKit.
 import { chromium, webkit } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
-import { dismissWelcomeModal, consoleErrorCollector, waitMeVisible } from "./lib/actions.mjs";
+import { dismissWelcomeModal, consoleErrorCollector, waitMeVisible, dismissCelebrationIfOpen } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 import { installOfflineNet, sharePrivateRecords, createPrivateRecordsServer } from "./lib/offlineNet.mjs";
 import { localDaysAgo } from "./lib/clock.mjs";
@@ -129,8 +129,9 @@ const row = (server, id) => server.rows.find((r) => r.record_id === id);
   await page.waitForFunction((a) => entries.length === a + 1, n0, { timeout: 5000 }).then(() => check("offline: a set is logged", true), () => check("offline: a set is logged", false));
   const newSet = await page.evaluate(() => entries.slice().sort((a, b) => b.ts - a.ts)[0].id);
 
-  // A WOD (Fran).
+  // A WOD (Fran). Leaving the card shows what the set held back (WP-DAILY-1), here a record's share prompt.
   await home(page);
+  await dismissCelebrationIfOpen(page);
   const w0 = await page.evaluate(() => wodEntries.length);
   await page.locator('[data-action="home-mode"][data-v="wod"]').first().click();
   await page.locator('[data-action="home-wod"][data-id="fran"]').first().click();

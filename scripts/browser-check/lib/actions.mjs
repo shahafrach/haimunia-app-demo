@@ -236,7 +236,13 @@ export async function dismissCelebrationIfOpen(page) {
     await page.click("#celebrationOverlay button[data-action='close-celebration']");
     await page.waitForTimeout(150);
   }
-  return open || moment;
+  // Wave 5.8: a record from the 2nd session offers the circles' share prompt once the card is left.
+  const pr = await page.evaluate(() => !!document.querySelector('[data-cloud-dialog="prPrompt"]'));
+  if (pr) {
+    await page.click('[data-cloud-dialog="prPrompt"] [data-community-action="pr-not-now"]');
+    await page.waitForTimeout(150);
+  }
+  return open || moment || pr;
 }
 
 // COMM-327 put the 4 main (offline training-log) tabs into a fixed bottom
