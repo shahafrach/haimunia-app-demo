@@ -85,8 +85,8 @@ test("P1-1: merged held sheets keep the older one when the newer save is undone"
 test("P2-3: undoing a delete gives back the day's circle post the delete removed (set and WOD)", async () => {
   const window = await boot([row("del", "deadlift", 100, 0, Date.now() - 1000), row("keep", "bench-press", 50, 3, Date.now() - 3 * 86400000)]);
   const calls = [];
-  window.refreshWorkoutDayInCircles = async () => ["club-1"];
-  window.restoreWorkoutDayInCircles = async (day, ids) => { calls.push([day, ids]); };
+  // The delete's refresh removes the day from club-1; the undo's refresh is told to put it back there.
+  window.refreshWorkoutDayInCircles = async (day, back) => { if (!back) return ["club-1"]; calls.push([day, back]); return []; };
   await window.deleteEntry("del");
   click(window, '#appToastBar [data-action="toast-action"]');
   await waitFor(() => calls.length === 1, 4000);

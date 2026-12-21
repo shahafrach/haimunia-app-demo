@@ -45,7 +45,6 @@ async function open({ w = 393, h = 852, style = "sky", scale = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, serviceWorkers: "block", timezoneId: "Asia/Jerusalem", locale: "he-IL" });
   const page = await ctx.newPage();
   try { const cdp = await ctx.newCDPSession(page); await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: w > h ? { top: 0, bottom: 21, left: 59, right: 59 } : { top: 59, bottom: 34, left: 0, right: 0 } }); } catch (e) { /* older Chromium: no safe areas */ }
-  errors.push(...[]);
   const errs = await consoleErrorCollector(page);
   await page.addInitScript((s) => localStorage.setItem("haimunia-demo:style", s), style);
   await installMockCloud(page, seedTables(), { user: { id: ME } });
@@ -92,7 +91,7 @@ const today = (page) => page.evaluate(() => window.localISODate(new Date()));
   await page.locator('[data-action="home-save"]').click();
   await page.waitForFunction(() => entries[0] && entries[0].weight === 57.5, null, { timeout: 5000 });
   const id = await page.evaluate(() => entries[0].id);
-  const held = await page.evaluate(() => !!(deferredMoment && deferredMoment.model && deferredMoment.model.entry));
+  const held = await page.evaluate((x) => window.doneScreenFor(x), id);
   await page.locator('#appToastBar [data-action="toast-action"]').click();
   await page.waitForFunction((x) => !entries.some((e) => e.id === x), id, { timeout: 5000 });
   await page.locator('[data-home-composer="num"] [data-action="home-back"]').click();
@@ -117,7 +116,7 @@ const today = (page) => page.evaluate(() => window.localISODate(new Date()));
   const sid = await page.evaluate(() => entries[0].id);
   await page.locator('[data-home-composer="num"] [data-action="home-back"]').click();
   await page.waitForTimeout(300);
-  await page.evaluate((x) => deleteEntry(x), sid);
+  await page.evaluate((x) => window.deleteEntry(x), sid);
   await page.waitForFunction(() => document.querySelector('#appToastBar [data-action="toast-action"]'), null, { timeout: 5000 });
   await page.waitForTimeout(800);
   const afterDelete = await posts();
