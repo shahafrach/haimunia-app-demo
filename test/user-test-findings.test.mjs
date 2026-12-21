@@ -113,7 +113,10 @@ test("the share bar and the status toast dock above the bottom bars", () => {
   assert.match(read("src/community/circles-sheets.js"), /data-share-bar="1" data-dock="1"/);
   assert.match(read("src/community/circles-ui.js"), /role="status" aria-live="polite" data-dock="1"/);
   const html = read("index.html") + "\n" + read("app.css"); // BL-25: the app CSS is app.css
-  assert.match(html, /\[data-dock\]\{\s*bottom:calc\(var\(--bottom-wrap-h, 92px\) \+ 8px\) !important;/);
-  assert.match(html, /html\{\s*scroll-padding-bottom:var\(--bottom-nav-reserve\);/);
+  // WP-C: the fallback before app.js measures is the tab bar's reserved height; a scrolled-to control and #app's
+  // end clear the measured stack (tokens.css --content-end).
+  assert.match(html, /\[data-dock\]\{\s*bottom:calc\(var\(--bottom-wrap-h, var\(--tabbar-h\)\) \+ 8px\) !important;/);
+  assert.match(html, /html\{\s*scroll-padding-block:calc\(var\(--app-top\) \+ 44px\) var\(--content-end\);/);
+  assert.match(read("tokens.css"), /--content-end:calc\(var\(--bottom-wrap-h, var\(--tabbar-h\)\) \+ var\(--space-md\)\);/);
   assert.match(read("app.js"), /setProperty\("--bottom-wrap-h"/);
 });

@@ -80,7 +80,7 @@ function violations(file, css) {
   return found;
 }
 
-const SHEETS = ["app.css", "app-styles.css", "tokens.css", "legal.css", "not-found.css"];
+const SHEETS = ["app.css", "app-styles.css", "tokens.css", "legal.css", "not-found.css", "src/entry-menu.css"];
 
 test("the stylesheets use logical inline-axis CSS only", () => {
   const all = SHEETS.flatMap((f) => violations(f, read(f)));

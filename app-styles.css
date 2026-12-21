@@ -58,7 +58,6 @@
 :root[data-style="sky"]{
   --sky-a:light-dark(var(--p-sky-n-a), var(--p-sky-n-a-d)); --sky-b:light-dark(var(--p-sky-n-b), var(--p-sky-n-b-d)); --sky-ink:light-dark(var(--p-sky-n-i), var(--p-sky-n-i-d)); --sky-ink-2:light-dark(var(--p-sky-n-i2), var(--p-sky-n-i2-d)); --sun:light-dark(var(--p-sky-n-s), var(--p-sky-n-s-d));
   --card-radius:22px; --card-shadow:var(--shadow-2); --btn-radius:18px;
-  --app-top:calc(max(env(safe-area-inset-top,0px), 28px) + 12px);
 }
 :root[data-style="sky"][data-phase="morning"]{ --sky-a:light-dark(var(--p-sky-m-a), var(--p-sky-m-a-d)); --sky-b:light-dark(var(--p-sky-m-b), var(--p-sky-m-b-d)); --sky-ink:light-dark(var(--p-sky-m-i), var(--p-sky-m-i-d)); --sky-ink-2:light-dark(var(--p-sky-m-i2), var(--p-sky-m-i2-d)); --sun:light-dark(var(--p-sky-m-s), var(--p-sky-m-s-d)); }
 :root[data-style="sky"][data-phase="noon"]{ --sky-a:light-dark(var(--p-sky-n-a), var(--p-sky-n-a-d)); --sky-b:light-dark(var(--p-sky-n-b), var(--p-sky-n-b-d)); --sky-ink:light-dark(var(--p-sky-n-i), var(--p-sky-n-i-d)); --sky-ink-2:light-dark(var(--p-sky-n-i2), var(--p-sky-n-i2-d)); --sun:light-dark(var(--p-sky-n-s), var(--p-sky-n-s-d)); }
@@ -71,58 +70,91 @@
   :root[data-style="sky"][data-phase="night"]{ --sky-a:var(--p-sky-g-a); --sky-b:var(--p-sky-g-b); }
 }
 
-/* ---- The header layout of the sky and poster styles ---------------------------------------------
-   The head is one wrapping row: the title takes the room it needs, and the tab's equipment stands at
-   its inline end. With large text the title takes the whole row and the drawing wraps under it, so a
-   drawing never sits on a word. The head grows by the drawing's height only (Home's first-run tour
-   card stays above the fold on a 390x844 phone, scripts/browser-check/first-run-sequence.mjs). */
-:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro){
-  position:relative; isolation:isolate; overflow:hidden; min-block-size:0;
-  display:flex; flex-flow:row wrap; align-items:center; justify-content:flex-start; column-gap:var(--space-sm); row-gap:0;
-  margin:calc(-1 * var(--app-top)) calc(-1 * var(--page-inline)) var(--space-sm);
+/* ---- The large title: one box in every style (I-09, I-16) --------------------------------------
+   A style sets only --head-bg, --head-fade, --head-ink, --head-ink-2. Full bleed to the screen's top and sides. The
+   drawing is Home's only and goes with large text, a small phone or landscape (I-07, I-18): content comes first.
+   src/large-title.js puts the title, small and centred, in the nav bar once it scrolls under the status bar. */
+#content > .scene-page{ container:page / inline-size; }
+:root #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro){
+  position:relative; isolation:isolate; overflow:clip; min-block-size:0;
+  display:flex; flex-flow:row wrap; align-items:center; justify-content:flex-start; gap:0 var(--space-sm);
+  margin:calc(-1 * var(--app-top)) calc(-1 * var(--page-inline)) var(--space-sm); padding:var(--app-top) var(--page-inline) var(--space-md);
+  background:var(--head-fade, none), var(--head-bg, none);
 }
-:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > .home-intro > .home-intro__top{ flex:1 1 100%; }
-:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > * > :is(h1, .journal-head__text){ flex:1 1 9rem; min-inline-size:0; margin-block:0; }
-:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > * > :is(.journal-head__av, .c4-gear){ flex:none; }
-/* A circle's name shares its row with the gear: it keeps a whole line's room before the drawing does. */
-:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > .c4-head > h1{ flex-basis:12rem; }
-/* A drawing is 4:3; its box is reserved before it arrives, so nothing moves when it does. */
-:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > * > .ill-slot--head{ display:grid; flex:none; align-self:flex-end; inline-size:104px; aspect-ratio:4 / 3; }
-:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > * > .ill-slot--head:first-of-type{ margin-inline-start:auto; }
-:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > * > .ill-slot--head + .ill-slot--head{ inline-size:84px; margin-inline-start:-4px; }
-:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > .journal-head > .ill-slot--head:first-of-type{ inline-size:76px; }
-
-/* ---- The sky header, on every tab: full bleed to the screen's top and sides ------------------ */
-:root[data-style="sky"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro){
-  padding:var(--app-top) var(--page-inline) 18px;
-  background:linear-gradient(180deg, transparent calc(100% - 18px), var(--color-bg)), linear-gradient(170deg, var(--sky-a), var(--sky-b));
+:root #content > .scene-page > .home-intro > .home-intro__top{ flex:1 1 100%; min-block-size:40px; }
+:root #content > .scene-page > * > :is(h1, .journal-head__text){ flex:1 1 min(9rem, 50%); min-inline-size:0; margin-block:0; }
+:root #content > .scene-page > * > :is(.journal-head__av, .c4-gear){ flex:none; }
+:root #content > .scene-page > .c4-head > h1{ flex-basis:min(12rem, 60%); }
+:root #content > .scene-page > .scene-page__intro{ padding-inline-end:calc(var(--page-inline) + var(--av-room)); }
+:root #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro) :is(h1, .home-greet, .journal-head__name, .scene-page__title, .cswitch, .cswitch svg){ color:var(--head-ink, var(--color-text)); }
+:root #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro) :is(.home-intro__date, .journal-head__sub, .scene-page__subtitle){ color:var(--head-ink-2, var(--color-text-muted)); }
+/* Home's drawing: a 4:3 box reserved before it arrives, so nothing moves when it does. */
+:root #content > .scene-page > .home-intro > .ill-slot--head{ display:grid; flex:none; align-self:flex-end; inline-size:96px; aspect-ratio:4 / 3; margin-inline-start:auto; }
+/* Large text or a small phone (the page under 22em of its own text): no drawing, bar-capped titles and lines. */
+@container page (max-width:22em){
+  :root[data-style] #content > .scene-page > .home-intro > .ill-slot--head{ display:none; }
+  :root[data-style][data-phase] #content > .scene-page > .home-intro::before{ content:none; }
+  :root[data-style] #content > .scene-page > * :is(.home-intro__greeting, .scene-page__title, .journal-head__name){ font-size:min(var(--text-large-title), 28px); }
+  :root[data-style] #content > .scene-page > * :is(.home-intro__date, .journal-head__sub, .scene-page__subtitle){ font-size:min(.9375rem, 18px); }
 }
-:root[data-style="sky"][data-phase="night"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro){
-  background:linear-gradient(180deg, transparent calc(100% - 18px), var(--color-bg)),
-    radial-gradient(circle at 12% 22%, var(--sky-ink) 0 1px, transparent 1.6px), radial-gradient(circle at 30% 48%, var(--sky-ink) 0 1px, transparent 1.6px),
+/* Landscape on a phone: an inline title, no date row, no drawing (I-18). */
+@media (orientation:landscape) and (max-height:500px){
+  :root[data-style] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro){ padding-block-end:var(--space-sm); }
+  :root[data-style] #content > .scene-page > .home-intro > :is(.home-intro__top, .ill-slot--head){ display:none; }
+  :root[data-style] #content > .scene-page > .home-intro{ padding-inline-end:calc(var(--page-inline) + var(--av-room)); }
+  :root[data-style][data-phase] #content > .scene-page > .home-intro::before{ content:none; }
+  :root[data-style] #content > .scene-page > * :is(.home-intro__greeting, .scene-page__title, .journal-head__name){ font-size:min(var(--text-large-title), 28px); }
+  :root[data-style] #content > .scene-page > .journal-head > .journal-head__av{ min-inline-size:44px; min-block-size:44px; }
+  :root[data-style] #content > .scene-page > .journal-head > .journal-head__av > .av{ inline-size:44px; block-size:44px; }
+}
+:root[data-style="sky"]{
+  --head-bg:linear-gradient(170deg, var(--sky-a), var(--sky-b)); --head-fade:linear-gradient(180deg, transparent calc(100% - 16px), var(--color-bg));
+  --head-ink:var(--sky-ink); --head-ink-2:var(--sky-ink-2);
+}
+:root[data-style="sky"][data-phase="night"]{
+  --head-bg:radial-gradient(circle at 12% 22%, var(--sky-ink) 0 1px, transparent 1.6px), radial-gradient(circle at 30% 48%, var(--sky-ink) 0 1px, transparent 1.6px),
     radial-gradient(circle at 46% 14%, var(--sky-ink) 0 1.2px, transparent 1.8px), radial-gradient(circle at 64% 36%, var(--sky-ink) 0 1px, transparent 1.6px),
     radial-gradient(circle at 82% 18%, var(--sky-ink) 0 1px, transparent 1.6px), radial-gradient(circle at 92% 52%, var(--sky-ink) 0 1.2px, transparent 1.8px),
     linear-gradient(170deg, var(--sky-a), var(--sky-b));
 }
-:root[data-style="sky"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro) :is(h1, .home-greet, .journal-head__name, .scene-page__title, .cswitch, .cswitch svg){ color:var(--sky-ink); }
-:root[data-style="sky"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro) :is(.home-intro__date, .journal-head__sub, .scene-page__subtitle){ color:var(--sky-ink-2); }
-/* The sun (or the moon) over the drawing, never over a word, floating slowly when motion is welcome. */
-:root[data-style="sky"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::before{
-  content:""; position:absolute; z-index:-1; inset-block-end:58px; inset-inline-end:calc(var(--page-inline) + var(--sun-shift, 0px) + 58px); inline-size:34px; block-size:34px; border-radius:var(--radius-pill);
+/* The sun (or the moon) over Home's drawing, never over a word, floating slowly when motion is welcome. */
+:root[data-style="sky"] #content > .scene-page > .home-intro::before{
+  content:""; position:absolute; z-index:-1; inset-block-end:56px; inset-inline-end:calc(var(--page-inline) + 56px); inline-size:32px; block-size:32px; border-radius:var(--radius-pill);
   background:var(--sun); box-shadow:0 0 28px 8px color-mix(in srgb, var(--sun) 45%, transparent);
 }
-:root[data-style="sky"][data-phase="morning"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::before{ inset-inline-end:calc(var(--page-inline) + var(--sun-shift, 0px) + 78px); inset-block-end:46px; }
-:root[data-style="sky"][data-phase="evening"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::before{ inset-inline-end:calc(var(--page-inline) + var(--sun-shift, 0px) + 36px); inset-block-end:34px; }
-:root[data-style="sky"][data-phase="night"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::before{ inline-size:26px; block-size:26px; inset-block-end:66px; box-shadow:0 0 22px 4px color-mix(in srgb, var(--sun) 30%, transparent); }
+:root[data-style="sky"][data-phase="morning"] #content > .scene-page > .home-intro::before{ inset-inline-end:calc(var(--page-inline) + 76px); inset-block-end:44px; }
+:root[data-style="sky"][data-phase="evening"] #content > .scene-page > .home-intro::before{ inset-inline-end:calc(var(--page-inline) + 36px); inset-block-end:32px; }
+:root[data-style="sky"][data-phase="night"] #content > .scene-page > .home-intro::before{ inline-size:24px; block-size:24px; inset-block-end:64px; box-shadow:0 0 22px 4px color-mix(in srgb, var(--sun) 30%, transparent); }
 @media (prefers-reduced-motion: no-preference){
-  :root[data-style="sky"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::before{ animation:sky-float 9s ease-in-out infinite alternate; }
+  :root[data-style="sky"] #content > .scene-page > .home-intro::before{ animation:sky-float 9s ease-in-out infinite alternate; }
 }
 @keyframes sky-float{ from{ translate:0 0; } to{ translate:0 -8px; } }
-/* The tab's equipment, standing on the horizon, drawn in the sky's own ink. */
+/* The equipment, standing on the horizon, drawn in the sky's own ink. */
 :root[data-style="sky"] #content > .scene-page > * > .ill-slot--head{
   --ill-line:var(--sky-ink); --ill-fill:color-mix(in srgb, var(--sky-ink) 22%, var(--sky-b)); --ill-deep:color-mix(in srgb, var(--sky-ink) 45%, var(--sky-b));
   --ill-soft:color-mix(in srgb, var(--sky-a) 55%, var(--color-surface)); --ill-shine:color-mix(in srgb, var(--color-surface) 80%, transparent); --ill-ground:color-mix(in srgb, var(--sky-ink) 22%, transparent);
 }
+
+/* ---- The nav bar: the large title, small and centred, once it has scrolled under the status bar ----
+   Scroll-driven where the engine has it (the title's view timeline); else src/large-title.js sets data-nav-small. */
+.navbar{
+  position:fixed; z-index:41; inset-block-start:env(safe-area-inset-top,0px); inset-inline:0; block-size:44px; display:grid; place-items:center; padding-inline:64px;
+  background:var(--bar-bg); -webkit-backdrop-filter:var(--bar-filter); backdrop-filter:var(--bar-filter); box-shadow:0 1px 0 var(--color-border);
+  font-family:var(--font-display); font-weight:600; font-size:var(--text-nav); color:var(--color-text); pointer-events:none;
+  opacity:0; visibility:hidden; transition:opacity var(--motion-base) var(--ease-standard), visibility 0s linear var(--motion-base);
+}
+@media (display-mode: standalone){ .navbar{ inset-block-start:max(env(safe-area-inset-top,0px), 28px); } }
+.navbar > span{ max-inline-size:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:root[data-nav-small] .navbar{ opacity:1; visibility:visible; transition-delay:0s; }
+:root[data-layout="desktop"] .navbar{ display:none; }
+@supports (animation-timeline:view()){
+  :root{ timeline-scope:--large-title; }
+  #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro) h1{ view-timeline:--large-title block; view-timeline-inset:env(safe-area-inset-top,0px) 0px; }
+  .navbar{ transition:none; animation:navbar-in linear both; animation-timeline:--large-title; animation-range:exit 0% exit 100%; }
+  /* The status-bar strip comes in with the first scroll, so it never cuts through the large title at rest. */
+  body::before{ animation:navbar-in linear both; animation-timeline:scroll(root); animation-range:0 24px; }
+}
+@keyframes navbar-in{ from{ opacity:0; visibility:hidden; } to{ opacity:1; visibility:visible; } }
 
 /* ---- Cards: warm layers, a tint per lift on Home --------------------------------------------- */
 :root[data-style="sky"] .composer .chip:not(.chip--ghost):nth-of-type(3n+1){ background:var(--color-tint-sun); }
@@ -149,18 +181,10 @@
 :root[data-style="sky"] #momentOverlay .done > :is(.moment-headline, .done-sub, .done-week, .done-medal){ color:var(--sky-ink); }
 :root[data-style="sky"] #momentOverlay .done > .done-tick{ background:color-mix(in srgb, var(--color-surface) 75%, transparent); color:var(--color-text); }
 
-/* ---- The tab bar floats, as in Home ---------------------------------------------------------- */
-/* The bar's box stays on the screen's bottom edge; the pill it shows is drawn inside it. */
-:root[data-style="sky"]:not([data-layout="desktop"]) .tabbar{ position:relative; isolation:isolate; padding:12px 18px calc(env(safe-area-inset-bottom,0px) + 18px); border:0; background:none; -webkit-backdrop-filter:none; backdrop-filter:none; }
-:root[data-style="sky"]:not([data-layout="desktop"]) .tabbar::before{ content:""; position:absolute; z-index:-1; inset:6px 12px calc(env(safe-area-inset-bottom,0px) + 12px); border-radius:28px; background:var(--bar-bg); box-shadow:var(--shadow-2); -webkit-backdrop-filter:var(--bar-filter); backdrop-filter:var(--bar-filter); }
-:root[data-style="sky"]:not([data-layout="desktop"]) #app{ padding-block-end:calc(env(safe-area-inset-bottom,0px) + var(--bottom-nav-reserve) + 12px); }
-
-/* ---- Desktop: the sky is a wide banner over the two columns ---------------------------------- */
-:root[data-style="sky"][data-layout="desktop"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro){ margin:0 0 var(--space-lg); padding:var(--space-xl) 40px var(--space-lg); border-radius:28px; background:linear-gradient(170deg, var(--sky-a), var(--sky-b)); }
-:root[data-style="sky"][data-phase="night"][data-layout="desktop"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro){ background:radial-gradient(circle at 12% 22%, var(--sky-ink) 0 1px, transparent 1.6px), radial-gradient(circle at 46% 14%, var(--sky-ink) 0 1.2px, transparent 1.8px), radial-gradient(circle at 82% 18%, var(--sky-ink) 0 1px, transparent 1.6px), linear-gradient(170deg, var(--sky-a), var(--sky-b)); }
-:root[data-style="sky"][data-layout="desktop"] #content > .scene-page > * > .ill-slot--head{ inline-size:180px; }
-:root[data-style="sky"][data-layout="desktop"] #content > .scene-page > * > .ill-slot--head + .ill-slot--head{ inline-size:140px; }
-:root[data-style="sky"][data-layout="desktop"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::before{ inline-size:46px; block-size:46px; inset-inline-end:150px; inset-block-end:110px; }
+/* ---- Desktop: one wide banner over the two columns, in every style ------------------------------- */
+:root[data-layout="desktop"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro){ margin:0 0 var(--space-lg); padding:var(--space-xl) 40px var(--space-lg); border-radius:var(--radius-sheet); background:var(--head-bg, none); }
+:root[data-layout="desktop"] #content > .scene-page > .home-intro > .ill-slot--head{ inline-size:176px; }
+:root[data-style="sky"][data-layout="desktop"] #content > .scene-page > .home-intro::before{ inline-size:48px; block-size:48px; inset-inline-end:152px; inset-block-end:112px; }
 
 /* ==== poster · פוסטר ======================================================================== */
 /* A dark block with light ink, a hotter second accent (blaze orange) for the one main action, the
@@ -173,33 +197,21 @@
   --color-pr-fill:var(--post-hot); --color-on-pr:var(--post-on-hot);
   --bar-bg:var(--post-block); --bar-filter:none; --tab-inactive:var(--post-ink-2); --tab-active:var(--post-on-hot); --tab-active-bg:var(--post-hot);
   --ill-accent:var(--post-hot);
-  --app-top:calc(max(env(safe-area-inset-top,0px), 28px) + 12px);
   --tape:repeating-linear-gradient(-45deg, var(--post-hot) 0 12px, var(--post-block) 12px 24px);
 }
 :root[data-style="poster"] :is(.scene-page__title, .home-intro__greeting, .journal-head__name, .moment-headline, .card h2, .section-label, .sec-h){ font-weight:800; letter-spacing:-.015em; }
 
-/* ---- The poster block, on every tab ------------------------------------------------------------ */
-:root[data-style="poster"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro){ padding:var(--app-top) var(--page-inline) 18px; background:var(--post-block); color:var(--post-ink); }
+/* ---- The poster block, on every tab; the tape runs along its foot ------------------------------- */
+:root[data-style="poster"]{ --head-bg:var(--post-block); --head-ink:var(--post-ink); --head-ink-2:var(--post-ink-2); }
 :root[data-style="poster"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro)::after{ content:""; position:absolute; z-index:1; inset-inline:0; inset-block-end:0; block-size:12px; background:var(--tape); }
-:root[data-style="poster"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro) :is(h1, .home-greet, .journal-head__name, .scene-page__title, .cswitch, .cswitch svg){ color:var(--post-ink); }
-:root[data-style="poster"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro) :is(.home-intro__date, .journal-head__sub, .scene-page__subtitle){ color:var(--post-ink-2); }
-/* The avatar (app.css --av-room) keeps its corner: no drawing or sun under it. */
-:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > :is(.home-intro, .scene-page__intro){ --sun-shift:var(--av-room); }
-:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > .scene-page__intro{ padding-inline-end:calc(var(--page-inline) + var(--av-room)); }
-:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > .scene-page__intro > .ill-slot--head:last-of-type{ margin-inline-end:0; }
-:root:is([data-style="sky"], [data-style="poster"]) #content > .scene-page > .home-intro > .ill-slot--head:last-of-type{ margin-inline-end:var(--av-room); }
-/* Bigger than the S4 title on a phone, never smaller than it, so the member's text size still reaches it. */
-:root[data-style="poster"] #content > .scene-page > * :is(.home-intro__greeting, .scene-page__title){ font-size:max(var(--text-display), min(2.25rem, 10.5vw)); line-height:1.04; }
-:root[data-style="poster"] #content > .scene-page > * .journal-head__name{ font-size:max(1.625rem, min(2rem, 9vw)); line-height:1.05; }
 :root[data-style="poster"] .home-greet bdi{ color:var(--post-hot); }
-/* The equipment breaks out of the block's edge, oversized and tilted, the tape running over its foot. */
+:root[data-style="poster"] .navbar{ color:var(--post-ink); }
+/* The equipment, tilted, in the block's ink. */
 :root[data-style="poster"] #content > .scene-page > * > .ill-slot--head{
-  inline-size:120px; margin-inline-end:-34px; margin-block-end:-14px; rotate:-8deg;
+  rotate:-8deg;
   --ill-line:var(--post-ink); --ill-fill:color-mix(in srgb, var(--post-ink) 22%, var(--post-block)); --ill-deep:color-mix(in srgb, var(--post-ink) 45%, var(--post-block));
   --ill-soft:color-mix(in srgb, var(--post-ink) 70%, var(--post-block)); --ill-shine:var(--post-block); --ill-ground:transparent; --ill-rope:var(--post-hot); --ill-stroke:2.2px;
 }
-:root[data-style="poster"] #content > .scene-page > * > .ill-slot--head + .ill-slot--head{ inline-size:96px; rotate:10deg; margin-inline-start:-14px; }
-:root[data-style="poster"] #content > .scene-page > .journal-head > .ill-slot--head:first-of-type{ inline-size:84px; margin-inline-end:0; rotate:10deg; }
 @media (prefers-reduced-motion: no-preference){
   :root[data-style="poster"] #content > .scene-page > * > .ill-slot--head{ animation:post-in var(--motion-slow) var(--ease-enter) both; }
 }
@@ -241,12 +253,6 @@
 :root[data-style="poster"] .tabbtn{ font-weight:700; }
 :root[data-style="poster"] .tabbtn.active{ font-weight:800; }
 :root[data-style="poster"] .side-rail{ --color-text:var(--post-ink); --color-text-muted:var(--post-ink-2); --color-border:transparent; color:var(--post-ink); }
-
-/* ---- Desktop: the poster is a wide block over the two columns ------------------------------------- */
-:root[data-style="poster"][data-layout="desktop"] #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro){ margin:0 0 var(--space-lg); padding:var(--space-xl) 40px 30px; border-radius:14px; }
-:root[data-style="poster"][data-layout="desktop"] #content > .scene-page > * :is(.home-intro__greeting, .scene-page__title){ font-size:3.5rem; }
-:root[data-style="poster"][data-layout="desktop"] #content > .scene-page > * > .ill-slot--head{ inline-size:260px; margin-inline-end:-20px; margin-block-end:-40px; }
-:root[data-style="poster"][data-layout="desktop"] #content > .scene-page > * > .ill-slot--head + .ill-slot--head{ inline-size:190px; }
 
 /* ==== calm · רגוע: the S4 look, with the spots above and nothing else ========================== */
 

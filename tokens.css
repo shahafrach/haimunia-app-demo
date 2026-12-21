@@ -16,15 +16,12 @@
 :root{
   color-scheme: light dark;
 
-  /* ---- Tier 1: primitives ------------------------------------------------ */
   --p-white:#FFFFFF; --p-black:#000000;
   /* Paper (the light theme, the hero): the top-of-screen tone, the page, cards, wells, lines */
   --p-paper-top:#EDE4D8; --p-paper:#F6F2EC; --p-card:#FFFFFF; --p-paper-2:#F0EAE1; --p-paper-line:#E4DCD0; --p-paper-control:#8A8074;
   --p-ink:#1D1915; --p-ink-2:#5C534A;
-  /* Charcoal (the dark theme, a full theme and not a second thought) */
   --p-char-top:#221E18; --p-char:#15130F; --p-char-card:#1F1C18; --p-char-2:#2A2620; --p-char-line:#39342C; --p-char-control:#857B6E;
   --p-chalk:#F3EEE6; --p-chalk-2:#B8AEA1;
-  /* Cobalt: the one accent */
   --p-cobalt-100:#E7EAF8; --p-cobalt-200:#BCC6FF; --p-cobalt-300:#8FA1FF; --p-cobalt-700:#2D46C2; --p-cobalt-800:#22379E; --p-cobalt-900:#262B45; --p-cobalt-950:#0E1330;
   /* Member tints (the same in both accents): a tint and the ink that reads on it */
   --p-sun-l:#F8EACB; --p-sun-ink-l:#6E4D0E; --p-sun-d:#3A2D12; --p-sun-ink-d:#F1CF85;
@@ -33,7 +30,6 @@
   --p-lilac-l:#ECE4F4; --p-lilac-ink-l:#5B437F; --p-lilac-d:#2B2338; --p-lilac-ink-d:#CDB8EC;
   /* Status: errors and destructive actions. The gain green is the sage ink. */
   --p-red-700:#B42318; --p-red-300:#FF8F85;
-  /* Shadows are warm in the light theme; the scrim is the same warm dark */
   --p-shadow-warm:#3C2814; --p-scrim:#14100A;
   /* BL-132 styles (app-styles.css). Sky phases m n e g (morning noon evening night): a b the sky,
      i i2 its text, s the sun; -d the dark theme (night is one). Poster: the dark block and blaze orange. */
@@ -46,34 +42,34 @@
   --p-sky-g-a:#16233F; --p-sky-g-b:#2D3E66; --p-sky-g-a-d:#0E1626; --p-sky-g-b-d:#1D2A48; --p-sky-g-i:#EEF2FF; --p-sky-g-i2:#C3CCEA; --p-sky-g-s:#F2EEDC;
   --p-post-block-d:#2A241D; --p-blaze:#E8500F; --p-blaze-d:#FF7A45;
   --p-space-1:4px; --p-space-2:8px; --p-space-3:12px; --p-space-4:16px; --p-space-5:20px; --p-space-6:24px; --p-space-7:32px; --p-space-8:48px;
-  /* Soft and round: 12 for small parts, 14 for controls, 18 for cards, 26 for the big cards, 28 for a sheet's top. */
   --p-radius-1:12px; --p-radius-2:14px; --p-radius-3:18px; --p-radius-4:28px; --p-radius-5:26px; --p-radius-full:999px;
-  /* The type scale, in rem so the member's text size reaches every step. */
   --p-t-1:.75rem; --p-t-2:.875rem; --p-t-3:1rem; --p-t-4:1.25rem; --p-t-5:1.75rem; --p-t-6:2.75rem; --p-t-7:4.5rem; --p-t-8:7.5rem; --p-t-9:11rem;
   --p-duration-1:120ms; --p-duration-2:220ms; --p-duration-3:400ms; --p-duration-4:700ms;
   --p-ease-standard:cubic-bezier(.2,.7,.2,1); --p-ease-enter:cubic-bezier(.05,.7,.1,1); --p-ease-exit:cubic-bezier(.3,0,.8,.15); --p-ease-spring:cubic-bezier(.34,1.56,.64,1);
   --p-ease-out:cubic-bezier(.2,.8,.2,1);
 
-  /* ---- Non-color semantic tokens ---------------------------------------- */
   --space-xs:var(--p-space-1); --space-sm:var(--p-space-2); --space-md:var(--p-space-4); --space-lg:var(--p-space-6); --space-xl:var(--p-space-7); --space-2xl:var(--p-space-8);
   --radius-sm:var(--p-radius-1); --radius-control:var(--p-radius-2); --radius-card:var(--p-radius-3); --radius-sheet:var(--p-radius-4); --radius-large:var(--p-radius-5); --radius-pill:var(--p-radius-full);
   --font-body:"Assistant", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   --font-display:"Rubik", "Assistant", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  --text-caption:var(--p-t-1); --text-label:.8125rem; --text-body:var(--p-t-3); --text-title:1.125rem; --text-headline:1.375rem; --text-display:1.875rem; --text-hero-number:2.75rem;
+  /* SF rhythm in rem; the root is -apple-system-body, so iOS Text Size reaches every step. Bar titles cap. */
+  --text-caption:var(--p-t-1); --text-label:.8125rem; --text-body:var(--p-t-3); --text-title:var(--p-t-4); --text-headline:1.375rem; --text-display:2.125rem; --text-hero-number:2.75rem;
+  --text-large-title:min(var(--text-display), 40px); --text-nav:min(1.0625rem, 20px);
   /* The fixed chrome is capped at its drawn size, so it never collides at 320px and 200%. */
   --text-chrome-label:min(.8125rem, 13px); --text-chrome-logo:min(1.125rem, 18px); --text-tab:min(.8125rem, 13px); --text-avatar:min(1.5rem, 24px);
-  /* The big steps, for the numbers that are the hero (Rubik). */
   --text-number-sm:var(--p-t-5); --text-number-md:var(--p-t-6); --text-number-lg:3.25rem; --text-number-xl:var(--p-t-7); --text-number-max:var(--p-t-8);
   --motion-fast:var(--p-duration-1); --motion-base:var(--p-duration-2); --motion-slow:var(--p-duration-3); --motion-celebrate:var(--p-duration-4);
   --ease-standard:var(--p-ease-standard); --ease-enter:var(--p-ease-enter); --ease-exit:var(--p-ease-exit); --ease-spring:var(--p-ease-spring); --ease-out:var(--p-ease-out);
-  --text-scale:1.2;
-  /* Room #app reserves for the fixed bottom stack, and the extra for the install dock. */
-  --bottom-nav-reserve:200px; --install-dock-reserve:190px;
+  /* Content ends a gap above the measured bottom stack (app.js --bottom-wrap-h); the bar reserves its height. */
+  --app-top:calc(max(env(safe-area-inset-top,0px), 28px) + var(--space-sm));
+  --safe-b:max(env(safe-area-inset-bottom,0px), 8px);
+  --tabbar-h:calc(72px + var(--safe-b));
+  --content-end:calc(var(--bottom-wrap-h, var(--tabbar-h)) + var(--space-md));
+  --bottom-nav-reserve:200px;
   --page-inline:20px;
   --control-height:50px;
   --hit-min:44px;
 
-  /* ---- Tier 2: semantic colors. One declaration each. ---------------------- */
   --color-bg:light-dark(var(--p-paper), var(--p-char));
   --color-bg-top:light-dark(var(--p-paper-top), var(--p-char-top));
   --color-surface:light-dark(var(--p-card), var(--p-char-card));
@@ -128,7 +124,6 @@
   --shadow-2:0 0 0 1px var(--color-shadow-ring), 0 1px 2px var(--color-shadow-1), 0 10px 30px var(--color-shadow);
   --shadow-3:0 0 0 1px var(--color-shadow-ring), 0 2px 4px var(--color-shadow-1), 0 24px 60px var(--color-shadow-3);
 
-  /* ---- Tier 3: component handles. One button set, one card, one sheet, one bar. ---- */
   /* Buttons: primary is cobalt; secondary is a pill with a control-colored edge; ghost is
      accent text on nothing; danger is for destructive actions only. Every one is at least 44px. */
   --btn-primary-bg:var(--color-accent-fill);
@@ -173,11 +168,10 @@
   --plate-25:#D8453C; --plate-20:#3E6FD9; --plate-15:#E0B23C; --plate-10:#4B9B5F; --plate-5:#7A828C; --plate-2:#1A1A1A;
 }
 
-/* Transparency (off by default): translucent blurred cards; solid without backdrop-filter or
-   under reduced transparency. */
+/* Transparency (off): tinted cards, blurred bars and sheets; solid under reduced transparency. */
 @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
   :root[data-transparency="on"]{
-    --card-bg:var(--color-glass-card);
+    --card-bg:color-mix(in srgb, var(--color-surface) 80%, var(--color-bg));
     --sheet-bg:var(--color-glass-sheet);
     --glass-filter:blur(18px) saturate(140%);
     --page-art:radial-gradient(60% 40% at 90% 0%, var(--color-accent-soft), transparent 70%), linear-gradient(180deg, var(--color-bg-top) 0, var(--color-bg) 300px);
@@ -190,14 +184,12 @@
   }
 }
 
-/* No light-dark() (iOS Safari < 17.5, Chrome < 123): the light theme only, every light half
-   here (the guard test keeps them equal), color-scheme pinned to light. */
+/* No light-dark() (iOS Safari < 17.5, Chrome < 123): the light theme only, every light half here (guard test). */
 @supports not (color:light-dark(#000, #fff)){
   :root, :root[data-theme]{ color-scheme:light; }
   :root{ --color-bg:var(--p-paper); --color-bg-top:var(--p-paper-top); --color-surface:var(--p-card); --color-surface-raised:var(--p-card); --color-surface-2:var(--p-paper-2); --color-text:var(--p-ink); --color-text-muted:var(--p-ink-2); --color-line:var(--p-paper-control); --color-hair:var(--p-paper-line); --color-accent:var(--p-cobalt-700); --color-accent-fill:var(--p-cobalt-700); --color-on-accent:var(--p-white); --color-accent-soft:var(--p-cobalt-100); --color-accent-soft-ink:var(--p-cobalt-800); --color-danger:var(--p-red-700); --color-on-danger:var(--p-white); --color-success:var(--p-sage-ink-l); --color-warning:var(--p-sun-ink-l); --color-info:var(--p-sky-ink-l); --color-violet:var(--p-lilac-ink-l); --color-tint-sun:var(--p-sun-l); --color-tint-sun-ink:var(--p-sun-ink-l); --color-tint-sky:var(--p-sky-l); --color-tint-sky-ink:var(--p-sky-ink-l); --color-tint-sage:var(--p-sage-l); --color-tint-sage-ink:var(--p-sage-ink-l); --color-tint-lilac:var(--p-lilac-l); --color-tint-lilac-ink:var(--p-lilac-ink-l); --color-shadow-1:color-mix(in srgb, var(--p-shadow-warm) 6%, transparent); --color-shadow:color-mix(in srgb, var(--p-shadow-warm) 9%, transparent); --color-shadow-3:color-mix(in srgb, var(--p-shadow-warm) 16%, transparent); --color-shadow-ring:transparent; }
 }
 
-/* The explicit choice flips color-scheme and nothing else. */
 :root[data-theme="light"]{ color-scheme:light; }
 :root[data-theme="dark"]{ color-scheme:dark; }
 

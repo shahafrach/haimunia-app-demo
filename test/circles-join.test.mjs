@@ -53,7 +53,7 @@ test("a token in a query string is not read, and is stripped from the URL", asyn
   await tick(50);
   assert.ok(!window.location.search.includes("invite"), "the query parameter is removed");
   window.document.getElementById("tabCommunityBtn").click();
-  await waitFor(() => has(window, "יש לי קישור הזמנה"), 4000);
+  await waitFor(() => has(window, "יש לי קוד"), 4000);
   assert.ok(!has(window, "הוזמנת להצטרף"), "no invite landing: the query token was ignored");
   assert.equal(mock.callsTo("join_circle").length, 0);
 });

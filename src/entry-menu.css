@@ -1,0 +1,40 @@
+/* The long-press menu (src/entry-menu.js, I-21) and the circle feed's pull-to-refresh ring (circles-ui.js,
+   I-22). Loaded on demand after the first screen. Tokens only, logical properties; nothing moves under
+   reduced motion. */
+.em{ position:fixed; inset:0; z-index:200; }
+.em__safe{ position:fixed; top:env(safe-area-inset-top, 0px); inline-size:0; block-size:0; }
+.em__back{ position:absolute; inset:0; background:var(--color-scrim); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); opacity:0; }
+.em__panel{ position:absolute; display:flex; flex-direction:column; align-items:stretch; gap:8px; max-inline-size:calc(100vw - 24px); }
+.em__preview{ overflow:hidden; border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-3); pointer-events:none; }
+.em__preview .em__ctx{ display:block !important; margin:0 !important; padding:0 !important; border:0 !important; background:none !important; box-shadow:none !important; min-block-size:0 !important; max-inline-size:none !important; position:static !important; transform:none !important; }
+.em__preview .post-card, .em__preview .row, .em__preview .c4-row{ margin:0 !important; }
+.em__react{ display:flex; gap:6px; align-self:flex-start; padding:6px; border-radius:var(--radius-pill); background:var(--color-surface); box-shadow:var(--shadow-2); }
+.em__emoji{ inline-size:44px; block-size:44px; border-radius:var(--radius-pill); font-size:1.375rem; display:grid; place-items:center; background:transparent; }
+.em__emoji.is-on{ background:var(--color-accent-soft); box-shadow:inset 0 0 0 1.5px var(--color-accent); }
+.em__list{ align-self:flex-start; min-inline-size:15rem; max-inline-size:100%; overflow:hidden; border-radius:var(--radius-control); background:var(--color-surface); box-shadow:var(--shadow-3); }
+.em__item{ display:flex; align-items:center; inline-size:100%; min-block-size:48px; padding:0 16px; text-align:start; font:inherit; font-size:1rem; font-weight:600; color:var(--color-text); background:transparent; border:0; border-block-end:1px solid var(--color-hair); }
+.em__item:last-child{ border-block-end:0; }
+.em__item--danger{ color:var(--color-danger); }
+.em__item:active, .em__item:focus-visible, .em__emoji:active{ background:var(--color-surface-2); }
+.em__item:focus-visible, .em__emoji:focus-visible{ outline:2px solid var(--color-focus); outline-offset:-2px; }
+.em.is-open .em__back{ opacity:1; }
+/* The row under the finger, the targets themselves: no callout or text selection on a hold (iOS). */
+article[data-post-id], [data-member], [data-menu], [data-action="edit-entry"], [data-action="edit-wod-entry"], [data-home-today-row]{ -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+@media (prefers-reduced-motion: no-preference){
+  .em__back{ transition:opacity var(--motion-fast) var(--ease-standard); }
+  .em__preview{ transition:transform 320ms var(--ease-spring); }
+  .em.is-open .em__preview{ transform:scale(1.02); }
+  .em__list, .em__react{ transform:scale(.8); opacity:0; transform-origin:top; transition:transform 320ms var(--ease-spring), opacity var(--motion-fast) var(--ease-standard); }
+  .em.is-open .em__list, .em.is-open .em__react{ transform:none; opacity:1; }
+  .em-pressing{ transition:transform 300ms var(--ease-standard) 120ms; transform:scale(.97); }
+}
+
+.c4-ptr{ position:fixed; inset-inline:0; top:calc(env(safe-area-inset-top, 0px) + 8px); z-index:70; display:flex; justify-content:center; pointer-events:none; opacity:var(--p, 0); visibility:hidden; }
+.c4-ptr.is-on, .c4-ptr.is-busy{ visibility:visible; }
+.c4-ptr.is-busy{ --p:1; }
+.c4-ptr__ring{ inline-size:22px; block-size:22px; border:3px solid var(--color-hair); border-block-start-color:var(--color-accent); border-radius:50%; background:var(--color-surface); box-shadow:0 0 0 6px var(--color-surface), var(--shadow-2); }
+@media (prefers-reduced-motion: no-preference){
+  .c4-ptr{ transform:translateY(calc(var(--p, 0) * 28px)); }
+  .c4-ptr__ring{ transform:rotate(calc(var(--p, 0) * 300deg)); }
+  .c4-ptr.is-busy .c4-ptr__ring{ animation:pullSpin .8s linear infinite; }
+}

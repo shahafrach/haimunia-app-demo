@@ -1,8 +1,6 @@
-// Runs before first paint (blocking, in <head>; its own file because script-src has no
-// 'unsafe-inline'), so no flash. It only stamps attributes; colors are tokens. Same keys,
-// defaults and phase cuts as src/theme.js (test/theme-setting.test.mjs keeps them equal):
-//   data-theme light|dark (absent: the system), data-transparency on|off (off),
-//   data-style sky|poster|calm (sky, BL-132), data-phase morning|noon|evening|night (the clock).
+// Before first paint (blocking, in <head>; script-src has no 'unsafe-inline'): stamps attributes only. Same keys,
+// defaults and phase cuts as src/theme.js (test/theme-setting.test.mjs): data-theme, data-transparency,
+// data-style sky|poster|calm, data-phase.
 (function () {
   var root = document.documentElement;
   var theme = "auto", transparency = "off", large = false, look = "sky";
@@ -22,9 +20,8 @@
   if (large) root.setAttribute("data-text-scale", "large");
   // BL-127: the desktop layout from 1024px; app.js keeps it in step on resize.
   try { if (window.matchMedia && window.matchMedia("(min-width: 1024px)").matches) root.setAttribute("data-layout", "desktop"); } catch (e) {}
-  // BL-30: a device with no app database is a first run, and the welcome sheet paints before the
-  // deferred scripts. A link with a query or hash is left to app.js, which clears data-first-run
-  // (finishBootFirstRun); data-boot="done" stops a late answer from setting it.
+  // BL-30: no app database is a first run (welcome paints before the deferred scripts); a link with a
+  // query or hash is left to app.js (finishBootFirstRun); data-boot="done" stops a late answer.
   try {
     if (!location.search && !location.hash && window.indexedDB && indexedDB.databases) {
       indexedDB.databases().then(function (list) {
@@ -33,4 +30,6 @@
       }, function () {});
     }
   } catch (e) {}
+  // WP-C: the nav bar's large title, after the first paint (precached in sw.js).
+  addEventListener("load", function () { var s = document.createElement("script"); s.src = "./src/large-title.js"; document.head.appendChild(s); });
 })();

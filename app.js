@@ -408,14 +408,15 @@ if (urlNotif) {
 }
 // Live report: "when I move my finger from the left side it opens another (history: git log)
 try { history.pushState({ appAnchor: true }, ""); } catch (e) { /* history API unavailable in this embedding */ }
-window.addEventListener("popstate", () => {
-  // appDialogHistoryPushed (declared later in this file) is only ever read
-  // here, never written - by the time any popstate can fire, the whole
-  // script has finished its first pass and the variable is long since
-  // initialized, so the forward reference below is safe.
-  if (appDialogHistoryPushed) return; // the dialog-close listener owns this pop instead
-  try { history.pushState({ appAnchor: true }, ""); } catch (e) {}
+window.addEventListener("popstate", (e) => {
+  if (appDialogHistoryPushed) return; // declared later; read only once the script has run
+  if (window.BLNav && window.BLNav.onPop(e.state)) return;
+  if (!(e.state && typeof e.state.navDepth === "number")) { try { history.pushState({ appAnchor: true }, ""); } catch (err) { /* no history */ } }
 });
+// WP-A: drill-ins go through BLNav (slide, history entry, scroll memory) once it has loaded.
+const navPush = (key, open, close) => { if (window.BLNav) window.BLNav.push(key, open, close); else { open(); pageScrollTo(0); } };
+const navPop = (close) => { if (window.BLNav) window.BLNav.pop(close); else { close(); pageScrollTo(0); } };
+window.blScreenKey = () => tab + (meOpenPage ? ":" + meOpenPage : "") + (tab === "history" && historyId ? ":" + historyId : "") + (recapMonth ? ":recap" : "");
 let selectedId = MOVEMENTS[0].id;
 // COMM-360. selectedId always needs to point at a real movement internally
 // (ladder/superset switching, saveSet's exerciseId, movementById lookups
@@ -1519,7 +1520,24 @@ function hapticsAllowed() {
   } catch (e) { return false; }
 }
 const HAPTIC = { tap: 10, success: [12, 40, 18], pr: [20, 60, 30], week: [20, 60, 30, 60, 40] };
-function haptic(kind) { if (hapticsAllowed()) { try { navigator.vibrate(HAPTIC[kind]); } catch (e) { /* optional */ } } }
+const HAPTIC_ACTIONS = { "home-save": "success", "home-repeat": "success", "home-again": "success", "save-set": "success", "save-wod": "success", "home-inc": "tap", "edit-inc": "tap", "step": "tap", "wod-step": "tap" };
+// src/haptics.js (loaded after the first render) adds the iPhone's; until then, the Vibration API where it exists.
+function haptic(kind) {
+  if (window.BoxHaptics) { window.BoxHaptics.fire(kind); return; }
+  if (hapticsAllowed()) { try { navigator.vibrate(HAPTIC[kind]); } catch (e) { /* optional */ } }
+}
+let hapticsLoading = false;
+function loadHaptics() {
+  if (hapticsLoading || window.BoxHaptics) return;
+  hapticsLoading = true;
+  const s = document.createElement("script");
+  s.src = "./src/haptics.js";
+  s.onerror = () => { hapticsLoading = false; s.remove(); };
+  document.head.appendChild(s);
+}
+// Not needed for the first screen: fetched once the page is idle (or at the first touch, whichever is first).
+(window.requestIdleCallback || setTimeout)(loadHaptics, { timeout: 3000 });
+document.addEventListener("pointerdown", loadHaptics, { once: true, passive: true });
 function weekMetSeen(weekStart) {
   try { return !!(JSON.parse(localStorage.getItem(MOMENT_WEEK_KEY) || "{}")[weekStart]); } catch (e) { return false; }
 }
@@ -1678,6 +1696,9 @@ function openWorkoutMoment(model, opts) {
   overlay.classList.toggle("burst", model.level === 2);
   overlay.dataset.level = String(model.level);
   document.body.style.overflow = "hidden";
+  // WP-B on WP-A's sheet system (src/sheet.js): a backdrop action makes the done sheet dismissible, so it
+  // gets the grabber and drag-to-dismiss; like Escape, that way out shares nothing (only סיום does).
+  overlay.dataset.action = "moment-backdrop";
   overlay.classList.add("open");
   countUpPr();
   if (model.week.weekJustMet) markWeekMetSeen(BoxLogProgress.weekStartOf(model.date));
@@ -1738,7 +1759,6 @@ function flashSaved() {
   const original = label.textContent;
   btn.classList.add("is-saved");
   label.textContent = "נשמר ✓";
-  haptic("success");
   clearTimeout(savedFlashTimer);
   savedFlashTimer = setTimeout(() => { btn.classList.remove("is-saved"); render(); }, 1400);
   return original;
@@ -1759,10 +1779,9 @@ function momentAfterSet(entry, isEdit) {
     && !entries.some((e) => e.id !== entry.id && e.exerciseId === entry.exerciseId && e.date === entry.date && e.isPR);
   const weekStart = BoxLogProgress.weekStartOf(entry.date);
   const weekBurst = model.week.weekJustMet && !weekMetSeen(weekStart);
-  // BL-103: a save from Home's card always ends on the done screen (it carries the undo and
-  // the share); a save from the full log keeps the quiet check unless it made a record or the week.
-  const fromHome = homeSaveInFlight;
-  if (!thisSetIsPr && !weekBurst && !fromHome) return false;
+  // WP-B (I-04): only a record or a met week opens the done sheet; every other save, from Home's card
+  // or the full log, gets the quiet tick and the undo toast.
+  if (!thisSetIsPr && !weekBurst) return false;
   model.level = weekBurst ? 2 : thisSetIsPr ? 1 : 0;
   if (!thisSetIsPr) model.prs = [];
   model.entry = entry;
@@ -2463,27 +2482,9 @@ async function saveSet(sanityConfirmed) {
   // BL-63: an edit to a set deleted since this tab loaded it is not saved (delete wins).
   if (existing && await deletedLocallySince("strength_entry", existing.id, recordLastChange(existing))) { dropDeletedElsewhere("set", existing.id); return; }
   try { await dbPut(entry); storageOK = true; } catch (e) { noteStorageError(e); render(); return; }
-  // Three separate gates stand between "the arithmetic says record" and a
-  // full-screen card, all from the same finding: praise that costs nothing
-  // teaches the member that praise from this app means nothing.
-  //
-  // 1. Editing NEVER re-fires a celebration, in either direction. Correcting
-  //    the audit's 300 kg typo down to 30 fired "שיא אישי חדש!" a second
-  //    time, for the LOWER number, because repRecordFor/bestEst1RM exclude
-  //    the row being edited — with the inflated value out of the way, every
-  //    corrected value looks like a record against what is left. A
-  //    correction is not an achievement, whatever the arithmetic says.
-  // 2. Nothing is a personal record until there is something to beat: design
-  //    spec 5.3.1 puts that at 3 prior entries for the same exercise, in
-  //    step with PR_TIERS' bronze rung moving from need 1 to need 3. With no
-  //    history every set is trivially a record, which is exactly how a
-  //    member earns five medals before they have done anything.
-  // The stored isPR flag stays honest under all of this (against everything
-  // else on file this really is the best set, and the chart and the flame
-  // read that flag); only the praise is withheld. celebratablePrEntryIds()
-  // (above) applies this same MIN_ENTRIES_BEFORE_PR rule wherever a PR gets
-  // counted or badged instead — "שיאים החודש" and the achievement engine's
-  // prTotal both read through it now, not the raw flag.
+  // Praise must mean something: (1) an edit never re-fires a celebration (a corrected typo is not an
+  // achievement); (2) nothing is a record before MIN_ENTRIES_BEFORE_PR prior entries (spec 5.3.1). The
+  // stored isPR flag stays honest; only the praise is withheld (celebratablePrEntryIds counts the same way).
   // BL-122: entries on EARLIER days, so the sets of a lift's first session never count as "before".
   const priorForExercise = entriesFor(selectedId, editId).filter((e) => (e.type === "duration") === (logEntryType === "duration") && e.date < date).length;
   // BL-122: one record a lift a day. A set that beats an earlier set of the same day that was already
@@ -3066,9 +3067,10 @@ function settleToast(ran) {
   if (t && !ran && typeof t.onExpire === "function") t.onExpire();
   return t;
 }
+let toastSeq = 0;
 function showToast(label, action, onExpire) {
   settleToast(false);
-  pendingToast = { label, action: action || null, onExpire: onExpire || null };
+  pendingToast = { label, action: action || null, onExpire: onExpire || null, n: ++toastSeq };
   toastTimeout = setTimeout(() => { settleToast(false); render(); }, TOAST_WINDOW_MS);
 }
 function offerUndo(label, restore, onExpire) {
@@ -3092,15 +3094,18 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden" && settleToast(false)) render();
 });
 // Paints only the toast, for a write whose own area re-renders by itself (focus stays put).
+let lastToastHtml = "";
 function paintToast() {
   const dock = document.getElementById("appToastDock");
-  if (dock) dock.innerHTML = renderToastBar();
+  if (dock) dock.innerHTML = lastToastHtml = renderToastBar();
 }
 function renderToastBar() {
   if (!pendingToast) return "";
-  // Painted into #appToastDock (index.html), a position:absolute child of
-  // #bottomNavWrap, so it sits entirely ABOVE the save bar and the tab bar
-  return `<div id="appToastBar" class="toast-rail" role="status" aria-live="polite">
+  // Painted into #appToastDock (index.html, inside #bottomNavWrap: z-index 30, under every dialog). WP-B (I-17):
+  // the dock sits at the top under the status bar, so the toast never covers the action just tapped (UX review,
+  // finding 1, had it over the save button). pointer-events only on the card; role="status" so a screen reader
+  // hears it without moving focus. BL-106 (S4): ink on paper, the undo as a plain underlined word.
+  return `<div id="appToastBar" class="toast-rail" role="status" aria-live="polite" data-toast-n="${pendingToast.n}">
       <div class="toast-card">
         <span class="toast-card__text">${bidiText(pendingToast.label)}</span>
         ${pendingToast.action ? `<button class="toast-card__act" data-action="toast-action">${esc(pendingToast.action.label)}</button>` : ""}
@@ -3897,6 +3902,14 @@ function loadIllustrations() {
   s.onerror = () => { illLoading = false; s.remove(); };
   document.head.appendChild(s);
 }
+// WP-A: the sheet presentation and the navigation gestures (src/sheet.js, src/gestures.js, src/sheet.css).
+function loadShell() {
+  if (window.BLSheet) return;
+  const l = document.createElement("link");
+  l.rel = "stylesheet"; l.href = "./src/sheet.css";
+  document.head.appendChild(l);
+  for (const f of ["sheet", "gestures"]) { const s = document.createElement("script"); s.src = `./src/${f}.js`; document.head.appendChild(s); }
+}
 function setStylePref(v) {
   stylePref = BoxLogTheme.normalizeStyle(v);
   BoxLogTheme.write("style", stylePref, localStorage);
@@ -4598,10 +4611,12 @@ window.communityDayItemFor = communityDayItemFor;
 function offerCommunityWorkoutShare(type, id, isEdit) {
   if (typeof window.postWorkoutToCircles !== "function") return;
   // quiet: the done screen is up for this save and says where it goes, so no "shared" bar too (BL-103).
-  // BL-122: a later set from Home's card (the card already holds sets of this lift) is quiet too: the
-  // day was shared with the first set.
-  const laterSet = type === "strength_entry" && homeComposer.step === "num" && homeSetEntries(homeComposer).length > 0;
-  try { window.postWorkoutToCircles(type, id, { refreshOnly: !!isEdit, quiet: doneScreenFor(id) || laterSet }); } catch (e) { /* the community layer owns its own failures; a save never fails for one */ }
+  // WP-B: every set from Home's card is quiet; the save's toast says where it went (the bar would cover שמירה).
+  const homeCard = type === "strength_entry" && homeSaveInFlight;
+  try { window.postWorkoutToCircles(type, id, { refreshOnly: !!isEdit, quiet: doneScreenFor(id) || homeCard }); } catch (e) { /* the community layer owns its own failures; a save never fails for one */ }
+  const e = homeCard && !isEdit && pendingToast && !doneScreenFor(id) ? entries.find((x) => x.id === id) : null;
+  const on = e && typeof window.communityDoneCircles === "function" ? (window.communityDoneCircles(e.date) || []).filter((c) => c.on) : [];
+  if (on.length) { pendingToast.label += on.length === 1 ? ` · שותף ב\u2068${on[0].name}\u2069` : ` · שותף ב-${on.length} מעגלים`; paintToast(); }
 }
 // A deleted set changes the day it was on: the circles that hold that day's
 // summary get the shorter one, or lose it when nothing is left.
@@ -5750,7 +5765,7 @@ function renderStepper(field, label, value, step, min, action) {
         <button class="stepper-btn" data-action="${a}" data-field="${f}" data-dir="-1" data-step="${st}" data-min="${mn}" aria-label="הפחתה: ${esc(label)}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
         </button>
-        <input class="stepper-val mono" type="text" inputmode="decimal" data-action="${a}" data-field="${f}" data-min="${mn}" value="${v}" aria-label="${esc(label)}" aria-describedby="stepErr-${a}-${f}" />
+        <input class="stepper-val mono" type="text" inputmode="decimal" enterkeyhint="next" data-action="${a}" data-field="${f}" data-min="${mn}" value="${v}" aria-label="${esc(label)}" aria-describedby="stepErr-${a}-${f}" />
         <button class="stepper-btn" data-action="${a}" data-field="${f}" data-dir="1" data-step="${st}" data-min="${mn}" aria-label="הוספה: ${esc(label)}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
@@ -6699,21 +6714,21 @@ function homeDatePillHtml(c) {
   const v = clampLogDate(c.date), i = [0, 1, 2].find((n) => localISODateDaysAgo(n) === v), l = "תאריך רישום הסט";
   return `<button type="button" class="pill" id="homeDateInput" value="${v}" data-date-field data-max="${todayISO()}" data-dots data-label="${l}" aria-haspopup="dialog" aria-label="${esc(l + ": " + dateFieldText(v))}">${HOME_ICONS.cal}<span class="num">${i >= 0 ? HOME_DAY_LABELS[i] : fmtDate(v)}</span></button>`;
 }
-let homeSaveInFlight = false;
-// BL-122: per-set logging. A save keeps the card on the lift ("sets": the sets saved so far, "עוד סט",
-// the rest timer, the day's note). Every set is its own entry with its own weight and reps, the same
-// row the log always stored, so PR detection and the estimated 1RM run per set, old entries read as
-// before, and the sync carries nothing new. The first set ends on the done screen (BL-103); the next
-// ones are quiet unless they make a record or meet the week.
+// BL-122 + WP-B (I-04): per-set logging. A save keeps the card on the numbers, the values carried over and the
+// button reading "שמירת סט N", so five sets are five taps. Every set is its own entry (PR detection and the
+// estimate run per set). The done sheet comes only for a record or a met week (momentAfterSet); any other
+// save gets the tick on its row, a haptic and the undo toast.
+let homeSavedAt = 0, homeSaveInFlight = false;
 async function homeSave() {
   const before = entries.length;
   const lift = homeComposer.ex;
   const prior = homeSetEntries(homeComposer);
   homeApplyDate();
-  homeSaveInFlight = prior.length === 0;
+  homeSaveInFlight = true;
   try { await saveSet(); } finally { homeSaveInFlight = false; }
   if (entries.length > before && entries[0] && entries[0].exerciseId === lift) {
-    homeComposer = { step: "sets", mode: "strength", ex: lift, date: homeComposer.date, setIds: prior.map((e) => e.id).concat(entries[0].id) };
+    homeComposer = { step: "num", mode: "strength", ex: lift, date: homeComposer.date, setIds: prior.map((e) => e.id).concat(entries[0].id) };
+    homeSavedAt = Date.now();
   }
   render();
 }
@@ -6722,21 +6737,7 @@ function homeSetEntries(c) {
   const ids = (c && Array.isArray(c.setIds)) ? c.setIds : [];
   return ids.map((id) => entries.find((e) => e.id === id)).filter((e) => e && e.exerciseId === c.ex);
 }
-// "עוד סט": the next set, prefilled from the one before it (its weight and reps, one set).
-function homeAddSet() {
-  const c = homeComposer;
-  const list = homeSetEntries(c);
-  const prev = list[list.length - 1];
-  if (!prev || !movementById(c.ex)) { homeComposer = { step: "pick", mode: "strength", ex: null }; render(); return; }
-  endEntryEditIfActive();
-  endLadder();
-  selectedId = c.ex;
-  movementExplicitlyChosen = true;
-  logEntryType = "reps";
-  weight = prev.weight; reps = prev.reps; sets = 1;
-  homeComposer = { ...c, step: "num" };
-  render();
-}
+const HOME_PICK = () => ({ step: "pick", mode: "strength", ex: null });
 // "שוב כמו בפעם הקודמת" and the repeat icon on today's rows: one tap, the same set again.
 async function homeRepeat(entryId) {
   const src = entryId ? entries.find((e) => e.id === entryId) : homeLastLift();
@@ -6904,29 +6905,16 @@ function homeStepper(k, label, value, up) {
 const HOME_FIRST_LIFTS = ["back-squat", "deadlift", "bench-press", "strict-press"];
 // The sets saved so far, numbered, each with its own numbers, its estimate (10 reps or fewer, decisions.md)
 // and the record tag.
-function homeSetListHtml(list) {
+function homeSetListHtml(list, fresh) {
   if (!list.length) return "";
   const ids = celebratablePrEntryIds();
   return `<ol class="setlist" aria-label="הסטים שנשמרו">${list.map((e, i) => {
     const est = e.reps <= 10 ? (Number(e.est1RM) || estimate1RM(e.weight, e.reps)) : 0;
-    return `<li class="setlist__row" data-home-set-row="1"><span class="setlist__n">סט <span class="num">${i + 1}</span></span><span class="setlist__set num">${bidiUnit(setText(e))}</span>${est ? `<span class="setlist__est">${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג</span>` : ""}${isFlameworthyEntry(e, ids) ? '<span class="tag">שיא</span>' : ""}</li>`;
+    return `<li class="setlist__row${e.id === fresh ? " is-new" : ""}" data-home-set-row="1">${e.id === fresh ? '<span class="setlist__tick" aria-hidden="true">✓</span>' : ""}<span class="setlist__n">סט <span class="num">${i + 1}</span></span><span class="setlist__set num">${bidiUnit(setText(e))}</span>${est ? `<span class="setlist__est">${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג</span>` : ""}${isFlameworthyEntry(e, ids) ? '<span class="tag">שיא</span>' : ""}</li>`;
   }).join("")}</ol>`;
 }
 function renderHomeComposer() {
   const c = homeComposer;
-  if (c.step === "sets" && movementById(c.ex)) {
-    const list = homeSetEntries(c);
-    if (list.length) {
-      const m = movementById(c.ex);
-      return `<section class="composer" data-home-composer="sets" aria-labelledby="composerTitle">
-      <div class="composer__head"><button type="button" class="icon-round" data-action="home-done" aria-label="סיום התרגיל">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(movementHeName(m))}</bdi></h2></div>
-      ${homeSetListHtml(list)}${restTimerHtml()}
-      <button type="button" class="primary-btn" data-action="home-add-set">${HOME_ICONS.plus}עוד סט</button>
-      ${sessionNoteLineHtml(list[0].date)}
-      <button type="button" class="secondary-btn composer__done" data-action="home-done">סיום התרגיל</button></section>`;
-    }
-    c.step = "pick";
-  }
   if (c.step === "num" && movementById(c.ex)) {
     const m = movementById(c.ex);
     const done = homeSetEntries(c);
@@ -6935,21 +6923,27 @@ function renderHomeComposer() {
     const est = estimate1RM(weight, reps);
     const hit = best > 0 && est > best + 0.01;
     const estText = `${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג`;
+    // The tick on the newest row, for a moment after its save (WP-B: a clear confirmation on every save).
+    const fresh = done.length && Date.now() - homeSavedAt < 1500 ? done[done.length - 1].id : "";
+    const label = sets > 1 ? `שמירת <span class="num">${sets}</span> סטים` : done.length ? `שמירת סט <span class="num">${done.length + 1}</span>` : "שמירה";
     return `<section class="composer" data-home-composer="num" aria-labelledby="composerTitle">
-      <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="${done.length ? "חזרה לסטים" : "חזרה לבחירה"}">${HOME_ICONS.back}</button><h2 id="composerTitle"><bdi>${esc(movementHeName(m))}</bdi></h2></div>
-      ${done.length ? homeSetListHtml(done) : `<p class="composer__last">${last ? `בפעם הקודמת: <span class="num">${bidiUnit(setText(last))}</span> · ${esc(fmtDate(last.date))}` : "תרגיל חדש ביומן"}</p>`}
+      <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="${done.length ? "סיום התרגיל" : "חזרה לבחירה"}">${HOME_ICONS.back}</button><h2 id="composerTitle"><button type="button" class="composer__lift" data-action="home-lift-page" data-id="${esc(m.id)}"><bdi>${esc(movementHeName(m))}</bdi><span class="sr-only">: ההתקדמות</span>${JOURNAL_CHEV}</button></h2></div>
+      ${done.length ? homeSetListHtml(done, fresh) : `<p class="composer__last">${last ? `בפעם הקודמת: <span class="num">${bidiUnit(setText(last))}</span> · ${esc(fmtDate(last.date))}` : "תרגיל חדש ביומן"}</p>`}
       <div class="steppers">${homeStepper("w", "משקל · ק״ג", kgText(weight), !!last && weight > last.weight)}
         <div class="steppers__pair">${homeStepper("r", "חזרות", reps)}${homeStepper("s", "סטים", sets)}</div></div>
       <p class="composer__e1rm${hit ? " is-hit" : ""}" aria-live="polite" data-home-e1rm="${hit ? "above" : "below"}">${estText}${hit ? " · מעל השיא" : ""}</p>
-      <div class="composer__meta">${done.length ? "" : homeDatePillHtml(c)}${restPillHtml()}</div>
-      <button type="button" class="primary-btn" data-action="home-save">${done.length ? `שמירת סט <span class="num">${done.length + 1}</span>` : "שמירה"}</button></section>`;
+      ${done.length ? restTimerHtml() : `<div class="composer__meta">${homeDatePillHtml(c)}${restPillHtml()}</div>`}
+      <button type="button" class="primary-btn" data-action="home-save">${label}</button>
+      ${done.length ? sessionNoteLineHtml(done[0].date) : ""}</section>`;
   }
   const seg = `<div class="seg" role="group" aria-label="סוג אימון">${[["strength", "כוח"], ["wod", "WOD"]].map(([k, l]) => `<button type="button" data-action="home-mode" data-v="${k}" aria-pressed="${c.mode === k}">${l}</button>`).join("")}</div>`;
   let body;
   if (c.mode === "wod") {
     const recent = [];
     for (const e of wodEntries) { if (!recent.includes(e.wodId) && wodById(e.wodId)) recent.push(e.wodId); if (recent.length >= 3) break; }
-    body = `<div class="chips">${recent.map((id) => `<button type="button" class="chip" data-action="home-wod" data-id="${esc(id)}"><b><bdi>${esc(wodById(id).name)}</bdi></b><span>מהפעם הקודמת</span></button>`).join("")}
+    // WP-B: the recent WODs and the benchmarks on the card itself, so a WOD is one tap from the segment.
+    const bench = BENCHMARK_WOD_IDS.filter((id) => !recent.includes(id) && wodById(id)).slice(0, 5 - recent.length);
+    body = `<div class="chips">${recent.concat(bench).map((id) => { const l = wodEntriesFor(id)[0]; return `<button type="button" class="chip" data-action="home-wod" data-id="${esc(id)}"><b><bdi>${esc(wodById(id).name)}</bdi></b><span>${l ? `<span class="num">${bidiUnit(formatWodEntry(l))}</span>` : "בנצ'מרק"}</span></button>`; }).join("")}
       <button type="button" class="chip chip--ghost" data-action="switch-tab" data-tab="wod"><b>מהספרייה</b><span>או WOD חדש</span></button></div>`;
   } else {
     const last = homeLastLift();
@@ -7759,7 +7753,9 @@ function render() {
   // expiry timer fires, so clearing pendingToast still clears the bar.
   // Guarded because several unit tests build a #content in isolation.
   const toastDock = document.getElementById("appToastDock");
-  if (toastDock) toastDock.innerHTML = renderToastBar();
+  // Written only when it changed, so the toast's entrance plays once (WP-B).
+  const toastHtml = renderToastBar();
+  if (toastDock && (lastToastHtml !== toastHtml || !toastDock.firstChild === !!toastHtml)) { toastDock.innerHTML = toastHtml; lastToastHtml = toastHtml; }
   const contentPanel = document.getElementById("content");
   const activeNavItem = getNavItems().find((i) => i.tab === tab);
   if (activeNavItem && document.getElementById(activeNavItem.rowId)) contentPanel.setAttribute("aria-labelledby", activeNavItem.rowId);
@@ -7978,6 +7974,28 @@ function renderWodLogSection() {
       ${wodLogDate !== todayISO() ? `<button data-action="reset-wod-log-date" class="reset-date-btn">היום</button>` : ""}
     </div>
 
+    ${inputsHtml}
+
+    <div class="u-c-text u-fw-700 u-fs-13 u-mb-6">איך ביצעתם את האימון?</div>
+    <div class="rx-toggle ${wodRx === null ? "unset" : ""}" role="radiogroup" aria-label="איך ביצעתם את האימון">
+      <button class="rx-btn ${wodRx === true ? "active-rx" : ""}" data-action="set-rx" data-rx="1" role="radio" aria-checked="${wodRx === true}">מלא (Rx)<span class="term-sub">בדיוק כפי שנכתב</span></button>
+      <button class="rx-btn ${wodRx === false ? "active-scaled" : ""}" data-action="set-rx" data-rx="0" role="radio" aria-checked="${wodRx === false}">מותאם (Scaled)<span class="term-sub">במשקלים שמתאימים לי</span></button>
+      <button class="rx-btn ${wodRx === WOD_EFFORT_PLUS ? "active-plus" : ""}" data-action="set-rx" data-rx="plus" role="radio" aria-checked="${wodRx === WOD_EFFORT_PLUS}">מוגבר (Rx+)<span class="term-sub">כבד מהמוגדר</span></button>
+    </div>
+    ${wodRx === null ? `<div class="u-c-accent u-mt-n10 u-mb-16 footer-note" role="status">בחרו איך ביצעתם את האימון</div>` : ""}
+
+    ${wodRx === false ? `
+    <div class="u-mb-16 steppers">
+      ${renderStepper("wodScaledWeight", "משקל מותאם (ק״ג)", wodScaledWeight, 2.5, 0, "wod-step")}
+    </div>
+    <input id="wodNotesInput" class="u-mb-8 text-input" dir="auto" placeholder="שינוי בתרגיל? (אופציונלי, לדוגמה מתח עם רצועה)" aria-label="שינוי בתרגיל (אופציונלי)" value="${esc(wodNotes)}" />
+    <div class="u-mb-16 flex items-center justify-between">
+      ${lastScaled ? `<button data-action="copy-last-scaled" class="u-c-text-muted u-fs-12 u-ta-start">↺ בפעם הקודמת: ${lastScaled.notes ? bidiText(lastScaled.notes) + ", " : ""}${formatWodEntry(lastScaled)}</button>` : `<span class="u-c-text-muted u-fs-12">פעם ראשונה שמתאימים את זה</span>`}
+    </div>` : ""}
+
+    <details class="wod-partner u-mb-16"${wodPartnerTag ? " open" : ""}><summary>עם פרטנר?</summary>
+    <input id="wodPartnerTagInput" class="text-input" dir="auto" maxlength="${LIMITS.partnerTag}" placeholder="לדוגמה עם דנה (אופציונלי)" aria-label="שם הפרטנר (אופציונלי)" value="${esc(wodPartnerTag)}" /></details>
+
     ${history.length > 0 ? `
     <div class="u-bg-accent-soft u-bd-1-solid-accent u-r-14 u-p-12-14 u-mb-16">
       <div class="u-c-accent u-fw-800 u-fs-13 u-mb-8">↺ עשית את זה ${history.length === 1 ? "פעם אחת" : `${history.length} פעמים`} בעבר. השוואה למטה</div>
@@ -8011,38 +8029,6 @@ function renderWodLogSection() {
 
     <div id="wodFlashBox" class="u-d-none u-gap-6 u-c-on-pr u-fw-800 u-fs-14 u-bg-pr-fill u-bd-2-solid-pr u-r-14 u-p-10-0 u-mb-16 flex items-center justify-center">${ICONS.flame}<span data-wod-flash-label>שיא חדש!</span></div>
 
-    <!-- Design spec §3.6. Hebrew-first with the English kept in parentheses,
-         so Rx and Scaled stay LEARNABLE rather than disappearing - the member
-         will meet both words on the whiteboard at the box, and an app that
-         hides them leaves her unable to read it. The .term-sub gloss under
-         each is tier-1 permanent disclosure: it is the answer to "which one
-         was I?", which is the actual question, and it never has to be tapped
-         for. The heading asks the question in words instead of leaving two
-         bare nouns to be interpreted.
-         .rx-toggle.unset draws the dashed "nothing chosen yet" frame - an
-         unmade choice must not look like a made one, which is precisely how
-         the old pre-selected Rx read. All of this CSS already shipped in
-         index.html and was inert until these labels existed. -->
-    <div class="u-c-text u-fw-700 u-fs-13 u-mb-6">איך ביצעתם את האימון?</div>
-    <div class="rx-toggle ${wodRx === null ? "unset" : ""}" role="radiogroup" aria-label="איך ביצעתם את האימון">
-      <button class="rx-btn ${wodRx === true ? "active-rx" : ""}" data-action="set-rx" data-rx="1" role="radio" aria-checked="${wodRx === true}">מלא (Rx)<span class="term-sub">בדיוק כפי שנכתב</span></button>
-      <button class="rx-btn ${wodRx === false ? "active-scaled" : ""}" data-action="set-rx" data-rx="0" role="radio" aria-checked="${wodRx === false}">מותאם (Scaled)<span class="term-sub">במשקלים שמתאימים לי</span></button>
-      <button class="rx-btn ${wodRx === WOD_EFFORT_PLUS ? "active-plus" : ""}" data-action="set-rx" data-rx="plus" role="radio" aria-checked="${wodRx === WOD_EFFORT_PLUS}">מוגבר (Rx+)<span class="term-sub">כבד מהמוגדר</span></button>
-    </div>
-    ${wodRx === null ? `<div class="u-c-accent u-mt-n10 u-mb-16 footer-note" role="status">בחרו איך ביצעתם את האימון</div>` : ""}
-
-    <input id="wodPartnerTagInput" class="u-mb-16 text-input" dir="auto" maxlength="${LIMITS.partnerTag}" placeholder="עם פרטנר? (אופציונלי, לדוגמה עם דנה)" aria-label="שם הפרטנר (אופציונלי)" value="${esc(wodPartnerTag)}" />
-
-    ${wodRx === false ? `
-    <div class="u-mb-16 steppers">
-      ${renderStepper("wodScaledWeight", "משקל מותאם (ק״ג)", wodScaledWeight, 2.5, 0, "wod-step")}
-    </div>
-    <input id="wodNotesInput" class="u-mb-8 text-input" dir="auto" placeholder="שינוי בתרגיל? (אופציונלי, לדוגמה מתח עם רצועה)" aria-label="שינוי בתרגיל (אופציונלי)" value="${esc(wodNotes)}" />
-    <div class="u-mb-16 flex items-center justify-between">
-      ${lastScaled ? `<button data-action="copy-last-scaled" class="u-c-text-muted u-fs-12 u-ta-start">↺ בפעם הקודמת: ${lastScaled.notes ? bidiText(lastScaled.notes) + ", " : ""}${formatWodEntry(lastScaled)}</button>` : `<span class="u-c-text-muted u-fs-12">פעם ראשונה שמתאימים את זה</span>`}
-    </div>` : ""}
-
-    ${inputsHtml}
 
     ${dayWods.length === 0 ? `
     <div class="empty">${isToday ? "עדיין לא נרשמו אימונים היום." : `עדיין לא נרשמו אימונים ב-${esc(dayLabel)}.`}</div>` : `
@@ -8603,8 +8589,10 @@ registerAppDialog("notifications", { overlayId: "notificationsOverlay", isOpen: 
 registerAppDialog("onboarding", { overlayId: "onboardingOverlay", isOpen: () => document.getElementById("onboardingOverlay").classList.contains("open"), close: closeOnboarding, escapable: false });
 registerAppDialog("welcome", { overlayId: "welcomeOverlay", isOpen: () => document.getElementById("welcomeOverlay").classList.contains("open"), close: closeWelcomeModal, escapable: false });
 
-// Real-user report: on a phone, with an app dialog open (achievements was
-// the one caught, but the gap is every dialog registered above), the
+// Back closes a dialog (a phone has no Escape key): opening one pushes one history entry, on top of the
+// boot anchor, and a pop closes it. Closing it any other way (X, Escape, backdrop) consumes that entry
+// with history.back(), so a later back is never spent on a dead entry. One observer per overlay's class
+// catches every open and close, render or not.
 let appDialogHistoryPushed = false;
 let appDialogClosingViaHistory = false;
 // "haimunia-dialog-opened" / "haimunia-dialog-closed" on window: the one signal
@@ -9126,13 +9114,22 @@ document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-action]");
   if (!el) return;
   const action = el.dataset.action;
+  // WP-B (I-11): the haptic plays inside the tap's own handler, the only place WebKit plays it.
+  if (HAPTIC_ACTIONS[action] && !el.disabled) haptic(HAPTIC_ACTIONS[action]);
   if (action === "reload-app") { applyUpdate(); }
   else if (action === "install-app") { installApp(); }
   else if (action === "dismiss-install-hint") { dismissInstallBanner(); }
   else if (action === "dismiss-ios-install-hint") { dismissIOSInstallBanner(); }
-  else if (action === "switch-tab") { tab = el.dataset.tab; recapMonth = null; if (tab === "me") meOpenPage = ""; closeNavMenu(); render(); pageScrollTo(0); }
-  else if (action === "me-open-page") { openMePage(el.dataset.page); }
-  else if (action === "me-close-page") { openMePage(""); }
+  else if (action === "switch-tab") {
+    // I-05: a tab keeps its place; the active tab tapped again goes back to its root, then to its top.
+    const to = el.dataset.tab, same = to === tab;
+    const go = () => { if (!same) historyId = null; tab = to; recapMonth = null; if (tab === "me") meOpenPage = ""; closeNavMenu(); render(); };
+    if (!window.BLNav) { go(); pageScrollTo(0); }
+    else if (same) window.BLNav.retap(go, !!(recapMonth || meOpenPage || (tab === "history" && historyId)));
+    else window.BLNav.tab(go);
+  }
+  else if (action === "me-open-page") { const id = el.dataset.page; if (isDesktopLayout()) openMePage(id); else navPush("me", () => openMePage(id), () => openMePage("")); }
+  else if (action === "me-close-page") { navPop(() => openMePage("")); }
   else if (action === "open-day") { openCalendarDay(el.dataset.date); }
   else if (action === "open-nav-menu") { openNavMenu(); }
   else if (action === "close-nav-menu") {
@@ -9171,10 +9168,9 @@ document.addEventListener("click", (e) => {
   // BL-102: Home's logging card.
   else if (action === "home-mode") { homeComposer = { step: "pick", mode: el.dataset.v === "wod" ? "wod" : "strength", ex: null }; render(); }
   else if (action === "home-ex") { homeStartLift(el.dataset.id); if (tab !== "home") { tab = "home"; pageScrollTo(0); } render(); }
-  else if (action === "home-back") { homeComposer = homeSetEntries(homeComposer).length ? { ...homeComposer, step: "sets" } : { step: "pick", mode: "strength", ex: null }; render(); }
-  // BL-122: per-set logging, the rest timer and the personal weekly target.
-  else if (action === "home-add-set") { homeAddSet(); }
-  else if (action === "home-done") { homeComposer = { step: "pick", mode: "strength", ex: null }; render(); }
+  // Leaving the card ends the lift (WP-B: no "עוד סט" step, the card stays on the numbers).
+  else if (action === "home-back") { homeComposer = HOME_PICK(); render(); }
+  else if (action === "home-lift-page") { historyId = el.dataset.id; window.switchAppTab("history"); }
   else if (action === "log-add-set") { logAddSet(); }
   else if (action === "rest-cycle") { cycleRestSeconds(); }
   else if (action === "rest-stop") { stopRestTimer(); }
@@ -9245,6 +9241,7 @@ document.addEventListener("click", (e) => {
   else if (action === "set-bar-weight") { setBarWeight(+el.dataset.kg); }
   else if (action === "set-theme") { setThemePref(el.dataset.pref); }
   else if (action === "set-style") { setStylePref(el.dataset.pref); }
+  else if (action === "moment-backdrop") { if (el === e.target) closeMoment(); }
   else if (action === "close-moment") {
     // "סיום" confirms the chips: a record held for this save goes to the ticked circles (BL-103).
     // Any other way out (back, Escape) shares nothing, as the old prompt's dismiss did.
@@ -9277,7 +9274,7 @@ document.addEventListener("click", (e) => {
     closeAppConfirm();
   }
   else if (action === "toast-action") { runToastAction(); }
-  else if (action === "open-recap") { openRecap(el.dataset.month); }
+  else if (action === "open-recap") { const m = el.dataset.month; if (recapMonth) openRecap(m); else navPush("recap", () => openRecap(m), () => { recapMonth = null; tab = "calendar"; render(); }); }
   else if (action === "recap-dismiss") { dismissRecap(el.dataset.month); render(); const h = document.getElementById("pageTitle-home"); if (h && h.querySelector("button")) h.querySelector("button").focus(); }
   else if (action === "recap-share") { sendRecapShare(); }
   else if (action === "cal-prev") { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendarGrid(); }
@@ -9289,7 +9286,7 @@ document.addEventListener("click", (e) => {
   }
   // BL-10R: a full render, so the lift's page carries only that lift (the benchmark, body-weight and
   // measure areas belong to the records list and are left out of the page's markup).
-  else if (action === "select-history") { historyId = historyId === el.dataset.id ? null : el.dataset.id; render(); pageScrollTo(0); }
+  else if (action === "select-history") { const id = el.dataset.id; if (historyId === id) navPop(() => { historyId = null; render(); }); else navPush("lift", () => { historyId = id; render(); }, () => { historyId = null; render(); }); }
   else if (action === "export-data") { exportData(); }
   else if (action === "import-data") { triggerImport(); }
   else if (action === "ask-clear") { confirmClear = true; render(); }
@@ -9566,7 +9563,11 @@ document.addEventListener("focusin", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.target.classList && e.target.classList.contains("stepper-val") && e.key === "Enter") {
     e.preventDefault();
+    // WP-B (I-25): Return commits and goes to the next number field (enterkeyhint), the last one closes the keyboard.
+    const i = [...document.querySelectorAll("#content input.stepper-val")].indexOf(e.target);
     e.target.blur();
+    const next = i >= 0 ? document.querySelectorAll("#content input.stepper-val")[i + 1] : null;
+    if (next) next.focus();
   }
 });
 document.addEventListener("input", (e) => {
@@ -9786,6 +9787,7 @@ async function init() {
   await bootYield();
   maybeShowIOSInstallBanner();
   loadIllustrations();
+  loadShell();
   // The sky follows the clock: the phase is stamped again whenever the app comes back to the front.
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") applyThemePref(); });
 
@@ -9912,7 +9914,7 @@ function layerMark(el, want) {
 }
 function syncLayerInert() {
   // BL-140: the date sheet is a layer too, or it opens inert over a sheet.
-  const layers = [...document.querySelectorAll(".modal-overlay.open, .date-sheet-overlay")];
+  const layers = [...document.querySelectorAll(".modal-overlay.open, .date-sheet-overlay:not(.sheet-ghost)")];
   const keep = new Set();
   for (const l of layers) for (let n = l; n && n !== document.body; n = n.parentElement) keep.add(n);
   const want = new Set();

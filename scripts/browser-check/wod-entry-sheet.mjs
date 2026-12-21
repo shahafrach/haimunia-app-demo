@@ -43,6 +43,8 @@ for (const style of ["sky", "poster", "calm"]) {
   await switchTab(page, "tabWodBtn");
   await selectBenchmarkWod(page, "fran");
   await page.click('[data-action="set-rx"][data-rx="0"]');
+  // WP-B (I-04): the partner field is folded under its summary until it is opened.
+  await page.evaluate(() => { const d = document.getElementById("wodPartnerTagInput").closest("details"); if (d) d.open = true; });
   await page.fill("#wodPartnerTagInput", "עם דנה");
   await page.fill("[data-field='wodMinutes'].stepper-val", "4");
   await page.dispatchEvent("[data-field='wodMinutes'].stepper-val", "change");

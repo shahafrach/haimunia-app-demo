@@ -79,8 +79,14 @@ const OPTIONAL_ASSETS = [
   "./src/dormancy.js",
   "./src/outbox.js",
   "./vendor/supabase.js",
+  // WP-A: loaded on demand after the first render (app.js loadShell): sheets and navigation gestures.
+  "./src/sheet.js",
+  "./src/gestures.js",
+  "./src/sheet.css",
   // BL-132: loaded on demand after the first render (app.js loadIllustrations), with its drawings.
   "./src/illustrations.js",
+  // WP-B: loaded on demand after the first render (app.js loadHaptics).
+  "./src/haptics.js",
   "./assets/ill/barbell.svg",
   "./assets/ill/box.svg",
   "./assets/ill/dumbbell.svg",
@@ -89,8 +95,13 @@ const OPTIONAL_ASSETS = [
   "./assets/ill/rings.svg",
   "./assets/ill/rope.svg",
   "./assets/ill/rower.svg",
+  // I-21: the long-press menus, loaded on demand after the first screen (circles-ui.js loadEntryMenu).
+  "./src/entry-menu.js",
+  "./src/entry-menu.css",
   // Loaded on demand by the invite QR (circles-sheets.js loadQrLib), not at boot (BL-124).
   "./vendor/qrcode.js",
+  // WP-C: the nav bar's large title, loaded after the first paint by theme-init.js.
+  "./src/large-title.js",
   // Settings links to these two styled pages (app.js), not the raw .md
   // source files - precaching the .md files meant the actual legal pages
   // a member taps were never cached and silently fell back to the network

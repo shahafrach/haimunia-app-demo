@@ -74,18 +74,17 @@ for (const [name, engine] of engines) {
     check(`${label}: Home's card chip reads היום`, (await page.textContent("#homeDateInput")).includes("היום"));
     if (await tapAndPick("#homeDateInput", 2, "אתמול", "Home's card day chip")) {
       await page.tap('[data-action="home-save"]');
-      await page.waitForSelector('[data-home-composer="sets"]', { timeout: 5000 });
+      // WP-B (I-04): a save keeps the card on the numbers, the button reading "שמירת סט 2".
+      await page.waitForFunction(() => document.querySelector('[data-home-composer="num"] .setlist'), null, { timeout: 5000 });
       const saved = await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 1); const y = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; return { date: entries[0] && entries[0].date, y }; });
       check(`${label}: the set is saved on the picked day`, saved.date === saved.y, JSON.stringify(saved));
       const close = await page.$('#momentOverlay.open [data-action="close-moment"]');
       if (close) { await close.tap(); await page.waitForFunction(() => !document.querySelector("#momentOverlay.open"), null, { timeout: 4000 }); }
-      await page.tap('[data-home-composer="sets"] [data-action="home-add-set"]');
-      await page.waitForSelector('[data-home-composer="num"]', { timeout: 4000 });
       await page.tap('[data-home-composer="num"] [data-action="home-save"]');
       await page.waitForFunction(() => entries.length >= 5, null, { timeout: 5000 }).catch(() => null);
       const second = await page.evaluate(() => [entries[0].date, entries[1].date]);
-      check(`${label}: "עוד סט" keeps the picked day`, second[0] === second[1], second.join(" / "));
-      await page.tap('[data-home-composer] [data-action="home-done"]').catch(() => null);
+      check(`${label}: the next set keeps the picked day`, second[0] === second[1], second.join(" / "));
+      await page.tap('[data-home-composer] [data-action="home-back"]').catch(() => null);
     }
 
     // 2. The full log.

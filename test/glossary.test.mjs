@@ -221,7 +221,8 @@ test("one name for the next set, the rest and the target (BL-122/123)", () => {
   const rest = app.slice(app.indexOf("// ---- BL-122: the rest timer"), app.indexOf("// ---- BL-122: the day's note"));
   assert.ok(rest.length > 500, "the rest timer block is found");
   assert.doesNotMatch(rest.replace(/^\s*\/\/.*$/gm, ""), /הפסקה/, "rest is מנוחה, not the circle's הפסקה");
-  assert.ok(ALL.some(({ s }) => s.includes("עוד סט")), "the next-set action is named");
+  // WP-B: on Home's card the next set is "שמירת סט N" (the full log keeps "עוד סט").
+  assert.ok(ALL.some(({ s }) => s.includes("שמירת סט")), "the next-set action is named");
   assert.ok(ALL.some(({ s }) => s.includes("קביעת יעד שבועי")), "the personal target is a יעד שבועי");
 });
 

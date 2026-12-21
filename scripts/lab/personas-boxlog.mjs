@@ -8,6 +8,7 @@
 //   M  friends: owner + member, together mode                N  new phone: Face ID sign-in (BL-11)
 //   O  older user, text 200%     P  offline     Q  version update     R  two tabs
 //   S  reading another circle's data (must fail)
+//   T  sheets and back gestures (WP-A): a sheet dragged down, a screen swiped back from the right edge
 //
 // A persona that needs an unmerged queue row is SKIP with the row's ID, never a silent pass.
 import { randomBytes } from "node:crypto";
@@ -55,6 +56,17 @@ async function clearIncidentals(page) {
     break;
   }
 }
+/** WP-C: scrolled to the end, the bottom of the last visible control in #content and the top of the bottom stack. */
+const layoutAtEnd = (page) => page.evaluate(async () => {
+  window.scrollTo(0, document.documentElement.scrollHeight);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const bar = Math.round(document.getElementById("bottomNavWrap").getBoundingClientRect().top);
+  // A closed <details> keeps a box for its hidden content (the day's note on יומן): not on screen, not counted.
+  const els = [...document.querySelectorAll("#content :is(button, a[href], input, select, textarea, summary)")].filter((e) => { const d = e.parentElement && e.parentElement.closest("details:not([open])"); if (d && !(e.matches("summary") && e.parentElement === d)) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+  const last = Math.round(Math.max(0, ...els.map((e) => e.getBoundingClientRect().bottom)));
+  window.scrollTo(0, 0);
+  return { last, bar };
+});
 async function tab(page, name) { await clearIncidentals(page); for (const sel of TABS[name]) { await page.locator(sel).first().click(); await sleep(400); } }
 
 /** Sign in from the Circle tab: "התחברות", the username and the password. */
@@ -137,6 +149,24 @@ export async function K(E) {
     t.check(await count(page) === 1, "one entry in the log", String(await count(page)));
   });
   await run.screen(page, "log");
+  // WP-B: the taps a set costs on Home, counted as trusted clicks in this engine (WebKit is the iPhone's).
+  await run.step("3b Home: the same set again is one tap, each next set one more, the lift's progress one", async (t) => {
+    await tab(page, "home");
+    await page.waitForSelector('[data-action="home-repeat"]', { timeout: 10000 });
+    await page.evaluate(() => { window.__taps = 0; document.addEventListener("click", (e) => { if (e.isTrusted) window.__taps++; }, true); });
+    const n0 = await count(page);
+    await page.locator('[data-action="home-repeat"]').first().click();
+    await page.waitForFunction((n) => totalLoggedEntries() === n + 1, n0, { timeout: 8000 }); // eslint-disable-line no-undef
+    t.check(await page.evaluate(() => window.__taps) === 1, "the same set again: 1 tap", String(await page.evaluate(() => window.__taps)));
+    t.check(!(await isOpen(page, "momentOverlay")), "a plain set opens no done sheet");
+    t.check(await page.locator("[data-home-set-row].is-new").count() === 1, "the saved row carries the tick");
+    for (let k = 2; k <= 5; k++) { await page.locator('[data-action="home-save"]').first().click(); await page.waitForFunction((n) => totalLoggedEntries() === n, n0 + k, { timeout: 8000 }); if (await isOpen(page, "momentOverlay")) { await page.keyboard.press("Escape"); await sleep(300); } } // eslint-disable-line no-undef
+    t.check(await page.evaluate(() => window.__taps) <= 5, "five sets: 5 taps", String(await page.evaluate(() => window.__taps)));
+    const g = await page.evaluate(() => { const b = document.querySelector('[data-action="home-save"]'); const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { ok: !!h && !!h.closest('[data-action="home-save"]'), bottom: Math.round(r.bottom), vh: innerHeight }; });
+    t.check(g.ok && g.bottom <= g.vh, "שמירה is on the screen, nothing over it", JSON.stringify(g));
+    await page.locator('[data-action="home-lift-page"]').first().click();
+    t.check(await page.waitForSelector("[data-lift-page]", { timeout: 8000 }).then(() => true, () => false), "the lift's name opens its progress");
+  });
   await run.step("4 the Circle tab without an account: create or join, and sign in", async (t) => {
     await tab(page, "circle");
     t.check(await page.locator('[data-community-action="show-login"]').count() > 0, "the sign-in is offered");
@@ -145,6 +175,24 @@ export async function K(E) {
   await run.screen(page, "circle-gate");
   await run.step("5 Progress", async (t) => { await tab(page, "progress"); t.check(await visible(page, "#content"), "Progress is on the screen"); });
   await run.screen(page, "progress");
+  await run.step("5b WP-C: nothing under the tab bar, and the large title collapses into the nav bar", async (t) => {
+    for (const name of ["home", "days", "progress"]) {
+      await tab(page, name);
+      const m = await layoutAtEnd(page);
+      t.check(m.last <= m.bar, `${name}: the last control ends above the tab bar`, JSON.stringify(m));
+    }
+    await tab(page, "days");
+    const nav = await page.evaluate(async () => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      await new Promise((r) => setTimeout(r, 500));
+      const n = document.querySelector(".navbar"), h = document.querySelector("#content > .scene-page h1");
+      const tall = document.documentElement.scrollHeight > innerHeight + 200;
+      const out = { tall, o: n ? +getComputedStyle(n).opacity : -1, same: !!n && !!h && n.textContent.trim() === h.textContent.replace(/\s+/g, " ").trim() };
+      window.scrollTo(0, 0);
+      return out;
+    });
+    t.check(!nav.tall || (nav.o > 0.9 && nav.same), "scrolled, the nav bar shows the large title", JSON.stringify(nav));
+  });
   await run.step("6 nothing of the log went to the server, and body weight never left the phone", async (t) => {
     const sent = allBodies(run).filter((b) => /private_records|workout_posts|post_/.test(b.path));
     t.check(sent.length === 0, "no account: the set stays on the phone", sent.slice(0, 3).map((b) => b.method + " " + b.path).join(", "));
@@ -222,6 +270,27 @@ export async function M(E) {
     t.check(await page.locator(".c4-feed [data-post-id]").filter({ hasText: "דנה" }).first().waitFor({ timeout: 15000 }).then(() => true, () => false), "Dana's post is in the feed");
   });
   await run.screen(page, "circle-feed");
+  // WP-E (iOS audit I-21): the long-press menu and the optimistic reaction, in the real engine.
+  await run.step("2b a held post opens its menu; a reaction answers at once", async (t) => {
+    if (!(await page.evaluate(() => typeof window.EntryMenu !== "undefined" || !!document.querySelector('script[src="./src/entry-menu.js"]')))) {
+      return t.check(true, "BOX-LOG at this ref has no long-press menu yet (src/entry-menu.js)");
+    }
+    await page.waitForFunction(() => !!window.EntryMenu, null, { timeout: 10000 }).catch(() => {});
+    const head = page.locator("#content .c4-feed [data-post-id] .post-head").first();
+    const b = await head.boundingBox();
+    const at = { pointerType: "touch", isPrimary: true, button: 0, clientX: b.x + b.width / 2, clientY: b.y + b.height / 2 };
+    await head.dispatchEvent("pointerdown", at);
+    await sleep(650);
+    await head.dispatchEvent("pointerup", at);
+    t.check(await page.locator("[data-entry-menu] [role=menuitem]").first().waitFor({ timeout: 3000 }).then(() => true, () => false), "a 450 ms hold opens the menu with its actions");
+    await page.keyboard.press("Escape");
+    await sleep(300);
+    const pill = page.locator('#content .c4-feed [data-community-action="react"]').first();
+    const t0 = Date.now();
+    await pill.click();
+    const ms = await page.waitForFunction(() => document.querySelector('#content .c4-feed [data-community-action="react"]').getAttribute("aria-pressed") === "true", null, { timeout: 1500, polling: 10 }).then(() => Date.now() - t0, () => -1);
+    t.check(ms >= 0, "the reaction is pressed before the server answers", `${ms} ms`);
+  });
   await run.step("3 the week: each against their own target, no ranking", async (t) => {
     // S4 (BL-105): the week is the circle page's "השבוע שלנו"; my target is mine, and nothing ranks.
     await tab(page, "circle");
@@ -549,6 +618,65 @@ export async function S(E) {
   return { expectConsole: [/status of 4\d\d/] };
 }
 
+// ---- T: sheets and back gestures (WP-A, src/sheet.js and src/gestures.js) ------------------------------------------
+// One finger as TouchEvent-shaped events, so WebKit runs the same gesture code an iPhone does.
+const swipe = (page, sel, x0, y0, x1, y1, steps, gap) => page.evaluate(async (a) => {
+  const el = a.sel ? document.querySelector(a.sel) : document.elementFromPoint(a.x0, a.y0);
+  const fire = (type, x, y) => {
+    const e = new Event(type, { bubbles: true, cancelable: true });
+    const tt = [{ clientX: x, clientY: y, target: el }];
+    Object.defineProperty(e, "touches", { value: type === "touchend" ? [] : tt });
+    Object.defineProperty(e, "changedTouches", { value: tt });
+    (el || document.body).dispatchEvent(e);
+  };
+  fire("touchstart", a.x0, a.y0);
+  for (let i = 1; i <= a.steps; i++) { await new Promise((r) => setTimeout(r, a.gap)); fire("touchmove", a.x0 + ((a.x1 - a.x0) * i) / a.steps, a.y0 + ((a.y1 - a.y0) * i) / a.steps); }
+  fire("touchend", a.x1, a.y1);
+}, { sel, x0, y0, x1, y1, steps, gap });
+export async function T(E) {
+  const { run } = E;
+  const app = run.track(await openContext(E.browser, E.deviceKey, { ...E.combo, installed: true, passkey: "none" }));
+  const page = app.page;
+  await page.addInitScript(() => { window.__blMotion = true; }); // the motion is what this persona checks
+  await openApp(page, E.boxlog.url);
+  await firstRun(page, "מחווה");
+  await clearIncidentals(page);
+  await run.step("1 a sheet: presented, follows a drag, a flick down closes it", async (t) => {
+    const ready = await page.waitForFunction(() => !!window.BLSheet && !!window.BLNav, null, { timeout: 10000 }).then(() => true, () => false);
+    if (!ready) { t.check(false, "the sheet system loaded (src/sheet.js)"); return; }
+    await page.evaluate(() => window.openPicker());
+    await sleep(700);
+    const g = await page.evaluate(() => { const o = document.getElementById("pickerOverlay"); const gr = o.querySelector(".sheet-grabber"); const r = gr ? gr.getBoundingClientRect() : null; return { kind: o.getAttribute("data-sheet"), x: r ? r.x + r.width / 2 : 0, y: r ? r.y + 2 : 0 }; });
+    t.check(g.kind === "sheet" && g.y > 0, "the picker is a sheet with a grabber", JSON.stringify(g));
+    await swipe(page, "#pickerOverlay .sheet-grabber", g.x, g.y, g.x, g.y + 60, 6, 60);
+    await sleep(700);
+    t.check(await isOpen(page, "pickerOverlay"), "a short slow drag settles it back");
+    await swipe(page, "#pickerOverlay .sheet-grabber", g.x, g.y, g.x, g.y + 240, 5, 12);
+    t.check(!(await isOpen(page, "pickerOverlay")), "a flick down closes it");
+    await sleep(600);
+    t.check(await page.evaluate(() => getComputedStyle(document.getElementById("pickerOverlay")).display === "none" && !document.querySelector("[data-layer-inert]")), "it is hidden and the page is live again");
+  });
+  await run.step("2 a Me page: pushed, swiped back from the right edge, and the system back", async (t) => {
+    await page.locator("#meAvatarBtn").first().click();
+    await sleep(400);
+    await page.locator('[data-action="me-open-page"]').first().click();
+    await sleep(600);
+    t.check(await page.evaluate(() => window.BLNav.depth() === 1 && history.state && history.state.navDepth === 1), "opening a page pushes one screen and one history entry");
+    const w = await page.evaluate(() => innerWidth);
+    await swipe(page, null, w - 6, 400, w - 280, 405, 10, 16);
+    await sleep(800);
+    t.check(await page.evaluate(() => window.BLNav.depth() === 0 && !!document.querySelector("[data-me-index]:not([hidden])")), "an edge swipe from the right edge pops back");
+    await page.locator('[data-action="me-open-page"]').first().click();
+    await sleep(600);
+    await page.evaluate(() => history.back());
+    await sleep(800);
+    t.check(await page.evaluate(() => window.BLNav.depth() === 0 && !!document.querySelector("[data-me-index]:not([hidden])")), "the system back pops it once");
+  });
+  await run.screen(page, "me-after-back");
+  await app.ctx.close();
+  return {};
+}
+
 export const PERSONAS = [
   { key: "K", title: "BOX-LOG: solo, no circle", fn: K },
   { key: "L", title: "BOX-LOG: couple, the week side by side, weights hidden", fn: L },
@@ -559,4 +687,5 @@ export const PERSONAS = [
   { key: "Q", title: "BOX-LOG: version update", fn: Q },
   { key: "R", title: "BOX-LOG: two tabs", fn: R },
   { key: "S", title: "BOX-LOG: reading another circle's data must fail", fn: S, combos: (c) => c.text === 100 && c.theme === "light" },
+  { key: "T", title: "BOX-LOG: sheets and back gestures", fn: T, combos: (c) => c.theme === "light" },
 ];
