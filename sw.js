@@ -90,6 +90,9 @@ const OPTIONAL_ASSETS = [
   "./src/illustrations.js",
   // WP-B: loaded on demand after the first render (app.js loadHaptics).
   "./src/haptics.js",
+  // WP-DAILY-1: loaded on demand after the first render (app.js loadSetEntry).
+  "./src/set-entry.js",
+  "./src/set-entry.css",
   "./assets/ill/barbell.svg",
   "./assets/ill/box.svg",
   "./assets/ill/dumbbell.svg",

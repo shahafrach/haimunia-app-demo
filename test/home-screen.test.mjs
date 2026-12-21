@@ -84,11 +84,13 @@ test("a chip opens the steppers prefilled, the estimate says 'מעל השיא' b
   click(window, '[data-action="home-ex"][data-id="back-squat"]');
   await waitFor(() => $(window, '[data-home-composer="num"]'), 2000);
   assert.match(text(window), /בפעם הקודמת/);
-  assert.match($(window, ".composer .stepper .num").textContent, /^70$/, "the weight from last time");
+  assert.match($(window, '.composer [data-home-num="w"]').value, /^70$/, "the weight from last time");
   assert.equal($(window, "[data-home-e1rm]").dataset.homeE1rm, "below");
   click(window, '[data-action="home-inc"][data-k="w"][data-d="1"]');
   await waitFor(() => $(window, "[data-home-e1rm]").dataset.homeE1rm === "above", 2000);
-  assert.match($(window, "[data-home-e1rm]").textContent, /מעל השיא/);
+  // WP-DAILY-1: 72.5 x 5 beats the best for 5 reps, so the quiet mark names the record ("מעל השיא" is for
+  // an estimate that beats the best while the reps' own record stands).
+  assert.match($(window, "[data-home-e1rm]").textContent, /שיא חדש/);
   const before = [...window.document.querySelectorAll('[data-home-today-row="set"]')].reduce((n, r) => n + Number(r.dataset.homeTodaySets || 1), 0);
   click(window, '[data-action="home-save"]');
   await waitFor(() => [...window.document.querySelectorAll('[data-home-today-row="set"]')].reduce((n, r) => n + Number(r.dataset.homeTodaySets || 1), 0) === before + 1 || !!$(window, "#momentOverlay.open"), 4000);

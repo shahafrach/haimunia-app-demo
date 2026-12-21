@@ -85,7 +85,7 @@ for (const [width, theme, scale] of RUNS) {
   check(`${label}: every control on the sets card is 44px and inside the screen`, g.small.length === 0, JSON.stringify(g.small));
   check(`${label}: the sets card does not scroll sideways`, g.sw <= g.cw + 1, `${g.sw}/${g.cw}`);
   if (SHOTS) await (await page.$('[data-home-composer="num"]')).screenshot({ path: `${SHOTS}/sets-${tag}.png` });
-  const vals = await page.$$eval('[data-home-composer="num"] .stepper .num', (els) => els.map((e) => e.textContent));
+  const vals = await page.$$eval('[data-home-composer="num"] [data-home-num]', (els) => els.map((e) => e.value));
   check(`${label}: set 2 starts from set 1's values, one set`, vals.join(",") === "100,5,1", vals.join(","));
   await page.click('[data-action="home-inc"][data-k="w"][data-d="-1"]');
   await page.click('[data-action="home-save"]');

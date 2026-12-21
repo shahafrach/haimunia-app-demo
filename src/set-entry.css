@@ -1,0 +1,13 @@
+/* WP-DAILY-1: the lift page, one row a session (loaded with src/set-entry.js). */
+.sess-rows{ display:grid; gap:8px; }
+.sess-row{ border-radius:16px; background:var(--color-surface); box-shadow:var(--shadow-1); }
+.sess-row > summary{ display:grid; gap:4px; min-height:44px; padding:12px 14px; cursor:pointer; list-style:none; }
+.sess-row > summary::-webkit-details-marker{ display:none; }
+.sess-row__head{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; font-weight:600; color:var(--color-text-muted); }
+.sess-row__head b{ color:var(--color-text); font-family:var(--font-display); font-weight:600; font-size:1.0625rem; }
+.sess-row__trend{ margin-inline-start:auto; font-weight:700; font-size:0.875rem; color:var(--color-text-muted); }
+.sess-row__trend.is-up{ color:var(--color-accent); }
+.sess-row__line{ font-size:1rem; overflow-wrap:anywhere; }
+.sess-row__best{ font-size:0.875rem; font-weight:600; color:var(--color-text-muted); }
+.sess-row .tag{ font-size:0.8125rem; letter-spacing:0; padding:2px 10px; background:var(--color-accent-soft); color:var(--color-accent-soft-ink); border:0; }
+.sess-row > .rows{ padding:0 8px 8px; }

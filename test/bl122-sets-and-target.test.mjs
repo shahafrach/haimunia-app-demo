@@ -47,7 +47,7 @@ test("per set: a save keeps the card on the numbers, the values carried over, ea
   assert.ok($(window, "[data-home-set-row].is-new .setlist__tick"), "the saved row carries the tick");
   assert.match($(window, "#appToastBar").textContent, /נשמר/, "and the toast");
   assert.ok($(window, '#appToastBar [data-action="toast-action"]'), "with its undo");
-  const vals = $$(window, ".composer .stepper .num").map((n) => n.textContent);
+  const vals = $$(window, ".composer [data-home-num]").map((n) => n.value);
   assert.deepEqual(vals, ["100", "5", "1"], "the values carried over");
   assert.match($(window, '[data-action="home-save"]').textContent, /שמירת סט 2/);
   // A heavier second set, fewer reps: its own weight and reps.
