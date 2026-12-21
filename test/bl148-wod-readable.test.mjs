@@ -74,6 +74,7 @@ test("a custom AMRAP saved without its length asks for it once, and the title ga
   const sheet = openSheet(w, saved.id);
   const m = moves(sheet);
   assert.match(m[0], /16 ק״ג\s*Rx 20$/, "the scaled weight on its movement, the Rx weight under it");
+  assert.match(m[1], /16 ק״ג$/, "no Rx hint where the scaled weight equals Rx");
   assert.equal(sheet.querySelector('[data-wod-field="scaled"]'), null, "no loose scaled weight");
 });
 

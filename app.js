@@ -3279,7 +3279,7 @@ function wodMovesHtml(w, e) {
   if (!p.moves.length) return w && w.desc ? `<p class="wod-sheet__meta">${bidiText(w.desc)}</p>` : "";
   const rows = p.moves.map((m, i) => {
     const sc = wodScaledFor(e, p, i);
-    const kg = sc ? `<span class="wod-move__kg"><span class="num">${bidiUnit(kgText(sc) + " ק״ג")}</span>${m.kg ? `<small lang="en">Rx ${esc(kgText(m.kg))}</small>` : ""}</span>`
+    const kg = sc ? `<span class="wod-move__kg"><span class="num">${bidiUnit(kgText(sc) + " ק״ג")}</span>${m.kg && m.kg !== sc ? `<small lang="en">Rx ${esc(kgText(m.kg))}</small>` : ""}</span>`
       : m.kg ? `<span class="wod-move__kg"><span class="num">${bidiUnit(kgText(m.kg) + " ק״ג")}</span></span>` : "";
     return `<li class="wod-move" data-wod-move="${i}"><span class="wod-move__reps num">${esc(m.reps)}</span><span class="wod-move__name"><bdi>${esc(m.he)}</bdi>${m.en ? `<small lang="en"><bdi>${esc(m.en)}</bdi></small>` : ""}</span>${kg}</li>`;
   }).join("");

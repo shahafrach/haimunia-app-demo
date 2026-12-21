@@ -392,7 +392,7 @@
 
 /* ---- Bottom stack: save bar, tab bar, toast, install dock ------------------- */
   #bottomNavWrap{ position:fixed; inset-inline:0; bottom:0; z-index:30; }
-  /* BL-129: the document scrolls, the stack is fixed to bottom:0, the document at least 100lvh (iOS 26 sizes it 59 pt short); app.js moves the chrome by --vv-bottom over the keyboard. */
+  /* BL-129: */
   @media (display-mode: standalone){
     body{ min-height:100vh; min-height:100lvh; }
   }
@@ -1197,10 +1197,11 @@
   .wod-pill--scaled{ background:var(--color-tint-sun); color:var(--color-tint-sun-ink); }
   .wod-pill--plus{ background:var(--color-tint-lilac); color:var(--color-tint-lilac-ink); }
   .wod-sheet__meta{ margin:16px 0 0; color:var(--color-text-muted); font-weight:700; }
-  .wod-sheet__moves{ list-style:none; margin:4px 0 0; padding:0; }
+  .wod-sheet__moves{ list-style:none; margin:4px 0 0; padding:0; container-type:inline-size; }
   .wod-move{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; padding:10px 0; border-bottom:1px solid var(--color-hair); }
   .wod-move__reps{ min-width:3ch; font-family:var(--font-display); font-size:1.125rem; font-weight:700; text-align:end; }
-  .wod-move__name{ flex:1 1 9em; min-width:0; font-weight:600; overflow-wrap:break-word; }
+  .wod-move__name{ flex:1 1 0; min-width:0; font-weight:600; overflow-wrap:normal; hyphens:manual; }
+  @container (max-width:18em){ .wod-move .wod-move__kg{ flex-basis:100%; text-align:start; padding-inline-start:calc(3ch + 12px); } }
   .wod-move small{ display:block; color:var(--color-text-muted); font-size:.8125rem; font-weight:500; }
   .wod-move__kg{ font-weight:700; text-align:end; white-space:nowrap; }
   .wod-sheet__line{ margin:12px 0 0; font-weight:600; }
@@ -1285,7 +1286,7 @@
     :root[data-layout="desktop"] #bottomTabBar{ display:none; }
     :root[data-layout="desktop"] #meAvatarBtn{ display:none !important; }
     :root[data-layout="desktop"] .side-rail{ position:fixed; z-index:35; top:0; bottom:0; inset-inline-start:0; width:var(--rail-w); display:flex; flex-direction:column; align-items:stretch; gap:var(--space-sm); padding:calc(max(env(safe-area-inset-top,0px), 28px) + 12px) 12px var(--space-lg); background:var(--bar-bg); border-inline-end:1px solid var(--color-border); -webkit-backdrop-filter:var(--bar-filter); backdrop-filter:var(--bar-filter); }
-    /* BL-21: the update banner sits beside the rail, not over its first button (axe target-size: a covered target). Its u-inset-inline-0 and u-w-100pct utilities carry boosted specificity, so these use !important. */
+    /* BL-21: */
     :root[data-layout="desktop"] #updateBanner{ inset-inline-start:var(--rail-w) !important; inline-size:auto !important; }
     :root[data-layout="desktop"] .rail-tabs{ display:flex; flex-direction:column; gap:var(--space-sm); }
     :root[data-layout="desktop"] .rail-btn{ position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:72px; padding:8px 4px; border:0; border-radius:16px; background:none; color:var(--tab-inactive); font-weight:600; font-size:var(--text-tab); cursor:pointer; }

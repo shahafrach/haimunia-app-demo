@@ -25,7 +25,7 @@ const shotDir = process.env.BL148_SHOTS || "";
 const DESC = "30 KB Swings (American) @ 20kg, 20 KB Clean @ 16kg, 18 Bike (Calories)";
 const RUNS = [
   ["sky", "light", 393, 852, 1], ["sky", "dark", 393, 852, 1], ["poster", "light", 393, 852, 1], ["poster", "dark", 393, 852, 1],
-  ["calm", "light", 393, 852, 1], ["calm", "dark", 393, 852, 1], ["sky", "light", 320, 720, 2], ["sky", "dark", 1440, 900, 1],
+  ["calm", "light", 393, 852, 1], ["calm", "dark", 393, 852, 1], ["sky", "light", 320, 720, 2], ["poster", "dark", 360, 780, 2], ["calm", "light", 844, 390, 2], ["sky", "dark", 1440, 900, 1],
 ];
 
 for (const [style, theme, width, height, scale] of RUNS) {
@@ -78,6 +78,27 @@ for (const [style, theme, width, height, scale] of RUNS) {
   const ownLines = r.lis.length === 3 && r.lis.every((li, i) => i === 0 || li.top >= r.lis[i - 1].bottom - 1);
   check(`${tag} every movement on its own line`, ownLines, JSON.stringify(r.lis.map((l) => [Math.round(l.top), l.text])));
   check(`${tag} weights sit on their movements`, /16/.test(r.lis[0].text) && /Rx 20/.test(r.lis[0].text) && /16/.test(r.lis[1].text) && !/ק״ג/.test(r.lis[2].text), r.lis.map((l) => l.text).join(" | "));
+  check(`${tag} the Rx hint shows only where the scaled weight differs`, !/Rx/.test(r.lis[1].text), r.lis[1].text);
+  const g = await page.evaluate(() => {
+    const broken = [];
+    for (const name of document.querySelectorAll("#wodSheetOverlay .wod-move__name")) {
+      const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        for (const m of n.data.matchAll(/\S+/g)) {
+          const rg = document.createRange(); rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
+          const tops = new Set([...rg.getClientRects()].map((x) => Math.round(x.top)));
+          if (tops.size > 1) broken.push(m[0]);
+        }
+      }
+    }
+    const li = document.querySelector("#wodSheetOverlay [data-wod-move='0']");
+    const top = (sel) => li.querySelector(sel).getBoundingClientRect().top;
+    const reps = li.querySelector(".wod-move__reps").getBoundingClientRect(), nm = li.querySelector(".wod-move__name > bdi").getBoundingClientRect();
+    return { broken, sameLine: Math.abs(reps.top - nm.top) < reps.height, kgBelow: top(".wod-move__kg") >= top(".wod-move__name small") };
+  });
+  check(`${tag} no word breaks mid-word`, g.broken.length === 0, g.broken.join(", "));
+  check(`${tag} reps and name share the first line`, g.sameLine);
+  if (scale > 1) check(`${tag} at large text the weight stacks under the English`, g.kgBelow);
   check(`${tag} the sheet has no sideways scroll`, r.overflow <= 1, String(r.overflow));
   check(`${tag} no "משקל מותאם" line without a movement`, !r.text.includes("משקל מותאם"));
   if (shotDir) await page.screenshot({ path: `${shotDir}/sheet-${style}-${theme}-${width}${scale > 1 ? "-200" : ""}.png` });
