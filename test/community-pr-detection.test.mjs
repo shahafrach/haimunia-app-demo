@@ -110,7 +110,9 @@ test("end to end: a logged lift drives the done screen's share question, posts n
   // in app.js) — a baseline is logged first, same pattern as the
   // "not signed in" test above. See the new test below this one for the
   // trivial-record case the fix actually closes.
-  for (const [k, kg] of [100, 105, 110].entries()) {
+  // WP-DAILY-1: a record counts from the second session (MIN_ENTRIES_BEFORE_PR 1); the baseline goes
+  // down so no done screen opens before the record this test is about.
+  for (const [k, kg] of [110, 105, 100].entries()) {
     setLogDaysAgo(window, 21 - 7 * k); /* BL-122: the baseline is on earlier days */
     await logReps(window, kg);
     window.closeCelebration();

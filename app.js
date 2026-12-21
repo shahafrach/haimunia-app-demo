@@ -147,6 +147,8 @@ window.switchAppTab = function (name) {
   closeNavMenu();
   render();
   pageScrollTo(0);
+  // Leaving Home's card by any route lets the sheets it held through (WP-DAILY-1).
+  flushDeferredCelebration();
 };
 function renderBottomTabBar() {
   const group = TAB_GROUP[tab] || "";
@@ -1286,6 +1288,8 @@ function announceNewMedals(badges, savedLabel) {
     paintMoment();
     return;
   }
+  // A done sheet held by Home's card carries the medal when it opens; until then, a quiet toast.
+  if (deferredMoment && deferredMoment.model) deferredMoment.model.medalLine = line;
   showToast(savedLabel ? `${savedLabel}. ${line}` : line);
   render();
 }
@@ -1304,21 +1308,8 @@ function celebrateAfterSave(prLabel, savedLabel, undo) {
     return;
   }
   if (!prLabel) {
-    // FOUND BY WALKING IT (round 10): an ordinary save - not a first entry, not
-    // a PR, not a new badge - gave the member almost nothing back. The button
-    // stayed enabled with the same weight and reps still loaded, and the only
-    // change on screen was one more line in the session list. A member unsure
-    // whether the tap registered tapped again and logged the set twice.
-    //
-    // A confirmation, not a dedupe: two identical sets ARE a normal thing to
-    // log (three sets of 90x5 is three real rows), so refusing or merging the
-    // second one would break the most ordinary flow in the app to fix a
-    // feedback problem. Telling the member the save landed is the actual fix.
-    // render() is what PAINTS a toast - showToast() only stores it (see the
-    // note beside the restore-failed toast). Both callers here have already
-    // rendered by this point, so without this the confirmation would sit in
-    // pendingToast until some unrelated render happened to flush it, which is
-    // to say: it would look implemented and do nothing.
+    // An ordinary save confirms itself (a toast, its undo), or a member unsure of the tap logs it twice.
+    // render() paints the toast; showToast() only stores it. (history: git log)
     if (savedLabel) { if (typeof undo === "function") offerUndo(savedLabel, undo); else showToast(savedLabel); render(); }
     return;
   }
@@ -1368,11 +1359,40 @@ function blockingDialogOpen() {
 }
 // The post-workout moment waits behind a blocking dialog the same way a badge does.
 let deferredMoment = null;
+// WP-DAILY-1 (P2-2): no sheet between sets. What a save from Home's card opens (done, medal, first log)
+// waits until the card is left; the flush after every click lets it through.
+let homeCardWasHolding = false;
+window.haimuniaLoggingCardHolds = () => homeCardHolds();
+window.haimuniaAppDialogOpen = () => { try { return !!currentAppDialog(); } catch (e) { return false; } };
+function homeCardHolds() {
+  try { return tab === "home" && homeComposer.step === "num" && !!movementById(homeComposer.ex); } catch (e) { return false; }
+}
+function homeCardHoldsSave() {
+  try { return homeSaveInFlight && homeCardHolds(); } catch (e) { return false; }
+}
+// Two held done sheets become one: the latest record, with the met week of either.
+function mergeHeldMoment(held, next) {
+  if (!held) return next;
+  const a = held.model, b = next.model;
+  const hasPr = (m) => !!(m.donePr || (m.prs && m.prs.length) || m.wodPr);
+  const out = Object.assign({}, hasPr(b) || !hasPr(a) ? b : a);
+  if (a.week && a.week.weekJustMet && !(out.week && out.week.weekJustMet)) out.week = a.week;
+  out.level = Math.max(Number(a.level) || 0, Number(b.level) || 0);
+  out.medalLine = b.medalLine || a.medalLine || out.medalLine;
+  const prRecord = out === b || (out.entry && b.entry && out.entry.id === b.entry.id) ? next.prRecord : held.prRecord;
+  return { model: out, opts: next.opts || held.opts, prRecord: prRecord || undefined };
+}
 function flushDeferredCelebration() {
+  if (homeCardHolds()) return;
   if (deferredMoment && !blockingDialogOpen()) {
     const held = deferredMoment;
     deferredMoment = null;
-    openWorkoutMoment(held.model, held.opts);
+    // Medals that waited ride inside the done sheet, never a second sheet.
+    if (deferredCelebration && !(deferredCelebration.opts && deferredCelebration.opts.arrival) && deferredCelebration.badges.length) {
+      held.model.medalLine = held.model.medalLine || newMedalsLine(deferredCelebration.badges);
+      deferredCelebration = null;
+    }
+    openWorkoutMoment(held.model, held.prRecord ? Object.assign({}, held.opts, { prRecord: held.prRecord }) : held.opts);
     return;
   }
   if (!deferredCelebration || blockingDialogOpen()) return;
@@ -1385,7 +1405,7 @@ function flushDeferredCelebration() {
 // it, and it exists because that card must NOT say שיא אישי - see
 // celebrateFirstLog() for why that distinction is the whole point.
 function showCelebration(prLabel, badges, opts) {
-  if (blockingDialogOpen()) {
+  if (blockingDialogOpen() || homeCardHoldsSave()) {
     // Merge rather than replace: the welcome form can fire more than one of
     // these before it closes, and one popup covering both is the same rule
     // celebrateAfterSave() already follows for a PR that also lands a badge.
@@ -1427,15 +1447,7 @@ function showCelebration(prLabel, badges, opts) {
   // ordinary badge one without asking the DOM what it looks like.
   celebrationShowingArrival = !!(opts && opts.arrival);
   const overlayEl = document.getElementById("celebrationOverlay");
-  // Fresh-eyes audit, trainee persona: this card fires exactly once per
-  // member, ever, and the report was specifically that it read over a
-  // busy, translucent scrim - the log form's weight slider and %-of-1RM
-  // chips were still visible (and, since the base .modal-overlay carries
-  // no pointer-events change, still genuinely interactive) directly behind
-  // the one message this app most wants to land cleanly. Every OTHER
-  // celebration keeps the standard scrim unchanged - only this one-time
-  // arrival gets the opaque backdrop, via a class rather than editing the
-  // shared .modal-overlay rule every dialog in the app uses.
+  // The one-time arrival card gets an opaque backdrop; every other celebration the standard scrim. (history: git log)
   overlayEl.classList.toggle("arrival-card", celebrationShowingArrival);
   overlayEl.classList.add("open");
   setTimeout(() => focusFirstAppDialogEl("celebrationOverlay"), 50);
@@ -1662,7 +1674,9 @@ function renderMomentActions(m) {
 // Is the done screen open for this saved set (every save from Home's card, and a record or a met
 // week from the full log)? Then its chips are the only share prompt (BL-103): no PR sheet, no bar.
 function doneScreenFor(entryId) {
-  return !!(momentState && momentState.model && momentState.model.entry && momentState.model.entry.id === entryId);
+  if (momentState && momentState.model && momentState.model.entry && momentState.model.entry.id === entryId) return true;
+  // WP-DAILY-1: a done sheet held by Home's card is the share prompt too; it opens when the card is left.
+  return !!(deferredMoment && deferredMoment.model && deferredMoment.model.entry && deferredMoment.model.entry.id === entryId);
 }
 function paintMoment() {
   if (!momentState) return;
@@ -1689,8 +1703,8 @@ function countUpPr() {
 function openWorkoutMoment(model, opts) {
   const overlay = document.getElementById("momentOverlay");
   if (!overlay || !model) return;
-  if (blockingDialogOpen()) { deferredMoment = { model, opts }; return; }
-  momentState = { model, share: "none", step: "done", line: "", file: null, opener: document.activeElement, manual: !!(opts && opts.manual) };
+  if (blockingDialogOpen() || (homeCardHoldsSave() && !(opts && opts.manual))) { deferredMoment = mergeHeldMoment(deferredMoment, { model, opts }); return; }
+  momentState = { model, share: "none", step: "done", line: "", file: null, opener: document.activeElement, manual: !!(opts && opts.manual), prRecord: (opts && opts.prRecord) || undefined };
   paintMoment();
   overlay.classList.toggle("moment-celebrate", model.level >= 1 && !(opts && opts.manual && model.level === 0));
   overlay.classList.toggle("burst", model.level === 2);
@@ -1787,7 +1801,8 @@ function momentAfterSet(entry, isEdit) {
   model.entry = entry;
   model.donePr = thisSetIsPr ? donePrFor(entry, model) : null;
   openWorkoutMoment(model);
-  return true;
+  // Held by Home's card (WP-DAILY-1): this save is confirmed like a plain one, the tick and the undo.
+  return !homeCardHoldsSave();
 }
 
 // ---------- Update notifications ----------
@@ -2341,7 +2356,11 @@ function emitCommunityPrCreated(entry, mov, detail) {
   if (improvement) record.improvement = improvement;
   // BL-103: when the done screen is up for this save, its circle chips are the one share
   // prompt. The record waits there and goes to the ticked circles on "סיום"; the old prompt stays shut.
-  if (doneScreenFor(entry.id)) { record.viaDone = true; momentState.prRecord = record; }
+  if (doneScreenFor(entry.id)) {
+    record.viaDone = true;
+    if (momentState && momentState.model && momentState.model.entry && momentState.model.entry.id === entry.id) momentState.prRecord = record;
+    else deferredMoment.prRecord = record; // held by Home's card; openWorkoutMoment hands it to the sheet
+  }
   communityPrEmitted.add(entry.id);
   try { bus.emit(events.PR_CREATED, { record }); } catch (e) { /* bus dropped it */ }
 }
@@ -2388,7 +2407,9 @@ function weightNeedsSanityCheck(weight, reference, ceiling) {
 // record is what teaches the member the word means nothing. Matches the
 // bronze rung of PR_TIERS, which moved from need 1 to need 3 for the same
 // reason.
-const MIN_ENTRIES_BEFORE_PR = 3;
+// WP-DAILY-1 (P2-3): 3 kept early records silent. Priors count earlier days only, so the first
+// session never counts and the first time a lift beats its own best is a record. PR_TIERS untouched.
+const MIN_ENTRIES_BEFORE_PR = 1;
 // Returns the athlete's own reference weight for one exercise, or 0 when
 // there is no history to be proportional to — a first-ever set of a movement
 // has no basis for suspicion and is never questioned.
@@ -3205,54 +3226,6 @@ function closeEditSheet() {
   editSheetOpener = null;
   const el = o && document.querySelector(`[data-action="${cssSel(o.action)}"][data-id="${cssSel(o.id)}"]`);
   if (el && typeof el.focus === "function") el.focus();
-}
-async function saveEditSheet() {
-  const es = editSheet;
-  const e = es && entries.find((x) => x.id === es.id);
-  if (!e) { closeEditSheet(); return; }
-  const keep = { selectedId, movementExplicitlyChosen, logEntryType, weight, reps, sets, durationSeconds, logDate, logDateExplicitlyChosen, editingEntryId };
-  selectedId = e.exerciseId; movementExplicitlyChosen = true;
-  logEntryType = es.type; weight = es.weight; reps = es.reps; sets = es.sets;
-  if (es.type === "duration") durationSeconds = es.durationSeconds;
-  logDate = e.date; logDateExplicitlyChosen = true; editingEntryId = e.id;
-  editSheet = null;
-  try { await saveSet(); }
-  finally {
-    // A save stopped by the unusual-weight question finishes from that question, with this state.
-    if (!appConfirmDialog) {
-      selectedId = keep.selectedId; movementExplicitlyChosen = keep.movementExplicitlyChosen; logEntryType = keep.logEntryType;
-      weight = keep.weight; reps = keep.reps; sets = keep.sets; durationSeconds = keep.durationSeconds;
-      logDate = keep.logDate; logDateExplicitlyChosen = keep.logDateExplicitlyChosen; editingEntryId = keep.editingEntryId;
-    }
-  }
-  releaseScrollLockIfLastDialog();
-  render();
-}
-function editSheetStepper(k, label, value) {
-  return `<div class="stepper" role="group" aria-label="${esc(label)}">
-    <button type="button" data-action="edit-inc" data-k="${k}" data-d="1" aria-label="${esc("הוספה ל" + label)}">${HOME_ICONS.plus}</button>
-    <div class="stepper__val"><span class="num">${esc(String(value))}</span><small>${esc(label)}</small></div>
-    <button type="button" data-action="edit-inc" data-k="${k}" data-d="-1" aria-label="${esc("הורדה מ" + label)}">${HOME_ICONS.minus}</button></div>`;
-}
-function renderEditSheet() {
-  const es = editSheet;
-  const e = es && entries.find((x) => x.id === es.id);
-  if (!e) return "";
-  const mov = movementById(e.exerciseId);
-  const nums = es.type === "duration"
-    ? `<div class="steppers">${editSheetStepper("w", "משקל · ק״ג", Math.round(es.weight * 100) / 100)}</div><p class="edit-sheet__note">זמן ההחזקה: <span class="num">${bidiUnit(formatDuration(es.durationSeconds))}</span></p>`
-    : `<div class="steppers">${editSheetStepper("w", "משקל · ק״ג", Math.round(es.weight * 100) / 100)}<div class="steppers__pair">${editSheetStepper("r", "חזרות", es.reps)}${editSheetStepper("s", "סטים", es.sets)}</div></div>`;
-  return `<div class="modal-overlay open confirm-overlay" id="editSheetOverlay" data-action="close-edit-sheet" role="dialog" aria-modal="true" aria-labelledby="editSheetTitle">
-      <div class="modal-sheet confirm-sheet edit-sheet">
-        <h2 id="editSheetTitle" class="confirm-sheet__title">עריכת אימון</h2>
-        <p class="confirm-sheet__body"><b><bdi>${esc(mov ? movementHeName(mov) : "?")}</bdi></b> · ${esc(fmtDate(e.date))}</p>
-        ${nums}
-        <div class="edit-sheet__btns">
-          <button type="button" class="chip-btn primary" data-action="save-edit-sheet">שמירת שינויים</button>
-          <button type="button" class="chip-btn danger" data-action="delete-entry" data-id="${esc(e.id)}">מחיקה</button>
-        </div>
-      </div>
-    </div>`;
 }
 // BL-147. The owner logged a WOD and could not open it: on Home it was a name and the word WOD,
 // with nothing to tap. A logged WOD is a first-class entry now. Every place that lists one (Home,
@@ -5803,7 +5776,8 @@ function renderHistoryListArea() {
   const byExercise = entriesByExercise();
   // BL-104: a lift opens its own page (S4 "pageLift") in place of the list.
   const open = historyId ? active.find((m) => m.id === historyId) : null;
-  const pageHtml = open ? renderLiftPage(open, byExercise) : "";
+  // WP-DAILY-1: the lift page lives in src/set-entry.js, fetched after the first screen.
+  const pageHtml = !open ? "" : typeof renderLiftPage === "function" ? renderLiftPage(open, byExercise) : (loadSetEntry(), `<div class="empty">טוען…</div>`);
   // BL-127: on a wide screen the list stays, the open lift marked, and its page opens beside it.
   const side = open && isDesktopLayout() ? document.getElementById("liftPageArea") : null;
   const listHtml = open && !side ? "" : `<p class="records-note">המספר בצד: ${EST_LABEL}, לפי הסט הכי טוב. העלייה נמדדת מהרישום הראשון.</p><div class="rows records">${active.map((m) => renderRecordRow(m, byExercise, !!open && m.id === open.id)).join("")}</div>`;
@@ -5881,78 +5855,6 @@ const EST_SHORT = "מקסימום משוער";
 function estKgText(v) { return halfKg(v); }
 // BL-107: one rounding rule for a lift's gain, the records list and the lift page alike: whole percent.
 function gainPctText(pct) { return `+${Math.round(pct)}%`; }
-// BL-107 (S4 "pageLift" chart): one calm line with its area, a dot per training day, the best day
-// ringed, and the first and last dates level under it, time left to right. Nothing on every point.
-function renderLiftChart(points, unit) {
-  const n = points.length;
-  if (!n) return "";
-  const label0 = `גרף: ${n === 1 ? "נתון יחיד" : `${n} ימי אימון`}, ${points.map((p) => `${p.date}: ${p.v} ${unit}`).join(", ")}`;
-  // Under three days there is no line to read: the same compact readout as every chart here.
-  if (n < CHART_MIN_TREND_POINTS) return renderCompactChart(points.map((p) => ({ dateLabel: p.date, est1RM: p.v, isPR: false })), label0);
-  const W = 320, H = 170, P = 18, B = 24;
-  const vals = points.map((p) => p.v), mn = Math.min(...vals), mx = Math.max(...vals), span = (mx - mn) || 1;
-  const x = (i) => P + i * (W - 2 * P) / (n - 1);
-  const y = (v) => P + (1 - (v - mn) / span) * (H - P - B - 6);
-  const line = points.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
-  const area = `${x(0).toFixed(1)},${H - B} ${line} ${x(n - 1).toFixed(1)},${H - B}`;
-  const bestI = vals.indexOf(mx);
-  const dots = points.map((p, i) => `<circle class="lift-chart__pt${i === bestI ? " is-best" : ""}" cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${i === bestI ? 5.5 : 3.5}"/>`).join("");
-  const label = `גרף: ${n} ימי אימון, מ-${points[0].date} (${points[0].v} ${unit}) עד ${points[n - 1].date} (${points[n - 1].v} ${unit}), הכי גבוה ${mx} ${unit}`;
-  return `<svg class="lift-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
-    <polygon class="lift-chart__ar" points="${area}"/><polyline class="lift-chart__ln" points="${line}"/>${dots}
-    <text direction="ltr" x="${P}" y="${H - 6}" text-anchor="start">${esc(points[0].date)}</text><text direction="ltr" x="${W - P}" y="${H - 6}" text-anchor="end">${esc(points[n - 1].date)}</text></svg>
-    <p class="lift-chart__note">כל נקודה היא יום אימון. משמאל לימין: מהישן לחדש.</p>`;
-}
-// The rep maxes as one row of small cards that wraps (320 px, 200% text): only the counts on file.
-function renderRepMaxRow(m) {
-  const cells = STANDARD_REPS.map((r) => ({ r, rec: repRecordFor(m.id, r) })).filter((c) => c.rec);
-  if (!cells.length) return "";
-  // BL-120: "5 חזרות", not "5RM".
-  return `<p class="day-h">הכי כבד לפי מספר חזרות</p><ul class="rm-row">${cells.map((c) => `<li class="rm"><small>${c.r === 1 ? "חזרה אחת" : `${c.r} חזרות`}</small><b class="num">${bidiUnit(`${kgText(c.rec)} ק״ג`)}</b></li>`).join("")}</ul>`;
-}
-// BL-74: then and now, from the local log. The best estimate of the latest training day, and of the last
-// training day on or before a month ago and a year ago (each with its date). Same estimate and rounding as
-// the card above it; drawn in the rep-max cells so every app style dresses it the same way.
-function liftThenNowHtml(list) {
-  const days = bestPerDay(list.filter((e) => e.type !== "duration"), (e) => Number(e.est1RM) || estimate1RM(e.weight, e.reps));
-  if (days.length < 2) return "";
-  const est = (e) => Number(e.est1RM) || estimate1RM(e.weight, e.reps);
-  const last = days[days.length - 1];
-  const at = (n) => { const cut = localISODateDaysAgo(n); let hit = null; for (const d of days) if (d.date <= cut && d !== last) hit = d; return hit; };
-  const cells = [["לפני שנה", at(365)], ["לפני חודש", at(30)]].filter((c) => c[1]);
-  if (!cells.length) return "";
-  const nowV = est(last);
-  const cell = (label, d, delta) => `<li class="rm" data-lift-then="${esc(label)}"><small>${label}</small><b class="num">${bidiUnit(`${estKgText(est(d))} ק״ג`)}</b><small>${esc(fmtDate(d.date))}</small>${delta ? `<small class="lift-then__delta">${delta}</small>` : ""}</li>`;
-  const change = (d) => { const diff = Math.round((nowV - est(d)) * 2) / 2; return diff === 0 ? "ללא שינוי" : `<bdi>${diff > 0 ? "+" : "−"}${esc(halfKg(Math.abs(diff)))}</bdi> ק״ג עד היום`; };
-  return `<p class="day-h">אז והיום, ${EST_SHORT}</p><ul class="rm-row lift-then" data-lift-then-now="1">${cells.map((c) => cell(c[0], c[1], change(c[1]))).join("")}${cell("היום", last, "")}</ul>`;
-}
-function renderLiftPage(m, byExercise) {
-  const list = entriesFor(m.id);
-  const g = liftGain(list);
-  const back = `<div class="phead"><button type="button" class="icon-round" data-action="select-history" data-id="${esc(m.id)}" aria-label="חזרה לשיאים">${HOME_ICONS.back}</button><h2 class="phead__title"><bdi>${esc(movementHeName(m))}</bdi></h2></div>`;
-  let summary = "";
-  let lead = "";
-  if (g) {
-    const days = bestPerDay(list.filter((e) => e.type !== "duration"), (e) => e.est1RM).map((e) => ({ date: fmtDate(e.date), v: estKgText(Number(e.est1RM) || estimate1RM(e.weight, e.reps)) }));
-    // BL-120: lead with what was lifted: the heaviest set, then the best per rep count, then the estimate.
-    const top = bestLiftedSetFor(m.id);
-    lead = top ? `<div class="card lift-top" data-lift-top="1"><p class="eyebrow">הסט הכבד ביותר</p><p class="lift-top__big mono">${bidiUnit(setText(top))}</p><p class="lift-card__since">${esc(fmtDate(top.date))}</p></div>` : "";
-    summary = `<div class="card lift-card"><p class="eyebrow">${EST_LABEL}</p><p class="lift-card__big mono">${bidiUnit(`${estKgText(g.best)} ק״ג`)}</p>
-    <p class="lift-card__since">${g.ests.length > 1 && g.pct > 0.05 ? `<span class="tag"><span class="num">${esc(gainPctText(g.pct))}</span></span> ` : ""}מאז ${esc(fmtDate(g.firstDate))}</p>${renderLiftChart(days.map((d) => ({ date: d.date, v: Number(d.v) })), "ק״ג")}</div>`;
-  } else {
-    const holds = bestPerDay(list.filter((e) => e.type === "duration"), (e) => e.durationSeconds).map((e) => ({ date: fmtDate(e.date), v: e.durationSeconds }));
-    const best = bestDurationFor(m.id);
-    if (best) summary = `<div class="card lift-card"><p class="eyebrow">ההחזקה הכי ארוכה</p><p class="lift-card__big mono">${bidiUnit(formatDuration(best))}</p>${renderLiftChart(holds, "שניות")}</div>`;
-  }
-  const sets = list.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.ts || 0) - (a.ts || 0)));
-  // BL-115: "שיא" only on a set that beat the best before it (the same rule as the day rows), not on
-  // every early set that was trivially the best so far.
-  const celebratableIds = celebratablePrEntryIds();
-  const rows = sets.map((e) => `<button class="row" data-action="edit-entry" data-id="${esc(e.id)}"><span class="row__main"><b><span class="num">${bidiUnit(setText(e))}</span>${isFlameworthyEntry(e, celebratableIds) ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${esc(fmtDate(e.date))}</span>${e.type !== "duration" && e.weight > 0 ? ` · ${EST_SHORT} <span class="num">${esc(estKgText(Number(e.est1RM) || estimate1RM(e.weight, e.reps)))}</span>` : ""}</span></span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("");
-  return `<div class="lift-page" data-lift-page="${esc(m.id)}">${back}${lead}${renderRepMaxRow(m)}${summary}${g ? liftThenNowHtml(list) : ""}
-    <p class="day-h">כל הסטים</p><div class="rows">${rows}</div>
-    <button type="button" class="secondary-btn lift-page__log" data-action="home-ex" data-id="${esc(m.id)}">רישום <bdi>${esc(movementHeName(m))}</bdi> היום</button></div>`;
-}
 // The יומן header (BL-104, from S2): the big avatar on its tint (a tap opens Me), the name, how
 // many circles and how many training days. The h1 keeps each screen's id.
 function renderJournalHeader(h1Id) {
@@ -6700,11 +6602,126 @@ function homeStartLift(id) {
   selectedId = id;
   movementExplicitlyChosen = true;
   logEntryType = "reps";
-  const last = lastSetFor(id, false);
-  if (last) { weight = last.weight; reps = last.reps; sets = last.sets || 1; }
   homeComposer = { step: "num", mode: "strength", ex: id };
   logDate = todayISO();
   logDateExplicitlyChosen = false;
+  homeJoinDay();
+  homeApplyPlan();
+}
+// WP-DAILY-1: the card picks up the day's sets of its lift, so coming back numbers the next set.
+function homeJoinDay() {
+  const c = homeComposer;
+  const day = clampLogDate(c.date || todayISO());
+  c.setIds = entries.filter((e) => e.exerciseId === c.ex && e.date === day && e.type !== "duration")
+    .sort((a, b) => (a.ts || 0) - (b.ts || 0)).map((e) => e.id);
+}
+// A lift's last session before a day, every set in order (an entry of N sets counts N times).
+function lastSessionFor(id, beforeDay) {
+  const list = entriesFor(id).filter((e) => e.type !== "duration" && e.date < beforeDay);
+  if (!list.length) return null;
+  const date = list.reduce((d, e) => (e.date > d ? e.date : d), "");
+  const rows = list.filter((e) => e.date === date).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  const out = [];
+  for (const e of rows) for (let k = 0; k < Math.max(1, Math.min(20, Number(e.sets) || 1)); k++) out.push({ weight: Number(e.weight) || 0, reps: Number(e.reps) || 1 });
+  return { date, sets: out, entries: rows.length, single: rows.length === 1 ? rows[0] : null };
+}
+/** One session as one line: "60 · 62.5 · 65 ×5" when the reps repeat, "60×5 · 70×3" when they do not. */
+function sessionWeightsHtml(list, nextIndex) {
+  if (!list.length) return "";
+  const same = list.every((s) => s.reps === list[0].reps);
+  const bw = list.every((s) => !(s.weight > 0));
+  const cell = (s, i) => `<bdi class="num sess__w${i === nextIndex ? " is-next" : ""}">${esc(bw ? String(s.reps) : kgText(s.weight) + (same ? "" : "×" + s.reps))}</bdi>`;
+  const tail = bw ? " חזרות" : same ? ` \u2068×${list[0].reps}\u2069` : "";
+  const cells = list.map(cell);
+  const end = `<span class="sess__end">${cells.pop()}${esc(tail)}</span>`;
+  return `<span class="sess">${cells.concat(end).join(" · ")}</span>`;
+}
+// The next set: set N of last session, plus today's offset from its twin; past its count, the last set
+// again; a one-entry "5×5" comes back whole. No history: the empty bar, keypad open.
+function homeApplyPlan() {
+  const c = homeComposer;
+  const id = c.ex;
+  const day = clampLogDate(c.date || todayISO());
+  const done = homeSetEntries(c);
+  const last = lastSessionFor(id, day);
+  c.typeFirst = false;
+  if (!done.length) {
+    if (!last) { weight = isBarbellMovement(id) ? barWeight : 0; reps = Number(reps) > 0 && reps <= 12 ? reps : 5; sets = 1; c.typeFirst = true; return; }
+    if (last.single && last.single.sets > 1) { weight = last.single.weight; reps = last.single.reps; sets = last.single.sets; return; }
+    weight = last.sets[0].weight; reps = last.sets[0].reps; sets = 1;
+    return;
+  }
+  const prev = done[done.length - 1];
+  const n = done.reduce((k, e) => k + Math.max(1, Number(e.sets) || 1), 0);
+  if (last && n < last.sets.length && !(last.single && last.single.sets > 1)) {
+    const offset = (Number(prev.weight) || 0) - last.sets[n - 1].weight;
+    weight = Math.max(0, Math.round((last.sets[n].weight + offset) * 100) / 100);
+    reps = last.sets[n].reps;
+  } else { weight = Number(prev.weight) || 0; reps = Number(prev.reps) || reps; }
+  sets = 1;
+}
+// "שיא חדש" when the weight beats the best for those reps, "מעל השיא" when only the estimate does.
+function homeLiveMark(id) {
+  const past = entriesFor(id).filter((e) => e.type !== "duration");
+  if (!past.length) return { kind: "none" };
+  const rec = repRecordFor(id, reps);
+  if (rec !== null && weight > rec + 1e-9) return { kind: "pr" };
+  const best = homeBestEst(id), est = estimate1RM(weight, reps);
+  return best > 0 && est > best + 0.01 ? { kind: "est" } : { kind: "none" };
+}
+function homeE1rmInner(id) {
+  const mark = homeLiveMark(id);
+  const est = estimate1RM(weight, reps);
+  const tag = mark.kind === "pr" ? ' <span class="tag" data-home-pr-live="1">שיא חדש</span>' : mark.kind === "est" ? " · מעל השיא" : "";
+  return { html: `${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג${tag}`, hit: mark.kind !== "none", mark: mark.kind };
+}
+function homePlatesText(id, w) {
+  if (!isBarbellMovement(id) || !(w > 0)) return "";
+  if (w < barWeight) return `מתחת למשקל המוט (${kgText(barWeight)} ק״ג)`;
+  const plates = calcPlates(w);
+  const rest = Math.round((w - barWeight - 2 * plates.reduce((s, p) => s + p.kg, 0)) * 100) / 100;
+  if (!plates.length) return `מוט ריק, ${kgText(barWeight)} ק״ג`;
+  return `בכל צד: ${plates.map((p) => kgText(p.kg)).join(" + ")}${rest > 0.001 ? ` (חסרים ${kgText(rest)})` : ""} · מוט ${kgText(barWeight)}`;
+}
+function homeSaveLabel(doneCount) {
+  return sets > 1 ? `שמירת <span class="num">${sets}</span> סטים` : doneCount ? `שמירת סט <span class="num">${doneCount + 1}</span>` : "שמירה";
+}
+function readTypedNumber(input) {
+  const raw = String(input.value).trim();
+  if (raw === "") return null;
+  const v = parseLocaleNumber(raw);
+  return isFinite(v) && v >= 0 ? v : NaN;
+}
+const NUM_FIELD_LIMITS = { w: [0, LIMITS.weight], r: [1, 100], s: [1, 20] };
+function clampTyped(k, v) {
+  const [lo, hi] = NUM_FIELD_LIMITS[k] || [0, LIMITS.weight];
+  const x = k === "w" ? Math.round(v * 100) / 100 : Math.round(v);
+  return Math.max(lo, Math.min(hi, x));
+}
+// The fields into the state: a save never waits for src/set-entry.js (lazy) to have loaded.
+function syncTypedFields() {
+  const into = (sel, set) => document.querySelectorAll(sel).forEach((t) => { const v = readTypedNumber(t); if (v !== null && !Number.isNaN(v)) set(t.dataset.homeNum || t.dataset.editNum, clampTyped(t.dataset.homeNum || t.dataset.editNum, v)); });
+  into("[data-home-num]", (k, x) => { if (k === "w") weight = x; else if (k === "r") reps = x; else sets = x; });
+  if (editSheet) into("[data-edit-num]", (k, x) => { if (k === "w") editSheet.weight = x; else if (k === "r") editSheet.reps = x; else editSheet.sets = x; });
+}
+let setEntryLoading = false;
+function loadSetEntry() {
+  if (setEntryLoading || typeof liftSessionsHtml === "function") return;
+  setEntryLoading = true;
+  const s = document.createElement("script");
+  s.src = "./src/set-entry.js";
+  s.onload = () => { if (tab === "history" || editSheet) render(); };
+  s.onerror = () => { setEntryLoading = false; s.remove(); };
+  document.head.appendChild(s);
+}
+(window.requestIdleCallback || setTimeout)(loadSetEntry, { timeout: 3000 });
+document.addEventListener("pointerdown", loadSetEntry, { once: true, passive: true });
+/** A lift with no history opens with the keypad up on the weight, so its first number is typed, not stepped. */
+function homeFocusWeight() {
+  try { syncLayerInert(); } catch (e) { /* no layers */ }
+  const go = () => { const inp = document.querySelector('[data-home-num="w"]'); if (inp && document.activeElement !== inp) { try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); } } };
+  go();
+  requestAnimationFrame(() => { const a = document.activeElement; if (!a || a === document.body || !a.closest("[data-home-composer]")) go(); });
 }
 function homeApplyDate() {
   logDate = clampLogDate(homeComposer.date);
@@ -6720,6 +6737,7 @@ function homeDatePillHtml(c) {
 // save gets the tick on its row, a haptic and the undo toast.
 let homeSavedAt = 0, homeSaveInFlight = false;
 async function homeSave() {
+  syncTypedFields();
   const before = entries.length;
   const lift = homeComposer.ex;
   const prior = homeSetEntries(homeComposer);
@@ -6729,6 +6747,8 @@ async function homeSave() {
   if (entries.length > before && entries[0] && entries[0].exerciseId === lift) {
     homeComposer = { step: "num", mode: "strength", ex: lift, date: homeComposer.date, setIds: prior.map((e) => e.id).concat(entries[0].id) };
     homeSavedAt = Date.now();
+    homeApplyPlan(); // WP-DAILY-1: the next set follows last session's
+    homeApplyDate(); // a card logging yesterday stays on yesterday
   }
   render();
 }
@@ -6742,10 +6762,8 @@ const HOME_PICK = () => ({ step: "pick", mode: "strength", ex: null });
 async function homeRepeat(entryId) {
   const src = entryId ? entries.find((e) => e.id === entryId) : homeLastLift();
   if (!src || !movementById(src.exerciseId)) return;
-  // On the same lift mid-session, "עוד אחד כזה" joins the sets already in the card.
-  const keep = homeComposer.ex === src.exerciseId && homeComposer.setIds ? homeComposer.setIds : null;
+  // "עוד אחד כזה" joins the day's sets of that lift (homeStartLift picks them up).
   homeStartLift(src.exerciseId);
-  if (keep) homeComposer.setIds = keep;
   weight = src.weight; reps = src.reps; sets = src.sets || 1;
   await homeSave();
 }
@@ -6855,7 +6873,7 @@ async function saveSessionNoteLine(date, text) {
 document.addEventListener("change", (e) => {
   const t = e.target;
   if (t && t.dataset && t.dataset.sessionNote) saveSessionNoteLine(t.dataset.sessionNote, t.value);
-  if (t && t.id === "homeDateInput") { homeComposer.date = t.value; homeApplyDate(); render(); }
+  if (t && t.id === "homeDateInput") { homeComposer.date = t.value; homeApplyDate(); if (homeComposer.ex) { homeJoinDay(); homeApplyPlan(); } render(); }
 });
 
 // ---- BL-122: the full log's "עוד סט" -------------------------------------------------------------
@@ -6895,10 +6913,15 @@ window.renderPersonalTargetHtml = function () {
 function homeBestEst(id) {
   return entriesFor(id).filter((e) => e.type !== "duration").reduce((m, e) => Math.max(m, Number(e.est1RM) || estimate1RM(e.weight, e.reps) || 0), 0);
 }
+// WP-DAILY-1: the number is a field (the keypad); ± keeps the small steps.
+function numFieldHtml(attr, k, label, value) {
+  const mode = k === "w" ? "decimal" : "numeric";
+  return `<input class="stepper__input num" type="text" inputmode="${mode}" enterkeyhint="done" autocomplete="off" ${attr}="${k}" value="${esc(String(value))}" aria-label="${esc(label)}" />`;
+}
 function homeStepper(k, label, value, up) {
   return `<div class="stepper${up ? " is-up" : ""}" role="group" aria-label="${esc(label)}">
     <button type="button" data-action="home-inc" data-k="${k}" data-d="1" aria-label="${esc("הוספה ל" + label)}">${HOME_ICONS.plus}</button>
-    <div class="stepper__val"><span class="num">${esc(String(value))}</span><small>${esc(label)}</small></div>
+    <label class="stepper__val">${numFieldHtml("data-home-num", k, label, value)}<small aria-hidden="true">${esc(label)}</small></label>
     <button type="button" data-action="home-inc" data-k="${k}" data-d="-1" aria-label="${esc("הורדה מ" + label)}">${HOME_ICONS.minus}</button></div>`;
 }
 // BL-120: the lifts an empty log offers first, the ones most boxes start with.
@@ -6910,7 +6933,7 @@ function homeSetListHtml(list, fresh) {
   const ids = celebratablePrEntryIds();
   return `<ol class="setlist" aria-label="הסטים שנשמרו">${list.map((e, i) => {
     const est = e.reps <= 10 ? (Number(e.est1RM) || estimate1RM(e.weight, e.reps)) : 0;
-    return `<li class="setlist__row${e.id === fresh ? " is-new" : ""}" data-home-set-row="1">${e.id === fresh ? '<span class="setlist__tick" aria-hidden="true">✓</span>' : ""}<span class="setlist__n">סט <span class="num">${i + 1}</span></span><span class="setlist__set num">${bidiUnit(setText(e))}</span>${est ? `<span class="setlist__est">${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג</span>` : ""}${isFlameworthyEntry(e, ids) ? '<span class="tag">שיא</span>' : ""}</li>`;
+    return `<li><button type="button" class="setlist__row${e.id === fresh ? " is-new" : ""}" data-home-set-row="1" data-action="edit-entry" data-id="${esc(e.id)}"><span class="sr-only">עריכה, </span>${e.id === fresh ? '<span class="setlist__tick" aria-hidden="true">✓</span>' : ""}<span class="setlist__n">סט <span class="num">${i + 1}</span></span><span class="setlist__set num">${bidiUnit(setText(e))}</span>${est ? `<span class="setlist__est">${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג</span>` : ""}${isFlameworthyEntry(e, ids) ? '<span class="tag">שיא</span>' : ""}</button></li>`;
   }).join("")}</ol>`;
 }
 function renderHomeComposer() {
@@ -6918,22 +6941,27 @@ function renderHomeComposer() {
   if (c.step === "num" && movementById(c.ex)) {
     const m = movementById(c.ex);
     const done = homeSetEntries(c);
-    const last = lastSetFor(c.ex, false);
-    const best = homeBestEst(c.ex);
-    const est = estimate1RM(weight, reps);
-    const hit = best > 0 && est > best + 0.01;
-    const estText = `${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג`;
+    const day = clampLogDate(c.date || todayISO());
+    const lastS = lastSessionFor(c.ex, day);
+    const lastTop = lastS ? lastS.sets.reduce((t, x) => (x.weight > t.weight ? x : t), lastS.sets[0]) : null;
+    const live = homeE1rmInner(c.ex);
     // The tick on the newest row, for a moment after its save (WP-B: a clear confirmation on every save).
     const fresh = done.length && Date.now() - homeSavedAt < 1500 ? done[done.length - 1].id : "";
-    const label = sets > 1 ? `שמירת <span class="num">${sets}</span> סטים` : done.length ? `שמירת סט <span class="num">${done.length + 1}</span>` : "שמירה";
+    const doneN = done.reduce((k, e) => k + Math.max(1, Number(e.sets) || 1), 0);
+    const lastHtml = lastS
+      ? `<p class="composer__last" data-home-last-session="${lastS.sets.length}">בפעם הקודמת · <span class="num">${esc(fmtDate(lastS.date))}</span> · <span class="num">${lastS.sets.length}</span> ${lastS.sets.length === 1 ? "סט" : "סטים"}<br>${sessionWeightsHtml(lastS.sets, doneN < lastS.sets.length ? doneN : -1)}</p>`
+      : `<p class="composer__last">תרגיל חדש ביומן. הקלידו את המשקל.</p>`;
+    const heldWeek = deferredMoment && deferredMoment.model && deferredMoment.model.week && deferredMoment.model.week.weekJustMet;
+    const plates = homePlatesText(c.ex, weight);
     return `<section class="composer" data-home-composer="num" aria-labelledby="composerTitle">
       <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="${done.length ? "סיום התרגיל" : "חזרה לבחירה"}">${HOME_ICONS.back}</button><h2 id="composerTitle"><button type="button" class="composer__lift" data-action="home-lift-page" data-id="${esc(m.id)}"><bdi>${esc(movementHeName(m))}</bdi><span class="sr-only">: ההתקדמות</span>${JOURNAL_CHEV}</button></h2></div>
-      ${done.length ? homeSetListHtml(done, fresh) : `<p class="composer__last">${last ? `בפעם הקודמת: <span class="num">${bidiUnit(setText(last))}</span> · ${esc(fmtDate(last.date))}` : "תרגיל חדש ביומן"}</p>`}
-      <div class="steppers">${homeStepper("w", "משקל · ק״ג", kgText(weight), !!last && weight > last.weight)}
-        <div class="steppers__pair">${homeStepper("r", "חזרות", reps)}${homeStepper("s", "סטים", sets)}</div></div>
-      <p class="composer__e1rm${hit ? " is-hit" : ""}" aria-live="polite" data-home-e1rm="${hit ? "above" : "below"}">${estText}${hit ? " · מעל השיא" : ""}</p>
+      ${lastHtml}${homeSetListHtml(done, fresh)}${heldWeek ? `<p class="composer__held" role="status" data-home-week-held="1"><span class="tag">היעד הושג</span> היעד השבועי הושג. הסיכום יחכה לסוף התרגיל.</p>` : ""}
       ${done.length ? restTimerHtml() : `<div class="composer__meta">${homeDatePillHtml(c)}${restPillHtml()}</div>`}
-      <button type="button" class="primary-btn" data-action="home-save">${label}</button>
+      <div class="steppers">${homeStepper("w", "משקל · ק״ג", kgText(weight), !!lastTop && weight > lastTop.weight)}
+        <div class="composer__wline"><p class="composer__plates" data-home-plates="1">${esc(plates)}</p>
+        <p class="composer__e1rm${live.hit ? " is-hit" : ""}" aria-live="polite" data-home-e1rm="${live.hit ? "above" : "below"}">${live.html}</p></div>
+        <div class="steppers__pair">${homeStepper("r", "חזרות", reps)}${homeStepper("s", "סטים", sets)}</div></div>
+      <button type="button" class="primary-btn" data-action="home-save">${homeSaveLabel(done.length)}</button>
       ${done.length ? sessionNoteLineHtml(done[0].date) : ""}</section>`;
   }
   const seg = `<div class="seg" role="group" aria-label="סוג אימון">${[["strength", "כוח"], ["wod", "WOD"]].map(([k, l]) => `<button type="button" data-action="home-mode" data-v="${k}" aria-pressed="${c.mode === k}">${l}</button>`).join("")}</div>`;
@@ -6993,7 +7021,10 @@ function renderHomeToday() {
     const best = e.type === "duration" ? e : g.list.reduce((b, x) => (x.weight !== b.weight ? (x.weight > b.weight ? x : b) : (x.reps > b.reps ? x : b)));
     const tag = g.list.some((x) => isFlameworthyEntry(x, celebratableIds)) ? ' <span class="tag">שיא</span>' : "";
     const count = g.list.length > 1 ? ` · ${n} סטים` : "";
-    return `<div class="row" data-home-today-row="set" data-home-today-sets="${g.list.length}"><div class="row__main"><b><bdi>${esc(movementHeName(m))}</bdi>${tag}</b><span><span class="num">${bidiUnit(setText(g.list.length > 1 ? { ...best, sets: 1 } : best))}</span>${count}</span></div>
+    // WP-DAILY-1: one set opens its edit sheet; several open the card, each set editable there.
+    const open = g.list.length > 1 && e.type !== "duration" ? `data-action="home-ex" data-id="${esc(e.exerciseId)}"` : `data-action="edit-entry" data-id="${esc(e.id)}"`;
+    const openLabel = g.list.length > 1 && e.type !== "duration" ? `${movementHeName(m)}: ${g.list.length} סטים, לסטים של היום` : `${movementHeName(m)}: ${setText(e)}, עריכה`;
+    return `<div class="row" data-home-today-row="set" data-home-today-sets="${g.list.length}"><button type="button" class="row__main row__open" ${open} aria-label="${esc(openLabel)}"><b><bdi>${esc(movementHeName(m))}</bdi>${tag}</b><span><span class="num">${bidiUnit(setText(g.list.length > 1 ? { ...best, sets: 1 } : best))}</span>${count}</span></button>
       ${e.type === "duration" ? "" : `<button type="button" class="icon-round" data-action="home-again" data-id="${esc(e.id)}" aria-label="${esc("עוד אחד כזה: " + m.name)}">${HOME_ICONS.repeat}</button>`}${shareBtn(m.name)}</div>`;
   }).concat(wods.map((w) => `<div class="row" data-home-today-row="wod"><button type="button" class="row__main row__open" data-action="open-wod-sheet" data-id="${esc(w.id)}" aria-label="${esc(`${wodNameOf(w)}: ${formatWodEntry(w)}, פרטים`)}"><b><bdi>${esc(wodNameOf(w))}</bdi>${w.isPR ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${bidiUnit(formatWodEntry(w))}</span> · ${esc(wodEffortLabel(w.rx))}${w.partnerTag ? ` · ${bidiText(w.partnerTag)}` : ""}</span></button>${shareBtn(wodNameOf(w))}</div>`));
   // BL-115 (S4 Today): a share icon on each entry and "שיתוף היום" under them, both opening the
@@ -7581,6 +7612,12 @@ function render() {
   // follow it.
   // Published for cloud.js, which reads it to decide whose screen a render is.
   window.haimuniaActiveTab = tab;
+  const logging = homeCardHolds();
+  document.documentElement.toggleAttribute("data-logging", logging);
+  if (homeCardWasHolding && !logging) {
+    setTimeout(() => { try { window.dispatchEvent(new CustomEvent("haimunia-logging-card-left")); } catch (e) { /* optional */ } }, 0);
+  }
+  homeCardWasHolding = logging;
   try {
     if (tab === "add") {
       startLogFromLastLift();
@@ -7745,7 +7782,14 @@ function render() {
   }
   // BL-27: a failed device read shows on every screen; Log, History and WODs draw it in place already.
   const loadBanner = storageLoadFailed && !["add", "history", "wod"].includes(tab) ? `<div class="load-failed-dock">${storageBannerHtml()}</div>` : "";
-  document.getElementById("content").innerHTML = loadBanner + content + cloudOverlay + renderEditSheet() + renderWodSheet() + renderAppConfirmSheet();
+  // WP-DAILY-1: a number being typed survives a render from elsewhere (a sync, a toast).
+  const typing = document.activeElement && document.activeElement.dataset && (document.activeElement.dataset.homeNum || document.activeElement.dataset.editNum) ? document.activeElement : null;
+  const typingKeep = typing ? { sel: typing.dataset.homeNum ? `[data-home-num="${typing.dataset.homeNum}"]` : `[data-edit-num="${typing.dataset.editNum}"]`, value: typing.value, a: typing.selectionStart, b: typing.selectionEnd } : null;
+  document.getElementById("content").innerHTML = loadBanner + content + cloudOverlay + (editSheet ? (typeof renderEditSheet === "function" ? renderEditSheet() : (loadSetEntry(), "")) : "") + renderWodSheet() + renderAppConfirmSheet();
+  if (typingKeep) {
+    const again = document.querySelector(typingKeep.sel);
+    if (again) { again.value = typingKeep.value; try { again.focus({ preventScroll: true }); again.setSelectionRange(typingKeep.a, typingKeep.b); } catch (e) { /* focus is enough */ } }
+  }
   // The toast is NOT part of #content any more - it is painted into its own
   // dock inside #bottomNavWrap so that it can be positioned against the
   // bottom nav instead of against the viewport (finding 1; see
@@ -9167,7 +9211,7 @@ document.addEventListener("click", (e) => {
   else if (action === "log-same-lift") { startLogSameLift(el.dataset.id); }
   // BL-102: Home's logging card.
   else if (action === "home-mode") { homeComposer = { step: "pick", mode: el.dataset.v === "wod" ? "wod" : "strength", ex: null }; render(); }
-  else if (action === "home-ex") { homeStartLift(el.dataset.id); if (tab !== "home") { tab = "home"; pageScrollTo(0); } render(); }
+  else if (action === "home-ex") { homeStartLift(el.dataset.id); if (tab !== "home") { tab = "home"; pageScrollTo(0); } render(); if (homeComposer.typeFirst) homeFocusWeight(); else if (el.closest("[data-home-today-row]")) { const card = document.querySelector("[data-home-composer]"); if (card && card.scrollIntoView) card.scrollIntoView({ block: "nearest" }); } }
   // Leaving the card ends the lift (WP-B: no "עוד סט" step, the card stays on the numbers).
   else if (action === "home-back") { homeComposer = HOME_PICK(); render(); }
   else if (action === "home-lift-page") { historyId = el.dataset.id; window.switchAppTab("history"); }
@@ -9182,6 +9226,7 @@ document.addEventListener("click", (e) => {
   else if (action === "home-other") { openPicker("primary"); }
   else if (action === "home-wod") { choosePickedWod(el.dataset.id); wodSubTab = "log"; tab = "wod"; render(); pageScrollTo(0); }
   else if (action === "home-inc") {
+    syncTypedFields();
     const d = Number(el.dataset.d) || 0;
     if (el.dataset.k === "w") weight = Math.max(0, Math.round((weight + d * 2.5) * 100) / 100);
     else if (el.dataset.k === "r") reps = Math.max(1, Math.min(100, reps + d));
@@ -9197,6 +9242,7 @@ document.addEventListener("click", (e) => {
   else if (action === "close-edit-sheet") { if (el === e.target) closeEditSheet(); }
   else if (action === "save-edit-sheet") { saveEditSheet(); }
   else if (action === "edit-inc") {
+    syncTypedFields();
     if (editSheet) {
       const d = Number(el.dataset.d) || 0;
       if (el.dataset.k === "w") editSheet.weight = Math.max(0, Math.round((editSheet.weight + d * 2.5) * 100) / 100);
@@ -9226,7 +9272,7 @@ document.addEventListener("click", (e) => {
     if (el.id === "pickerOverlay" && e.target !== el) return;
     closePicker();
   }
-  else if (action === "pick-movement") { choosePickedMovement(el.dataset.id); closePicker(); render(); }
+  else if (action === "pick-movement") { choosePickedMovement(el.dataset.id); closePicker(); render(); if (tab === "home" && homeComposer.typeFirst) homeFocusWeight(); }
   else if (action === "pick-recent-lift") { if (movementById(el.dataset.id)) { choosePickedMovement(el.dataset.id); render(); } }
   else if (action === "add-movement") { addMovement(el.dataset.name, el.dataset.category); }
   else if (action === "focus-picker-search") { document.getElementById("pickerSearch").focus(); }

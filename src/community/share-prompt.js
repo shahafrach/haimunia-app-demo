@@ -29,24 +29,15 @@
 
   // ---- The member's own switch (rule 2) --------------------------------
   //
-  // localStorage, not a profiles column: a column needs a migration, and this
-  // branch adds none (CLAUDE.md, "Parallel work"). It is also the right
-  // storage on its own merits: nothing server-side reads this and no other
-  // member's view of this member changes.
-  //
-  // Stored as the NEGATIVE ("off"), so a member who has never touched the
-  // switch, a member on a fresh device and a member whose storage is
-  // unreadable all get the same answer - prompts on - without a migration
-  // step or a default row.
+  // localStorage, not a column (nothing server-side reads it). Stored as the NEGATIVE ("off"), so a
+  // fresh device or unreadable storage means prompts on.
   const SHARE_PROMPT_OFF_KEY = "haimunia-demo:sharePromptsOff";
   function sharePromptsEnabled() {
     try { return localStorage.getItem(SHARE_PROMPT_OFF_KEY) !== "1"; } catch (e) { return true; }
   }
   function setSharePromptsEnabled(on) {
     try { localStorage.setItem(SHARE_PROMPT_OFF_KEY, on ? "0" : "1"); } catch (e) { /* private mode: the switch is this session's only */ }
-    // Turning it OFF closes anything already on screen. A member who has just
-    // said "stop asking me" and is then left looking at the question has been
-    // told their switch does not work.
+    // Turning it OFF closes anything already on screen.
     if (!on) {
       state.posts.prPrompt = null;
       state.achievements.unlock = null;
@@ -69,12 +60,8 @@
 
   // ---- One prompt at a time (rule 4) -----------------------------------
   //
-  // A QUEUE RATHER THAN A DROP, for the two that carry something the member
-  // earned: an achievement unlock suppressed because the PR prompt happened to
-  // be open is a celebration the member never gets. Capped at two parked
-  // offers, because a third question about one save is not a queue problem,
-  // it is a design problem; and re-gated on release, so a member who turns the
-  // switch off (or signs out) while one is parked never sees it.
+  // A queue, not a drop: an unlock parked behind the PR prompt is still owed. Two at most, and
+  // re-gated on release (switch off or signed out: never shown).
   const SHARE_PROMPT_QUEUE_MAX = 2;
   const sharePromptQueue = [];
   function anySharePromptOpen() {
@@ -90,10 +77,14 @@
     try { return typeof window.haimuniaBackupQuestionOwed === "function" && !!window.haimuniaBackupQuestionOwed(); } catch (e) { return false; }
   }
   function waitsForBackupQuestion(kind) { return kind === "achievement" && backupQuestionOwed(); }
+  // WP-DAILY-1: nothing between sets. Parked while Home's card is on a lift, released once it is left
+  // and no app sheet is up.
+  const ask = (n) => { try { return !!(window[n] && window[n]()); } catch (e) { return false; } };
+  const loggingCardHolds = () => ask("haimuniaLoggingCardHolds");
   // `open` returns true when it actually opened something.
   function offerSharePrompt(kind, open) {
     if (!sharePromptAllowed(kind)) return false;
-    if (anySharePromptOpen() || waitsForBackupQuestion(kind)) {
+    if (anySharePromptOpen() || waitsForBackupQuestion(kind) || loggingCardHolds()) {
       if (sharePromptQueue.length < SHARE_PROMPT_QUEUE_MAX) sharePromptQueue.push({ kind: kind, open: open });
       return false;
     }
@@ -106,6 +97,7 @@
   // closed because the member answered it is the only thing that earns the
   // next question.
   function sharePromptClosed() {
+    if (loggingCardHolds()) return;
     for (let i = 0; i < sharePromptQueue.length; ) {
       const next = sharePromptQueue[i];
       if (!sharePromptAllowed(next.kind)) { sharePromptQueue.splice(i, 1); continue; }
@@ -118,6 +110,11 @@
   window.addEventListener("haimunia-backup-consent-answered", function () {
     if (!anySharePromptOpen()) sharePromptClosed();
   });
+  function releaseAfterCard() {
+    if (sharePromptQueue.length && !anySharePromptOpen() && !loggingCardHolds() && !ask("haimuniaAppDialogOpen")) sharePromptClosed();
+  }
+  window.addEventListener("haimunia-logging-card-left", releaseAfterCard);
+  window.addEventListener("haimunia-dialog-closed", releaseAfterCard);
 
   // ---- The switch, in Me -------------------------------------------------
   // Persists on change with no save button.

@@ -211,7 +211,9 @@ test("a queued post from before circles, with no club_id, fails visibly instead 
 // BL-103: a record's share prompt is the done screen's circle chips; "סיום" sends it.
 async function prPrompt(window, mock, name) {
   await window.addMovement(name, "Deadlift");
-  for (const [k, kg] of [100, 105, 110].entries()) {
+  // WP-DAILY-1: a record counts from the second session (MIN_ENTRIES_BEFORE_PR 1), so the baseline
+  // goes down, not up, and the only record is the 140.
+  for (const [k, kg] of [110, 105, 100].entries()) {
     setLogDaysAgo(window, 21 - 7 * k); /* BL-122: the baseline is on earlier days */ await logSet(window, kg); await clearDecks(window, 150); }
   await logSet(window, 140);
   await waitFor(() => window.document.getElementById("momentOverlay").classList.contains("open") && !!window.document.querySelector(".moment-pr"), 4000);

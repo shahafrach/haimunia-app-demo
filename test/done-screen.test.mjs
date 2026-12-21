@@ -32,7 +32,12 @@ async function saveFromCard(window, plus) {
   click(window, '[data-action="home-ex"][data-id="back-squat"]');
   await waitFor(() => !!$(window, '[data-home-composer="num"]'), 2000);
   for (let k = 0; k < plus; k++) click(window, '[data-action="home-inc"][data-k="w"][data-d="1"]');
+  const n0 = window.entriesFor("back-squat").length;
   click(window, '[data-action="home-save"]');
+  await waitFor(() => window.entriesFor("back-squat").length > n0, 4000);
+  // WP-DAILY-1 (P2-2): the done sheet waits while the card is on the numbers; leaving the card opens it.
+  assert.ok(!isOpen(window), "no sheet between sets");
+  click(window, '[data-home-composer="num"] [data-action="home-back"]');
   await waitFor(() => isOpen(window), 4000);
 }
 

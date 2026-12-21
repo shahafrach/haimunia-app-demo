@@ -129,7 +129,9 @@ test("fresh-eyes audit: categoryPRCounts and the first_pr milestone don't count 
   // should register in categoryPRCounts() or communityMilestoneCodes()'s
   // prTotal — this used to unlock "first_pr" and show "שיאים החודש: 3" for
   // a member's very first-ever session (three sets, one movement).
-  for (const [k, kg] of [40, 45, 50].entries()) {
+  // WP-DAILY-1: from the second session a set that beats the best before it IS a record now
+  // (MIN_ENTRIES_BEFORE_PR 1), so these three go down: the first sets a bar, the next two do not beat it.
+  for (const [k, kg] of [50, 45, 40].entries()) {
     setLogDaysAgo(window, 21 - 7 * k); /* BL-122: priors are on earlier days */
     window.applyFieldValue("step", "weight", kg);
     await window.saveSet();
@@ -137,7 +139,7 @@ test("fresh-eyes audit: categoryPRCounts and the first_pr milestone don't count 
     assert.equal(window.categoryPRCounts().Squat || 0, 0,
       `entry at ${kg}kg is one of the first ${window.MIN_ENTRIES_BEFORE_PR ?? 3} for this movement and must not count as a PR`);
     assert.ok(!window.communityMilestoneCodes().includes("first_pr"),
-      `first_pr must not unlock on entry #${[40, 45, 50].indexOf(kg) + 1} of a brand-new movement`);
+      `first_pr must not unlock on entry #${[50, 45, 40].indexOf(kg) + 1} of a brand-new movement`);
   }
 
   // The 4th entry has three real prior entries to beat — a genuine PR.

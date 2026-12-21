@@ -62,7 +62,9 @@ test("editing an unrelated older entry does not silently re-lock an already-earn
   const movement = window.allMovements().find((m) => m.name === "Test Bronze Squat");
 
   const ids = [];
-  for (const [k, kg] of [40, 45, 50, 55, 60, 65].entries()) {
+  // WP-DAILY-1: a record counts from the second session now (MIN_ENTRIES_BEFORE_PR 1), so the first
+  // three go down and only the 4th/5th/6th beat the best before them, as before.
+  for (const [k, kg] of [50, 45, 40, 55, 60, 65].entries()) {
     await saveSquatEntry(window, movement.id, kg, 6 - k); /* one day each */
     const dbEntries = await window.dbLoadAll();
     ids.push(dbEntries.filter((e) => e.exerciseId === movement.id).sort((a, b) => b.ts - a.ts)[0].id);
@@ -100,7 +102,7 @@ test("a celebration deferred behind an open dialog is flushed by Escape, not str
   const movement = window.allMovements().find((m) => m.name === "Test Escape Flush");
   // Baseline past MIN_ENTRIES_BEFORE_PR so the next save is a genuine,
   // celebratable PR.
-  for (const [k, kg] of [40, 45, 50].entries()) await saveSquatEntry(window, movement.id, kg, 21 - 7 * k);
+  for (const [k, kg] of [50, 45, 40].entries()) await saveSquatEntry(window, movement.id, kg, 21 - 7 * k); // descending: no record before the 55
 
   // BL-106: medals are a page now; BL-107b: Settings is part of Me. The support sheet is the blocking dialog here.
   window.openSupport();
@@ -129,7 +131,9 @@ test("the flame/record marker is gated the same way categoryPRCounts() already i
   const movement = window.allMovements().find((m) => m.name === "Test Flame Gate");
 
   const ids = [];
-  for (const [k, kg] of [40, 45, 50, 55, 60, 65].entries()) {
+  // WP-DAILY-1: a record counts from the second session now (MIN_ENTRIES_BEFORE_PR 1), so the first
+  // three go down and only the 4th/5th/6th beat the best before them, as before.
+  for (const [k, kg] of [50, 45, 40, 55, 60, 65].entries()) {
     await saveSquatEntry(window, movement.id, kg, 6 - k); /* one day each */
     const dbEntries = await window.dbLoadAll();
     ids.push(dbEntries.filter((e) => e.exerciseId === movement.id).sort((a, b) => b.ts - a.ts)[0].id);

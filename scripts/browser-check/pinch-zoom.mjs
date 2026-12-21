@@ -53,7 +53,7 @@ for (const style of ["sky", "calm", "poster"]) {
   await page.waitForSelector('[data-action="home-ex"][data-id="back-squat"]', { timeout: 8000 });
   await page.tap('[data-action="home-ex"][data-id="back-squat"]');
   await page.waitForSelector('[data-home-composer="num"]', { timeout: 4000 });
-  const weight = () => page.$eval('[data-home-composer="num"] .stepper .num', (e) => Number(e.textContent.replace(/[^\d.]/g, "")));
+  const weight = () => page.$eval('[data-home-composer="num"] [data-home-num="w"]', (e) => Number(e.value.replace(/[^\d.]/g, "")));
   const plus = '[data-action="home-inc"][data-k="w"][data-d="1"]';
   await page.waitForTimeout(400);
   const w0 = await weight();
