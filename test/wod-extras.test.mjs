@@ -32,7 +32,8 @@ test("createWodFromBuilder: leaving the time cap at 0 creates a WOD with no cap"
   const window = await bootApp();
   window.openWodBuilder();
   window.document.getElementById("wodBuilderName").value = "Test Builder No Cap WOD";
-  window.document.querySelector("[data-action='builder-set-format'][data-format='amrap']").click();
+  // BL-148: an AMRAP's length is its time (12 minutes unless changed); the optional cap is For Time's.
+  window.document.querySelector("[data-action='builder-set-format'][data-format='time']").click();
   window.createWodFromBuilder();
   const wod = window.allWods().find((w) => w.name === "Test Builder No Cap WOD");
   assert.equal(wod.timeCapSeconds, null);

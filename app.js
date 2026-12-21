@@ -50,22 +50,6 @@ function isBarbellMovement(id) {
 }
 
 // ---------- Bidi isolation ----------
-// A BINDING, not a definition. bidiText/bidiHtml live in
-// src/shared/safe-helpers.js, and its header carries the whole rationale:
-// what the two halves of the defect are, where the run boundaries fall, why
-// the run-level isolation is gated on a line resolving RTL, and the rules
-// about where these may and may not be used (never in an attribute, inside
-// <textarea>, inside <option>, or inside SVG <text> - those keep bare esc();
-// .mono runs keep bare esc() too).
-//
-// It was promoted there the moment the run-level half landed. Two copies of a
-// one-line <bdi> wrapper were a manageable duplication; two copies of a
-// run-detection algorithm are not, and the drift failure mode is silent - one
-// copy quietly stops isolating and nobody sees a broken string, only a
-// plausible wrong workout.
-//
-// SAFE is src/constants.js's `const SAFE = window.BoxLogSafe`, and
-// src/constants.js loads immediately before this file (index.html:1592-1596).
 var bidiText = SAFE.bidiText;
 // The measurement-shaped sibling: a number, its Hebrew unit and whatever
 // multiplies them, with the base direction STATED as RTL instead of inferred
@@ -141,12 +125,16 @@ function getNavItems() {
 // needs to open a tab by name goes through here: same effect as tapping it.
 window.switchAppTab = function (name) {
   if (!VALID_TABS.includes(name)) return;
+  if (name === "me") { openMe(); return; }
+  if (tab === "me") { closeMe(name); pageScrollTo(0); return; }
   // Leaving Me disarms its delete-everything confirm (COMM-339, Settings folded into Me in BL-107b).
   if (name !== "me") confirmClear = false;
   tab = name;
   closeNavMenu();
   render();
   pageScrollTo(0);
+  // Leaving Home's card by any route lets the sheets it held through (WP-DAILY-1).
+  flushDeferredCelebration();
 };
 function renderBottomTabBar() {
   const group = TAB_GROUP[tab] || "";
@@ -269,7 +257,26 @@ function renderNavRows(withIds, onlyOther) {
 // push-notification or deep-link tap can fire while another tab is up).
 window.switchToCommunityTopTab = function () { tab = "community"; };
 // A tapped reminder or weekly-summary push opens a core tab (notifications.js, sw.js).
-window.haimuniaOpenTab = function (name) { if (VALID_TABS.includes(name)) { tab = name; render(); pageScrollTo(0); } };
+window.haimuniaOpenTab = function (name) { window.switchAppTab(name); };
+// I-24: Me opens as a sheet over the current screen and closes back to it, which keeps its place
+// (a lift's page, the scroll). src/me-sheet.js, once loaded, adds the screen behind, history and gestures.
+let meFrom = "home";
+function openMe() {
+  if (tab === "me") return;
+  meFrom = tab; meOpenPage = ""; confirmClear = false;
+  if (window.BLMe) window.BLMe.willOpen();
+  tab = "me"; closeNavMenu(); render();
+  if (window.BLMe) window.BLMe.didOpen();
+}
+/** Closes Me, to `to` (default: the screen it was opened from). how: "history" when a back already moved. */
+function closeMe(to, how) {
+  if (tab !== "me") return;
+  confirmClear = false; meOpenPage = "";
+  if (window.BLMe) window.BLMe.willClose(how, !to || to === meFrom);
+  tab = to || meFrom; render();
+  if (window.BLMe) window.BLMe.didClose(!to || to === meFrom);
+}
+window.closeMe = closeMe;
 function renderNavSettingsRow() {
   // Fresh-eyes audit: on the desktop sidebar (renderDesktopSidebar below)
   // this section header renders in the same persistent column as
@@ -410,6 +417,7 @@ if (urlNotif) {
 try { history.pushState({ appAnchor: true }, ""); } catch (e) { /* history API unavailable in this embedding */ }
 window.addEventListener("popstate", (e) => {
   if (appDialogHistoryPushed) return; // declared later; read only once the script has run
+  if (window.BLMe && window.BLMe.onPop(e.state)) return;
   if (window.BLNav && window.BLNav.onPop(e.state)) return;
   if (!(e.state && typeof e.state.navDepth === "number")) { try { history.pushState({ appAnchor: true }, ""); } catch (err) { /* no history */ } }
 });
@@ -494,6 +502,12 @@ let wodEmomReps = [];
 // null is not "scaled" — it is "unanswered".
 let wodRx = null;
 let wodScaledWeight = 20;
+// BL-148: Scaled, one weight per weighted movement (index = the WOD's movement list), and an AMRAP's
+// length for a custom WOD saved without one.
+let wodScaledWeights = [];
+let wodScaledWodId = null;
+let wodAmrapMinutes = 12;
+let wodEmomRounds = null, wodEmomLoad = 0, wodPartnerUserId = null, wodPartnerPicked = ""; // EMOM: rounds done (null = all); a circle partner
 let wodNotes = "";
 // Free-text tag for a partner WOD ("with Dana", a team name, ...) — per
 // entry (who you partnered with varies attempt to attempt), unlike
@@ -517,6 +531,9 @@ let builderMoveSearch = "";
 let builderEmomMinutes = 10;
 // Optional, any non-EMOM format — reference-only, never enforced. 0 = no cap.
 let builderTimeCapMinutes = 0;
+let builderRounds = 1; // BL-148: a For Time's rounds (1 = once through)
+// BL-148 (daily use): the whiteboard as typed (one line or several), its rep scheme, a partner WOD.
+let builderBoard = "", builderScheme = "", builderPartner = false;
 let confirmClear = false;
 let storageOK = true;
 let storageLoadFailed = false; // BL-27: the device read failed (not a save)
@@ -615,24 +632,6 @@ function recentEntriesFor(id, days = 14, cap = 5) {
   return entriesFor(id).filter((e) => e.date >= cutoff).slice(0, cap);
 }
 // PERCENTAGE WORK OFF THE ESTIMATE.
-//
-// This app is post-workout management, not a bar-side calculator: you open it
-// to record what you did and to work out what to aim for next time. So the
-// percentages live under the estimate on the log screen, where a lift is
-// being reviewed, and are framed as the NEXT session rather than this one.
-//
-// The reference is bestEst1RM(), an Epley estimate from real logged sets, and
-// NOT a tested single. That is a deliberate trade: it works for every member
-// on day one with nothing to fill in, at the cost of being an estimate - a
-// number derived from a 5-rep set can sit a few kg either side of a true max.
-// The panel says so once, plainly, rather than presenting the figures as
-// measured. It is a starting point to adjust from, which is how percentage
-// work is used in practice anyway.
-//
-// Rounded to 2.5 kg because that is what a barbell can actually hold - the
-// smallest common plate pair is 1.25 kg a side. An unrounded "77.3 ק״ג" is a
-// number nobody can load, and rounding at the point of display keeps the
-// arithmetic honest above it.
 const PCT_STEPS = [95, 90, 85, 80, 75, 70, 65, 60];
 function roundToPlate(kg) { return Math.round(kg / 2.5) * 2.5; }
 function formatPlateKg(kg) { return Number.isInteger(kg) ? String(kg) : kg.toFixed(1); }
@@ -769,22 +768,8 @@ function athleteLevel(score) {
   return { name: level.name, min: level.min, next };
 }
 
-// Fresh-eyes audit: a brand-new member's very first set unlocked "השיא
-// הראשון" (First PR) and the Progress tab read "3 שיאים החודש" after
-// exactly one session — because e.isPR (set in saveSet()) is honest
-// against everything on file, and with nothing on file yet a movement's
-// first few entries trivially beat "nothing". saveSet()'s own
-// MIN_ENTRIES_BEFORE_PR already encodes the right rule for the full-screen
-// celebration ("nothing is a personal record until there is something to
-// beat"); this applies that same rule to every OTHER place a PR gets
-// counted or badged, instead of each reading the raw flag independently
-// and drifting from it. Referenced before its declaration further down
-// this file — safe, since this only runs inside a function body, well
-// after MIN_ENTRIES_BEFORE_PR's const binding exists.
-// BL-122: by day, not by entry. A session is one entry per set, so the gate counts entries on EARLIER
-// days (a lift's first day has nothing to beat however many sets it has), and a day holds at most one
-// record per lift: its best set, when it beats the best of every earlier day. Sorted by date, then ts,
-// the same order donePrFor and src/progress.js repMaxPrs use, so a backdated set agrees everywhere.
+// One rule for every place a PR is counted: nothing is a record until there is something to beat
+// (MIN_ENTRIES_BEFORE_PR entries on EARLIER days, BL-122), and a day holds at most one record per lift.
 function celebratablePrEntryIds() {
   const ids = new Set();
   const byMovement = bag();
@@ -808,19 +793,8 @@ function celebratablePrEntryIds() {
   }
   return ids;
 }
-// Live bug hunt (2026-09-11): entry.isPR is the raw, honest-against-
-// everything-on-file flag saveSet() computes at save time - correct for
-// renderDetailCard()'s own history chart, which never reads this field and
-// recomputes its PR dots fresh every render, but three OTHER surfaces (the
-// day list's flame icon, the calendar's per-day dot/aria-label, and its
-// "ימי שיא" stat) read the stored flag directly. That flag isn't gated by
-// MIN_ENTRIES_BEFORE_PR the way celebratablePrEntryIds() already gates
-// every other PR-count/badge surface (so a movement's trivial first-ever
-// entry shows a "record" flame), and it's never retroactively cleared when
-// a later edit changes the real running max, unlike celebratablePrEntryIds()
-// which recomputes from scratch on every call. Duration entries are outside
-// celebratablePrEntryIds() itself (see its own comment above) and keep
-// reading the raw flag — there's no equivalent gate for that metric.
+// The stored isPR flag is not gated and never cleared by a later edit, so the day list, calendar and lift
+// page read celebratablePrEntryIds() instead. Duration entries keep the raw flag (no gate for holds).
 function isFlameworthyEntry(entry, celebratableIds) {
   return entry.type === "duration" ? !!entry.isPR : celebratableIds.has(entry.id);
 }
@@ -1156,22 +1130,6 @@ function communityMilestoneCodes() {
 }
 const COMMUNITY_CLAIMED_KEY = "haimunia-demo:communityClaimedAchievements";
 // WHOSE training log this device holds. The log itself is deliberately
-// device-local and server-less ("נשמר במכשיר הזה בלבד"), and that is a feature -
-// but the community layer is a separate identity that can change under it, and
-// on a shared phone the two drifted apart with no one noticing.
-//
-// FOUND BY WALKING IT (round 10): a coach logged a WOD on her own phone, signed
-// out of the community, and handed the phone to a teammate, who signed in as
-// himself. The club-WOD card then offered HIM her 18:30 Rx as his own result to
-// publish - and publishing it wrote her effort to club_wod_results under his
-// user_id. He had not trained. She had nothing on the board. Plausible on a
-// coach demoing the app, on training partners sharing a phone, on a gym kiosk.
-//
-// The binding is deliberately NOT destructive and does NOT hide the member's own
-// history. Nothing local is deleted or concealed on the strength of an identity
-// guess - the only thing gated is the CLUB-FACING bridge, which is where the
-// actual harm was: presenting one person's numbers to another as theirs, and
-// publishing them under the wrong name.
 const LOG_OWNER_KEY = "haimunia-demo:logOwnerUserId";
 let logOwnerUserId = null;
 let logOwnedByOther = false;
@@ -1230,20 +1188,6 @@ async function loadCommunityClaimed() {
   } catch (e) { /* first run, nothing claimed yet */ }
 }
 // Sends only the codes not sent before from this device. ach_claim is
-// idempotent for non-repeatable codes, so a stale local set never
-// double-writes server-side; the guard just keeps the call small and quiet.
-// Live bug hunt, round 10 (2026-09-11): fresh codes used to be marked
-// claimed (and persisted to disk) BEFORE knowing whether the server had
-// actually received them, and the RPC call was never awaited - confirmed
-// live, an achievement crossed while offline was permanently marked
-// claimed on this device, the rejected RPC surfaced as an uncaught "Failed
-// to fetch", and the real Community-side record (member_achievements) was
-// never written - and never retried, even once connectivity came back,
-// because the code was already (wrongly) considered claimed. Now only
-// marks a code claimed once claimCommunityAchievements() confirms the
-// server actually processed the request (returns an array, even an empty
-// one) rather than failing (returns null, the same shape as an offline
-// fetch or a caught exception) - see that function's own comment.
 async function syncCommunityMilestones() {
   if (typeof window.isCommunitySignedIn !== "function" || !window.isCommunitySignedIn()) return;
   if (typeof window.claimCommunityAchievements !== "function") return;
@@ -1286,6 +1230,8 @@ function announceNewMedals(badges, savedLabel) {
     paintMoment();
     return;
   }
+  // A done sheet held by Home's card carries the medal when it opens; until then, a quiet toast.
+  if (deferredMoment && deferredMoment.model) deferredMoment.model.medalLine = line;
   showToast(savedLabel ? `${savedLabel}. ${line}` : line);
   render();
 }
@@ -1304,21 +1250,8 @@ function celebrateAfterSave(prLabel, savedLabel, undo) {
     return;
   }
   if (!prLabel) {
-    // FOUND BY WALKING IT (round 10): an ordinary save - not a first entry, not
-    // a PR, not a new badge - gave the member almost nothing back. The button
-    // stayed enabled with the same weight and reps still loaded, and the only
-    // change on screen was one more line in the session list. A member unsure
-    // whether the tap registered tapped again and logged the set twice.
-    //
-    // A confirmation, not a dedupe: two identical sets ARE a normal thing to
-    // log (three sets of 90x5 is three real rows), so refusing or merging the
-    // second one would break the most ordinary flow in the app to fix a
-    // feedback problem. Telling the member the save landed is the actual fix.
-    // render() is what PAINTS a toast - showToast() only stores it (see the
-    // note beside the restore-failed toast). Both callers here have already
-    // rendered by this point, so without this the confirmation would sit in
-    // pendingToast until some unrelated render happened to flush it, which is
-    // to say: it would look implemented and do nothing.
+    // An ordinary save confirms itself (a toast, its undo), or a member unsure of the tap logs it twice.
+    // render() paints the toast; showToast() only stores it. (history: git log)
     if (savedLabel) { if (typeof undo === "function") offerUndo(savedLabel, undo); else showToast(savedLabel); render(); }
     return;
   }
@@ -1368,11 +1301,40 @@ function blockingDialogOpen() {
 }
 // The post-workout moment waits behind a blocking dialog the same way a badge does.
 let deferredMoment = null;
+// WP-DAILY-1 (P2-2): no sheet between sets. What a save from Home's card opens (done, medal, first log)
+// waits until the card is left; the flush after every click lets it through.
+let homeCardWasHolding = false;
+window.haimuniaLoggingCardHolds = () => homeCardHolds();
+window.haimuniaAppDialogOpen = () => { try { return !!currentAppDialog(); } catch (e) { return false; } };
+function homeCardHolds() {
+  try { return tab === "home" && homeComposer.step === "num" && !!movementById(homeComposer.ex); } catch (e) { return false; }
+}
+function homeCardHoldsSave() {
+  try { return homeSaveInFlight && homeCardHolds(); } catch (e) { return false; }
+}
+// Two held done sheets become one: the latest record, with the met week of either.
+function mergeHeldMoment(held, next) {
+  if (!held) return next;
+  const a = held.model, b = next.model;
+  const hasPr = (m) => !!(m.donePr || (m.prs && m.prs.length) || m.wodPr);
+  const out = Object.assign({}, hasPr(b) || !hasPr(a) ? b : a);
+  if (a.week && a.week.weekJustMet && !(out.week && out.week.weekJustMet)) out.week = a.week;
+  out.level = Math.max(Number(a.level) || 0, Number(b.level) || 0);
+  out.medalLine = b.medalLine || a.medalLine || out.medalLine;
+  const prRecord = out === b || (out.entry && b.entry && out.entry.id === b.entry.id) ? next.prRecord : held.prRecord;
+  return { model: out, opts: next.opts || held.opts, prRecord: prRecord || undefined };
+}
 function flushDeferredCelebration() {
+  if (homeCardHolds()) return;
   if (deferredMoment && !blockingDialogOpen()) {
     const held = deferredMoment;
     deferredMoment = null;
-    openWorkoutMoment(held.model, held.opts);
+    // Medals that waited ride inside the done sheet, never a second sheet.
+    if (deferredCelebration && !(deferredCelebration.opts && deferredCelebration.opts.arrival) && deferredCelebration.badges.length) {
+      held.model.medalLine = held.model.medalLine || newMedalsLine(deferredCelebration.badges);
+      deferredCelebration = null;
+    }
+    openWorkoutMoment(held.model, held.prRecord ? Object.assign({}, held.opts, { prRecord: held.prRecord }) : held.opts);
     return;
   }
   if (!deferredCelebration || blockingDialogOpen()) return;
@@ -1385,7 +1347,7 @@ function flushDeferredCelebration() {
 // it, and it exists because that card must NOT say שיא אישי - see
 // celebrateFirstLog() for why that distinction is the whole point.
 function showCelebration(prLabel, badges, opts) {
-  if (blockingDialogOpen()) {
+  if (blockingDialogOpen() || homeCardHoldsSave()) {
     // Merge rather than replace: the welcome form can fire more than one of
     // these before it closes, and one popup covering both is the same rule
     // celebrateAfterSave() already follows for a PR that also lands a badge.
@@ -1427,15 +1389,7 @@ function showCelebration(prLabel, badges, opts) {
   // ordinary badge one without asking the DOM what it looks like.
   celebrationShowingArrival = !!(opts && opts.arrival);
   const overlayEl = document.getElementById("celebrationOverlay");
-  // Fresh-eyes audit, trainee persona: this card fires exactly once per
-  // member, ever, and the report was specifically that it read over a
-  // busy, translucent scrim - the log form's weight slider and %-of-1RM
-  // chips were still visible (and, since the base .modal-overlay carries
-  // no pointer-events change, still genuinely interactive) directly behind
-  // the one message this app most wants to land cleanly. Every OTHER
-  // celebration keeps the standard scrim unchanged - only this one-time
-  // arrival gets the opaque backdrop, via a class rather than editing the
-  // shared .modal-overlay rule every dialog in the app uses.
+  // The one-time arrival card gets an opaque backdrop; every other celebration the standard scrim. (history: git log)
   overlayEl.classList.toggle("arrival-card", celebrationShowingArrival);
   overlayEl.classList.add("open");
   setTimeout(() => focusFirstAppDialogEl("celebrationOverlay"), 50);
@@ -1601,7 +1555,7 @@ function doneCirclesHtml(m) {
 }
 // BL-147: the day's summary names its WODs too, each with its result.
 function doneDayWodsHtml(date) {
-  return wodEntries.filter((w) => w.date === date).map((w) => ` · <bdi>${esc(wodNameOf(w))}</bdi> <span class="num">${bidiUnit(formatWodEntry(w))}</span>`).join("");
+  return wodEntries.filter((w) => w.date === date).map((w) => ` · <bdi>${esc(wodRowText(w))}</bdi>`).join("");
 }
 function renderMomentBody(m) {
   if (momentState && momentState.step === "share") return renderDoneShare(m);
@@ -1616,7 +1570,7 @@ function renderMomentBody(m) {
   if (pr) {
     const label = pr.kind === "e1rm" ? "1RM משוער חדש" : `שיא ב-${pr.reps} חזרות`;
     const gain = pr.pct > 0 ? `<span class="prband__up"><span class="num">+${esc(pr.pct.toFixed(1))}%</span> מהשיא הקודם${pr.from > 0 ? ` (<span class="num">${esc(halfKg(pr.from))}</span>)` : ""}</span>` : "";
-    band = `<section class="moment-pr prband" role="status" aria-label="${esc(`${label}: ${halfKg(pr.to)} ק״ג`)}"><span class="prband__rg" aria-hidden="true"></span><span class="prband__rg" aria-hidden="true"></span><span class="prband__rg" aria-hidden="true"></span>
+    band = `<section class="moment-pr prband" role="status" aria-label="${esc(`שיא חדש · ${label}: ${halfKg(pr.to)} ק״ג`)}"><span class="prband__rg" aria-hidden="true"></span><span class="prband__rg" aria-hidden="true"></span><span class="prband__rg" aria-hidden="true"></span>
       <span class="pr-badge sr-only">${DONE_ICONS.star}<span>שיא חדש</span></span>
       <p class="prband__label">${esc(label)}</p><p class="prband__big"><span class="num" id="momentPrNum" data-from="${esc(String(pr.from))}" data-to="${esc(String(pr.to))}">${esc(halfKg(pr.to))}</span></p><p class="prband__unit">ק״ג</p>${gain}</section>`;
   } else if (m.prs[0] || m.wodPr) {
@@ -1662,7 +1616,9 @@ function renderMomentActions(m) {
 // Is the done screen open for this saved set (every save from Home's card, and a record or a met
 // week from the full log)? Then its chips are the only share prompt (BL-103): no PR sheet, no bar.
 function doneScreenFor(entryId) {
-  return !!(momentState && momentState.model && momentState.model.entry && momentState.model.entry.id === entryId);
+  if (momentState && momentState.model && momentState.model.entry && momentState.model.entry.id === entryId) return true;
+  // WP-DAILY-1: a done sheet held by Home's card is the share prompt too; it opens when the card is left.
+  return !!(deferredMoment && deferredMoment.model && deferredMoment.model.entry && deferredMoment.model.entry.id === entryId);
 }
 function paintMoment() {
   if (!momentState) return;
@@ -1689,8 +1645,8 @@ function countUpPr() {
 function openWorkoutMoment(model, opts) {
   const overlay = document.getElementById("momentOverlay");
   if (!overlay || !model) return;
-  if (blockingDialogOpen()) { deferredMoment = { model, opts }; return; }
-  momentState = { model, share: "none", step: "done", line: "", file: null, opener: document.activeElement, manual: !!(opts && opts.manual) };
+  if (blockingDialogOpen() || (homeCardHoldsSave() && !(opts && opts.manual))) { deferredMoment = mergeHeldMoment(deferredMoment, { model, opts }); return; }
+  momentState = { model, share: "none", step: "done", line: "", file: null, opener: document.activeElement, manual: !!(opts && opts.manual), prRecord: (opts && opts.prRecord) || undefined };
   paintMoment();
   overlay.classList.toggle("moment-celebrate", model.level >= 1 && !(opts && opts.manual && model.level === 0));
   overlay.classList.toggle("burst", model.level === 2);
@@ -1715,7 +1671,7 @@ async function sendDoneShare() {
   paintMoment();
   const m = st.model, e = m.entry || null, mov = e ? movementById(e.exerciseId) : null, p = m.prs[0];
   let rec;
-  if (m.wodPr) rec = { movement: m.wodPr.name, memberName: userName };
+  if (m.wodPr) rec = { movement: m.wodPr.name, memberName: userName, wod: { name: m.wodPr.name, result: m.wodPr.hero || m.wodPr.result, unit: m.wodPr.unit, rx: m.wodPr.rx !== false } };
   else if (m.donePr || p) {
     const pr = m.donePr;
     rec = pr && pr.kind === "e1rm"
@@ -1787,7 +1743,8 @@ function momentAfterSet(entry, isEdit) {
   model.entry = entry;
   model.donePr = thisSetIsPr ? donePrFor(entry, model) : null;
   openWorkoutMoment(model);
-  return true;
+  // Held by Home's card (WP-DAILY-1): this save is confirmed like a plain one, the tick and the undo.
+  return !homeCardHoldsSave();
 }
 
 // ---------- Update notifications ----------
@@ -1939,25 +1896,6 @@ function nudgeViewportAfterModalClose() {
 }
 let notificationsOpenerEl = null;
 // `onlyIfUnseen` - NEVER OPEN AN EMPTY CHANGELOG THE MEMBER DID NOT ASK FOR.
-//
-// Reported from a real phone: "the מה חדש sheet opens on the log screen with
-// only אין עדכונים חדשים". Reproduced in Chromium, and the path is the bell,
-// not the boot gate: openHeaderNotifications() below prefers the COMMUNITY
-// notification centre when there is something unread there and falls back to
-// this sheet when window.openCommunityNotifCenter is missing or returns
-// false - which is exactly the state of a device where the badge is counting
-// real community notifications but the centre cannot open (community not
-// configured on this device, signed out, module off). The member taps a
-// badge that says three things are waiting and gets a full-screen changelog
-// that says nothing is.
-//
-// The guard goes INSIDE this function rather than at that one call site, so
-// it also covers the boot gate and any caller added later: a sheet opened on
-// the app's own initiative has to have something to say. The one caller that
-// deliberately passes nothing is Settings' "מה חדש" row, where an empty
-// sheet is the honest answer to a direct question.
-//
-// Returns whether it opened, so a caller can fall through to its own answer.
 function openNotifications(opts) {
   if (opts && opts.onlyIfUnseen && !unseenReleaseNotes().length) return false;
   notificationsOpenerEl = document.activeElement;
@@ -2226,21 +2164,6 @@ function shouldShowBackupConsent() {
   if (backupConsent !== null) return false;
   if (totalLoggedEntries() < 1) return false;
   // S4 is owed an answer before S5 may ask its own question.
-  //
-  // THIS USED TO READ `celebrationIsOpen()` AND THAT WAS A BUG, exposed when
-  // cloud.js's consent guard removed an async hop from the first-save path.
-  // "The arrival overlay has the .open class at this instant" and "the member
-  // has dismissed the arrival card" are different claims, and only the second
-  // is what S5 means. The first is a race: the consent card is evaluated by
-  // the render() inside saveSet(), which runs BEFORE celebrateFirstLog() —
-  // so whether it saw an open overlay depended entirely on how many
-  // microtasks happened to sit between the two, and an unrelated change in
-  // cloud.js was enough to flip it.
-  //
-  // firstLogArrivalPending is set synchronously at the moment the save
-  // decides it owes an arrival card, before that render can run, and cleared
-  // when the card is actually dismissed. No amount of re-interleaving can
-  // move it, because nothing observes the DOM to compute it.
   if (firstLogArrivalPending) return false;
   return cloudBackupConfigured();
 }
@@ -2341,7 +2264,11 @@ function emitCommunityPrCreated(entry, mov, detail) {
   if (improvement) record.improvement = improvement;
   // BL-103: when the done screen is up for this save, its circle chips are the one share
   // prompt. The record waits there and goes to the ticked circles on "סיום"; the old prompt stays shut.
-  if (doneScreenFor(entry.id)) { record.viaDone = true; momentState.prRecord = record; }
+  if (doneScreenFor(entry.id)) {
+    record.viaDone = true;
+    if (momentState && momentState.model && momentState.model.entry && momentState.model.entry.id === entry.id) momentState.prRecord = record;
+    else deferredMoment.prRecord = record; // held by Home's card; openWorkoutMoment hands it to the sheet
+  }
   communityPrEmitted.add(entry.id);
   try { bus.emit(events.PR_CREATED, { record }); } catch (e) { /* bus dropped it */ }
 }
@@ -2382,13 +2309,10 @@ function weightNeedsSanityCheck(weight, reference, ceiling) {
   if (!isFinite(weight) || weight <= 0) return false;
   return reference > 0 ? weight >= reference * ABSURD_WEIGHT_MULTIPLE : weight >= ceiling;
 }
-// How many prior entries of the same kind an exercise needs before a result
-// can be celebrated as a personal record. Design spec 5.3.1: with nothing on
-// file every set trivially beats everything, so calling the first one a
-// record is what teaches the member the word means nothing. Matches the
-// bronze rung of PR_TIERS, which moved from need 1 to need 3 for the same
-// reason.
-const MIN_ENTRIES_BEFORE_PR = 3;
+// The one record rule (WP-DAILY-1 and WP-DAILY-3, P2-3): a lift's second session can be a record (120, 125, 130
+// marks 125 and 130). The mark, the counts, the medals and the celebration all read it. Logged from the card, the
+// celebration waits until the trainee leaves the card and shows once (WP-DAILY-1).
+const MIN_ENTRIES_BEFORE_PR = 1;
 // Returns the athlete's own reference weight for one exercise, or 0 when
 // there is no history to be proportional to — a first-ever set of a movement
 // has no basis for suspicion and is never questioned.
@@ -2546,7 +2470,8 @@ async function saveSet(sanityConfirmed) {
       // neither gets the quiet check and the toast, nothing more.
       const loud = momentAfterSet(entry, !!existing);
       if (!loud) flashSaved();
-      celebrateAfterSave(null, loud ? null : (mov ? `נשמר: \u2068${movementHeName(mov)}\u2069, ${celebrationLabel}` : "נשמר"), existing ? null : () => deleteEntry(entry.id));
+      // Wave 5.8: a record on the card says so in its toast too (the quiet mark, heard by VoiceOver).
+      celebrateAfterSave(null, loud ? null : (celebratePR ? "שיא חדש · " : "") + (mov ? `נשמר: \u2068${movementHeName(mov)}\u2069, ${celebrationLabel}` : "נשמר"), existing ? null : () => deleteEntry(entry.id));
     }
     if (emitPR && prDetail) emitCommunityPrCreated(entry, mov, prDetail);
     // THE FEED FILLS ITSELF FROM REAL TRAINING. Last, deliberately, and after
@@ -2646,20 +2571,6 @@ async function queueAllLocalRecordsForSync() {
 }
 
 // ---- BL-141: everything else the member keeps, on every device ----------
-// The log syncs record by record above. What a member set or dismissed (style,
-// theme, text size, rest timer, targets, the done and recap dismissals, the
-// medals already announced, share preferences, session notes, WOD movement
-// tags) syncs here, by comparing it with what was last sent or received
-// (SETTINGS_SNAPSHOT_KEY) and queueing only what changed, as 'setting' rows
-// (session notes as 'session_note'). Last write wins by updatedAt.
-//
-// Device-only BY RULE, and so absent from both lists: body weight; the sync
-// machinery itself (consent, opt-out, cursors, the log owner, the outbox);
-// session, security and device identity (tokens, passkeys, MFA, the push
-// endpoint, the actor key); and facts about this install (install banners,
-// first-open date, last seen version, last file export). The inventory with
-// every key is in the BL-141 PR.
-// Literal names, not the *_KEY constants: most of those are declared further down this file.
 const SYNCED_LOCAL_SETTINGS = Object.freeze([
   "haimunia-demo:theme", "haimunia-demo:transparency", "haimunia-demo:style", "haimunia-demo:textScale", "haimunia-demo:emoji",
   "haimunia-demo:restSeconds", "haimunia-demo:restNotify", "haimunia-demo:recapDismissed", "haimunia-demo:personalWeeklyTarget", "haimunia-demo:momentWeekMet",
@@ -2847,6 +2758,8 @@ async function applyRemotePrivateRecord(row) {
     : row.record_type === "measure_type" ? sanitizeMeasureType(payload)
     : row.record_type === "measurement" ? sanitizeMeasurement(payload) : null;
   if (!deleted && !clean) return;
+  // BL-143: a delete older than this device's own later edit (still queued) loses, as on the server.
+  if (deleted && !shouldApplyRemote(row.record_type, row.record_id, Date.parse(row.deleted_at))) return;
   if (!deleted && clean && !shouldApplyRemote(row.record_type, row.record_id, isFinite(clean.updatedAt) ? clean.updatedAt : clean.ts)) return;
   // BL-63: delete wins. A live copy of a record this device deleted applies
   // only if its last change is newer than the tombstone. The device-authored
@@ -2867,6 +2780,8 @@ async function applyRemotePrivateRecord(row) {
     else if (row.record_type === "bodyweight") deleted ? await dbDeleteBodyweight(row.record_id) : await dbPutBodyweight(clean);
     else if (row.record_type === "measure_type") deleted ? await dbDeleteMeasureType(row.record_id) : await dbAddMeasureType(clean);
     else if (row.record_type === "measurement") deleted ? await dbDeleteMeasurement(row.record_id) : await dbPutMeasurement(clean);
+    const at = deleted ? Date.parse(row.deleted_at) : NaN;
+    if (isFinite(at)) await dbStampDeletion(row.record_type, row.record_id, at); // BL-143
   } finally { syncApplyingRemote.delete(key); }
 }
 
@@ -2976,20 +2891,6 @@ function prefillFromLast() {
   render();
 }
 // ---------- Confirm + undo for the offline log ----------
-// cloud.js already owns exactly this pattern for the community half
-// (askConfirm / closeConfirm / runConfirm + renderConfirmSheet, pinned by
-// test/community-confirm-flow.test.mjs), built precisely because three
-// different destructive-action patterns had grown side by side. It lives
-// inside that file's IIFE and never reaches window, so this side of the wall
-// cannot call it — what follows is the same pattern, the same markup, the
-// same two-button shape, deliberately NOT a third visual language and
-// deliberately not window.confirm(), which that same work removed.
-//
-// The finding that brought it here was an asymmetry, not a missing dialog:
-// blocking a club member confirms, deleting a post confirms, and deleting
-// the only data in this app that cannot be recreated — a logged set — did
-// not. A second finding was that no confirmation in the app names its
-// subject, so every message built below says which exercise and which set.
 let appConfirmDialog = null;
 // #content is rebuilt wholesale by render(), so the element that opened the
 // dialog is a stale node by the time we close it. The opener is re-found by
@@ -3011,7 +2912,9 @@ function restoreAppConfirmFocus() {
   if (el && typeof el.focus === "function") el.focus();
 }
 function closeAppConfirm() {
+  const c = appConfirmDialog;
   appConfirmDialog = null;
+  if (c && c.onCancel) setTimeout(c.onCancel, 0);
   // appConfirmDialog is already null, so this dialog no longer counts as open.
   // A confirm raised from inside another dialog (askDeleteCustomWod from the
   // WOD picker, say) must not unlock the page that dialog is still covering.
@@ -3032,6 +2935,7 @@ function runAppConfirm() {
   else if (c.action === "delete-custom-wod") deleteCustomWod(c.payload.id);
   else if (c.action === "save-set") saveSet(true);
   else if (c.action === "save-wod") saveWod(true);
+  else if (c.onConfirm) c.onConfirm();
   else render();
 }
 function renderAppConfirmSheet() {
@@ -3098,7 +3002,25 @@ let lastToastHtml = "";
 function paintToast() {
   const dock = document.getElementById("appToastDock");
   if (dock) dock.innerHTML = lastToastHtml = renderToastBar();
+  placeToast();
 }
+// Wave 5.8: the toast never covers a control of the logging card. Its slot is the top (under the status bar and
+// the offline pill); when a control is there, it sits just above the docked bar instead. Again on every scroll.
+function placeToast() {
+  const bar = document.getElementById("appToastBar"), card = bar && bar.firstElementChild;
+  if (!card) return;
+  const ctl = document.querySelectorAll("[data-home-composer] :is(button, input), #content .stepper :is(button, input)"); // and the full log's and the WOD's steppers
+  const hits = () => { const t = card.getBoundingClientRect(); return [...ctl].some((c) => { const r = c.getBoundingClientRect(); return r.width > 0 && r.bottom > t.top && r.top < t.bottom && r.right > t.left && r.left < t.right; }); };
+  bar.classList.remove("toast-rail--low");
+  if (!ctl.length || !hits()) return;
+  const save = document.querySelector('[data-home-composer] > [data-action="home-save"]'), nav = document.getElementById("bottomNavWrap");
+  const navTop = nav ? nav.getBoundingClientRect().top : innerHeight, sr = save && save.getBoundingClientRect();
+  const edge = sr && sr.bottom > navTop - 12 && sr.top < navTop ? sr.top : navTop; // שמירה stuck to the bar is part of it
+  bar.style.setProperty("--toast-low", Math.max(0, innerHeight - edge + 8) + "px");
+  bar.classList.add("toast-rail--low");
+  if (hits()) bar.classList.remove("toast-rail--low");
+}
+window.addEventListener("scroll", () => { if (document.getElementById("appToastBar")) requestAnimationFrame(placeToast); }, { passive: true });
 function renderToastBar() {
   if (!pendingToast) return "";
   // Painted into #appToastDock (index.html, inside #bottomNavWrap: z-index 30, under every dialog). WP-B (I-17):
@@ -3206,62 +3128,182 @@ function closeEditSheet() {
   const el = o && document.querySelector(`[data-action="${cssSel(o.action)}"][data-id="${cssSel(o.id)}"]`);
   if (el && typeof el.focus === "function") el.focus();
 }
-async function saveEditSheet() {
-  const es = editSheet;
-  const e = es && entries.find((x) => x.id === es.id);
-  if (!e) { closeEditSheet(); return; }
-  const keep = { selectedId, movementExplicitlyChosen, logEntryType, weight, reps, sets, durationSeconds, logDate, logDateExplicitlyChosen, editingEntryId };
-  selectedId = e.exerciseId; movementExplicitlyChosen = true;
-  logEntryType = es.type; weight = es.weight; reps = es.reps; sets = es.sets;
-  if (es.type === "duration") durationSeconds = es.durationSeconds;
-  logDate = e.date; logDateExplicitlyChosen = true; editingEntryId = e.id;
-  editSheet = null;
-  try { await saveSet(); }
-  finally {
-    // A save stopped by the unusual-weight question finishes from that question, with this state.
-    if (!appConfirmDialog) {
-      selectedId = keep.selectedId; movementExplicitlyChosen = keep.movementExplicitlyChosen; logEntryType = keep.logEntryType;
-      weight = keep.weight; reps = keep.reps; sets = keep.sets; durationSeconds = keep.durationSeconds;
-      logDate = keep.logDate; logDateExplicitlyChosen = keep.logDateExplicitlyChosen; editingEntryId = keep.editingEntryId;
-    }
-  }
-  releaseScrollLockIfLastDialog();
-  render();
-}
-function editSheetStepper(k, label, value) {
-  return `<div class="stepper" role="group" aria-label="${esc(label)}">
-    <button type="button" data-action="edit-inc" data-k="${k}" data-d="1" aria-label="${esc("הוספה ל" + label)}">${HOME_ICONS.plus}</button>
-    <div class="stepper__val"><span class="num">${esc(String(value))}</span><small>${esc(label)}</small></div>
-    <button type="button" data-action="edit-inc" data-k="${k}" data-d="-1" aria-label="${esc("הורדה מ" + label)}">${HOME_ICONS.minus}</button></div>`;
-}
-function renderEditSheet() {
-  const es = editSheet;
-  const e = es && entries.find((x) => x.id === es.id);
-  if (!e) return "";
-  const mov = movementById(e.exerciseId);
-  const nums = es.type === "duration"
-    ? `<div class="steppers">${editSheetStepper("w", "משקל · ק״ג", Math.round(es.weight * 100) / 100)}</div><p class="edit-sheet__note">זמן ההחזקה: <span class="num">${bidiUnit(formatDuration(es.durationSeconds))}</span></p>`
-    : `<div class="steppers">${editSheetStepper("w", "משקל · ק״ג", Math.round(es.weight * 100) / 100)}<div class="steppers__pair">${editSheetStepper("r", "חזרות", es.reps)}${editSheetStepper("s", "סטים", es.sets)}</div></div>`;
-  return `<div class="modal-overlay open confirm-overlay" id="editSheetOverlay" data-action="close-edit-sheet" role="dialog" aria-modal="true" aria-labelledby="editSheetTitle">
-      <div class="modal-sheet confirm-sheet edit-sheet">
-        <h2 id="editSheetTitle" class="confirm-sheet__title">עריכת אימון</h2>
-        <p class="confirm-sheet__body"><b><bdi>${esc(mov ? movementHeName(mov) : "?")}</bdi></b> · ${esc(fmtDate(e.date))}</p>
-        ${nums}
-        <div class="edit-sheet__btns">
-          <button type="button" class="chip-btn primary" data-action="save-edit-sheet">שמירת שינויים</button>
-          <button type="button" class="chip-btn danger" data-action="delete-entry" data-id="${esc(e.id)}">מחיקה</button>
-        </div>
-      </div>
-    </div>`;
-}
 // BL-147. The owner logged a WOD and could not open it: on Home it was a name and the word WOD,
 // with nothing to tap. A logged WOD is a first-class entry now. Every place that lists one (Home,
 // the days, the benchmarks in שיאים, the WOD's own history) opens this sheet, which shows every
 // field that was saved, and from it the WOD is edited, deleted with undo, or shared.
+// BL-148: a WOD reads like the gym whiteboard. Its name (or format and time), the result with Rx,
+// then the movements one per line, Hebrew first. The movements come from the WOD's own text (a custom
+// WOD's builder line, a benchmark's Hebrew and English lines) or its EMOM rotation.
+const WOD_MOVE_HE_SRC = {
+  "Air Squat": "סקוואט אוויר", "Pistols (Single-Leg Squat)": "פיסטול", "Push-Ups": "שכיבות סמיכה", "Pull-Ups": "מתח",
+  "Chest-to-Bar Pull-Ups": "מתח חזה למוט", "Strict Pull-Ups": "מתח סטריקט", "Kipping Pull-Ups": "מתח קיפינג", "Banded Pull-Ups": "מתח עם גומייה",
+  "Bar Muscle-Ups": "מאסל-אפ במוט", "Ring Muscle-Ups": "מאסל-אפ בטבעות", "Muscle-Ups": "מאסל-אפ", "Ring Dips": "מקבילים בטבעות",
+  "Handstand Push-Ups": "שכיבות סמיכה בעמידת ידיים", "HSPU": "שכיבות סמיכה בעמידת ידיים", "Handstand Walk": "הליכת ידיים",
+  "Wall Walks": "הליכה על הקיר", "Toes-to-Bar": "רגליים למוט", "Knees-to-Elbows": "ברכיים למרפקים", "Sit-Ups": "בטן",
+  "GHD Sit-Ups": "בטן ב-GHD", "Burpees": "ברפי", "Burpee Box Jump-Overs": "ברפי וקפיצה מעל קופסה", "Box Jumps": "קפיצות לקופסה",
+  "Box Step-Ups": "עליות לקופסה", "Rope Climbs": "טיפוס חבל", "Double-Unders": "דילוגים כפולים", "Single-Unders": "דילוגים",
+  "Ring Rows": "חתירה בטבעות", "Mountain Climbers": "מטפסי הרים", "Jumping Lunges": "לאנג'ים בקפיצה", "Lunges": "לאנג'ים",
+  "Walking Lunge": "לאנג'ים בהליכה", "Plank Hold": "פלאנק", "Wall Sit": "ישיבה על הקיר", "V-Ups": "וי-אפ", "Squats": "סקוואט",
+  "Back Squat": "סקוואט אחורי", "Front Squat": "סקוואט קדמי", "Overhead Squat": "סקוואט מעל הראש", "OHS": "סקוואט מעל הראש",
+  "Deadlift": "דדליפט", "Sumo Deadlift": "דדליפט סומו", "Romanian Deadlift": "דדליפט רומני", "Clean": "קלין", "Power Clean": "פאואר קלין",
+  "Hang Clean": "האנג קלין", "Hang Power Clean": "האנג פאואר קלין", "Squat Clean": "סקוואט קלין", "Clean and Jerk": "קלין וג'רק",
+  "Snatch": "סנאץ'", "Power Snatch": "פאואר סנאץ'", "Hang Snatch": "האנג סנאץ'", "Squat Snatch": "סקוואט סנאץ'", "Split Jerk": "ספליט ג'רק",
+  "Push Jerk": "פוש ג'רק", "Push Press": "פוש פרס", "Strict Press": "לחיצת כתפיים", "Bench Press": "לחיצת חזה", "Thruster": "תראסטר",
+  "Sumo Deadlift High Pull": "סומו היי פול", "Front Rack Lunge": "לאנג' במתלה קדמי", "Overhead Lunge": "לאנג' מעל הראש",
+  "KB Swings (Russian)": "קטלבל סווינג רוסי", "KB Swings (American)": "קטלבל סווינג אמריקאי", "KB Swings": "קטלבל סווינג",
+  "Swings": "סווינג", "Goblet Squat": "גובלט סקוואט", "Turkish Get-Up": "טורקיש גט-אפ", "Wall Balls": "זריקות כדור לקיר",
+  "Devil Press": "דוויל פרס", "Man Makers": "מן מייקר", "Farmers Carry": "הליכת חקלאי", "Sled Push": "דחיפת מזחלת", "Sled Pull": "משיכת מזחלת",
+  "Run (Meters)": "ריצה (מטרים)", "Run": "ריצה", "Row (Meters)": "חתירה (מטרים)", "Row (Calories)": "חתירה (קלוריות)", "Row": "חתירה",
+  "Bike (Calories)": "אופניים (קלוריות)", "Assault Bike (Calories)": "אסולט בייק (קלוריות)", "Echo Bike (Calories)": "אקו בייק (קלוריות)",
+  "Ski Erg (Calories)": "סקי (קלוריות)", "Swim (Meters)": "שחייה (מטרים)", "Sprint (Meters)": "ספרינט (מטרים)",
+};
+function wodFold(s) { return String(s || "").toLowerCase().replace(/&/g, " and ").replace(/\band\b/g, "").replace(/[^a-z0-9]/g, "").replace(/(es|s)$/, ""); }
+const WOD_MOVE_HE = bag();
+for (const k in WOD_MOVE_HE_SRC) WOD_MOVE_HE[wodFold(k)] = WOD_MOVE_HE_SRC[k];
+function wodMoveHe(en) {
+  const f = wodFold(en);
+  if (WOD_MOVE_HE[f]) return WOD_MOVE_HE[f];
+  const m = /^(kb|db)(.+)$/.exec(f);
+  if (m && WOD_MOVE_HE[m[2]]) return WOD_MOVE_HE[m[2]] + (m[1] === "kb" ? " בקטלבל" : " במשקולת יד");
+  const mv = movementByAnyName(en), he = mv ? movementHeName(mv) : "";
+  return /[\u05d0-\u05ea]/.test(he) ? he : "";
+}
+function wodMoveWeighted(en, kg) {
+  if (kg > 0) return true;
+  const f = wodFold(en), t = f && allWodMovementTags().find((x) => wodFold(x.name) === f);
+  return t ? WOD_MOVE_CATEGORIES_WITH_WEIGHT.has(t.category) : /^(kb|db)/.test(f) || !!(f && movementByAnyName(en));
+}
+// One line of WOD text: its head (AMRAP 20:, 3 rounds:, 21-15-9) and its movements.
+function wodParseLine(s, he) {
+  const out = { fmt: "", minutes: 0, rounds: 0, each: "", scheme: "", items: [] };
+  s = String(s || "").trim();
+  let m;
+  if (!he && (m = /^(AMRAP|EMOM|Tabata)\s*(\d+)?\s*:\s*/i.exec(s))) { out.fmt = m[1].toLowerCase() === "tabata" ? "Tabata" : m[1].toUpperCase(); out.minutes = +m[2] || 0; s = s.slice(m[0].length); }
+  if (he && (m = /^(?:כמה שיותר סבבים|כל דקה),?\s*(?:ב-)?(\d+)\s*דקות:\s*/.exec(s))) { out.minutes = +m[1]; s = s.slice(m[0].length); }
+  if ((m = (he ? /^(\d+)\s+סבבים(?:\s+של\s+(\d+))?[^:]*:\s*/ : /^(\d+)\s+rounds?(?:\s+of\s+(\d+))?[^:]*:\s*/i).exec(s))) { out.rounds = +m[1]; out.each = m[2] || ""; s = s.slice(m[0].length); }
+  if ((m = /^(\d+(?:-\d+)+(?:\.\.\.\d+)?|\d+ עד \d+)\s*:?\s*/.exec(s))) { out.scheme = m[1]; s = s.slice(m[0].length); }
+  const timeRe = he ? /,?\s*על זמן$/ : /,?\s*for time$/i;
+  let parts = s.split(/\s*[,\n]\s*/).map((p) => p.replace(timeRe, "").trim()).filter((p) => p && !/^לפי /.test(p));
+  if (out.scheme && parts.length === 1) parts = parts[0].split(he ? /\s+ו(?=\S)/ : /\s+(?:&|and)\s+/i);
+  out.items = parts.map((p) => {
+    const r = /^(\d+(?:[.:]\d+)?(?:m|mi|cal|")?)\s+(.+)$/i.exec(p);
+    let name = r ? r[2] : p, kg = 0;
+    const k = /\s*@?\s*(\d+(?:\.\d+)?)\s*(?:kg|ק["״]ג)$/i.exec(name);
+    if (k) { kg = +k[1]; name = name.slice(0, k.index); }
+    return { reps: r ? r[1] : "", name: name.trim(), kg };
+  });
+  return out;
+}
+function wodMoveNames(en) { const he = /[\u05d0-\u05ea]/.test(en) ? "" : wodMoveHe(en); return he ? { he, en } : { he: en, en: "" }; }
+function wodPlan(w) {
+  const p = { fmt: "", minutes: 0, cap: 0, rounds: 0, scheme: "", moves: [] };
+  if (!w) return p;
+  if (w.scoreType === "emom" && Array.isArray(w.emomMovements)) {
+    p.fmt = "EMOM"; p.minutes = w.emomMinutes || 0;
+    p.moves = w.emomMovements.map((n, i) => {
+      const t = (w.emomMovementTypes && w.emomMovementTypes[i]) || "reps", kg = (w.emomTargetWeights && w.emomTargetWeights[i]) || 0;
+      if (t === "rest") return { reps: "", he: "מנוחה", en: "", kg: 0, weighted: false };
+      const reps = t === "duration" ? formatDuration((w.emomTargetDurations && w.emomTargetDurations[i]) || 0) : String((w.emomTargetReps && w.emomTargetReps[i]) || "");
+      return { reps, ...wodMoveNames(n), kg, weighted: wodMoveWeighted(n, kg) };
+    });
+    return p;
+  }
+  const en = wodParseLine(w.desc, false);
+  const heSrc = Object.prototype.hasOwnProperty.call(WOD_DESC_HE, w.id) ? WOD_DESC_HE[w.id] : "";
+  const he = heSrc ? wodParseLine(heSrc, true) : null;
+  p.fmt = en.fmt || (w.scoreType === "amrap" ? "AMRAP" : w.scoreType === "load" ? "משקל מקסימלי" : "For Time");
+  p.minutes = en.minutes || (he && he.minutes) || (p.fmt === "AMRAP" && w.timeCapSeconds ? Math.round(w.timeCapSeconds / 60) : 0);
+  p.cap = p.fmt === "For Time" ? w.timeCapSeconds || 0 : 0;
+  p.rounds = en.rounds || (he && he.rounds) || (w.rounds > 1 ? w.rounds : 0);
+  p.scheme = w.scheme || en.scheme || (he && he.scheme) || "";
+  p.partner = w.partner === true;
+  const each = en.each || (he && he.each) || "";
+  const pair = !!he && he.items.length === en.items.length;
+  p.moves = (he || en).items.map((it, i) => {
+    const enName = he ? (pair ? en.items[i].name : "") : it.name, kg = it.kg || (pair ? en.items[i].kg : 0);
+    return { reps: it.reps || each, ...(he ? { he: it.name, en: enName } : wodMoveNames(it.name)), kg, weighted: wodMoveWeighted(enName, kg) };
+  });
+  return p;
+}
+// The benchmarks' prescribed loads, men/women, as the whiteboard writes them.
+const WOD_RX_LOADS = { fran: "תראסטר 43/29", grace: "61/43", isabel: "61/43", diane: "דדליפט 102/70", elizabeth: "קלין 61/43",
+  karen: "כדור 9/6", helen: "קטלבל 24/16", nancy: "43/29", jackie: "תראסטר 20/15", kelly: "כדור 9/6", eva: "קטלבל 32/24",
+  amanda: "סנאץ' 61/43", "fight-gone-bad": "כדור 9/6, סומו היי פול ופוש פרס 34/25", dt: "70/47", randy: "34/25", nate: "קטלבל 32/24",
+  danny: "פוש פרס 52/34", badger: "43/29", "the-seven": "תראסטר 61/43, דדליפט 111/75, קטלבל 32/24", hansen: "קטלבל 32/24, סקוואט 61/43", glen: "61/43" };
+// A custom WOD saved with no name of its own, or with a word that names nothing ("אימון"), is titled by
+// its format and time, as the whiteboard would.
+const WOD_GENERIC_NAMES = new Set(["אימון", "אימונים", "wod", "ווד", "workout", "אימוןהיום", "wodהיום", "ווdהיום"]);
+function wodNameless(w) { return !!w && (w.autoName === true || WOD_GENERIC_NAMES.has(String(w.name || "").toLowerCase().replace(/[\s'"\u05f3\u05f4-]/g, ""))); }
+function wodFmtTime(p) { return p.fmt + (p.minutes ? ` ${p.minutes} דק׳` : ""); }
+function wodTitle(w) { return !w ? "WOD" : wodNameless(w) ? wodFmtTime(wodPlan(w)) : w.name; }
+// A WOD whose definition is gone (a custom WOD deleted elsewhere) still has a result to show.
+function wodNameOf(e) { return wodTitle(e && wodById(e.wodId)); }
+// What sits above the movement list: the format and time (when the title is a name), rounds or scheme, cap.
+function wodMetaParts(w, p) {
+  const out = [];
+  if (!wodNameless(w) && p.fmt) out.push(wodFmtTime(p));
+  if (p.fmt === "Tabata") out.push("20 שנ׳ עבודה, 10 שנ׳ מנוחה");
+  if (p.rounds > 1) out.push(`${p.rounds} סבבים`);
+  if (p.scheme) out.push(p.scheme);
+  if (p.fmt === "EMOM") out.push("תחנה בכל דקה, לפי הסדר");
+  if (p.fmt === "For Time" && !p.rounds && !p.scheme && p.moves.length >= 5) out.push("צ'יפר: הכול ברצף, פעם אחת");
+  if (p.cap) out.push(`מגבלת זמן ${formatClock(p.cap)}`);
+  if (p.partner) out.push("בזוגות");
+  if (w && WOD_RX_LOADS[w.id]) out.push(`Rx: ${WOD_RX_LOADS[w.id]} ק״ג`);
+  return out;
+}
+// The result as the whiteboard writes it, with nothing at zero.
+function wodScoreText(e) {
+  if (!e) return "";
+  if (e.scoreType === "time") return e.timeSeconds > 0 ? formatClock(e.timeSeconds) : "";
+  if (e.scoreType === "amrap") {
+    const r = e.rounds || 0, x = e.reps || 0;
+    return [r > 0 ? (r === 1 ? "סבב אחד" : `${r} סבבים`) : "", x > 0 ? (x === 1 ? "חזרה אחת" : `${x} חזרות`) : ""].filter(Boolean).join(" + ");
+  }
+  if (e.scoreType === "emom") {
+    const w = wodById(e.wodId), n = (w && w.emomMinutes) || 0, kg = Number(e.weight) > 0 ? ` · ${kgText(e.weight)} ק״ג` : "";
+    if (typeof e.emomRounds === "number") return (n && e.emomRounds >= n ? `כל ${n} הסבבים` : n ? `${e.emomRounds} מתוך ${n} סבבים` : `${e.emomRounds} סבבים`) + kg;
+    const reps = (e.emomReps || []).filter((x) => x > 0); return reps.length ? `${reps.join(" · ")} חזרות` : "";
+  }
+  return Number(e.weight) > 0 ? `${kgText(e.weight)} ק״ג` : "";
+}
+// The share card's big number and the word under it.
+function wodHero(e) {
+  const r = e.rounds || 0, x = e.reps || 0;
+  return e.scoreType === "time" ? { hero: formatClock(e.timeSeconds || 0), unit: "זמן" }
+    : e.scoreType === "amrap" ? (x > 0 ? { hero: `${r}+${x}`, unit: "סבבים + חזרות" } : { hero: String(r), unit: "סבבים" })
+    : e.scoreType === "emom" ? (typeof e.emomRounds === "number" ? { hero: String(e.emomRounds), unit: "סבבים" } : { hero: (e.emomReps || []).join("·"), unit: "חזרות בכל תחנה" }) : { hero: kgText(e.weight || 0), unit: "ק״ג" };
+}
+function wodEffortShort(rx) { return rx === WOD_EFFORT_PLUS ? "Rx+" : rx ? "Rx" : "Scaled"; }
+function wodEffortPill(rx) { return `<span class="wod-pill wod-pill--${rx === WOD_EFFORT_PLUS ? "plus" : rx ? "rx" : "scaled"}" lang="en">${wodEffortShort(rx)}</span>`; }
+// The one short line of the day and Home rows: "AMRAP 12 · 5 סבבים · Scaled".
+function wodRowText(e) { return [wodNameOf(e), wodScoreText(e), wodEffortShort(e.rx)].filter(Boolean).join(" · "); }
+function wodRowHtml(e) {
+  const s = wodScoreText(e);
+  return `<span class="wod-row-line"><b><bdi>${esc(wodNameOf(e))}</bdi></b>${s ? ` · <span class="num">${bidiUnit(s)}</span>` : ""} · <bdi lang="en">${wodEffortShort(e.rx)}</bdi>${e.partnerTag ? ` · ${bidiText(e.partnerTag)}` : ""}${e.isPR ? ' <span class="tag">שיא</span>' : ""}</span>`;
+}
+// The scaled weight a saved entry gives movement i: its own (scaledWeights), or the single older
+// scaledWeight when only one movement carries a weight.
+function wodScaledFor(e, p, i) {
+  if (!e || e.rx !== false) return 0;
+  if (Array.isArray(e.scaledWeights)) return Number(e.scaledWeights[i]) || 0;
+  const weighted = p.moves.map((m, j) => (m.weighted ? j : -1)).filter((j) => j >= 0);
+  return e.scaledWeight && weighted.length === 1 && weighted[0] === i ? e.scaledWeight : 0;
+}
+function wodMovesHtml(w, e) {
+  const p = wodPlan(w);
+  if (!p.moves.length) return w && w.desc ? `<p class="wod-sheet__meta">${bidiText(w.desc)}</p>` : "";
+  const rows = p.moves.map((m, i) => {
+    const sc = wodScaledFor(e, p, i);
+    const kg = sc ? `<span class="wod-move__kg"><span class="num">${bidiUnit(kgText(sc) + " ק״ג")}</span>${m.kg && m.kg !== sc ? `<small lang="en">Rx ${esc(kgText(m.kg))}</small>` : ""}</span>`
+      : m.kg ? `<span class="wod-move__kg"><span class="num">${bidiUnit(kgText(m.kg) + " ק״ג")}</span></span>` : "";
+    return `<li class="wod-move" data-wod-move="${i}"><span class="wod-move__reps num">${esc(m.reps)}</span><span class="wod-move__name"><bdi>${esc(m.he)}</bdi>${m.en ? `<small lang="en"><bdi>${esc(m.en)}</bdi></small>` : ""}</span>${kg}</li>`;
+  }).join("");
+  return `<ol class="wod-sheet__moves">${rows}</ol>`;
+}
 let wodSheet = null;
 let wodSheetOpener = null;
-// A WOD whose definition is gone (a custom WOD deleted elsewhere) still has a result to show.
-function wodNameOf(e) { const w = e && wodById(e.wodId); return w ? w.name : "WOD"; }
 function openWodSheet(id, opener) {
   if (!wodEntries.some((x) => x.id === id)) return;
   wodSheetOpener = opener || { action: "open-wod-sheet", id };
@@ -3281,39 +3323,26 @@ function closeWodSheet(opts) {
   const el = o && document.querySelector(`[data-action="${cssSel(o.action)}"][data-id="${cssSel(o.id)}"]`);
   if (el && typeof el.focus === "function") el.focus();
 }
-function wodSheetField(label, valueHtml, key) {
-  return `<div class="wod-sheet__f" data-wod-field="${key}"><dt>${esc(label)}</dt><dd>${valueHtml}</dd></div>`;
-}
-function wodResultHtml(e) {
-  if (e.scoreType === "time") return `<span class="num">${bidiUnit(formatClock(e.timeSeconds || 0))}</span>`;
-  if (e.scoreType === "amrap") return `<span class="num">${esc(String(e.rounds || 0))}</span> סבבים + <span class="num">${esc(String(e.reps || 0))}</span> חזרות`;
-  if (e.scoreType === "emom") return `<span class="num">${bidiUnit((e.emomReps || []).join(" · ") || "0")}</span> חזרות`;
-  return `<span class="num">${bidiUnit(kgText(Number(e.weight) || 0) + " ק״ג")}</span>`;
-}
 function renderWodSheet() {
   const e = wodSheet && wodEntries.find((x) => x.id === wodSheet.id);
   if (!e) return "";
-  const w = wodById(e.wodId);
-  const name = wodNameOf(e);
+  const w = wodById(e.wodId), p = wodPlan(w), meta = wodMetaParts(w, p), score = wodScoreText(e);
   const inCircle = typeof window.communityCircleIds === "function" && window.communityCircleIds().length > 0;
-  const fields = [
-    wodSheetField("תאריך", esc(calDayHeading(e.date)), "date"),
-    wodSheetField("איך מודדים", esc(SCORE_TYPE_LABELS[e.scoreType] || e.scoreType), "format"),
-    wodSheetField("תוצאה", wodResultHtml(e), "result"),
-    wodSheetField("איך ביצעתם", esc(wodEffortLabel(e.rx)), "effort"),
-    !e.rx && e.scaledWeight ? wodSheetField("משקל מותאם", `<span class="num">${bidiUnit(kgText(e.scaledWeight) + " ק״ג")}</span>`, "scaled") : "",
-    e.partnerTag ? wodSheetField("פרטנר", bidiText(e.partnerTag), "partner") : "",
-    e.notes ? wodSheetField("הערה", bidiText(e.notes), "notes") : "",
-  ].join("");
+  const loose = e.rx === false && !Array.isArray(e.scaledWeights) && e.scaledWeight > 0 && !p.moves.some((_, i) => wodScaledFor(e, p, i));
   return `<div class="modal-overlay open confirm-overlay" id="wodSheetOverlay" data-action="close-wod-sheet" role="dialog" aria-modal="true" aria-labelledby="wodSheetTitle">
       <div class="modal-sheet confirm-sheet edit-sheet wod-sheet" data-wod-sheet="${esc(e.id)}">
-        <h2 id="wodSheetTitle" class="confirm-sheet__title"><bdi>${esc(name)}</bdi>${e.isPR ? ' <span class="tag">שיא</span>' : ""}</h2>
-        ${w ? wodDescHtml(w) : ""}
-        <dl class="wod-sheet__fields">${fields}</dl>
+        <h2 id="wodSheetTitle" class="wod-sheet__title"><bdi>${esc(wodTitle(w))}</bdi>${e.isPR ? ' <span class="tag">שיא</span>' : ""}</h2>
+        <p class="wod-sheet__date" data-wod-field="date">${esc(calDayHeading(e.date))}</p>
+        <p class="wod-sheet__result" data-wod-field="result">${score ? `<span class="wod-sheet__score num">${bidiUnit(score)}</span> ` : ""}<span data-wod-field="effort">${wodEffortPill(e.rx)}</span></p>
+        ${meta.length ? `<p class="wod-sheet__meta" data-wod-field="format">${meta.map((x) => `<bdi>${esc(x)}</bdi>`).join(" · ")}</p>` : ""}
+        ${wodMovesHtml(w, e)}
+        ${loose ? `<p class="wod-sheet__line" data-wod-field="scaled">משקל מותאם: <span class="num">${bidiUnit(kgText(e.scaledWeight) + " ק״ג")}</span></p>` : ""}
+        ${e.partnerTag ? `<p class="wod-sheet__line" data-wod-field="partner">עם פרטנר: ${bidiText(e.partnerTag)}</p>` : ""}
+        ${e.notes ? `<p class="wod-sheet__line wod-sheet__note" data-wod-field="notes">${bidiText(e.notes)}</p>` : ""}
         <div class="edit-sheet__btns">
           ${w ? `<button type="button" class="chip-btn primary" data-action="wod-sheet-edit" data-id="${esc(e.id)}">עריכה</button>` : ""}
           ${inCircle ? `<button type="button" class="chip-btn" data-action="wod-sheet-share" data-day="${esc(e.date)}">${HOME_ICONS.share}שיתוף</button>` : ""}
-          <button type="button" class="chip-btn danger" data-action="delete-wod-entry" data-id="${esc(e.id)}">מחיקה</button>
+          <button type="button" class="chip-btn danger wod-sheet__delete" data-action="delete-wod-entry" data-id="${esc(e.id)}">מחיקת האימון</button>
         </div>
       </div>
     </div>`;
@@ -3758,21 +3787,6 @@ function saveWelcomeForm(name) {
   // BL-120: the first screen after the welcome sheet is Home's quick card ("רשמו את הסט הראשון").
   if (firstRun && tab === "add" && !urlTabRaw) tab = "home";
   // Design spec §1.2. This function used to open the five-screen explainer
-  // straight after the welcome sheet - a second full-screen gate whose
-  // primary button carried the same label as the one just tapped. The
-  // explainer is now pulled by the member from the tour card on רישום
-  // (shouldShowTourCard) or from Settings, and nothing at all opens between
-  // the welcome sheet and the logging screen.
-  //
-  // The celebration ordering this comment used to explain is now moot from
-  // here (there is no second overlay to stack against), but the deferral
-  // machinery it describes is unchanged and still governs every other
-  // dialog - see showCelebration()'s blockingDialogOpen() gate.
-  //
-  // Still checked here, because "edit profile" is the surface where a
-  // box-start date is actually entered, and a date entered by a member who
-  // already has sessions on file can legitimately qualify for tenure badges
-  // (which, since the audit, are silent anyway - §5.2 tier C).
   checkForNewAchievements();
   render();
 }
@@ -3902,13 +3916,37 @@ function loadIllustrations() {
   s.onerror = () => { illLoading = false; s.remove(); };
   document.head.appendChild(s);
 }
+// WP-DAILY-3: records at a glance, the % helper and the second-device landing (src/records.js, .css).
+let recLoading = false;
+function recs() {
+  if (window.BoxRecords || recLoading) return window.BoxRecords || null;
+  recLoading = true;
+  const l = document.createElement("link");
+  l.rel = "stylesheet"; l.href = "./src/records.css";
+  document.head.appendChild(l);
+  const s = document.createElement("script");
+  s.src = "./src/records.js";
+  s.onload = () => render();
+  s.onerror = () => { recLoading = false; s.remove(); };
+  document.head.appendChild(s);
+  return null;
+}
+(window.requestIdleCallback || setTimeout)(recs, { timeout: 2000 });
+const recH = () => ({ esc, bidiUnit, fmtDate, kg: kgText, est: estKgText, round: (kg) => roundToIncrement(kg, pctIncrement), inc: formatPlateKg(pctIncrement) });
+// The second-device landing (records.js landingState): an empty log of a signed-in member.
+function logLandingHtml() {
+  const R = recs(), info = typeof window.communityLogLanding === "function" ? window.communityLogLanding() : null;
+  if (!R) return info && info.phase === "pulling" && !entries.length && !wodEntries.length ? '<section class="composer" aria-busy="true"></section>' : "";
+  return R.landingHtml(R.landingState(info, !entries.length && !wodEntries.length, window.BoxRecords_dismissed()));
+}
 // WP-A: the sheet presentation and the navigation gestures (src/sheet.js, src/gestures.js, src/sheet.css).
 function loadShell() {
   if (window.BLSheet) return;
   const l = document.createElement("link");
   l.rel = "stylesheet"; l.href = "./src/sheet.css";
   document.head.appendChild(l);
-  for (const f of ["sheet", "gestures"]) { const s = document.createElement("script"); s.src = `./src/${f}.js`; document.head.appendChild(s); }
+  l.insertAdjacentHTML("afterend", '<link rel="stylesheet" href="./src/me-sheet.css">');
+  for (const f of ["sheet", "gestures", "me-sheet"]) { const s = document.createElement("script"); s.src = `./src/${f}.js`; document.head.appendChild(s); }
 }
 function setStylePref(v) {
   stylePref = BoxLogTheme.normalizeStyle(v);
@@ -3937,24 +3975,13 @@ function setThemePref(pref) {
   applyThemePref();
   refreshAppearanceFields();
 }
-function setTransparencyPref(v) {
-  if (v !== "on" && v !== "off") return;
-  transparencyPref = v;
-  BoxLogTheme.write("transparency", v, localStorage);
-  applyThemePref();
-  refreshAppearanceFields();
-}
 // One shape for both controls: a labelled radiogroup. Selection is carried
 // by border and weight, never by color alone.
 function renderAppearanceSection(scope) {
   // Drawn in the settings sheet and on Me; ids carry a suffix so they never repeat.
   const sx = scope ? "-" + scope : "";
   const themeNote = BoxLogTheme.darkSupported() ? "" : `<div class="appearance-note">הדפדפן הזה תומך רק בערכת נושא בהירה.</div>`;
-  const glassOff = BoxLogTheme.reducedTransparency() || !BoxLogTheme.blurSupported();
-  const glassNote = BoxLogTheme.reducedTransparency()
-    ? "המכשיר מבקש פחות שקיפות, אז הכרטיסים נשארים אטומים."
-    : !BoxLogTheme.blurSupported() ? "הדפדפן הזה לא יודע לטשטש רקע, אז הכרטיסים נשארים אטומים."
-    : "כרטיסים ופסים שקופים למחצה, עם טשטוש של מה שמאחוריהם.";
+  // WP-D (I-29): transparency is no longer a choice on Me; a stored preference still applies.
   const radio = (action, val, label, on, disabled) => `<button class="segmented-opt" data-action="${action}" data-pref="${val}" role="radio" aria-checked="${on}"${disabled ? " disabled" : ""}>${label}</button>`;
   return `<div id="appearanceField${sx}" data-appearance-root="${esc(scope || "")}">
     <div id="styleRowLabel${sx}" class="appearance-label">סגנון</div>
@@ -3965,11 +3992,6 @@ function renderAppearanceSection(scope) {
     <div id="themeRow${sx}" class="segmented" role="radiogroup" aria-labelledby="themeRowLabel${sx}">
       ${BoxLogTheme.THEMES.map((t) => radio("set-theme", t.id, t.name, themePref === t.id, false)).join("")}
     </div>${themeNote}
-    <div id="transparencyRowLabel${sx}" class="appearance-label">שקיפות</div>
-    <div id="transparencyRow${sx}" class="segmented" role="radiogroup" aria-labelledby="transparencyRowLabel${sx}">
-      ${radio("set-transparency", "off", "כבויה", transparencyPref === "off" || glassOff, glassOff)}${radio("set-transparency", "on", "פעילה", transparencyPref === "on" && !glassOff, glassOff)}
-    </div>
-    <div class="appearance-note">${esc(glassNote)}</div>
   </div>`;
 }
 // Kept for the callers that drew the old three-state row.
@@ -4123,24 +4145,6 @@ async function importDataFromFile(file) {
     measureEntries: sanitizeList(data.measureEntries, sanitizeMeasurement, LIMITS.importItems),
   };
   // AN IMPORTED RESULT MUST POINT AT A WOD THAT EXISTS. Live bug hunt, fresh
-  // round 8 (2026-09-15).
-  //
-  // Nothing validated wodId on the way in, so a backup carrying a result for
-  // a WOD that no longer exists - a deleted custom WOD, an older-shape file, a
-  // hand-edited one - imported cleanly and then sat in the calendar forever as
-  // "? מלא (Rx) 8:20". Its edit pencil was a SILENT no-op, because
-  // startEditWodEntry() bails on `if (!w) return;`, so the only way out was
-  // delete, with nothing on screen explaining what the row even was.
-  //
-  // restoreWodEntry() already refuses to bring back an entry whose WOD is
-  // gone, and says why - that guard was written after this exact failure mode
-  // was found on the undo path. Import never got it.
-  //
-  // Checked AFTER the imported customWods are in hand, since a result may
-  // legitimately reference a custom WOD that arrives in the same file.
-  // WOD_LIBRARY (built-ins) + club WODs already synced + the custom WODs
-  // arriving in THIS file. allWods() cannot be used yet: customWods is not
-  // assigned until the import commits.
   const knownWodIds = new Set(
     WOD_LIBRARY.map((w) => w.id)
       .concat((clean.customWods || []).map((w) => w && w.id))
@@ -4364,6 +4368,8 @@ async function clearAllData() {
   wodLogDateExplicitlyChosen = false;
   editingWodEntryId = null;
   confirmClear = false;
+  // WP-D (I-24): an emptied device starts again at Home; Me does not stay open under the welcome sheet.
+  if (tab === "me") closeMe("home");
   // BL-27: the wipe says it happened, and where the safety copy went.
   showToast(hasData ? "כל הנתונים נמחקו מהמכשיר. קובץ גיבוי ירד לפני המחיקה." : "כל הנתונים נמחקו מהמכשיר.");
   renderUserGreeting();
@@ -4476,9 +4482,11 @@ function formatWodBest(id) {
   // "—" next to results they had actually logged. Rx stays first (it is the
   // prescribed version, the one comparable to everybody else's), Rx+ second
   // because it is also at-or-above prescribed, Scaled last.
+  // BL-148: an EMOM shows its latest result, not "—"; a best that is not Rx says which it is.
+  if (w.scoreType === "emom") { const l = wodEntriesFor(id)[0]; return (l && wodScoreText(l)) || "—"; }
   const effort = bestWodEffort(id);
   if (effort === null) return "—";
-  return formatWodScore(w.scoreType, bestWodScore(id, null, effort));
+  return formatWodScore(w.scoreType, bestWodScore(id, null, effort)) + (effort === true ? "" : ` · ${wodEffortShort(effort)}`);
 }
 // The score-to-text half of formatWodBest(), on its own so the benchmark
 // tracker prints a time, a rounds+reps and a load the same way the WOD tab
@@ -4490,17 +4498,29 @@ function formatWodScore(scoreType, value) {
   return `${value} ק״ג`;
 }
 
+function wodByName(n) { return allWods().find((w) => w.name.toLowerCase() === String(n).toLowerCase()); }
 async function addCustomWod(name, scoreType, desc, extra) {
   const trimmed = cleanStr(name, LIMITS.nameLen);
   if (!trimmed) return;
   if (!WOD_SCORE_TYPES.includes(scoreType)) return;
-  const existing = allWods().find((w) => w.name.toLowerCase() === trimmed.toLowerCase());
+  const existing = wodByName(trimmed);
   // Live bug hunt (2026-09-11): this branch silently discarded everything the
   // member just built (format, movements, EMOM rotation, time cap...) and
   // swapped in the pre-existing WOD of that name instead, with no message at
   // all - confirmed live via the WOD builder. Redirecting to the existing WOD
   // is kept (a name is still a name), but it's no longer silent.
-  if (existing) { showToast(`כבר קיים אימון בשם "${trimmed}". נבחר האימון הקיים, והשינויים שבניתם לא נשמרו.`); choosePickedWod(existing.id); closeWodPicker(); closeWodBuilder(); render(); return; }
+  // BL-148: boxes reuse names ("AMRAP 12") every week. A name match asks; no keeps the build as a new
+  // dated WOD, so a different workout is never compared with this one. Never discards the build.
+  if (existing && !(extra && extra.asNew)) {
+    const last = wodEntriesFor(existing.id)[0];
+    askAppConfirm({ title: last ? `אותו אימון כמו ב-${fmtDate(last.date)}?` : `אותו אימון כמו "${trimmed}" הקיים?`,
+      message: `כבר יש אימון בשם "${trimmed}". אם זה אותו אימון, התוצאות יושוו. אם לא, הוא יישמר כאימון חדש עם התאריך.`,
+      confirmLabel: "כן, אותו אימון", cancelLabel: "לא, אימון חדש",
+      onConfirm: () => { choosePickedWod(existing.id); closeWodPicker(); closeWodBuilder(); tab = "wod"; wodSubTab = "log"; render(); },
+      onCancel: () => { let n = `${trimmed} · ${fmtDate(todayISO())}`; for (let k = 2; wodByName(n); k++) n = `${trimmed} · ${fmtDate(todayISO())} (${k})`; addCustomWod(n, scoreType, desc, { ...(extra || {}), asNew: true }); } });
+    return;
+  }
+  if (extra) delete extra.asNew;
   const id = uid("customwod");
   // extra carries scoreType-specific structured fields (currently just EMOM's
   // movement rotation — see sanitizeCustomWod) that, unlike every other
@@ -4511,6 +4531,7 @@ async function addCustomWod(name, scoreType, desc, extra) {
   choosePickedWod(id);
   closeWodPicker();
   closeWodBuilder();
+  tab = "wod"; wodSubTab = "log"; // from Home's "WOD של היום" straight to the result
   render();
 }
 
@@ -4529,8 +4550,9 @@ function strengthShareCandidate(entry) {
 function wodShareCandidate(entry) {
   const wod = wodById(entry.wodId);
   if (!wod) return null;
-  return { type: "wod_entry", id: entry.id, title: wod.name, resultText: formatWodEntry(entry),
-    resultTextNoWeight: formatWodEntry(entry, { noWeight: true }),
+  const score = wodScoreText(entry), eff = wodEffortShort(entry.rx);
+  return { type: "wod_entry", id: entry.id, title: wodTitle(wod), resultText: [score, eff].filter(Boolean).join(" · "),
+    resultTextNoWeight: [entry.scoreType === "load" ? "" : score, eff].filter(Boolean).join(" · "),
     comparisonKey: entry.scoreType === "emom" ? null : `wod:${entry.wodId}:${entry.scoreType}:${entry.rx ? "rx" : "scaled"}`,
     scoreValue: entry.scoreType === "emom" ? null : scoreValue(entry),
     // Same coercion as communityWodLogFor(), same reason - the community
@@ -4597,6 +4619,12 @@ window.communityTrainingDays = function () {
   return Array.from(days);
 };
 window.communityDayItemFor = communityDayItemFor;
+// BL-148: a WOD logged with a circle member as partner, per day: { day: [user ids] }.
+window.communityWodPartnerDays = function (month) {
+  const out = {};
+  for (const e of wodEntries) if (e.partnerUserId && String(e.date).slice(0, 7) === String(month)) (out[e.date] = out[e.date] || []).push(e.partnerUserId);
+  return out;
+};
 
 // The one call saveSet() and saveWod() make into the community layer after a
 // save that actually landed on disk. src/community/circles.js owns every
@@ -4710,20 +4738,6 @@ async function restoreCustomWod(wod) {
 // ---------- WOD builder ----------
 let wodBuilderOpenerEl = null;
 // Live bug hunt (2026-09-11): "בניית אימון מותאם אישית" is reachable from
-// INSIDE the WOD picker (open-wod-builder, dispatched with the picker still
-// open underneath) - this never closed it first, same root-cause shape as
-// the earlier achievements/nav-menu bug (openAchievements()/openSettings()
-// both call closeNavMenu() first for exactly this reason). With both
-// wodPickerOpen and wodBuilderOpen true at once, currentAppDialog() (first
-// match by registration order) kept treating the now-INVISIBLE picker as
-// "the" open dialog: Escape closed the hidden picker while the visible
-// builder stayed open (a second Escape was needed), Shift+Tab from the
-// builder's first control tabbed into the hidden picker's controls instead
-// of wrapping within the builder, and the picker's own close() reset
-// document.body.style.overflow to "" one press early even though the
-// builder - a full-screen modal - should still be blocking scroll.
-// closeWodPicker() is a safe no-op when the picker was never open (the
-// other entry point, "יצירת אימון משלי", opens the builder directly).
 function openWodBuilder(prefillName) {
   closeWodPicker();
   wodBuilderOpen = true;
@@ -4733,6 +4747,8 @@ function openWodBuilder(prefillName) {
   builderMoveSearch = "";
   builderEmomMinutes = 10;
   builderTimeCapMinutes = 0;
+  builderRounds = 1;
+  builderBoard = ""; builderScheme = ""; builderPartner = false;
   document.body.style.overflow = "hidden";
   const overlay = document.getElementById("wodBuilderOverlay");
   overlay.style.height = (window.visualViewport ? window.visualViewport.height : window.innerHeight) + "px";
@@ -4777,22 +4793,34 @@ function renderWodBuilderFormats() {
   }
   const movesLabel = document.getElementById("wodBuilderMovesLabel");
   if (movesLabel) movesLabel.textContent = isEmom ? "תרגילים (סדר הסיבוב לפי סדר הבחירה)" : "תרגילים (אופציונלי)";
-  // Reference-only, shown for every format except EMOM (which already has
-  // its own minutes) — never enforced or scored against, see saveWod().
+  // Every format but EMOM: a time cap (reference only). BL-148: an AMRAP's length is its time, asked
+  // as such (12 minutes unless changed), and a For Time asks its rounds, so the WOD reads back whole.
   const capEl = document.getElementById("wodBuilderTimeCapOptions");
+  wodBuilderReadBoard();
   if (capEl) {
+    const amrap = builderFormat === "amrap";
     capEl.innerHTML = (builderFormat && !isEmom) ? `
-      <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">מגבלת זמן (אופציונלי, 0 = ללא)</div>
-      <div class="u-mb-16 steppers">${renderStepper("timeCapMinutes", "דקות", builderTimeCapMinutes, 1, 0, "builder-time-cap")}</div>
+      <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">${amrap ? "כמה דקות" : "מגבלת זמן (אופציונלי, 0 = ללא)"}</div>
+      <div class="u-mb-16 steppers">${renderStepper("timeCapMinutes", "דקות", builderTimeCapMinutes, 1, amrap ? 1 : 0, "builder-time-cap")}${builderFormat === "time" ? renderStepper("rounds", "סבבים", builderRounds, 1, 1, "builder-rounds") : ""}</div>
     ` : "";
+    if (builderFormat) capEl.innerHTML += `<label class="u-d-block u-c-text-muted u-fs-11 u-fw-700 u-mb-6" for="wodBuilderBoard">מה כתוב על הלוח (לא חובה)</label>
+      <textarea id="wodBuilderBoard" class="u-mb-8 text-input" dir="auto" rows="3" maxlength="${LIMITS.notesLen}" placeholder="שורה לכל תרגיל, לדוגמה&#10;30 KB Swings 24kg&#10;20 Burpees">${esc(builderBoard)}</textarea>
+      ${isEmom ? "" : `<input id="wodBuilderScheme" class="u-mb-8 text-input" dir="ltr" maxlength="40" placeholder="חזרות: 21-15-9 או 5 סבבים (לא חובה)" aria-label="מבנה החזרות (לא חובה)" value="${esc(builderScheme)}" />`}
+      <button type="button" class="u-mb-16 format-chip${builderPartner ? " active" : ""}" data-action="builder-partner" role="checkbox" aria-checked="${builderPartner}">בזוגות</button>`;
   }
+}
+function wodBuilderReadBoard() {
+  const b = document.getElementById("wodBuilderBoard"), sc = document.getElementById("wodBuilderScheme");
+  if (b) builderBoard = b.value;
+  if (sc) builderScheme = sc.value;
 }
 function renderWodBuilderMovements(query) {
   const el = document.getElementById("wodBuilderMovements");
   if (!el) return;
   if (typeof query === "string") builderMoveSearch = query;
   const q = builderMoveSearch.trim().toLowerCase();
-  const filtered = allWodMovementTags().filter((m) => m.name.toLowerCase().includes(q));
+  const fq = wodFold(q);
+  const filtered = allWodMovementTags().filter((m) => m.name.toLowerCase().includes(q) || (fq && wodFold(m.name).includes(fq)) || (q && wodMoveHe(m.name).includes(q)));
   const exactMatch = allWodMovementTags().some((m) => m.name.toLowerCase() === q);
   const byCategory = bag();
   filtered.forEach((m) => { (byCategory[m.category] = byCategory[m.category] || []).push(m); });
@@ -4881,6 +4909,11 @@ function toggleBuilderMovementRest(name) {
 function setBuilderFormat(format) {
   const wasEmom = builderFormat === "emom";
   builderFormat = format;
+  // The time from the last WOD of this format (a box repeats its lengths), else 12 for an AMRAP.
+  const last = customWods.slice().reverse().find((w) => w.scoreType === format);
+  if (format === "emom" && last && last.emomMinutes) builderEmomMinutes = last.emomMinutes;
+  else if (format !== "emom" && last && last.timeCapSeconds) builderTimeCapMinutes = Math.round(last.timeCapSeconds / 60);
+  if (format === "amrap" && !builderTimeCapMinutes) builderTimeCapMinutes = 12;
   if (wasEmom && format !== "emom") {
     Object.keys(builderMovements).forEach((n) => { builderMovements[n].isRest = false; });
   }
@@ -4889,15 +4922,15 @@ function setBuilderFormat(format) {
 }
 function createWodFromBuilder() {
   const nameInput = document.getElementById("wodBuilderName");
-  const name = nameInput ? cleanStr(nameInput.value, LIMITS.nameLen) : "";
-  const nameHint = document.getElementById("wodBuilderNameHint");
-  if (!name) {
-    if (nameInput) { nameInput.setAttribute("aria-invalid", "true"); nameInput.focus(); }
-    if (nameHint) { nameHint.textContent = "יש להזין שם לאימון"; nameHint.style.display = "block"; }
-    return;
+  let name = nameInput ? cleanStr(nameInput.value, LIMITS.nameLen) : "";
+  // BL-148: the name is optional. Without one the WOD is titled by its format and time; the stored
+  // name (format, time and date) keeps it apart from other WODs in the picker.
+  const autoName = !name;
+  if (autoName && builderFormat) {
+    const fmt = builderFormat === "emom" ? `EMOM ${builderEmomMinutes} דק׳` : builderFormat === "amrap" ? `AMRAP ${builderTimeCapMinutes} דק׳` : builderFormat === "time" ? "For Time" : "משקל מקסימלי";
+    name = `${fmt} · ${fmtDate(todayISO())}`;
+    for (let n = 2; allWods().some((w) => w.name.toLowerCase() === name.toLowerCase()); n++) name = `${fmt} · ${fmtDate(todayISO())} (${n})`;
   }
-  if (nameInput) nameInput.removeAttribute("aria-invalid");
-  if (nameHint) { nameHint.textContent = ""; nameHint.style.display = "none"; }
   if (!builderFormat) {
     const hint = document.getElementById("wodBuilderFormatHint");
     if (hint) {
@@ -4907,6 +4940,16 @@ function createWodFromBuilder() {
     document.querySelectorAll("#wodBuilderFormats .format-chip").forEach((btn) => {
       btn.style.borderColor = "var(--color-danger)";
     });
+    return;
+  }
+  wodBuilderReadBoard();
+  const board = cleanStr(builderBoard.split(/\s*\n\s*/).filter(Boolean).join(", "), LIMITS.notesLen); // one line per movement, kept as ", "
+  const sch = cleanStr(builderScheme, 40), schRounds = /^(\d+)\s*(?:rounds?|סבבים)?$/i.exec(sch);
+  const shape = { ...(builderPartner ? { partner: true } : {}), ...(sch && !schRounds ? { scheme: sch } : {}) };
+  if (builderFormat === "emom" && !activeBuilderMovementNames().length && board) {
+    const items = wodParseLine(board, false).items;
+    addCustomWod(name, "emom", board, { ...shape, ...(autoName ? { autoName } : {}), emomMinutes: builderEmomMinutes, emomMovements: items.map((i) => i.name),
+      emomMovementTypes: items.map(() => "reps"), emomTargetReps: items.map((i) => parseInt(i.reps, 10) || 0), emomTargetDurations: items.map(() => 0), emomTargetWeights: items.map((i) => i.kg || 0) });
     return;
   }
   if (builderFormat === "emom") {
@@ -4925,14 +4968,17 @@ function createWodFromBuilder() {
     const emomTargetDurations = emomMovements.map((n, i) => emomMovementTypes[i] === "duration" ? (builderMovements[n].durationSeconds || 0) : 0);
     const emomTargetWeights = emomMovements.map((n, i) => emomMovementTypes[i] === "rest" ? 0 : (builderMovements[n].weight || 0));
     addCustomWod(name, "emom", emomWodDesc(builderEmomMinutes, emomMovements, emomMovementTypes, emomTargetReps, emomTargetDurations, emomTargetWeights), {
-      emomMinutes: builderEmomMinutes, emomMovements, emomMovementTypes, emomTargetReps, emomTargetDurations, emomTargetWeights,
+      ...shape, ...(autoName ? { autoName } : {}), emomMinutes: builderEmomMinutes, emomMovements, emomMovementTypes, emomTargetReps, emomTargetDurations, emomTargetWeights,
     });
     return;
   }
   const activeMovements = {};
   for (const n of activeBuilderMovementNames()) activeMovements[n] = builderMovements[n];
-  addCustomWod(name, builderFormat, builderMovementsToDesc(activeMovements), {
+  const rounds = schRounds ? +schRounds[1] : builderFormat === "time" ? builderRounds : 0;
+  const body = [builderMovementsToDesc(activeMovements), board].filter(Boolean).join(", ");
+  addCustomWod(name, builderFormat, shape.scheme ? `${shape.scheme} ${body}` : body, {
     timeCapSeconds: builderTimeCapMinutes > 0 ? builderTimeCapMinutes * 60 : null,
+    ...(rounds > 1 ? { rounds } : {}), ...shape, ...(autoName ? { autoName } : {}),
   });
 }
 // Pure by design, same reasoning as builderMovementsToDesc — a compact,
@@ -4980,20 +5026,6 @@ async function saveWod(sanityConfirmed) {
   // Live bug hunt (2026-09-11): rx-scoped now - see bestWodScore()'s comment.
   const prevBest = bestWodScore(selectedWodId, editId, wodRx);
   // Same guard as saveSet(), and missed here for the same reason the rest of
-  // this function's siblings were not: a load-format WOD is a max-lift
-  // benchmark, so it takes a raw weight and reaches the identical celebration
-  // overlay. Without this, a 400 typed where 40 was meant threw a full-screen
-  // "שיא אישי חדש" and wrote a permanent fake record, with no way back except
-  // finding and editing the entry.
-  //
-  // The first-attempt half arrived with the same fix as saveSet()'s, through
-  // the shared predicate: prevBest is rx-scoped, so "no previous best" is not
-  // only a brand-new WOD - a member's first Rx attempt at a WOD they have
-  // scaled ten times has no Rx best either, and reached the celebration with
-  // nothing standing between it and a typo. A load WOD names no movement
-  // category (the built-in library has no load entries at all; these are
-  // Custom and Club WODs), so it takes the unknown-category ceiling, which is
-  // the most forgiving one by construction.
   if (w.scoreType === "load" && !sanityConfirmed
       && weightNeedsSanityCheck(wodWeight, prevBest, firstSetWeightCeiling(null))) {
     // savingWod is cleared by this function's own finally, not here.
@@ -5023,32 +5055,30 @@ async function saveWod(sanityConfirmed) {
   // Only the loggable stations are stored: a rest minute has nothing to
   // log, and the older app (whose entries members already have on disk)
   // wrote emomReps this way. startEditWodEntry() re-expands it.
-  else if (w.scoreType === "emom") entry.emomReps = wodEmomReps.filter((_, i) => w.emomMovementTypes?.[i] !== "rest");
+  else if (w.scoreType === "emom") {
+    entry.emomReps = wodEmomReps.filter((_, i) => w.emomMovementTypes?.[i] !== "rest");
+    entry.emomRounds = Math.max(0, Math.min(w.emomMinutes || LIMITS.minutes, wodEmomRounds === null ? w.emomMinutes || 0 : wodEmomRounds));
+    if (wodEmomLoad > 0) entry.weight = wodEmomLoad;
+  }
   else entry.weight = wodWeight;
   entry.notes = wodNotes.trim() || null;
   entry.scaledWeight = wodRx === false ? wodScaledWeight : null;
+  const scaledMoves = wodRx === false ? wodScaledMoves(w) : [];
+  if (scaledMoves.length) {
+    wodScaledInit(w, scaledMoves);
+    entry.scaledWeights = wodPlan(w).moves.map((m, i) => (m.weighted ? Number(wodScaledWeights[i]) || 0 : 0));
+    entry.scaledWeight = entry.scaledWeights[scaledMoves[0].i] || null;
+  }
+  if (wodAmrapNeedsMinutes(w) && wodAmrapMinutes > 0) {
+    w.timeCapSeconds = wodAmrapMinutes * 60;
+    try { await dbAddCustomWod(w); } catch (err) { noteStorageError(err); }
+  }
   entry.partnerTag = cleanStr(wodPartnerTag, LIMITS.partnerTag) || null;
+  if (wodPartnerUserId && entry.partnerTag && entry.partnerTag === wodPartnerPicked) entry.partnerUserId = wodPartnerUserId;
 
   // EMOM has no cross-attempt scoring (yet) — see bestWodScore/scoreValue.
   const val = scoreValue(entry);
   // NOTHING TO BEAT IS NOT A RECORD. Live bug hunt, fresh round 8
-  // (2026-09-15) - HIGH, and it fired constantly rather than at an edge.
-  //
-  // `prevBest === null ||` made a WOD's FIRST-EVER attempt a personal record
-  // by definition. Every member's first Fran, first Grace, first anything
-  // opened the full-screen celebration, stored isPR: true in IndexedDB, and
-  // left a permanent flame on the entry and a record dot on the calendar day
-  // - for a result with no history to compare against.
-  //
-  // The strength side says this in its own words: "nothing is a personal
-  // record until there is something to beat", and enforces it with
-  // MIN_ENTRIES_BEFORE_PR. The WOD side inverted the same question. A
-  // threshold is not needed here - a WOD result is one attempt, not a set, so
-  // "is there a previous best" IS the question - but the answer had the wrong
-  // sign.
-  // ONE LINE, deliberately: test/hunt-round8-wod-log.test.mjs pins this
-  // decision by slicing the source from `const isPR` to the next newline, so
-  // wrapping it hides the `prevBest !== null &&` that guard exists to protect.
   const isPR = w.scoreType === "emom" ? false : (prevBest !== null && (scoreLowerIsBetter(w.scoreType) ? val < prevBest : val > prevBest));
   entry.isPR = isPR;
 
@@ -5063,6 +5093,7 @@ async function saveWod(sanityConfirmed) {
   wodEntries.sort((a, b) => (b.ts || 0) - (a.ts || 0));
   wodNotes = "";
   wodPartnerTag = "";
+  wodPartnerUserId = null; wodEmomRounds = null; wodEmomLoad = 0;
   editingWodEntryId = null;
   wodLogDate = todayISO();
   wodLogDateExplicitlyChosen = false;
@@ -5090,16 +5121,16 @@ async function saveWod(sanityConfirmed) {
   // A logged WOD is just as much a first entry as a logged set - a member
   // who starts on the אימונים tab gets the same arrival moment (§1.2 S4).
   if (isFirstLogArrival) {
-    celebrateFirstLog(`${w.name}: ${formatWodEntry(entry)}`);
+    celebrateFirstLog(wodRowText(entry));
   } else {
     // A benchmark PR is level 2, any other WOD PR level 1; both open the moment.
     if (celebratePR) {
-      const model = buildMomentModel(entry.date, { wodPr: { name: w.name, result: formatWodEntry(entry), benchmark: BENCHMARK_WOD_IDS.includes(w.id), rx: entry.rx } });
+      const model = buildMomentModel(entry.date, { wodPr: { name: wodTitle(w), result: wodScoreText(entry), ...wodHero(entry), benchmark: BENCHMARK_WOD_IDS.includes(w.id), rx: entry.rx } });
       openWorkoutMoment(model);
       celebrateAfterSave(null, null);
     } else {
       flashSaved();
-      celebrateAfterSave(null, `נשמר: ${w.name}, ${formatWodEntry(entry)}`, existing ? null : () => deleteWodEntry(entry.id));
+      celebrateAfterSave(null, `נשמר: ${wodRowText(entry)}`, existing ? null : () => deleteWodEntry(entry.id));
     }
   }
   // Same call, same position and the same reasoning as saveSet()'s - a logged
@@ -5132,6 +5163,10 @@ async function startEditWodEntry(id) {
   wodNotes = entry.notes || "";
   wodPartnerTag = entry.partnerTag || "";
   wodScaledWeight = entry.scaledWeight || 20;
+  wodScaledWeights = Array.isArray(entry.scaledWeights) ? entry.scaledWeights.slice() : [];
+  wodScaledWodId = entry.wodId;
+  wodPartnerUserId = entry.partnerUserId || null; wodPartnerPicked = entry.partnerUserId ? entry.partnerTag || "" : "";
+  wodEmomRounds = typeof entry.emomRounds === "number" ? entry.emomRounds : null; wodEmomLoad = entry.scoreType === "emom" ? Number(entry.weight) || 0 : 0;
   if (entry.scoreType === "time") { wodMinutes = Math.floor((entry.timeSeconds || 0) / 60); wodSeconds = (entry.timeSeconds || 0) % 60; }
   else if (entry.scoreType === "amrap") { wodRounds = entry.rounds || 0; wodReps = entry.reps || 0; }
   else if (entry.scoreType === "emom") {
@@ -5170,7 +5205,7 @@ function askDeleteWodEntry(id) {
   const w = wodById(entry.wodId);
   askAppConfirm({
     title: "מחיקת אימון",
-    message: `${w ? w.name : "האימון"}: ${formatWodEntry(entry)}, ${fmtDate(entry.date)}. הרישום יימחק מהמכשיר; אפשר יהיה לבטל למשך כמה שניות.`,
+    message: `\u2068${wodRowText(entry)}\u2069, ${fmtDate(entry.date)}. הרישום יימחק מהמכשיר; אפשר יהיה לבטל למשך כמה שניות.`,
     confirmLabel: "מחיקה", destructive: true,
     action: "delete-wod-entry", payload: { id },
     opener: { action: "delete-wod-entry", id },
@@ -5184,7 +5219,7 @@ async function deleteWodEntry(id) {
   try { await dbDeleteWodEntry(id); } catch (e) { noteStorageError(e); }
   if (removed) {
     const w = wodById(removed.wodId);
-    offerUndo(`${w ? w.name : "האימון"}: ${formatWodEntry(removed)} נמחק`, () => restoreWodEntry(removed));
+    offerUndo(`נמחק: \u2068${wodRowText(removed)}\u2069`, () => restoreWodEntry(removed));
     refreshCommunityWorkoutDay(removed.date);
   }
   render();
@@ -5374,26 +5409,6 @@ function renderBarbell(w) {
 // existed.
 const CHART_MIN_TREND_POINTS = 3;
 // One or two points, drawn as a compact readout instead of a plot.
-//
-// Real-phone report: "a progress chart with one or two points fills a whole
-// empty area". It did, exactly: the plot is a fixed padTop + plotH +
-// padBottom = 174px tall whatever n is, so a member who has logged one set
-// of a movement opened its card onto 174px of blank chart with a single dot
-// in it and a note underneath explaining that it is not a trend yet. The
-// note was the previous pass at this defect and it treated the symptom - it
-// said the right thing, under the wrong thing.
-//
-// The data is genuine and stays, and so does the note: what goes is the
-// EMPTY AREA around them. Each point becomes a row of its own - the value
-// the plot would have drawn, and the date it would have labelled - which at
-// n=1 or 2 is the entire information content of that 174px, in about 60px.
-//
-// role="img" + aria-label, not a table: this replaces a chart, the summary
-// it carries is the same chartLabel() the plot uses, and
-// test/chart-accessible-name.test.mjs asserts a single-point chart still has
-// a real accessible name. It is a <div> rather than an <svg> because there
-// is no longer a drawing - see that test, which was updated with this
-// change rather than worked around.
 function renderCompactChart(data, chartLabel) {
   const rows = data.slice().reverse().map((d) => `
     <div class="chart-compact-row">
@@ -5503,6 +5518,8 @@ function renderTourCard() {
 // Not a modal, and it renders below the day's entries: an unanswered
 // question must never be in front of the member's way to log a set.
 function renderBackupConsentCard() {
+  // WP-D (I-13): an account that already syncs has nothing to answer here.
+  if (typeof window.cloudSyncActive === "function" && window.cloudSyncActive()) return "";
   if (!shouldShowBackupConsent()) return renderAccountBackupCard();
   return `
     <div class="u-mt-12 card">
@@ -5651,20 +5668,6 @@ function renderLogTab() {
         <div class="flex wrap gap-8">
           ${recent.map((e) => {
             // TAP TO PREFILL (2026-09-15). These chips existed already and were
-            // read-only decoration: the member could SEE that they squatted
-            // 100x5 on Sunday and then had to dial 100 back in by hand, which
-            // from the default is ~32 taps of a 2.5kg stepper.
-            //
-            // This is the one mechanic Hevy and Strong both build their whole
-            // logging loop around - a "previous" column you tap to copy
-            // forward - and the reason reviewers call those apps fast. Ours is
-            // strictly better suited to it: we log AFTER training, so the
-            // member is reconstructing a session they have already done, and
-            // the most likely value for today is a value from a recent day.
-            //
-            // Duration entries are deliberately not tappable: they carry no
-            // weight/reps/sets triple to copy, so a tap would silently do
-            // nothing, which is worse than a chip that plainly isn't a button.
             const fillable = !isDuration && typeof e.weight === "number" && typeof e.reps === "number";
             const label = `${esc(fmtDate(e.date))}: <span class="u-c-text">${bidiUnit(setText(e))}</span>`;
             if (!fillable) return `<span class="u-bg-surface-sunken u-r-10 u-p-6-10 u-fs-12_5 u-fw-700 u-c-text-muted mono">${label}</span>`;
@@ -5784,7 +5787,7 @@ function renderHistoryListArea() {
     // BL-82: the empty state is a drawing (the barbell), not a 16px icon. Composed above the sink.
     const progressEmptyArt = ICONS.dumbbell;
     const progressEmptyHtml = `<div class="u-p-40-0 u-gap-8 flex col items-center">${progressEmptyArt}<span class="u-c-text-muted u-fs-13">רשמו סט כדי להתחיל לראות התקדמות</span></div>`;
-    area.innerHTML = progressEmptyHtml;
+    area.innerHTML = logLandingHtml() || progressEmptyHtml;
     return;
   }
   if (active.length === 0) {
@@ -5803,7 +5806,8 @@ function renderHistoryListArea() {
   const byExercise = entriesByExercise();
   // BL-104: a lift opens its own page (S4 "pageLift") in place of the list.
   const open = historyId ? active.find((m) => m.id === historyId) : null;
-  const pageHtml = open ? renderLiftPage(open, byExercise) : "";
+  // WP-DAILY-1: the lift page lives in src/set-entry.js, fetched after the first screen.
+  const pageHtml = !open ? "" : typeof renderLiftPage === "function" ? window.renderLiftPage(open, byExercise) : (loadSetEntry(), `<div class="empty">טוען…</div>`);
   // BL-127: on a wide screen the list stays, the open lift marked, and its page opens beside it.
   const side = open && isDesktopLayout() ? document.getElementById("liftPageArea") : null;
   const listHtml = open && !side ? "" : `<p class="records-note">המספר בצד: ${EST_LABEL}, לפי הסט הכי טוב. העלייה נמדדת מהרישום הראשון.</p><div class="rows records">${active.map((m) => renderRecordRow(m, byExercise, !!open && m.id === open.id)).join("")}</div>`;
@@ -5849,22 +5853,9 @@ function renderRecordRow(m, byExercise, current) {
   const said = `${EST_SHORT} ${estKgText(est > 0 ? est : g.best)} ק״ג${one ? ", רישום ראשון" : g.pct > 0.05 ? `, עלייה של ${Math.round(g.pct)}% מהרישום הראשון` : ""}`;
   return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"${cur}>
     <span class="grow"><span class="t"><bdi>${esc(movementHeName(m))}</bdi></span><span class="s">הכי טוב: ${top ? `<span class="mono">${bidiUnit(setText(top))}</span>` : "—"}</span></span>
-    ${sparkSvg(g.ests.map((x) => x.v))}<span class="end" aria-hidden="true"><span class="num">${esc(estKgText(g.best))}</span><small>${gainHtml}</small></span><span class="sr-only">${esc(said)}</span>${JOURNAL_CHEV}</button>`;
+    ${sparkSvg(g.ests.map((x) => x.v))}<span class="end" aria-hidden="true"><span class="num">${esc(estKgText(g.best))}</span><small>${gainHtml}</small></span><span class="sr-only">${esc(said)}</span>${JOURNAL_CHEV}${recs() ? recs().liftGridHtml(list, recH()) : ""}</button>`;
 }
 // The lift's page (S4 "pageLift"): the best estimate with the gain since the first entry, the
-// lift's chart and records (renderDetailCard), every set newest first, and "רישום היום".
-// A progress chart plots progress over TIME (day to day), not every set —
-// several sets logged in one session are reps of the same workout, not
-// separate data points, and plotting one per set put multiple points on
-// the exact same date (reported directly, screenshots showing "10.09"
-// three times on one chart). Standard practice in every fitness tracker
-// that does this well (Strong, Hevy, ...): one point per day, the best
-// set of that day. Collapses `entries` to at most one per distinct date,
-// keeping whichever entry scores highest under `valueOf` — the trend/PR
-// math downstream already only cares about one number per day, so this
-// is the one place that needs to change, not renderChart or the RM table
-// (bestEst1RM/repRecordFor already take a global max across all sets
-// regardless of day, which was never the part that was wrong).
 function bestPerDay(entries, valueOf) {
   const byDate = new Map();
   for (const e of entries) {
@@ -5881,78 +5872,6 @@ const EST_SHORT = "מקסימום משוער";
 function estKgText(v) { return halfKg(v); }
 // BL-107: one rounding rule for a lift's gain, the records list and the lift page alike: whole percent.
 function gainPctText(pct) { return `+${Math.round(pct)}%`; }
-// BL-107 (S4 "pageLift" chart): one calm line with its area, a dot per training day, the best day
-// ringed, and the first and last dates level under it, time left to right. Nothing on every point.
-function renderLiftChart(points, unit) {
-  const n = points.length;
-  if (!n) return "";
-  const label0 = `גרף: ${n === 1 ? "נתון יחיד" : `${n} ימי אימון`}, ${points.map((p) => `${p.date}: ${p.v} ${unit}`).join(", ")}`;
-  // Under three days there is no line to read: the same compact readout as every chart here.
-  if (n < CHART_MIN_TREND_POINTS) return renderCompactChart(points.map((p) => ({ dateLabel: p.date, est1RM: p.v, isPR: false })), label0);
-  const W = 320, H = 170, P = 18, B = 24;
-  const vals = points.map((p) => p.v), mn = Math.min(...vals), mx = Math.max(...vals), span = (mx - mn) || 1;
-  const x = (i) => P + i * (W - 2 * P) / (n - 1);
-  const y = (v) => P + (1 - (v - mn) / span) * (H - P - B - 6);
-  const line = points.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
-  const area = `${x(0).toFixed(1)},${H - B} ${line} ${x(n - 1).toFixed(1)},${H - B}`;
-  const bestI = vals.indexOf(mx);
-  const dots = points.map((p, i) => `<circle class="lift-chart__pt${i === bestI ? " is-best" : ""}" cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${i === bestI ? 5.5 : 3.5}"/>`).join("");
-  const label = `גרף: ${n} ימי אימון, מ-${points[0].date} (${points[0].v} ${unit}) עד ${points[n - 1].date} (${points[n - 1].v} ${unit}), הכי גבוה ${mx} ${unit}`;
-  return `<svg class="lift-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
-    <polygon class="lift-chart__ar" points="${area}"/><polyline class="lift-chart__ln" points="${line}"/>${dots}
-    <text direction="ltr" x="${P}" y="${H - 6}" text-anchor="start">${esc(points[0].date)}</text><text direction="ltr" x="${W - P}" y="${H - 6}" text-anchor="end">${esc(points[n - 1].date)}</text></svg>
-    <p class="lift-chart__note">כל נקודה היא יום אימון. משמאל לימין: מהישן לחדש.</p>`;
-}
-// The rep maxes as one row of small cards that wraps (320 px, 200% text): only the counts on file.
-function renderRepMaxRow(m) {
-  const cells = STANDARD_REPS.map((r) => ({ r, rec: repRecordFor(m.id, r) })).filter((c) => c.rec);
-  if (!cells.length) return "";
-  // BL-120: "5 חזרות", not "5RM".
-  return `<p class="day-h">הכי כבד לפי מספר חזרות</p><ul class="rm-row">${cells.map((c) => `<li class="rm"><small>${c.r === 1 ? "חזרה אחת" : `${c.r} חזרות`}</small><b class="num">${bidiUnit(`${kgText(c.rec)} ק״ג`)}</b></li>`).join("")}</ul>`;
-}
-// BL-74: then and now, from the local log. The best estimate of the latest training day, and of the last
-// training day on or before a month ago and a year ago (each with its date). Same estimate and rounding as
-// the card above it; drawn in the rep-max cells so every app style dresses it the same way.
-function liftThenNowHtml(list) {
-  const days = bestPerDay(list.filter((e) => e.type !== "duration"), (e) => Number(e.est1RM) || estimate1RM(e.weight, e.reps));
-  if (days.length < 2) return "";
-  const est = (e) => Number(e.est1RM) || estimate1RM(e.weight, e.reps);
-  const last = days[days.length - 1];
-  const at = (n) => { const cut = localISODateDaysAgo(n); let hit = null; for (const d of days) if (d.date <= cut && d !== last) hit = d; return hit; };
-  const cells = [["לפני שנה", at(365)], ["לפני חודש", at(30)]].filter((c) => c[1]);
-  if (!cells.length) return "";
-  const nowV = est(last);
-  const cell = (label, d, delta) => `<li class="rm" data-lift-then="${esc(label)}"><small>${label}</small><b class="num">${bidiUnit(`${estKgText(est(d))} ק״ג`)}</b><small>${esc(fmtDate(d.date))}</small>${delta ? `<small class="lift-then__delta">${delta}</small>` : ""}</li>`;
-  const change = (d) => { const diff = Math.round((nowV - est(d)) * 2) / 2; return diff === 0 ? "ללא שינוי" : `<bdi>${diff > 0 ? "+" : "−"}${esc(halfKg(Math.abs(diff)))}</bdi> ק״ג עד היום`; };
-  return `<p class="day-h">אז והיום, ${EST_SHORT}</p><ul class="rm-row lift-then" data-lift-then-now="1">${cells.map((c) => cell(c[0], c[1], change(c[1]))).join("")}${cell("היום", last, "")}</ul>`;
-}
-function renderLiftPage(m, byExercise) {
-  const list = entriesFor(m.id);
-  const g = liftGain(list);
-  const back = `<div class="phead"><button type="button" class="icon-round" data-action="select-history" data-id="${esc(m.id)}" aria-label="חזרה לשיאים">${HOME_ICONS.back}</button><h2 class="phead__title"><bdi>${esc(movementHeName(m))}</bdi></h2></div>`;
-  let summary = "";
-  let lead = "";
-  if (g) {
-    const days = bestPerDay(list.filter((e) => e.type !== "duration"), (e) => e.est1RM).map((e) => ({ date: fmtDate(e.date), v: estKgText(Number(e.est1RM) || estimate1RM(e.weight, e.reps)) }));
-    // BL-120: lead with what was lifted: the heaviest set, then the best per rep count, then the estimate.
-    const top = bestLiftedSetFor(m.id);
-    lead = top ? `<div class="card lift-top" data-lift-top="1"><p class="eyebrow">הסט הכבד ביותר</p><p class="lift-top__big mono">${bidiUnit(setText(top))}</p><p class="lift-card__since">${esc(fmtDate(top.date))}</p></div>` : "";
-    summary = `<div class="card lift-card"><p class="eyebrow">${EST_LABEL}</p><p class="lift-card__big mono">${bidiUnit(`${estKgText(g.best)} ק״ג`)}</p>
-    <p class="lift-card__since">${g.ests.length > 1 && g.pct > 0.05 ? `<span class="tag"><span class="num">${esc(gainPctText(g.pct))}</span></span> ` : ""}מאז ${esc(fmtDate(g.firstDate))}</p>${renderLiftChart(days.map((d) => ({ date: d.date, v: Number(d.v) })), "ק״ג")}</div>`;
-  } else {
-    const holds = bestPerDay(list.filter((e) => e.type === "duration"), (e) => e.durationSeconds).map((e) => ({ date: fmtDate(e.date), v: e.durationSeconds }));
-    const best = bestDurationFor(m.id);
-    if (best) summary = `<div class="card lift-card"><p class="eyebrow">ההחזקה הכי ארוכה</p><p class="lift-card__big mono">${bidiUnit(formatDuration(best))}</p>${renderLiftChart(holds, "שניות")}</div>`;
-  }
-  const sets = list.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.ts || 0) - (a.ts || 0)));
-  // BL-115: "שיא" only on a set that beat the best before it (the same rule as the day rows), not on
-  // every early set that was trivially the best so far.
-  const celebratableIds = celebratablePrEntryIds();
-  const rows = sets.map((e) => `<button class="row" data-action="edit-entry" data-id="${esc(e.id)}"><span class="row__main"><b><span class="num">${bidiUnit(setText(e))}</span>${isFlameworthyEntry(e, celebratableIds) ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${esc(fmtDate(e.date))}</span>${e.type !== "duration" && e.weight > 0 ? ` · ${EST_SHORT} <span class="num">${esc(estKgText(Number(e.est1RM) || estimate1RM(e.weight, e.reps)))}</span>` : ""}</span></span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("");
-  return `<div class="lift-page" data-lift-page="${esc(m.id)}">${back}${lead}${renderRepMaxRow(m)}${summary}${g ? liftThenNowHtml(list) : ""}
-    <p class="day-h">כל הסטים</p><div class="rows">${rows}</div>
-    <button type="button" class="secondary-btn lift-page__log" data-action="home-ex" data-id="${esc(m.id)}">רישום <bdi>${esc(movementHeName(m))}</bdi> היום</button></div>`;
-}
 // The יומן header (BL-104, from S2): the big avatar on its tint (a tap opens Me), the name, how
 // many circles and how many training days. The h1 keeps each screen's id.
 function renderJournalHeader(h1Id) {
@@ -6085,9 +6004,12 @@ function renderCalendarGrid() {
   // BL-75: a month that is over and has a workout opens its recap from here.
   const recapEl = document.getElementById("calRecapLink");
   if (recapEl) {
-    const shown = `${calYear}-${String(calMonth + 1).padStart(2, "0")}`;
-    const over = shown < todayISO().slice(0, 7) && computeCalendarMonthStats(calYear, calMonth).trainingDays > 0;
-    recapEl.innerHTML = over ? `<button type="button" class="link-btn" data-action="open-recap" data-month="${esc(shown)}">${esc("הסיכום של " + MONTH_NAMES[calMonth])}</button>` : "";
+    // WP-D (I-13): on the month now, the row is last month's recap (it left Home's card for here).
+    let y = calYear, m = calMonth;
+    if (`${y}-${String(m + 1).padStart(2, "0")}` >= todayISO().slice(0, 7)) { m--; if (m < 0) { m = 11; y--; } }
+    const shown = `${y}-${String(m + 1).padStart(2, "0")}`;
+    const over = shown < todayISO().slice(0, 7) && computeCalendarMonthStats(y, m).trainingDays > 0;
+    recapEl.innerHTML = over ? `<button type="button" class="link-btn" data-action="open-recap" data-month="${esc(shown)}">${esc("הסיכום של " + MONTH_NAMES[m])}</button>` : "";
   }
   renderCalDetail();
 }
@@ -6180,8 +6102,7 @@ function renderDayEntriesListHtml(dayEntries, dayWods) {
       + group.map((e, i) => `<button type="button" class="row row--round" data-action="edit-entry" data-id="${esc(e.id)}" aria-label="${esc(`עריכת סט ${i + 1}: ${ladderRoundSummary(e, isSuperset)}`)}"><span class="row__main"><span class="num">${bidiUnit(`${i + 1}. ${ladderRoundSummary(e, isSuperset)}`)}</span>${isFlameworthyEntry(e, celebratableIds) ? ` ${tag}` : ""}</span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("");
   }).join("");
   const wods = dayWods.map((e) => {
-    const w = wodById(e.wodId);
-    return `<button type="button" class="row" data-action="open-wod-sheet" data-id="${esc(e.id)}" aria-label="${esc(`${wodNameOf(e)}: ${formatWodEntry(e)}, פרטים`)}"><span class="row__main"><b><bdi>${esc(wodNameOf(e))}</bdi>${e.isPR ? ` ${tag}` : ""}</b><span><span class="num">${bidiUnit(formatWodEntry(e))}</span> · ${wodEffortLabel(e.rx)}${e.partnerTag ? ` · ${bidiText(e.partnerTag)}` : ""}</span>${e.notes ? `<span class="row__note">${bidiText(e.notes)}</span>` : ""}</span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`;
+    return `<button type="button" class="row" data-action="open-wod-sheet" data-id="${esc(e.id)}" aria-label="${esc(`${wodRowText(e)}, פרטים`)}"><span class="row__main">${wodRowHtml(e)}${e.notes ? `<span class="row__note">${bidiText(e.notes)}</span>` : ""}</span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`;
   }).join("");
   return `<div class="rows log-list">${rows}${wods}</div>`;
 }
@@ -6396,7 +6317,7 @@ function benchmarkBest(attempts, scoreType) {
 function benchmarkWodAttempt(e) {
   return {
     id: e.id, date: e.date, ts: e.ts || 0, value: scoreValue(e),
-    effort: e.rx, text: formatWodEntry(e),
+    effort: e.rx, text: wodScoreText(e) || formatWodEntry(e),
   };
 }
 // THE FIXED EIGHT. Always all eight, in this order, whether or not the member
@@ -6521,7 +6442,9 @@ function renderBenchmarkRow(item) {
         ${item.retestDue ? `<span data-benchmark-retest="${esc(item.id)}" class="u-c-accent u-bd-1-solid-accent u-r-999 u-p-1-7 u-fs-10 u-fw-700">לבדיקה מחדש</span>` : ""}
       </div>
       <span class="u-ta-end">
-        ${best
+        ${best && recs() && item.scoreType !== "emom"
+          ? recs().benchBestHtml(item.all, scoreLowerIsBetter(item.scoreType), recH())
+          : best
           ? `<span class="u-d-block u-c-accent u-fw-700 u-fs-14 mono">${bidiUnit(best)}</span>`
           : `<span class="u-d-block u-c-text-muted u-fs-12">טרם נוסה</span>`}
       </span>
@@ -6660,13 +6583,8 @@ function startLogSameLift(id) {
   render();
   pageScrollTo(0);
 }
-// ---- S4 Home: the logging card (BL-102, brand/s4/proto.html "composer") -------------------
-// Open on Home and prefilled from last time: כוח preselected with the last set as a one-tap
-// repeat, the recent exercises as chips, then steppers in place with the estimated 1RM and
-// "מעל השיא" before saving. It sets the log's own state (selectedId, weight, reps, sets) and
-// saves through saveSet(), so every rule of the log (sanity check, PR gates, outbox, the
-// moment after a set) holds here too. WODs, timed holds, ladders and supersets keep the full
-// log screens, one tap away.
+// ---- S4 Home: the logging card (BL-102). It sets the log's own state and saves through saveSet(), so
+// every rule of the log holds here. WODs, holds, ladders and supersets keep the full log. (history: git log)
 const HOME_ICONS = {
   share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
   repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 0 1-13.7 5.6L4 15M4 20v-5h5"/></svg>',
@@ -6700,11 +6618,126 @@ function homeStartLift(id) {
   selectedId = id;
   movementExplicitlyChosen = true;
   logEntryType = "reps";
-  const last = lastSetFor(id, false);
-  if (last) { weight = last.weight; reps = last.reps; sets = last.sets || 1; }
   homeComposer = { step: "num", mode: "strength", ex: id };
   logDate = todayISO();
   logDateExplicitlyChosen = false;
+  homeJoinDay();
+  homeApplyPlan();
+}
+// WP-DAILY-1: the card picks up the day's sets of its lift, so coming back numbers the next set.
+function homeJoinDay() {
+  const c = homeComposer;
+  const day = clampLogDate(c.date || todayISO());
+  c.setIds = entries.filter((e) => e.exerciseId === c.ex && e.date === day && e.type !== "duration")
+    .sort((a, b) => (a.ts || 0) - (b.ts || 0)).map((e) => e.id);
+}
+// A lift's last session before a day, every set in order (an entry of N sets counts N times).
+function lastSessionFor(id, beforeDay) {
+  const list = entriesFor(id).filter((e) => e.type !== "duration" && e.date < beforeDay);
+  if (!list.length) return null;
+  const date = list.reduce((d, e) => (e.date > d ? e.date : d), "");
+  const rows = list.filter((e) => e.date === date).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  const out = [];
+  for (const e of rows) for (let k = 0; k < Math.max(1, Math.min(20, Number(e.sets) || 1)); k++) out.push({ weight: Number(e.weight) || 0, reps: Number(e.reps) || 1 });
+  return { date, sets: out, entries: rows.length, single: rows.length === 1 ? rows[0] : null };
+}
+/** One session as one line: "60 · 62.5 · 65 ×5" when the reps repeat, "60×5 · 70×3" when they do not. */
+function sessionWeightsHtml(list, nextIndex) {
+  if (!list.length) return "";
+  const same = list.every((s) => s.reps === list[0].reps);
+  const bw = list.every((s) => !(s.weight > 0));
+  const cell = (s, i) => `<bdi class="num sess__w${i === nextIndex ? " is-next" : ""}">${esc(bw ? String(s.reps) : kgText(s.weight) + (same ? "" : "×" + s.reps))}</bdi>`;
+  const tail = bw ? " חזרות" : same ? ` \u2068×${list[0].reps}\u2069` : "";
+  const cells = list.map(cell);
+  const end = `<span class="sess__end">${cells.pop()}${esc(tail)}</span>`;
+  return `<span class="sess">${cells.concat(end).join(" · ")}</span>`;
+}
+// The next set: set N of last session, plus today's offset from its twin; past its count, the last set
+// again; a one-entry "5×5" comes back whole. No history: the empty bar, keypad open.
+function homeApplyPlan() {
+  const c = homeComposer;
+  const id = c.ex;
+  const day = clampLogDate(c.date || todayISO());
+  const done = homeSetEntries(c);
+  const last = lastSessionFor(id, day);
+  c.typeFirst = false;
+  if (!done.length) {
+    if (!last) { weight = isBarbellMovement(id) ? barWeight : 0; reps = Number(reps) > 0 && reps <= 12 ? reps : 5; sets = 1; c.typeFirst = true; return; }
+    if (last.single && last.single.sets > 1) { weight = last.single.weight; reps = last.single.reps; sets = last.single.sets; return; }
+    weight = last.sets[0].weight; reps = last.sets[0].reps; sets = 1;
+    return;
+  }
+  const prev = done[done.length - 1];
+  const n = done.reduce((k, e) => k + Math.max(1, Number(e.sets) || 1), 0);
+  if (last && n < last.sets.length && !(last.single && last.single.sets > 1)) {
+    const offset = (Number(prev.weight) || 0) - last.sets[n - 1].weight;
+    weight = Math.max(0, Math.round((last.sets[n].weight + offset) * 100) / 100);
+    reps = last.sets[n].reps;
+  } else { weight = Number(prev.weight) || 0; reps = Number(prev.reps) || reps; }
+  sets = 1;
+}
+// "שיא חדש" when the weight beats the best for those reps, "מעל השיא" when only the estimate does.
+function homeLiveMark(id) {
+  const past = entriesFor(id).filter((e) => e.type !== "duration");
+  if (!past.length) return { kind: "none" };
+  const rec = repRecordFor(id, reps);
+  if (rec !== null && weight > rec + 1e-9) return { kind: "pr" };
+  const best = homeBestEst(id), est = estimate1RM(weight, reps);
+  return best > 0 && est > best + 0.01 ? { kind: "est" } : { kind: "none" };
+}
+function homeE1rmInner(id) {
+  const mark = homeLiveMark(id);
+  const est = estimate1RM(weight, reps);
+  const tag = mark.kind === "pr" ? ' <span class="tag" data-home-pr-live="1">שיא חדש</span>' : mark.kind === "est" ? " · מעל השיא" : "";
+  return { html: `${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג${tag}`, hit: mark.kind !== "none", mark: mark.kind };
+}
+function homePlatesText(id, w) {
+  if (!isBarbellMovement(id) || !(w > 0)) return "";
+  if (w < barWeight) return `מתחת למשקל המוט (${kgText(barWeight)} ק״ג)`;
+  const plates = calcPlates(w);
+  const rest = Math.round((w - barWeight - 2 * plates.reduce((s, p) => s + p.kg, 0)) * 100) / 100;
+  if (!plates.length) return `מוט ריק, ${kgText(barWeight)} ק״ג`;
+  return `בכל צד: ${plates.map((p) => kgText(p.kg)).join(" + ")}${rest > 0.001 ? ` (חסרים ${kgText(rest)})` : ""} · מוט ${kgText(barWeight)}`;
+}
+function homeSaveLabel(doneCount) {
+  return sets > 1 ? `שמירת <span class="num">${sets}</span> סטים` : doneCount ? `שמירת סט <span class="num">${doneCount + 1}</span>` : "שמירה";
+}
+function readTypedNumber(input) {
+  const raw = String(input.value).trim();
+  if (raw === "") return null;
+  const v = parseLocaleNumber(raw);
+  return isFinite(v) && v >= 0 ? v : NaN;
+}
+const NUM_FIELD_LIMITS = { w: [0, LIMITS.weight], r: [1, 100], s: [1, 20] };
+function clampTyped(k, v) {
+  const [lo, hi] = NUM_FIELD_LIMITS[k] || [0, LIMITS.weight];
+  const x = k === "w" ? Math.round(v * 100) / 100 : Math.round(v);
+  return Math.max(lo, Math.min(hi, x));
+}
+// The fields into the state: a save never waits for src/set-entry.js (lazy) to have loaded.
+function syncTypedFields() {
+  const into = (sel, set) => document.querySelectorAll(sel).forEach((t) => { const v = readTypedNumber(t); if (v !== null && !Number.isNaN(v)) set(t.dataset.homeNum || t.dataset.editNum, clampTyped(t.dataset.homeNum || t.dataset.editNum, v)); });
+  into("[data-home-num]", (k, x) => { if (k === "w") weight = x; else if (k === "r") reps = x; else sets = x; });
+  if (editSheet) into("[data-edit-num]", (k, x) => { if (k === "w") editSheet.weight = x; else if (k === "r") editSheet.reps = x; else editSheet.sets = x; });
+}
+let setEntryLoading = false;
+function loadSetEntry() {
+  if (setEntryLoading || typeof liftSessionsHtml === "function") return;
+  setEntryLoading = true;
+  const s = document.createElement("script");
+  s.src = "./src/set-entry.js";
+  s.onload = () => { if (tab === "history" || editSheet) render(); };
+  s.onerror = () => { setEntryLoading = false; s.remove(); };
+  document.head.appendChild(s);
+}
+(window.requestIdleCallback || setTimeout)(loadSetEntry, { timeout: 3000 });
+document.addEventListener("pointerdown", loadSetEntry, { once: true, passive: true });
+/** A lift with no history opens with the keypad up on the weight, so its first number is typed, not stepped. */
+function homeFocusWeight() {
+  try { syncLayerInert(); } catch (e) { /* no layers */ }
+  const go = () => { const inp = document.querySelector('[data-home-num="w"]'); if (inp && document.activeElement !== inp) { try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); } } };
+  go();
+  requestAnimationFrame(() => { const a = document.activeElement; if (!a || a === document.body || !a.closest("[data-home-composer]")) go(); });
 }
 function homeApplyDate() {
   logDate = clampLogDate(homeComposer.date);
@@ -6720,6 +6753,7 @@ function homeDatePillHtml(c) {
 // save gets the tick on its row, a haptic and the undo toast.
 let homeSavedAt = 0, homeSaveInFlight = false;
 async function homeSave() {
+  syncTypedFields();
   const before = entries.length;
   const lift = homeComposer.ex;
   const prior = homeSetEntries(homeComposer);
@@ -6729,8 +6763,19 @@ async function homeSave() {
   if (entries.length > before && entries[0] && entries[0].exerciseId === lift) {
     homeComposer = { step: "num", mode: "strength", ex: lift, date: homeComposer.date, setIds: prior.map((e) => e.id).concat(entries[0].id) };
     homeSavedAt = Date.now();
+    homeApplyPlan(); // WP-DAILY-1: the next set follows last session's
+    homeApplyDate(); // a card logging yesterday stays on yesterday
   }
   render();
+  homeSaveInFlow();
+}
+// The docked שמירה never covers the steppers (axe target-size).
+function homeSaveInFlow() {
+  const btn = document.querySelector('[data-home-composer="num"] > [data-action="home-save"]');
+  const st = btn && btn.parentElement.querySelector(".steppers");
+  if (!st) return;
+  const gap = st.getBoundingClientRect().bottom + 16 - btn.getBoundingClientRect().top;
+  if (gap > 1) window.scrollBy(0, gap);
 }
 /** The sets saved in this card for its lift, oldest first; one deleted elsewhere (or undone) drops out. */
 function homeSetEntries(c) {
@@ -6742,10 +6787,8 @@ const HOME_PICK = () => ({ step: "pick", mode: "strength", ex: null });
 async function homeRepeat(entryId) {
   const src = entryId ? entries.find((e) => e.id === entryId) : homeLastLift();
   if (!src || !movementById(src.exerciseId)) return;
-  // On the same lift mid-session, "עוד אחד כזה" joins the sets already in the card.
-  const keep = homeComposer.ex === src.exerciseId && homeComposer.setIds ? homeComposer.setIds : null;
+  // "עוד אחד כזה" joins the day's sets of that lift (homeStartLift picks them up).
   homeStartLift(src.exerciseId);
-  if (keep) homeComposer.setIds = keep;
   weight = src.weight; reps = src.reps; sets = src.sets || 1;
   await homeSave();
 }
@@ -6855,7 +6898,7 @@ async function saveSessionNoteLine(date, text) {
 document.addEventListener("change", (e) => {
   const t = e.target;
   if (t && t.dataset && t.dataset.sessionNote) saveSessionNoteLine(t.dataset.sessionNote, t.value);
-  if (t && t.id === "homeDateInput") { homeComposer.date = t.value; homeApplyDate(); render(); }
+  if (t && t.id === "homeDateInput") { homeComposer.date = t.value; homeApplyDate(); if (homeComposer.ex) { homeJoinDay(); homeApplyPlan(); } render(); }
 });
 
 // ---- BL-122: the full log's "עוד סט" -------------------------------------------------------------
@@ -6895,10 +6938,15 @@ window.renderPersonalTargetHtml = function () {
 function homeBestEst(id) {
   return entriesFor(id).filter((e) => e.type !== "duration").reduce((m, e) => Math.max(m, Number(e.est1RM) || estimate1RM(e.weight, e.reps) || 0), 0);
 }
+// WP-DAILY-1: the number is a field (the keypad); ± keeps the small steps.
+function numFieldHtml(attr, k, label, value) {
+  const mode = k === "w" ? "decimal" : "numeric";
+  return `<input class="stepper__input num" type="text" inputmode="${mode}" enterkeyhint="done" autocomplete="off" ${attr}="${k}" value="${esc(String(value))}" aria-label="${esc(label)}" />`;
+}
 function homeStepper(k, label, value, up) {
   return `<div class="stepper${up ? " is-up" : ""}" role="group" aria-label="${esc(label)}">
     <button type="button" data-action="home-inc" data-k="${k}" data-d="1" aria-label="${esc("הוספה ל" + label)}">${HOME_ICONS.plus}</button>
-    <div class="stepper__val"><span class="num">${esc(String(value))}</span><small>${esc(label)}</small></div>
+    <label class="stepper__val">${numFieldHtml("data-home-num", k, label, value)}<small aria-hidden="true">${esc(label)}</small></label>
     <button type="button" data-action="home-inc" data-k="${k}" data-d="-1" aria-label="${esc("הורדה מ" + label)}">${HOME_ICONS.minus}</button></div>`;
 }
 // BL-120: the lifts an empty log offers first, the ones most boxes start with.
@@ -6910,7 +6958,7 @@ function homeSetListHtml(list, fresh) {
   const ids = celebratablePrEntryIds();
   return `<ol class="setlist" aria-label="הסטים שנשמרו">${list.map((e, i) => {
     const est = e.reps <= 10 ? (Number(e.est1RM) || estimate1RM(e.weight, e.reps)) : 0;
-    return `<li class="setlist__row${e.id === fresh ? " is-new" : ""}" data-home-set-row="1">${e.id === fresh ? '<span class="setlist__tick" aria-hidden="true">✓</span>' : ""}<span class="setlist__n">סט <span class="num">${i + 1}</span></span><span class="setlist__set num">${bidiUnit(setText(e))}</span>${est ? `<span class="setlist__est">${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג</span>` : ""}${isFlameworthyEntry(e, ids) ? '<span class="tag">שיא</span>' : ""}</li>`;
+    return `<li><button type="button" class="setlist__row${e.id === fresh ? " is-new" : ""}" data-home-set-row="1" data-action="edit-entry" data-id="${esc(e.id)}"><span class="sr-only">עריכה, </span>${e.id === fresh ? '<span class="setlist__tick" aria-hidden="true">✓</span>' : ""}<span class="setlist__n">סט <span class="num">${i + 1}</span></span><span class="setlist__set num">${bidiUnit(setText(e))}</span>${est ? `<span class="setlist__est">${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג</span>` : ""}${isFlameworthyEntry(e, ids) ? '<span class="tag">שיא</span>' : ""}</button></li>`;
   }).join("")}</ol>`;
 }
 function renderHomeComposer() {
@@ -6918,24 +6966,31 @@ function renderHomeComposer() {
   if (c.step === "num" && movementById(c.ex)) {
     const m = movementById(c.ex);
     const done = homeSetEntries(c);
-    const last = lastSetFor(c.ex, false);
-    const best = homeBestEst(c.ex);
-    const est = estimate1RM(weight, reps);
-    const hit = best > 0 && est > best + 0.01;
-    const estText = `${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג`;
+    const day = clampLogDate(c.date || todayISO());
+    const lastS = lastSessionFor(c.ex, day);
+    const lastTop = lastS ? lastS.sets.reduce((t, x) => (x.weight > t.weight ? x : t), lastS.sets[0]) : null;
+    const live = homeE1rmInner(c.ex);
     // The tick on the newest row, for a moment after its save (WP-B: a clear confirmation on every save).
     const fresh = done.length && Date.now() - homeSavedAt < 1500 ? done[done.length - 1].id : "";
-    const label = sets > 1 ? `שמירת <span class="num">${sets}</span> סטים` : done.length ? `שמירת סט <span class="num">${done.length + 1}</span>` : "שמירה";
+    const doneN = done.reduce((k, e) => k + Math.max(1, Number(e.sets) || 1), 0);
+    const lastHtml = lastS
+      ? `<p class="composer__last" data-home-last-session="${lastS.sets.length}">בפעם הקודמת · <span class="num">${esc(fmtDate(lastS.date))}</span> · <span class="num">${lastS.sets.length}</span> ${lastS.sets.length === 1 ? "סט" : "סטים"}<br>${sessionWeightsHtml(lastS.sets, doneN < lastS.sets.length ? doneN : -1)}</p>`
+      : `<p class="composer__last">תרגיל חדש ביומן. הקלידו את המשקל.</p>`;
+    const heldWeek = deferredMoment && deferredMoment.model && deferredMoment.model.week && deferredMoment.model.week.weekJustMet;
+    const plates = homePlatesText(c.ex, weight);
     return `<section class="composer" data-home-composer="num" aria-labelledby="composerTitle">
       <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="${done.length ? "סיום התרגיל" : "חזרה לבחירה"}">${HOME_ICONS.back}</button><h2 id="composerTitle"><button type="button" class="composer__lift" data-action="home-lift-page" data-id="${esc(m.id)}"><bdi>${esc(movementHeName(m))}</bdi><span class="sr-only">: ההתקדמות</span>${JOURNAL_CHEV}</button></h2></div>
-      ${done.length ? homeSetListHtml(done, fresh) : `<p class="composer__last">${last ? `בפעם הקודמת: <span class="num">${bidiUnit(setText(last))}</span> · ${esc(fmtDate(last.date))}` : "תרגיל חדש ביומן"}</p>`}
-      <div class="steppers">${homeStepper("w", "משקל · ק״ג", kgText(weight), !!last && weight > last.weight)}
-        <div class="steppers__pair">${homeStepper("r", "חזרות", reps)}${homeStepper("s", "סטים", sets)}</div></div>
-      <p class="composer__e1rm${hit ? " is-hit" : ""}" aria-live="polite" data-home-e1rm="${hit ? "above" : "below"}">${estText}${hit ? " · מעל השיא" : ""}</p>
+      ${lastHtml}${homeSetListHtml(done, fresh)}${heldWeek ? `<p class="composer__held" role="status" data-home-week-held="1"><span class="tag">היעד הושג</span> היעד השבועי הושג. הסיכום יחכה לסוף התרגיל.</p>` : ""}
       ${done.length ? restTimerHtml() : `<div class="composer__meta">${homeDatePillHtml(c)}${restPillHtml()}</div>`}
-      <button type="button" class="primary-btn" data-action="home-save">${label}</button>
+      <div class="steppers">${homeStepper("w", "משקל · ק״ג", kgText(weight), !!lastTop && weight > lastTop.weight)}
+        <div class="composer__wline"><p class="composer__plates" data-home-plates="1">${esc(plates)}</p>
+        <p class="composer__e1rm${live.hit ? " is-hit" : ""}" aria-live="polite" data-home-e1rm="${live.hit ? "above" : "below"}">${live.html}</p></div>
+        <div class="steppers__pair">${homeStepper("r", "חזרות", reps)}${homeStepper("s", "סטים", sets)}</div></div>
+      <button type="button" class="primary-btn" data-action="home-save">${homeSaveLabel(done.length)}</button>
       ${done.length ? sessionNoteLineHtml(done[0].date) : ""}</section>`;
   }
+  const land = logLandingHtml();
+  if (land) return land;
   const seg = `<div class="seg" role="group" aria-label="סוג אימון">${[["strength", "כוח"], ["wod", "WOD"]].map(([k, l]) => `<button type="button" data-action="home-mode" data-v="${k}" aria-pressed="${c.mode === k}">${l}</button>`).join("")}</div>`;
   let body;
   if (c.mode === "wod") {
@@ -6943,12 +6998,14 @@ function renderHomeComposer() {
     for (const e of wodEntries) { if (!recent.includes(e.wodId) && wodById(e.wodId)) recent.push(e.wodId); if (recent.length >= 3) break; }
     // WP-B: the recent WODs and the benchmarks on the card itself, so a WOD is one tap from the segment.
     const bench = BENCHMARK_WOD_IDS.filter((id) => !recent.includes(id) && wodById(id)).slice(0, 5 - recent.length);
-    body = `<div class="chips">${recent.concat(bench).map((id) => { const l = wodEntriesFor(id)[0]; return `<button type="button" class="chip" data-action="home-wod" data-id="${esc(id)}"><b><bdi>${esc(wodById(id).name)}</bdi></b><span>${l ? `<span class="num">${bidiUnit(formatWodEntry(l))}</span>` : "בנצ'מרק"}</span></button>`; }).join("")}
-      <button type="button" class="chip chip--ghost" data-action="switch-tab" data-tab="wod"><b>מהספרייה</b><span>או WOD חדש</span></button></div>`;
+    body = `<div class="chips">${recent.concat(bench).map((id) => { const l = wodEntriesFor(id)[0]; return `<button type="button" class="chip" data-action="home-wod" data-id="${esc(id)}"><b><bdi>${esc(wodTitle(wodById(id)))}</bdi></b><span>${l ? `<span class="num">${bidiUnit(wodScoreText(l) || formatWodEntry(l))}</span>` : "בנצ'מרק"}</span></button>`; }).join("")}
+      <button type="button" class="chip chip--ghost" data-action="open-wod-builder" data-name="" data-home-wod-today><b>WOD של היום</b><span>מהלוח</span></button>
+      <button type="button" class="chip chip--ghost" data-action="switch-tab" data-tab="wod"><b>מהספרייה</b><span>בנצ'מרקים ושלי</span></button></div>`;
   } else {
     const last = homeLastLift();
     const lastM = last && movementById(last.exerciseId);
-    const repeat = last && lastM ? `<button type="button" class="repeat" data-action="home-repeat">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<b><bdi>${esc(movementHeName(lastM))}</bdi></b><span class="num">${bidiUnit(setText(last))}</span></span><span class="repeat__go">רישום</span></button>` : "";
+    // WP-DAILY-3 (P3-2): the lift's name opens its page; the rest of the card repeats the set.
+    const repeat = last && lastM ? `<div class="repeat">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<button type="button" class="repeat__lift" data-action="home-lift-page" data-id="${esc(lastM.id)}"><bdi>${esc(movementHeName(lastM))}</bdi><span class="sr-only">: ההתקדמות</span></button><span class="num">${bidiUnit(setText(last))}</span></span><button type="button" class="repeat__go" data-action="home-repeat" aria-label="${esc(`רישום שוב: ${movementHeName(lastM)}, ${setText(last)}`)}">רישום</button></div>` : "";
     // BL-120: a chip equal to the repeat card above it is the same tap twice, so it steps aside.
     const repeatId = repeat ? last.exerciseId : "";
     const recentIds = homeRecentLiftIds(4).filter((id) => id !== repeatId).slice(0, 3);
@@ -6993,29 +7050,15 @@ function renderHomeToday() {
     const best = e.type === "duration" ? e : g.list.reduce((b, x) => (x.weight !== b.weight ? (x.weight > b.weight ? x : b) : (x.reps > b.reps ? x : b)));
     const tag = g.list.some((x) => isFlameworthyEntry(x, celebratableIds)) ? ' <span class="tag">שיא</span>' : "";
     const count = g.list.length > 1 ? ` · ${n} סטים` : "";
-    return `<div class="row" data-home-today-row="set" data-home-today-sets="${g.list.length}"><div class="row__main"><b><bdi>${esc(movementHeName(m))}</bdi>${tag}</b><span><span class="num">${bidiUnit(setText(g.list.length > 1 ? { ...best, sets: 1 } : best))}</span>${count}</span></div>
+    // WP-DAILY-1: one set opens its edit sheet; several open the card, each set editable there.
+    const open = g.list.length > 1 && e.type !== "duration" ? `data-action="home-ex" data-id="${esc(e.exerciseId)}"` : `data-action="edit-entry" data-id="${esc(e.id)}"`;
+    return `<div class="row" data-home-today-row="set" data-home-today-sets="${g.list.length}"><button type="button" class="row__main row__open" ${open}><b><bdi>${esc(movementHeName(m))}</bdi>${tag}</b><span><span class="num">${bidiUnit(setText(g.list.length > 1 ? { ...best, sets: 1 } : best))}</span>${count}</span><span class="sr-only">, עריכה</span></button>
       ${e.type === "duration" ? "" : `<button type="button" class="icon-round" data-action="home-again" data-id="${esc(e.id)}" aria-label="${esc("עוד אחד כזה: " + m.name)}">${HOME_ICONS.repeat}</button>`}${shareBtn(m.name)}</div>`;
-  }).concat(wods.map((w) => `<div class="row" data-home-today-row="wod"><button type="button" class="row__main row__open" data-action="open-wod-sheet" data-id="${esc(w.id)}" aria-label="${esc(`${wodNameOf(w)}: ${formatWodEntry(w)}, פרטים`)}"><b><bdi>${esc(wodNameOf(w))}</bdi>${w.isPR ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${bidiUnit(formatWodEntry(w))}</span> · ${esc(wodEffortLabel(w.rx))}${w.partnerTag ? ` · ${bidiText(w.partnerTag)}` : ""}</span></button>${shareBtn(wodNameOf(w))}</div>`));
+  }).concat(wods.map((w) => `<div class="row" data-home-today-row="wod"><button type="button" class="row__main row__open" data-action="open-wod-sheet" data-id="${esc(w.id)}" aria-label="${esc(`${wodRowText(w)}, פרטים`)}">${wodRowHtml(w)}</button>${shareBtn(wodNameOf(w))}</div>`));
   // BL-115 (S4 Today): a share icon on each entry and "שיתוף היום" under them, both opening the
   // day's circle sheet (which circles see today). Only for a member who is in a circle.
   return `<div class="rows">${rows.join("")}</div>${inCircle ? `<button type="button" class="secondary-btn home-share-day" data-community-action="c-share-open" data-day="${esc(today)}">${HOME_ICONS.share}שיתוף היום</button>` : ""}`;
 }
-// Home's "next" card when nothing in the circle needs me: the recent lift that has waited longest
-// (three days or more), with its last set. From this device's log only.
-window.homeNextLift = function () {
-  const today = todayISO();
-  let pick = null;
-  for (const id of homeRecentLiftIds(5)) {
-    const l = lastSetFor(id, false);
-    if (!l || l.date >= today) continue;
-    const days = Math.round((Date.parse(today) - Date.parse(l.date)) / 86400000);
-    if (days < 3) continue;
-    if (!pick || l.date < pick.last.date) pick = { id, last: l, days };
-  }
-  if (!pick) return null;
-  const when = pick.days === 7 ? "לפני שבוע" : pick.days < 7 ? `לפני ${pick.days} ימים` : `ב-${fmtDate(pick.last.date)}`;
-  return { id: pick.id, name: movementHeName(movementById(pick.id)), text: setText(pick.last), when };
-};
 window.renderHomeComposer = renderHomeComposer;
 window.renderHomeToday = renderHomeToday;
 // Real rep-max PRs dated in one month ("YYYY-MM"). One implementation for Home's PR number (BL-82).
@@ -7035,22 +7078,12 @@ function monthPrEvents(monthPrefix) {
 }
 
 // ---------- Monthly recap (BL-75) ----------
-// From the 1st of a month until the member dismisses it, Home shows one calm card about the month
-// before; it opens the recap page (a view of יומן > ימים), which also walks back through past months
+// The recap page (a view of יומן > ימים, reached from its month; WP-D took the card off Home) walks back through past months
 // and shares the month as an image. Everything is counted here from this device's log (and, for the
 // days trained together, the circle feeds already loaded); nothing new is sent anywhere. No
 // comparison with anyone, no ranking, no streak.
-const RECAP_DISMISS_KEY = "haimunia-demo:recapDismissed";
 let recapMonth = null;   // "YYYY-MM" while the recap page is open on the calendar route
 let recapShare = null;   // { month, status: "preparing"|"ready"|"failed", file, note }
-function recapDismissedMonth() {
-  try { const v = localStorage.getItem(RECAP_DISMISS_KEY) || ""; return /^\d{4}-\d{2}$/.test(v) ? v : ""; } catch (e) { return ""; }
-}
-function dismissRecap(month) {
-  try { localStorage.setItem(RECAP_DISMISS_KEY, month); } catch (e) { /* private mode: hidden until reload */ }
-  recapDismissedInMemory = month;
-}
-let recapDismissedInMemory = "";
 function recapMonthLabel(month) {
   const [y, m] = String(month).split("-").map(Number);
   return `${MONTH_NAMES[m - 1]} ${y}`;
@@ -7066,20 +7099,6 @@ function monthRecapFor(month) {
 }
 const countWord = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
 // Home's card: the month before, in one line, with the way in and a quiet way out.
-function renderRecapCardHtml() {
-  const month = BoxLogProgress.previousMonth(todayISO());
-  const dismissed = recapDismissedInMemory === month ? month : recapDismissedMonth();
-  const workouts = dismissed === month ? 0 : new Set(loggedDates().filter((d) => d.startsWith(month))).size;
-  if (!BoxLogProgress.recapCardMonth(todayISO(), dismissed, workouts)) return "";
-  const r = monthRecapFor(month);
-  const name = MONTH_NAMES[Number(month.slice(5, 7)) - 1];
-  const line = [countWord(r.workouts, "אימון אחד", "אימונים"), r.prs ? countWord(r.prs, "שיא חדש אחד", "שיאים חדשים") : ""].filter(Boolean).join(" · ");
-  return `<section class="card next-card recap-card" data-recap-card="${esc(month)}" aria-labelledby="recapCardTitle"><span class="next-card__glyph">${HOME_ICONS.cal}</span>${illSlot("rower", "spot")}
-    <div class="next-card__body"><h2 class="next-card__eyebrow" id="recapCardTitle">החודש שלכם: ${esc(name)}</h2><p class="next-card__text">${bidiText(line)}</p>
-    <div class="next-card__actions"><button type="button" class="link-btn" data-action="open-recap" data-month="${esc(month)}">לסיכום החודש</button></div></div>
-    <button type="button" class="icon-round recap-card__close" data-action="recap-dismiss" data-month="${esc(month)}" aria-label="${esc("הסתרת הסיכום של " + name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></section>`;
-}
-window.renderRecapCardHtml = renderRecapCardHtml;
 function openRecap(month) {
   if (!/^\d{4}-\d{2}$/.test(String(month))) return;
   recapMonth = month;
@@ -7227,7 +7246,8 @@ function meAppParts() {
   // not already covered by automatic cloud backup, so their threshold sits under that window.
   const cloudCovered = typeof window.cloudSyncActive === "function" && window.cloudSyncActive();
   const staleThreshold = cloudCovered ? 30 : 5;
-  const staleBackupNote = hasData && (days === null || days >= staleThreshold)
+  // WP-D (I-23): with the cloud backup on, the file is a spare under מתקדם and needs no reminder.
+  const staleBackupNote = hasData && !cloudCovered && (days === null || days >= staleThreshold)
     ? `<div class="settings-warn" role="status">⚠️<span>${esc(days === null ? "עוד לא הורדתם קובץ גיבוי. ייצוא גיבוי כאן למטה." : `קובץ הגיבוי האחרון שהורדתם הוא מלפני ${days} ימים. ייצוא גיבוי כאן למטה.`)}</span></div>`
     : "";
   const backupSettingsPanel = typeof window.renderBackupSettingsPanel === "function" ? window.renderBackupSettingsPanel() : "";
@@ -7236,17 +7256,17 @@ function meAppParts() {
   const display = s4Group("תצוגה", `<div class="s4-card s4-card--pad">${renderAppearanceSection()}${renderTextScaleRow()}</div>`, ' id="meDisplay"');
   // BL-120: signed out there is no account to talk about, so the group says what it does, not where.
   // BL-118: the panel is one switch row with its status, and the row's own label is the title.
-  const cloud = backupSettingsPanel ? s4Group("", `<div class="s4-backup">${backupSettingsPanel}</div>`, ' id="meCloud"') : "";
+  const cloud = backupSettingsPanel ? s4Group("", `<div class="s4-backup">${backupSettingsPanel}</div>${staleBackupNote}`, ' id="meCloud"') : "";
   // BL-118: the backup file is the page's main action, so it comes first. Where the cloud switch
   // shows, it carries the status, so the storage line here speaks only on a save error.
   const data = `<section class="s4-group settings-block" id="meData"><h2 class="s4-group__h settings-block-title">קובץ גיבוי</h2>
-    ${staleBackupNote}
+    ${backupSettingsPanel ? "" : staleBackupNote}
     <div class="s4-rows">
       ${s4Row({ icon: "file", title: "ייצוא גיבוי", sub: "כל האימונים בקובץ אחד", attrs: 'data-action="export-data"' })}
       ${s4Row({ icon: "upload", title: "ייבוא גיבוי", sub: "טעינת קובץ גיבוי קיים", attrs: 'data-action="import-data"' })}
     </div>
     ${storageOK && backupSettingsPanel ? "" : `<p class="u-c-danger s4-note"${storageOK ? "" : ' role="alert"'}>${storageLine}</p>`}
-    <p class="s4-note">קובץ הגיבוי הוא קובץ טקסט פשוט וכולל את יומן האימונים המלא, התרגילים והאימונים שהוספתם, משקל גוף ומדידות, בלי השם שלכם ובלי הגדרות. הוא יורד לתיקיית ההורדות של המכשיר ונשאר שם: במכשיר משותף כל מי שמשתמש בו יכול לפתוח אותו. שמרו אותו במקום בטוח, ומחקו אותו מההורדות אם אינכם צריכים אותו שם.</p></section>`;
+    <p class="s4-note">כל היומן, בלי השם וההגדרות. הקובץ נשאר בהורדות: במכשיר משותף מחקו אותו משם.</p></section>`;
   const help = s4Group("עזרה והתאמה", `<div class="s4-rows">
       ${s4Row({ icon: "spark", title: "מה חדש באפליקציה", attrs: 'data-action="open-release-notes"', end: (unseen ? `<span class="tab-badge" aria-label="${unseen} חדשים">${unseen}</span>` : "") + S4_CHEV })}
       ${s4Row({ icon: "map", title: "סיור באפליקציה", attrs: 'data-action="open-onboarding"' })}
@@ -7265,13 +7285,16 @@ function meAppParts() {
       ? `<button class="s4-danger danger" data-action="ask-clear">${S4_ROW_ICONS.trash}מחיקת כל הנתונים מהמכשיר</button>`
       : `<div class="s4-card s4-card--pad" role="group" aria-label="מחיקת כל הנתונים"><p class="u-m-0-0-10 s4-note">למחוק את הכל מהמכשיר הזה? לפני המחיקה יורד קובץ גיבוי.</p>
           <span class="s4-btns"><button class="s4-btn" data-action="cancel-clear">ביטול</button><button class="s4-danger danger" data-action="do-clear">כן, מחיקה</button></span></div>`}
-    <p class="s4-note">מוחק מהמכשיר הזה את יומן האימונים, התרגילים והאימונים שהוספתם, משקל הגוף והמדידות. לפני המחיקה יורד אוטומטית קובץ גיבוי, כדי שתמיד תהיה דרך חזרה.</p>
+    <p class="s4-note">מוחק מהמכשיר הזה את יומן האימונים, משקל הגוף והמדידות. קודם יורד קובץ גיבוי.</p>
     ${typeof window.renderBackupDeleteHtml === "function" ? window.renderBackupDeleteHtml() : ""}</section>`;
   // BL-117: the start date is about me, so it sits on פרופיל (in אודות only while there is no profile page).
   const start = s4Group("ותק", `<div class="s4-rows">
       ${s4Row({ icon: "cal", title: "מתי התחלתי להתאמן", sub: boxStartDate ? esc(fmtDate(boxStartDate)) : "לא הוגדר", attrs: 'data-action="edit-box-start-date"' })}
     </div>`, ' id="meStart"');
-  return { display, cloud, data, help, about, clear, start };
+  // WP-D (I-23): the switch, when the backup is on, waits here with the file and the deletes.
+  const backupSwitch = typeof window.renderBackupSwitchHtml === "function" ? window.renderBackupSwitchHtml() : "";
+  const advanced = (extra) => cloud ? `<details class="s4-adv" id="meAdvanced"${meAdvOpen || confirmClear ? " open" : ""}><summary class="s4-adv__sum">מתקדם</summary>${backupSwitch ? s4Group("", backupSwitch) : ""}${data}${extra || ""}${clear}</details>` : data + (extra || "") + clear;
+  return { display, cloud, data, help, about, clear, start, advanced };
 }
 
 // ---- Me as an index (BL-116) ----------------------------------------------------------------
@@ -7279,7 +7302,8 @@ function meAppParts() {
 // ושמירה, התראות, תצוגה, גיבוי, אודות. Every page is in the DOM (hidden), so a deep link or a test
 // reaches any control; one is shown at a time. The circles layer (circles-ui.js) gives the pages it
 // owns (profile, security, notifications, terms) through renderMePages(); the app adds its own.
-let meOpenPage = "";
+let meOpenPage = "", meAdvOpen = false;
+document.addEventListener("toggle", (e) => { if (e.target && e.target.id === "meAdvanced") meAdvOpen = e.target.open; }, true);
 const ME_PAGE_ICONS = {
   profile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
@@ -7289,11 +7313,13 @@ function renderMePages(own) {
   const p = meAppParts();
   const pages = [
     o.profile ? { id: "profile", title: "פרופיל", sub: o.profileSub || "", icon: ME_PAGE_ICONS.profile, html: o.profile + p.start } : null,
-    o.security ? { id: "security", title: "כניסה ושמירה", sub: "קוד שחזור, Face ID, התנתקות", icon: "lock", html: o.security } : null,
+    o.security ? { id: "security", title: "כניסה ושמירה", icon: "lock", html: o.security } : null,
     o.notif ? { id: "notif", title: "התראות", sub: o.notifSub || "", icon: ME_PAGE_ICONS.bell, html: o.notif, end: o.notifEnd } : null,
-    { id: "display", title: "תצוגה", sub: "ערכת צבע, גודל טקסט", icon: "sun", html: p.display + (o.terms || "") },
-    { id: "backup", title: "גיבוי", sub: o.profile ? "קובץ גיבוי, גיבוי לענן, מחיקה" : "קובץ גיבוי, גיבוי אוטומטי, מחיקה", icon: "file", html: p.data + p.cloud + (o.backupExtra || "") + p.clear },
-    { id: "about", title: "אודות", sub: "מה חדש, פנייה, פרטיות והמידע שלכם", icon: "info", html: p.help + (o.profile ? "" : p.start) + p.about },
+    { id: "display", title: "תצוגה", icon: "sun", html: p.display },
+    // WP-D (I-23): the backup row says how the backup is, not what is inside the page.
+    { id: "backup", title: "גיבוי", sub: typeof window.cloudBackupStatusLine === "function" ? window.cloudBackupStatusLine() : "", icon: "file", html: p.cloud + p.advanced(o.backupExtra) },
+    // I-14: the version and the update check appear once, here.
+    { id: "about", title: "אודות", icon: "info", html: p.help + (o.terms || "") + (o.profile ? "" : p.start) + p.about + renderMeFooter() },
   ].filter(Boolean);
   if (!pages.some((pg) => pg.id === meOpenPage)) meOpenPage = "";
   // BL-127: on a wide screen the index stays beside the open page, so a page is always open there.
@@ -7325,7 +7351,8 @@ function openMePage(id) {
   root.querySelectorAll("[data-me-page]").forEach((el) => { el.hidden = el.dataset.mePage !== meOpenPage; });
   root.querySelectorAll("[data-me-index] [data-page]").forEach((el) => { if (el.dataset.page === meOpenPage) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current"); });
   const target = meOpenPage ? document.getElementById("mePageTitle-" + meOpenPage) : root.querySelector(`[data-page]`);
-  try { window.scrollTo(0, 0); } catch (e) { /* jsdom */ }
+  const body = root.closest(".me-sheet__body");
+  if (body) body.scrollTop = 0; else try { window.scrollTo(0, 0); } catch (e) { /* jsdom */ }
   if (target && target.focus) target.focus({ preventScroll: true });
 }
 window.openMePage = openMePage;
@@ -7390,9 +7417,12 @@ const FIELD_ACTIONS = {
   },
   "wod-step": {
     max: (field) => FIELD_MAX[field] ?? LIMITS.weight,
-    get: (field) => ({ wodMinutes, wodSeconds, wodRounds, wodReps, wodWeight, wodScaledWeight })[field],
+    get: (field) => ({ wodMinutes, wodSeconds, wodRounds, wodReps, wodWeight, wodScaledWeight, wodAmrapMinutes, wodEmomRounds, wodEmomLoad })[field],
     set: (field, value) => {
-      if (field === "wodMinutes") wodMinutes = value;
+      if (field === "wodAmrapMinutes") wodAmrapMinutes = value;
+      else if (field === "wodEmomRounds") wodEmomRounds = value;
+      else if (field === "wodEmomLoad") wodEmomLoad = value;
+      else if (field === "wodMinutes") wodMinutes = value;
       else if (field === "wodSeconds") wodSeconds = value;
       else if (field === "wodRounds") wodRounds = value;
       else if (field === "wodReps") wodReps = value;
@@ -7400,7 +7430,7 @@ const FIELD_ACTIONS = {
       else if (field === "wodScaledWeight") wodScaledWeight = value;
     },
     sync: (field) => {
-      const valMap = { wodMinutes, wodSeconds, wodRounds, wodReps, wodWeight, wodScaledWeight };
+      const valMap = { wodMinutes, wodSeconds, wodRounds, wodReps, wodWeight, wodScaledWeight, wodAmrapMinutes, wodEmomRounds, wodEmomLoad };
       const inp = document.querySelector(`.stepper-val[data-action="wod-step"][data-field="${cssSel(field)}"]`);
       if (inp) inp.value = valMap[field];
     },
@@ -7450,6 +7480,12 @@ const FIELD_ACTIONS = {
       if (inp) inp.value = builderEmomMinutes;
     },
   },
+  "builder-rounds": {
+    max: () => LIMITS.rounds,
+    get: () => builderRounds,
+    set: (field, value) => { builderRounds = value; },
+    sync: () => { const inp = document.querySelector(`.stepper-val[data-action="builder-rounds"]`); if (inp) inp.value = builderRounds; },
+  },
   "builder-time-cap": {
     max: () => LIMITS.minutes,
     get: () => builderTimeCapMinutes,
@@ -7457,6 +7493,15 @@ const FIELD_ACTIONS = {
     sync: () => {
       const inp = document.querySelector(`.stepper-val[data-action="builder-time-cap"]`);
       if (inp) inp.value = builderTimeCapMinutes;
+    },
+  },
+  "wod-scaled-step": {
+    max: () => LIMITS.weight,
+    get: (field) => Number(wodScaledWeights[+field]) || 0,
+    set: (field, value) => { wodScaledWeights[+field] = value; },
+    sync: (field, value) => {
+      const inp = document.querySelector(`.stepper-val[data-action="wod-scaled-step"][data-field="${cssSel(field)}"]`);
+      if (inp) inp.value = value;
     },
   },
   "wod-emom-step": {
@@ -7521,23 +7566,6 @@ function applyFieldValue(action, field, value) {
 }
 
 // WHO HAD THE KEYBOARD, carried across a render (2026-09-16).
-//
-// REPORTED FROM A REAL PHONE: "when I press the type boxes it jumps off them,
-// and I need to press again." Tapping a field in the community sign-in put the
-// caret there, and a moment later the field lost it.
-//
-// Nothing was wrong with the field. render() replaces #content wholesale, and
-// any render that lands while a member is typing destroys the very node that
-// holds their focus - the browser then has nowhere to put it and drops it to
-// <body>, closing the keyboard. It is invisible on a fast connection, because
-// every pending request has already resolved before a human can tap. Over 4G,
-// a profile or club-features response arriving 300ms after the tap lands
-// squarely in the middle of it. That is why the SECOND tap always works: by
-// then there is nothing left in flight to trigger another render.
-//
-// Identity, not the node: the node is gone by the time we look for it again.
-// An id when the field has one, otherwise the owning form plus the field name,
-// which is what every form in this app gives its inputs.
 function focusFieldIdentity(el) {
   if (!el || (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA" && el.tagName !== "SELECT")) return null;
   const content = document.getElementById("content");
@@ -7581,6 +7609,12 @@ function render() {
   // follow it.
   // Published for cloud.js, which reads it to decide whose screen a render is.
   window.haimuniaActiveTab = tab;
+  const logging = homeCardHolds();
+  document.documentElement.toggleAttribute("data-logging", logging);
+  if (homeCardWasHolding && !logging) {
+    setTimeout(() => { try { window.dispatchEvent(new CustomEvent("haimunia-logging-card-left")); } catch (e) { /* optional */ } }, 0);
+  }
+  homeCardWasHolding = logging;
   try {
     if (tab === "add") {
       startLogFromLastLift();
@@ -7651,9 +7685,13 @@ function render() {
     // Me's app groups (Settings, folded in) are drawn by Me itself, before the account actions; when
     // the circles layer is missing they are added here, so the display and the backup never vanish.
     try { if (!content.includes('id="meAppGroups"')) content += renderMePages(null); } catch (err) { console.error("me groups render error:", err); }
-    try { content += renderMeFooter(); } catch (err) { console.error("me footer render error:", err); }
+    // I-24: Me is a full-height sheet over the screen it was opened from (src/me-sheet.js presents it:
+    // the screen behind, history, the back swipe). Its own close is סיום; a drag down closes it through
+    // the backdrop action (src/sheet.js).
+    content = `<div class="modal-overlay open me-sheet" id="meSheet" data-action="close-me" data-sheet-kind="sheet" role="dialog" aria-modal="true" aria-label="אני"><div class="modal-sheet me-sheet__panel"><button type="button" class="me-sheet__done" data-action="me-done">סיום</button><div class="me-sheet__body">${content}</div></div></div>`;
   }
   try { renderHeaderAvatar(); } catch (err) { console.error("header avatar render error:", err); }
+  if (window.BLMe) window.BLMe.sync(tab === "me");
   const navMenuListEl = document.getElementById("navMenuList");
   if (navMenuListEl) {
     // Own try/catch, same reasoning as the tab-content one above: a
@@ -7707,22 +7745,6 @@ function render() {
   // dialog regardless of which tab is currently active.
   const cloudOverlay = typeof window.renderCloudConfirmDialog === "function" ? window.renderCloudConfirmDialog() : "";
   // The offline confirm sheet is concatenated LAST, after the community
-  // overlays, for the same reason cloud.js concatenates its own last (see
-  // COMM-234 there): every overlay here shares .modal-overlay and the same
-  // fixed z-index:50, so two open at once stack by DOM order alone. The undo
-  // bar is not in this concatenation at all any more and is not an overlay
-  // either: it is written to #appToastDock below, inside #bottomNavWrap,
-  // where it inherits that wrapper's z-index:30 and so still loses to every
-  // one of these.
-  // Immersive club redesign: one attribute drives every scene page's chrome
-  // (header overlay, hidden brand-stripe, dark bottom bar) via CSS alone -
-  // see body[data-scene] rules in index.html. Stamped on <body>, not #app:
-  // #bottomNavWrap (the fixed save-bar + tab bar) is a SIBLING of #app in
-  // the DOM, not a descendant (confirmed by reading the actual markup, not
-  // assumed from IMPLEMENTATION_SPEC.md's illustrative sample), so an
-  // #app-scoped attribute could never reach the bottom bar's own styling.
-  // Removed entirely on a non-scene tab (Settings/Manage/dialogs keep the
-  // ordinary light chrome).
   const scene = PAGE_SCENES[tab];
   if (scene) document.body.dataset.scene = scene.className; else delete document.body.dataset.scene;
   // Captured BEFORE the swap, restored after - see focusFieldIdentity.
@@ -7745,7 +7767,14 @@ function render() {
   }
   // BL-27: a failed device read shows on every screen; Log, History and WODs draw it in place already.
   const loadBanner = storageLoadFailed && !["add", "history", "wod"].includes(tab) ? `<div class="load-failed-dock">${storageBannerHtml()}</div>` : "";
-  document.getElementById("content").innerHTML = loadBanner + content + cloudOverlay + renderEditSheet() + renderWodSheet() + renderAppConfirmSheet();
+  // WP-DAILY-1: a number being typed survives a render from elsewhere (a sync, a toast).
+  const typing = document.activeElement && document.activeElement.dataset && (document.activeElement.dataset.homeNum || document.activeElement.dataset.editNum) ? document.activeElement : null;
+  const typingKeep = typing ? { sel: typing.dataset.homeNum ? `[data-home-num="${typing.dataset.homeNum}"]` : `[data-edit-num="${typing.dataset.editNum}"]`, value: typing.value, a: typing.selectionStart, b: typing.selectionEnd } : null;
+  document.getElementById("content").innerHTML = loadBanner + content + cloudOverlay + (editSheet ? (typeof renderEditSheet === "function" ? window.renderEditSheet() : (loadSetEntry(), "")) : "") + renderWodSheet() + renderAppConfirmSheet();
+  if (typingKeep) {
+    const again = document.querySelector(typingKeep.sel);
+    if (again) { again.value = typingKeep.value; try { again.focus({ preventScroll: true }); again.setSelectionRange(typingKeep.a, typingKeep.b); } catch (e) { /* focus is enough */ } }
+  }
   // The toast is NOT part of #content any more - it is painted into its own
   // dock inside #bottomNavWrap so that it can be positioned against the
   // bottom nav instead of against the viewport (finding 1; see
@@ -7756,6 +7785,7 @@ function render() {
   // Written only when it changed, so the toast's entrance plays once (WP-B).
   const toastHtml = renderToastBar();
   if (toastDock && (lastToastHtml !== toastHtml || !toastDock.firstChild === !!toastHtml)) { toastDock.innerHTML = toastHtml; lastToastHtml = toastHtml; }
+  placeToast();
   const contentPanel = document.getElementById("content");
   const activeNavItem = getNavItems().find((i) => i.tab === tab);
   if (activeNavItem && document.getElementById(activeNavItem.rowId)) contentPanel.setAttribute("aria-labelledby", activeNavItem.rowId);
@@ -7874,26 +7904,27 @@ const SCORE_TYPE_GLOSS = {
   load: "המשקל הכי כבד שהרמתם",
 };
 
+function wodAmrapNeedsMinutes(w) { return !!w && w.category === "Custom" && w.scoreType === "amrap" && !wodPlan(w).minutes; }
+function wodScaledMoves(w) { return wodPlan(w).moves.map((m, i) => ({ m, i })).filter((x) => x.m.weighted); }
+// Each weighted movement starts at the single scaled weight (one movement) or its Rx weight.
+function wodScaledInit(w, list) {
+  if (wodScaledWodId !== w.id) { wodScaledWeights = []; wodScaledWodId = w.id; }
+  for (const { m, i } of list) if (!(wodScaledWeights[i] >= 0)) wodScaledWeights[i] = list.length === 1 ? wodScaledWeight : m.kg || wodScaledWeight;
+}
+function wodScaledSteppersHtml(w) {
+  const list = wodScaledMoves(w);
+  if (!list.length) return renderStepper("wodScaledWeight", "משקל מותאם (ק״ג)", wodScaledWeight, 2.5, 0, "wod-step");
+  wodScaledInit(w, list);
+  return list.map(({ m, i }) => renderStepper(String(i), `${m.he}: ק״ג`, wodScaledWeights[i], 2.5, 0, "wod-scaled-step")).join("");
+}
+// BL-148: a partner from the member's circles is one tap, and the day then counts as a day together.
+function wodPartnerChipsHtml() {
+  const list = typeof window.communityPartnerChoices === "function" ? window.communityPartnerChoices() : [];
+  return list.length ? `<div class="chips u-mb-8">${list.map((m) => `<button type="button" class="chip" data-action="wod-partner-pick" data-id="${esc(m.user_id)}" data-name="${esc(m.name)}" aria-pressed="${wodPartnerUserId === m.user_id}"><bdi>${esc(m.name)}</bdi></button>`).join("")}</div>` : "";
+}
 function renderWodLogSection() {
   const w = wodById(selectedWodId);
   // UX audit: the default sub-tab of the אימונים tab used to be one grey
-  // sentence with no interactive element anywhere on it except the three
-  // sub-tab pills — two reviewers only escaped by guessing that "Benchmarks"
-  // must be where workouts live.
-  //
-  // A design review diagnosed this as "one misplaced early return", the
-  // open-wod-picker button below being unreachable behind it. Half right:
-  // the early return is indeed the cause, but that button cannot simply move
-  // above it — it dereferences the SELECTED wod (catColor(w.category),
-  // w.name, w.desc, w.timeCapSeconds) and is the "change your mind"
-  // affordance for a workout already chosen, so hoisting it would throw on
-  // the very screen it was meant to fix. The empty state needs a door of its
-  // own, which is what this is: the four-slot pattern (icon / what will be
-  // here / what fills it / a real action), with the builder offered as the
-  // secondary path since wodBuilder is otherwise reachable only from inside
-  // the picker.
-  // BL-115 (S4): with no WOD picked this is the library itself: search (my own WODs too), then the
-  // named WODs by group. Tapping one opens it for logging; "+ WOD חדש" sits above (renderWodTab).
   if (!w) return `
     <button class="exercise-select wod-search" data-action="open-wod-picker">
       <span class="u-fw-700">חיפוש בכל ה-WOD, גם שלי</span>
@@ -7915,7 +7946,7 @@ function renderWodLogSection() {
       ${renderStepper("wodSeconds", "שניות", wodSeconds, 5, 0, "wod-step")}
     </div>`;
   } else if (w.scoreType === "amrap") {
-    inputsHtml = `<div class="steppers">
+    inputsHtml = `${wodAmrapNeedsMinutes(w) ? `<div class="steppers" data-wod-amrap-minutes>${renderStepper("wodAmrapMinutes", "כמה דקות היה ה-AMRAP", wodAmrapMinutes, 1, 1, "wod-step")}</div>` : ""}<div class="steppers">
       ${renderStepper("wodRounds", "סבבים", wodRounds, 1, 0, "wod-step")}
       ${renderStepper("wodReps", "+ חזרות", wodReps, 1, 0, "wod-step")}
     </div>`;
@@ -7931,8 +7962,11 @@ function renderWodLogSection() {
     }
     // A rest station gets a label and no stepper; a timed station steps in
     // seconds. Its target weight, when it has one, goes in the label.
-    inputsHtml = `
-    <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">EMOM ${w.emomMinutes}: לפי תרגיל, לכל סבב</div>
+    // BL-148: the score is the rounds done of the EMOM's minutes (all, unless changed) and an optional
+    // load; the reps per station are the prescription, folded away.
+    if (wodEmomRounds === null) wodEmomRounds = w.emomMinutes || 0;
+    inputsHtml = `<div class="steppers" data-wod-emom-score>${renderStepper("wodEmomRounds", `סבבים שהושלמו מתוך ${w.emomMinutes}`, wodEmomRounds, 1, 0, "wod-step")}${renderStepper("wodEmomLoad", "משקל (ק״ג, לא חובה)", wodEmomLoad, 2.5, 0, "wod-step")}</div>
+    <details class="wod-partner u-mb-16"><summary>חזרות בכל תחנה (לא חובה)</summary>
     <div class="steppers">
       ${w.emomMovements.map((name, i) => {
         const type = w.emomMovementTypes?.[i] || "reps";
@@ -7942,7 +7976,7 @@ function renderWodLogSection() {
         if (type === "duration") return renderStepper(String(i), `${i + 1}. ${name}${weightSuffix}: שניות`, wodEmomReps[i], 5, 0, "wod-emom-step");
         return renderStepper(String(i), `${i + 1}. ${name}${weightSuffix}: חזרות`, wodEmomReps[i], 1, 0, "wod-emom-step");
       }).join("")}
-    </div>`;
+    </div></details>`;
   } else {
     inputsHtml = `<div class="steppers">
       ${renderStepper("wodWeight", "משקל (ק״ג)", wodWeight, 2.5, 0, "wod-step")}
@@ -7963,7 +7997,7 @@ function renderWodLogSection() {
         <div>
           <span class="u-fw-800 u-fs-16">${bidiText(w.name)}</span>
           ${wodDescHtml(w)}
-          ${w.timeCapSeconds ? `<div class="u-c-accent wod-desc">מגבלת זמן: ${formatClock(w.timeCapSeconds)}</div>` : ""}
+          ${w.timeCapSeconds ? `<div class="u-c-accent wod-desc">${w.scoreType === "amrap" ? `AMRAP ${Math.round(w.timeCapSeconds / 60)} דק׳` : `מגבלת זמן: ${formatClock(w.timeCapSeconds)}`}</div>` : ""}
         </div>
       </div>
       <span class="u-c-text-muted u-fs-12 u-fw-600 flex items-center gap-6">שינוי${ICONS.chevronsLeft}</span>
@@ -7986,14 +8020,15 @@ function renderWodLogSection() {
 
     ${wodRx === false ? `
     <div class="u-mb-16 steppers">
-      ${renderStepper("wodScaledWeight", "משקל מותאם (ק״ג)", wodScaledWeight, 2.5, 0, "wod-step")}
+      ${wodScaledSteppersHtml(w)}
     </div>
-    <input id="wodNotesInput" class="u-mb-8 text-input" dir="auto" placeholder="שינוי בתרגיל? (אופציונלי, לדוגמה מתח עם רצועה)" aria-label="שינוי בתרגיל (אופציונלי)" value="${esc(wodNotes)}" />
     <div class="u-mb-16 flex items-center justify-between">
       ${lastScaled ? `<button data-action="copy-last-scaled" class="u-c-text-muted u-fs-12 u-ta-start">↺ בפעם הקודמת: ${lastScaled.notes ? bidiText(lastScaled.notes) + ", " : ""}${formatWodEntry(lastScaled)}</button>` : `<span class="u-c-text-muted u-fs-12">פעם ראשונה שמתאימים את זה</span>`}
     </div>` : ""}
 
-    <details class="wod-partner u-mb-16"${wodPartnerTag ? " open" : ""}><summary>עם פרטנר?</summary>
+    ${wodRx !== null ? `<input id="wodNotesInput" class="u-mb-16 text-input" dir="auto" placeholder="${wodRx === false ? "מה שיניתם? לדוגמה מתח עם גומייה" : "הערה (לא חובה), לדוגמה תראסטרים ברצף"}" aria-label="הערה (לא חובה)" value="${esc(wodNotes)}" />` : ""}
+    <details class="wod-partner u-mb-16"${wodPartnerTag || w.partner ? " open" : ""}><summary>עם פרטנר?</summary>
+    ${wodPartnerChipsHtml()}
     <input id="wodPartnerTagInput" class="text-input" dir="auto" maxlength="${LIMITS.partnerTag}" placeholder="לדוגמה עם דנה (אופציונלי)" aria-label="שם הפרטנר (אופציונלי)" value="${esc(wodPartnerTag)}" /></details>
 
     ${history.length > 0 ? `
@@ -8036,7 +8071,7 @@ function renderWodLogSection() {
       <div class="flex items-center gap-8">
         ${dayWods[0].isPR ? ICONS.flame : ""}
         <div class="u-ta-start">
-          <div class="u-fw-700 u-fs-13">אחרון: ${bidiText(wodById(dayWods[0].wodId) ? wodById(dayWods[0].wodId).name : "?")}: ${formatWodEntry(dayWods[0])} (${wodEffortLabel(dayWods[0].rx)})</div>
+          <div class="u-fw-700 u-fs-13">אחרון: ${bidiText(wodRowText(dayWods[0]))}</div>
           <div class="u-c-text-muted u-fs-11">${dayWods.length} אימון${dayWods.length === 1 ? "" : "ים"} נרשמו ${isToday ? "היום" : `ב-${esc(dayLabel)}`}</div>
         </div>
       </div>
@@ -8057,21 +8092,6 @@ function renderWodDetailCard(w) {
   if (!isEmom) {
     const sorted = list.slice().sort((a, b) => a.date.localeCompare(b.date) || a.ts - b.ts);
     // Live bug hunt (2026-09-11): two fixes so this chart's PR dots can never
-    // disagree with the real per-entry isPR flag in the attempt list right
-    // below it again:
-    //  1. STRICT comparison, not inclusive - an exact tie is not a second PR
-    //     (matches saveWod()'s own < / > check on the stored flag).
-    //  2. Rx and Scaled tracked as separate running bests, matching
-    //     bestWodScore()'s own rx-aware fix - a Scaled attempt no longer
-    //     "beats" an earlier Rx one just because they share a scoreType.
-    //
-    // RX+ (2026-09-19) is the twin of that second fix, and the reason this is
-    // a Map keyed on the effort rather than the two named variables it used to
-    // be: bestWodScore() buckets by strict equality on e.rx, so with a third
-    // value the old `e.rx ? rxBucket : scaledBucket` would have filed Rx+ with
-    // Rx here while the stored isPR flag put it on its own - the chart dots
-    // disagreeing with the attempt list underneath them, which is exactly what
-    // fix 1 and 2 were for. One bucket per distinct answer, from the data.
     const lower = scoreLowerIsBetter(w.scoreType);
     const worstPossible = lower ? Infinity : -Infinity;
     const bestSoFar = new Map();
@@ -8100,12 +8120,12 @@ function renderWodDetailCard(w) {
               <div class="flex items-center gap-8">
                 ${e.isPR ? ICONS.flame : ""}
                 <span class="u-c-text-muted u-fs-12">${fmtDate(e.date)}</span>
-                <span class="u-c-text-muted u-fs-11">${wodEffortLabel(e.rx)}${e.partnerTag ? ` · ${bidiText(e.partnerTag)}` : ""}</span>
+                <span class="u-c-text-muted u-fs-11"><bdi lang="en">${wodEffortShort(e.rx)}</bdi>${e.rx === false && e.scaledWeight ? ` <span class="num">${bidiUnit(kgText(e.scaledWeight) + " ק״ג")}</span>` : ""}</span>
               </div>
               <span class="flex items-center gap-6">
-                <span class="u-fs-13 mono">${bidiUnit(formatWodEntry(e))}</span>
+                <span class="u-fs-13 num">${bidiUnit(wodScoreText(e))}</span>
                 ${typeof window.renderShareControl === "function" ? window.renderShareControl("wod_entry", e.id) : ""}
-                <button type="button" class="link-btn" data-action="open-wod-sheet" data-id="${esc(e.id)}" aria-label="${esc(`${fmtDate(e.date)}: ${formatWodEntry(e)}, פרטים`)}">פרטים</button>
+                <button type="button" class="link-btn" data-action="open-wod-sheet" data-id="${esc(e.id)}" aria-label="${esc(`${fmtDate(e.date)}: ${wodRowText(e)}, פרטים`)}">פרטים</button>
               </span>
             </div>
             ${e.notes ? `<div class="u-c-text-muted u-fs-12">${bidiText(e.notes)}</div>` : ""}
@@ -8322,6 +8342,7 @@ function choosePickedWod(id) {
   if (id !== selectedWodId) {
     endWodEditIfActive();
     wodNotes = "";
+    wodScaledWeights = []; wodScaledWodId = id; wodEmomRounds = null; wodEmomLoad = 0;
     wodEmomReps = next.scoreType === "emom" ? emomPrefill(next) : [];
     emomStateWodId = next.scoreType === "emom" ? next.id : null;
   }
@@ -8352,22 +8373,6 @@ function currentAppDialog() {
   return null;
 }
 // RELEASE THE BACKGROUND SCROLL LOCK ONLY WHEN THE LAST DIALOG CLOSES.
-//
-// Live bug hunt, fresh round 5 (2026-09-15). Every dialog's open routine sets
-// body.style.overflow = "hidden" and every close routine cleared it
-// unconditionally - which is correct for one dialog and wrong the moment one
-// is opened from inside another. Support opens from a row INSIDE the still
-// open Settings sheet; closing Support unlocked the page while Settings was
-// still on screen, and the background then scrolled behind it. The same holds
-// for any confirm raised from inside another dialog.
-//
-// This is the same shape as round 4's focus bug - a nested close that only
-// handled the "everything is closed now" case - found in a different shared
-// resource. That fix was scoped to focus in the community layer; this is the
-// app layer's scroll lock, and it was never revisited.
-//
-// Called AFTER the closing dialog's own isOpen() has already gone false, so
-// it asks a simple question: is anything still open?
 function releaseScrollLockIfLastDialog() {
   if (currentAppDialog()) return;
   document.body.style.overflow = "";
@@ -8625,19 +8630,6 @@ window.addEventListener("popstate", () => {
   const dlg = currentAppDialog();
   if (!dlg) return;
   // browser-check audit (dialog-back-button.mjs): the Escape handler right
-  // above this block already refuses to close a dialog whose def.escapable
-  // is false (onboarding/welcome opted out because a first-run flow is
-  // "meant to be stepped through deliberately, not dismissed by an
-  // accidental Escape" - see their own registerAppDialog() comments) but
-  // this handler, added afterward for the back-button gap, called dlg.close()
-  // unconditionally. On a real phone that meant a hardware back-press on the
-  // welcome sheet silently ran closeWelcomeModal() WITHOUT ever calling
-  // saveUserName() - the member's name was simply never recorded and the
-  // gate vanished, functionally worse than the bug this fix was written to
-  // close. Re-arm the same reserved history entry instead, so a
-  // non-escapable dialog treats back exactly like it already treats
-  // Escape - the press is swallowed, not treated as "leave" or "exit the
-  // app" on the NEXT press either.
   if (!dlg.escapable) {
     try { history.pushState({ appDialog: true }, ""); appDialogHistoryPushed = true; } catch (e) {}
     return;
@@ -8973,25 +8965,6 @@ function installDismissed() {
 }
 
 // Design spec §1.2 S6. WHERE this banner lives was fixed in 53d6230 (out of
-// position:fixed, so it can no longer cover the bottom nav or the save CTA).
-// WHEN it appears is what is fixed here.
-//
-// It used to appear the instant Chrome fired beforeinstallprompt, which is
-// during the first load - so on a brand-new profile with an empty log, on an
-// otherwise near-empty screen, the largest and most colourful block in the
-// app was an advertisement for itself, shown before the app had done
-// anything for the member at all. Measured on a fresh profile: it was on
-// screen at the logging step of the very first run, above the fold.
-//
-// All four conditions must hold, and each answers a real question:
-//   1. the browser has actually offered an install (or iOS, handled by its
-//      own separate banner) - otherwise the button would do nothing;
-//   2. there is at least one saved entry - "keep this app" is not a question
-//      a member can answer before the app holds anything of theirs;
-//   3. today is a different calendar date from the first open - one session
-//      is not enough evidence to ask someone to commit, and a member who
-//      never comes back is never asked at all;
-//   4. they have never dismissed it.
 function installGateOpen() {
   if (isStandalone()) return false;
   if (installDismissed()) return false;
@@ -9095,20 +9068,6 @@ function dismissIOSInstallBanner() {
 // ---------- Event delegation ----------
 document.addEventListener("click", (e) => {
   // Community actions dispatch UNCONDITIONALLY, not only when no
-  // [data-action] ancestor exists. The old `if (!el)` guard meant any
-  // [data-community-action] rendered inside a [data-action] container was
-  // silently dropped: closest() found the container first, so the community
-  // branch was skipped, and the container's own branch then returned early
-  // on `e.target !== el`. Both paths dropped the click. That made the cloud
-  // backup opt-out (rendered into #settingsBody, inside #settingsOverlay's
-  // data-action="close-settings") completely inert since 8ab7ca6.
-  //
-  // Dispatching first and then falling through is strictly additive: no
-  // element carries both attributes, cloud.js emits no data-action at all,
-  // and every container-level data-action is a modal overlay whose branch
-  // returns early unless the click was on the backdrop itself (where there
-  // is no community ancestor to match). So nothing double-fires, and every
-  // data-action behaves exactly as it did before.
   const communityEl = e.target.closest("[data-community-action]");
   if (communityEl && typeof handleCommunityClick === "function") handleCommunityClick(communityEl);
   const el = e.target.closest("[data-action]");
@@ -9120,6 +9079,9 @@ document.addEventListener("click", (e) => {
   else if (action === "install-app") { installApp(); }
   else if (action === "dismiss-install-hint") { dismissInstallBanner(); }
   else if (action === "dismiss-ios-install-hint") { dismissIOSInstallBanner(); }
+  else if (action === "switch-tab" && (el.dataset.tab === "me" || tab === "me")) { window.switchAppTab(el.dataset.tab); }
+  else if (action === "me-done") { closeMe(); }
+  else if (action === "close-me") { if (el === e.target) closeMe(); }
   else if (action === "switch-tab") {
     // I-05: a tab keeps its place; the active tab tapped again goes back to its root, then to its top.
     const to = el.dataset.tab, same = to === tab;
@@ -9128,8 +9090,8 @@ document.addEventListener("click", (e) => {
     else if (same) window.BLNav.retap(go, !!(recapMonth || meOpenPage || (tab === "history" && historyId)));
     else window.BLNav.tab(go);
   }
-  else if (action === "me-open-page") { const id = el.dataset.page; if (isDesktopLayout()) openMePage(id); else navPush("me", () => openMePage(id), () => openMePage("")); }
-  else if (action === "me-close-page") { navPop(() => openMePage("")); }
+  else if (action === "me-open-page") { const id = el.dataset.page; if (isDesktopLayout() || !window.BLMe) openMePage(id); else window.BLMe.push(id); }
+  else if (action === "me-close-page") { if (window.BLMe) window.BLMe.pop(); else openMePage(""); }
   else if (action === "open-day") { openCalendarDay(el.dataset.date); }
   else if (action === "open-nav-menu") { openNavMenu(); }
   else if (action === "close-nav-menu") {
@@ -9167,7 +9129,7 @@ document.addEventListener("click", (e) => {
   else if (action === "log-same-lift") { startLogSameLift(el.dataset.id); }
   // BL-102: Home's logging card.
   else if (action === "home-mode") { homeComposer = { step: "pick", mode: el.dataset.v === "wod" ? "wod" : "strength", ex: null }; render(); }
-  else if (action === "home-ex") { homeStartLift(el.dataset.id); if (tab !== "home") { tab = "home"; pageScrollTo(0); } render(); }
+  else if (action === "home-ex") { homeStartLift(el.dataset.id); if (tab !== "home") { tab = "home"; pageScrollTo(0); } render(); homeSaveInFlow(); if (homeComposer.typeFirst) homeFocusWeight(); else if (el.closest("[data-home-today-row]")) { const card = document.querySelector("[data-home-composer]"); if (card && card.scrollIntoView) card.scrollIntoView({ block: "nearest" }); } }
   // Leaving the card ends the lift (WP-B: no "עוד סט" step, the card stays on the numbers).
   else if (action === "home-back") { homeComposer = HOME_PICK(); render(); }
   else if (action === "home-lift-page") { historyId = el.dataset.id; window.switchAppTab("history"); }
@@ -9182,6 +9144,7 @@ document.addEventListener("click", (e) => {
   else if (action === "home-other") { openPicker("primary"); }
   else if (action === "home-wod") { choosePickedWod(el.dataset.id); wodSubTab = "log"; tab = "wod"; render(); pageScrollTo(0); }
   else if (action === "home-inc") {
+    syncTypedFields();
     const d = Number(el.dataset.d) || 0;
     if (el.dataset.k === "w") weight = Math.max(0, Math.round((weight + d * 2.5) * 100) / 100);
     else if (el.dataset.k === "r") reps = Math.max(1, Math.min(100, reps + d));
@@ -9195,8 +9158,9 @@ document.addEventListener("click", (e) => {
   // BL-107: from יומן (and Today's list) a set opens the S4 edit sheet; the old log page keeps its own editor.
   else if (action === "edit-entry") { if (tab === "add") startEditEntry(el.dataset.id); else openEditSheet(el.dataset.id); }
   else if (action === "close-edit-sheet") { if (el === e.target) closeEditSheet(); }
-  else if (action === "save-edit-sheet") { saveEditSheet(); }
+  else if (action === "save-edit-sheet") { window.saveEditSheet(); }
   else if (action === "edit-inc") {
+    syncTypedFields();
     if (editSheet) {
       const d = Number(el.dataset.d) || 0;
       if (el.dataset.k === "w") editSheet.weight = Math.max(0, Math.round((editSheet.weight + d * 2.5) * 100) / 100);
@@ -9226,7 +9190,7 @@ document.addEventListener("click", (e) => {
     if (el.id === "pickerOverlay" && e.target !== el) return;
     closePicker();
   }
-  else if (action === "pick-movement") { choosePickedMovement(el.dataset.id); closePicker(); render(); }
+  else if (action === "pick-movement") { choosePickedMovement(el.dataset.id); closePicker(); render(); if (tab === "home" && homeComposer.typeFirst) homeFocusWeight(); }
   else if (action === "pick-recent-lift") { if (movementById(el.dataset.id)) { choosePickedMovement(el.dataset.id); render(); } }
   else if (action === "add-movement") { addMovement(el.dataset.name, el.dataset.category); }
   else if (action === "focus-picker-search") { document.getElementById("pickerSearch").focus(); }
@@ -9264,7 +9228,6 @@ document.addEventListener("click", (e) => {
     }
   }
   else if (action === "open-moment") { openWorkoutMoment(buildMomentModel(logDate === todayISO() ? todayISO() : logDate), { manual: true }); }
-  else if (action === "set-transparency") { setTransparencyPref(el.dataset.pref); }
   else if (action === "set-text-scale") { setTextScalePref(el.dataset.pref); }
   else if (action === "delete-entry") { askDeleteEntry(el.dataset.id); }
   else if (action === "app-confirm-yes") { runAppConfirm(); }
@@ -9275,7 +9238,6 @@ document.addEventListener("click", (e) => {
   }
   else if (action === "toast-action") { runToastAction(); }
   else if (action === "open-recap") { const m = el.dataset.month; if (recapMonth) openRecap(m); else navPush("recap", () => openRecap(m), () => { recapMonth = null; tab = "calendar"; render(); }); }
-  else if (action === "recap-dismiss") { dismissRecap(el.dataset.month); render(); const h = document.getElementById("pageTitle-home"); if (h && h.querySelector("button")) h.querySelector("button").focus(); }
   else if (action === "recap-share") { sendRecapShare(); }
   else if (action === "cal-prev") { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendarGrid(); }
   else if (action === "cal-next") { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendarGrid(); }
@@ -9323,6 +9285,7 @@ document.addEventListener("click", (e) => {
     closeWodBuilder();
   }
   else if (action === "builder-set-format") { setBuilderFormat(el.dataset.format); }
+  else if (action === "builder-partner") { builderPartner = !builderPartner; renderWodBuilderFormats(); }
   else if (action === "toggle-builder-movement-rest") { toggleBuilderMovementRest(el.dataset.name); }
   else if (action === "toggle-builder-movement") { toggleBuilderMovement(el.dataset.name); }
   else if (action === "toggle-builder-movement-type") { setBuilderMovementType(el.dataset.name, el.dataset.type); }
@@ -9519,10 +9482,13 @@ document.addEventListener("click", (e) => {
     setWodRx(el.dataset.rx === "plus" ? WOD_EFFORT_PLUS : el.dataset.rx === "1");
     render();
   }
+  else if (action === "wod-partner-pick") { const on = wodPartnerUserId !== el.dataset.id; wodPartnerUserId = on ? el.dataset.id : null; wodPartnerTag = on ? el.dataset.name : ""; wodPartnerPicked = wodPartnerTag; render(); }
   else if (action === "copy-last-scaled") {
     const last = lastScaledAttempt(selectedWodId);
     wodNotes = last && last.notes ? last.notes : "";
     if (last && last.scaledWeight) wodScaledWeight = last.scaledWeight;
+    wodScaledWeights = last && Array.isArray(last.scaledWeights) ? last.scaledWeights.slice() : [];
+    wodScaledWodId = selectedWodId;
     renderWodContent();
   }
   else if (action === "save-wod") { saveWod(); }
@@ -9892,19 +9858,6 @@ async function init() {
   window.addEventListener("resize", write);
 })();
 // ---- BL-02 (port of club Q-54 + its hotfix, club #59): the page behind an open sheet is inert ----
-// While any layer is open (a .modal-overlay.open: the body-level sheets, the app confirm, and the circles'
-// sheets and confirms that render inside #content), every sibling of that layer, and of each of its ancestors up
-// to <body>, gets `inert`: no tap, no focus, nothing read by VoiceOver or TalkBack. The screen is not locked and
-// nothing is hidden. What is never made inert: an open layer, anything that contains one (so a confirm on top of
-// a sheet, or a sheet rendered inside #content, stays tappable: the club's hotfix #59), and the closed overlays
-// (display:none already, and an overlay that opens must be focusable at once). Only attributes this function set
-// are ever removed (marked data-layer-inert), so #settingsOverlay's own closed-state inert (setSettingsInert)
-// is left alone. Closing the last layer removes every mark.
-// Every opener returns focus synchronously right after it closes its sheet, before the observer below runs, and
-// focus() on an inert element does nothing. So focus() on an element this function marked first brings the marks
-// up to date (still inert if a layer is still open, free otherwise) and then focuses.
-// App chrome stays live over any layer (BL-02 review): the update banner, the toast dock and body-level live
-// regions are not page. An element holding one is not marked itself; its other children are.
 const LAYER_CHROME = "#updateBanner, #appToastDock, body > [role=status], body > [role=alert], body > [aria-live]";
 function layerMark(el, want) {
   if (/^(SCRIPT|STYLE|TEMPLATE|LINK|META|NOSCRIPT)$/.test(el.tagName) || el.matches(LAYER_CHROME)) return;

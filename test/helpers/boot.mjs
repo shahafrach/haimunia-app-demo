@@ -35,7 +35,8 @@ const appSrcPaths = [
   // before app.js, which calls into it from render() and from boot.
 ];
 function readAppSrc() {
-  return appSrcPaths.map((p) => readFileSync(p, "utf8")).join("\n") + "\n" + readFileSync(appJsPath, "utf8");
+  // src/set-entry.js is loaded after app.js in the browser (app.js loadSetEntry); here, at once.
+  return appSrcPaths.map((p) => readFileSync(p, "utf8")).join("\n") + "\n" + readFileSync(appJsPath, "utf8") + "\n" + readFileSync(path.join(root, "src", "set-entry.js"), "utf8");
 }
 // The shared platform modules (COMM-012 to COMM-015) load BEFORE cloud.js
 // in index.html, not after, because cloud.js reaches them through window.
@@ -52,6 +53,8 @@ const platformSrcPaths = [
   path.join(root, "src", "shared", "safe-helpers.js"),
   path.join(root, "src", "theme.js"),
   path.join(root, "src", "progress.js"),
+  // WP-DAILY-3: lazy in the browser (app.js recs()); here as if it had arrived.
+  path.join(root, "src", "records.js"),
   path.join(root, "src", "eventbus.js"),
   path.join(root, "src", "analytics.js"),
   // The community write queue. Same position as index.html: before

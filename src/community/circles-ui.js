@@ -44,13 +44,16 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
 
   // ---- The gate: no server config says so in member words (offline, or no project) ----------
   function gateNotConfigured() {
-    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    const offline = netOff();
     const title = offline ? "אין חיבור כרגע" : "המעגלים לא זמינים כרגע";
     const body = offline
       ? "היומן הפרטי עובד במלואו. המעגלים יופיעו כאן כשהחיבור יחזור."
       : "היומן הפרטי עובד במלואו. המעגלים יחזרו לכאן בקרוב.";
     return `<div class="chart-card" data-circles-unavailable="${offline ? "offline" : "config"}"><div class="u-fw-800 u-fs-18 u-mb-8">${title}</div><div class="u-c-text-muted u-fs-13 u-lh-1_7">${bidiText(body)}</div></div>`;
   }
+  // BL-143: offline, a load that failed waits for the connection (cloud.js reloads on "online").
+  function netOff() { return typeof navigator !== "undefined" && navigator.onLine === false; }
+  function c4Off(attr, what) { return `<div class="card c4-error" data-load-failed="${attr}" data-offline="1"><p>אין חיבור. ${what} יופיע כשהחיבור יחזור.</p></div>`; }
   function gateCard(inner) { return `<div class="chart-card">${inner}</div>`; }
   // What signing up involves, said before it starts (shown on both pre-signup screens).
   function signupExplainerHtml() {
@@ -71,7 +74,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // Two-step login: a password-only session owes the code, and nothing else shows until it is given.
     if (mfaChallengeShowing()) return mfaChallengeHtml();
     // A recovery code on screen (after sign-up, after a recovery, after "קוד שחזור חדש")
-    // comes before everything: it is shown once and must be saved before anything else.
     if (recoveryShowing()) return recoveryShowHtml();
     // An invite opened inside WhatsApp, Instagram or Facebook: steps to open it in the real browser.
     const inApp = sharingInAppGateHtml();
@@ -109,10 +111,12 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
           ${passkeySignInHtml("login")}<form id="communityLogin">${field("communityLogin", "username", LOGIN_IDENTIFIER_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username webauthn" placeholder="${esc(LOGIN_IDENTIFIER_LABEL)}" required/>`)}${field("communityLogin", "password", "סיסמה", `<input class="text-input" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" required/>`)}<button class="u-mt-12 save-btn" type="submit">התחברות</button></form>
           ${uiMessageHtml()}${LOGIN_RECOVERY_NOTE}`);
       }
-      ensureAnonymousSession();
+      ensureAnonymousSession({ fromRender: true });
+      if (anonSignInFailedNow()) return gateCard(`<div class="u-fw-800 u-fs-18 u-mb-6">לא הצלחנו להתחבר</div><div class="c4-btns"><button class="save-btn" data-community-action="start-signup">נסו שוב</button><button class="c4-secondary" data-community-action="gate-back">חזרה</button></div>`);
       return gateCard(`<div class="u-fw-800 u-fs-18 u-mb-6">מתחברים…</div><div class="u-c-text-muted u-fs-13">שנייה אחת.</div>${uiMessageHtml()}`);
     }
     if ((state.profileLoadError && !state.profile) || (state.redemptionLoadError && !state.redemption) || (state.circles.loadError && !state.circles.loaded)) {
+      if (netOff()) return gateNotConfigured();
       return gateCard(`<div class="u-fw-800 u-fs-18 u-mb-6">בעיה בטעינת החשבון</div><div class="u-c-text-muted u-fs-13 u-mb-14">לא הצלחנו לטעון את פרטי החשבון והמעגלים. ייתכן שזו בעיית רשת זמנית.</div><button class="save-btn" data-community-action="retry-join-load">נסו שוב</button>`);
     }
     if (!state.circles.loaded && (state.circles.loading || !state.redemption)) {
@@ -146,7 +150,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
 
   // BL-141: the backup question is part of sign-up, one switch, on by default. Its answer is the
-  // S5 card's answer too (applySignupBackupChoice), so the log screen does not ask it again.
   function signupBackupRowHtml() {
     return `<div class="s4-rows u-mt-12" data-signup-backup="1"><label class="s4-row s4-row--switch"><span class="s4-row__main"><b>לגבות את היומן לחשבון ולראות אותו בכל מכשיר?</b><span>פרטי, רק אתם רואים אותו. משקל הגוף נשאר במכשיר.</span></span><input type="checkbox" role="switch" class="s4-switch" name="backup" checked aria-label="לגבות את היומן לחשבון ולראות אותו בכל מכשיר?"/></label></div>`;
   }
@@ -173,7 +176,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
 
   // A signed-up member in no circle: my week, and the card with the one join field (a code or a link)
-  // and "יצירת מעגל" (BL-121: anyone signed up may create one, no founder code).
   function renderNoCircleJoin() {
     landOnCreateOnce();
     const j = state.circles.join;
@@ -304,7 +306,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   const HOME_TARGET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.5" fill="currentColor"/></svg>';
 
   // BL-112: the first-run line says what is true for this member: without an account the log stays on
-  // the phone; signed in, it is backed up and the circles see only what the member shares.
   function homeFirstRunLine() {
     const lead = "בוחרים תרגיל, רושמים סט אחד, ושומרים. השבוע, השיאים והשבועות ביעד יופיעו כאן.";
     // "בלי חשבון" only when there is no account at all: a signed-in member whose profile is still
@@ -331,7 +332,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     return state.circles.list.length ? "list" : "none";
   }
   // Members of the shown circle who trained on each day of this week, from the circle's feed:
-  // their emoji only, at most three a day. Never me, never a count, never an order.
   function homeWeekMarks(c, week) {
     const out = week.map(() => []);
     if (!c || !state.user) return out;
@@ -345,13 +345,11 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     return out;
   }
   // The week strip: my days this week, the target said as what is left (BL-73: never "0 of 3"),
-  // the shown circle's name and its members' marks. A tap opens the circle (or מעגלים).
   function homeWeekStripHtml(sum) {
     if (!sum || !Array.isArray(sum.week)) return "";
     const known = homeCirclesState();
     const hinted = known === "unknown" ? readHomeCirclesHint() : null;
     // While the list loads, the last list this device saw names the circle (BL-07); only the live
-    // list opens it, a hinted one opens מעגלים, which waits for the real list.
     const live = known === "list";
     const c = live ? currentCircle() : hinted && hinted.length ? hinted[0] : null;
     const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
@@ -387,12 +385,13 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const trained = days.includes(today);
     const list = typeof window.renderHomeToday === "function" ? window.renderHomeToday() : "";
     const body = list || (isRestDay(today) && !trained
-      ? `<div class="empty" data-next-up="rest">היום יום מנוחה. הגוף בונה עכשיו. <button class="link-btn" data-community-action="c-next-rest-undo">ביטול</button></div>`
-      : `<div class="empty">עוד לא נרשם כלום היום.</div><button class="rest-link" data-community-action="c-next-home-rest" aria-pressed="false">${HOME_MOON}היום יום מנוחה</button>`);
+      ? `<div class="empty" data-next-up="rest">יום מנוחה. <button class="link-btn" data-community-action="c-next-rest-undo">ביטול</button></div>`
+      : "");
+    // WP-D (I-13): an empty day is the composer's question already; only the rest day stays, as one quiet link.
+    if (!body) return `<section class="home-sec" data-home-today="1" aria-label="היום"><button class="rest-link" data-community-action="c-next-home-rest" aria-pressed="false">${HOME_MOON}היום יום מנוחה</button></section>`;
     return `<section class="home-sec" data-home-today="1" aria-labelledby="homeTodayTitle"><div class="sec-h"><h2 id="homeTodayTitle">היום</h2></div>${body}</section>`;
   }
   // One "next" card. No circle yet: an invitation, with create and join right here. Otherwise
-  // a circle member's new PR, else the lift that has waited longest among the recent ones.
   function homeNextCardHtml(sum) {
     const known = homeCirclesState();
     const card = (eyebrow, body, actions, attrs) => `<section class="card next-card" aria-label="הבא בתור"${attrs || ""}><span class="next-card__glyph">${HOME_TARGET}</span>${attrs ? illHtml("rope", "spot") : ""}
@@ -410,13 +409,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
         `<button class="chip-btn primary" data-community-action="c-next-react" data-id="${esc(pr.id)}" data-key="${esc("pr:" + pr.id)}" aria-label="${esc("אש לשיא של " + pr.name)}"><span aria-hidden="true">🔥</span> כל הכבוד</button>
         <button class="chip-btn" data-community-action="c-next-feed" data-id="${esc(pr.circle)}" data-key="${esc("pr:" + pr.id)}">למעגל</button>`, ' data-next-up="pr"');
     }
-    const lift = typeof window.homeNextLift === "function" ? window.homeNextLift() : null;
-    if (lift) {
-      return card("הבא בתור", `<bdi>${esc(lift.name)}</bdi>: בפעם הקודמת <span class="num">${bidiUnit(lift.text)}</span>, ${esc(lift.when)}.`,
-        `<button class="link-btn" data-action="home-ex" data-id="${esc(lift.id)}">לפתוח ברישום</button>`, ' data-next-up="lift"');
-    }
-    // BL-115: a new member always has a next step: the first workout, in the card above.
-    if (!sum || !sum.hasData) return card("הבא בתור", bidiText("האימון הראשון: בוחרים תרגיל בכרטיס למעלה ושומרים."), "", ' data-next-up="first"');
+    // WP-D (I-13): the next lift is already a chip in the composer, and the first workout is the composer
+    // itself, so the card speaks only for the circles.
     return "";
   }
 
@@ -444,7 +438,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const composer = typeof window.renderHomeComposer === "function" ? window.renderHomeComposer() : "";
     const fullLog = `<button class="link-btn home-log-cta" data-action="switch-tab" data-tab="add">הרישום המלא: סולם, סופרסט, החזקה בזמן</button>`;
     const own = !sum ? `<div class="empty">טוען…</div>`
-      : dkSplit(homeWeekStripHtml(sum) + (typeof window.renderPersonalTargetHtml === "function" ? window.renderPersonalTargetHtml() : "") + composer + fullLog, sum.hasData ? (typeof window.renderRecapCardHtml === "function" ? window.renderRecapCardHtml() : "") + homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum) : homeTourHtml() + homeFirstRunHtml() + homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum), "home");
+      : dkSplit(homeWeekStripHtml(sum) + (typeof window.renderPersonalTargetHtml === "function" ? window.renderPersonalTargetHtml() : "") + composer + fullLog, sum.hasData ? homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum) : homeTourHtml() + homeFirstRunHtml() + homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum), "home");
     return circleScene("home", "היום", (signedIn ? pendingTagsHtml() : "") + own, homeIntroHtml());
   }
   function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }
@@ -463,7 +457,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
   };
   const C4_TINTS = ["sky", "sage", "lilac", "sun"];
-  // A member's tint: I am sun; the others by join order, a stable pick from the id before the roster loads.
+  // A member's tint: I am sun; the others by join order (by id before the roster loads).
   function circleTintFor(userId) {
     if (!userId) return "";
     if (state.user && userId === state.user.id) return "sun";
@@ -480,8 +474,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function c4Av(emoji, tint, cls) {
     return `<span class="av${tint ? " av--" + tint : ""}${cls ? " " + cls : ""}" aria-hidden="true">${esc(emoji || "🙂")}</span>`;
   }
-  // The days of this week, Sunday first, from the private log (homeSummary's week: date, trained,
-  // today, future). Falls back to the calendar alone when the log is not ready yet.
+  // This week, Sunday first, from the log (homeSummary's week); the calendar alone until it is ready.
   function c4Week() {
     const sum = typeof window.homeSummary === "function" ? window.homeSummary() : null;
     if (sum && Array.isArray(sum.week) && sum.week.length === 7) return sum.week;
@@ -496,7 +489,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     return out;
   }
   // "6–12 בדצמבר", or "28 בנובמבר – 4 בדצמבר" across a month.
-  // Month names from one cached formatter (BL-106: a new one on every render showed in the profile).
+  // One cached formatter (BL-106).
   let heMonthFmt = null;
   function heMonth(x) {
     if (!heMonthFmt) heMonthFmt = new Intl.DateTimeFormat("he-IL", { month: "long" });
@@ -598,10 +591,9 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     }).join("");
     return `<div class="c4-wk" role="list" aria-label="השבוע, יום אחר יום">${cols}</div>${detail}<details class="c4-days"><summary>מי התאמן, יום אחר יום</summary><ul>${lines.join("")}</ul></details>`;
   }
-  // The weeks I met my target, ever: every week from my first logged day to this one, against
-  // today's target. A missed week resets nothing (decisions.md, "Targets and metrics").
+  // The weeks I met my target, ever, against today's target. A missed week resets nothing.
   function c4WeeksMetEver(target) {
-    // BL-106: the one definition (src/progress.js weeksMetEver), the same count Home and the done screen show.
+    // BL-106: the one definition (src/progress.js weeksMetEver).
     const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
     if (!window.BoxLogProgress) return 0;
     const today = typeof todayISO === "function" ? todayISO() : CirclesCore.jerusalemDay(new Date());
@@ -616,8 +608,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const t = c && state.circles.mine.targets[c.id];
     return typeof t === "number" && t > 0 ? t : (typeof DEFAULT_WEEKLY_TARGET === "number" ? DEFAULT_WEEKLY_TARGET : 3);
   }
-  // Workouts this week in the circle that two or more members did together (a workout post with a
-  // confirmed partner).
+  // This week's workouts done together (a post with a confirmed partner).
   function c4TogetherCount(people) {
     return people.reduce((n, d) => n + d.groups.filter((g) => g.together && g.people.length > 1).length, 0);
   }
@@ -625,10 +616,9 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
     // BL-135: no days, no Jerusalem date (Intl, slow at boot).
     const done = days.length ? CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(new Date())) : 0;
-    // BL-117: with no target chosen, nothing is measured against the default (no x/3, no weeks met).
-    // Alone in a circle the week card is "mine" (c null), and the target is still the shown circle's.
+    // BL-117: no target chosen, nothing measured. Alone (c null), the target is the shown circle's.
     const tc = c || currentCircle();
-    // BL-123: with no circle target, the personal one from Home (app.js effectiveWeeklyTarget, the one helper).
+    // BL-123: else the personal one (app.js effectiveWeeklyTarget).
     const circleT = c4TargetIsSet(tc) ? c4MyTarget(tc) : 0;
     const target = typeof window.effectiveWeeklyTarget === "function" ? window.effectiveWeeklyTarget(circleT) : circleT;
     const paused = homeSignedIn() && isPausedNow();
@@ -677,14 +667,13 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     }
     const total = people.reduce((n, d) => n + d.groups.reduce((k, g) => k + g.people.length, 0), 0);
     const roster = state.circles.members[c.id] || [];
-    // BL-123: a paused member is "בהפסקה"; back after a week off, "חזרה טובה".
-    // A word beside the name, never a count or an order.
+    // BL-123: "בהפסקה" or "חזרה טובה" beside the name, never a count or an order.
     const marks = c4MemberMarks(c, week);
     const legend = roster.length ? `<div class="c4-legend">${roster.map((m) => `<span data-member-mark="${marks[m.user_id] || ""}">${c4Av(m.emoji, circleTintFor(m.user_id))}${state.user && m.user_id === state.user.id ? "אני" : bidiText(m.display_name || "חבר/ה")}${marks[m.user_id] === "paused" ? '<small class="c4-mark">בהפסקה</small>' : marks[m.user_id] === "back" ? '<small class="c4-mark c4-mark--back">חזרה טובה</small>' : ""}</span>`).join("")}<span>${C4_ICONS.link}מחוברים: התאמנו יחד</span></div>` : "";
     const f = state.circles.feed[c.id];
     const loading = !f || (!f.loaded && f.loading);
     return `<section class="c4-ours" data-circle-week="ours"${loading ? ' aria-busy="true"' : ""} aria-labelledby="c4WeekTitle"><p class="c4-eyebrow">השבוע שלנו · <bdi>${esc(range)}</bdi></p>
-      <h2 id="c4WeekTitle">${f && f.error && !f.loaded ? "השבוע של המעגל לא נטען" : `<span class="num">${total}</span> ${total === 1 ? "אימון" : "אימונים"} במעגל השבוע`}</h2>${c4StripHtml(week, people)}${legend}${c4StatsHtml(c, week, people)}</section>`;
+      <h2 id="c4WeekTitle">${f && f.error && !f.loaded ? (netOff() ? "השבוע יופיע כשהחיבור יחזור" : "השבוע של המעגל לא נטען") : `<span class="num">${total}</span> ${total === 1 ? "אימון" : "אימונים"} במעגל השבוע`}</h2>${c4StripHtml(week, people)}${legend}${c4StatsHtml(c, week, people)}</section>`;
   }
   // The title row: the circle's name opens the switcher, the gear opens the circle's sheet.
   function c4HeadHtml(c) {
@@ -700,7 +689,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const n = Array.isArray(roster) ? roster.length : 0;
     const stack = (roster || []).slice(0, 4).map((m) => c4Av(m.emoji, circleTintFor(m.user_id))).join("");
     const kind = c.type === "couple" ? "מעגל זוגי" : "כל אחד מול היעד שלו";
-    // Invite in 2 taps: with others in the circle, "הזמנה" sends this session's ready code at once.
+    // Invite in 2 taps: "הזמנה" sends this session's ready code.
     const invite = !c4IsAlone(c) && canInvite(c) ? `<button class="chip-btn c4-invite-btn" data-community-action="c-invite-quick" data-id="${esc(c.id)}">${C4_ICONS.personPlus}הזמנה</button>` : "";
     return `<p class="c4-sub">${stack ? `<span class="stack">${stack}</span>` : ""}<span>${n === 1 ? (c.type === "couple" ? "רק אני כאן · " + esc(kind) : "רק אני כאן") : (n ? `<span class="num">${n}</span> חברים · ` : "") + esc(kind)}${c.mode === "weekly_competition" ? " · תחרות שבועית באחוזים" : ""}</span>${invite}</p>
       ${c.welcome_line ? `<p class="c4-welcome" data-welcome-line="1">${bidiText(c.welcome_line)}</p>` : ""}`;
@@ -763,10 +752,11 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       return `<div class="log-list" id="communityHeldPosts">${cards}</div>${f.done ? "" : `${f.error ? `<p class="u-ta-center u-mt-10 field-error" role="alert" data-load-failed="feed-more">טעינת הפוסטים הקודמים נכשלה.</p>` : ""}<button class="u-m-10-auto u-d-block chip-btn" data-community-action="c-feed-more"${f.loading ? " disabled" : ""}>${f.loading ? "טוען…" : f.error ? "נסו שוב" : "עוד"}</button>`}`;
     }
     if (!state.circles.feed[c.id] || (!f.loaded && f.loading)) return c4SkelFeed();
+    if (f.error && !f.loaded && netOff()) return c4Off("feed", "מה שקורה במעגל");
     if (f.error && !f.loaded) return `<div class="card c4-error" role="alert" data-load-failed="feed"><p>לא הצלחנו לטעון את מה שקורה במעגל.</p><button class="chip-btn" data-community-action="c-feed-retry">נסו שוב</button></div>`;
     return c4EmptyFeedHtml(c);
   }
-  // The feed's empty state by situation: alone, a circle of several (share today), more than one circle.
+  // The feed's empty state: alone, a circle of several, more than one circle.
   function c4EmptyFeedHtml(c) {
     const today = typeof todayISO === "function" ? todayISO() : CirclesCore.jerusalemDay(new Date());
     const mine = typeof window.communityDaySummary === "function" ? window.communityDaySummary(today) : null;
@@ -788,6 +778,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const b = state.circles.benchmark[c.id];
     if (!b || (!b.loaded && b.loading)) return ownerPick + c4SkelRows(2);
     // BL-27: a failed load says so and offers נסו שוב; it never falls through to the empty form.
+    if (b.error && !b.loaded && netOff()) return ownerPick + c4Off("benchmark", "הבנצ'מרק");
     if (b.error && !b.loaded) return ownerPick + `<div class="card c4-error" role="alert" data-load-failed="benchmark"><p>לא הצלחנו לטעון את תוצאות הבנצ'מרק.</p><button class="chip-btn" data-community-action="c-bench-retry">נסו שוב</button></div>`;
     const mineRow = b.rows.find((r) => r.user_id === state.user.id);
     const level = uiDraft("circleBenchmark.level", mineRow ? mineRow.rx_or_scaled : "rx");
@@ -882,7 +873,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function shareSettingsHtml() {
     if (!state.circles.list.length) return "";
     const many = state.circles.list.length > 1;
-    return meGroup("מה משתפים", `<p class="s4-note s4-note--top">ההגדרה שלכם תמיד קובעת. מה שמוסתר לא נשלח לשרת בכלל. משקל הגוף נשאר במכשיר.</p>
+    return meGroup("מה משתפים", `<p class="s4-note s4-note--top">מה שמוסתר לא נשלח לשרת. משקל הגוף נשאר במכשיר.</p>
       ${state.circles.list.map((c) => {
         const d = CirclesCore.effectiveDefaults(c);
         return `${many ? `<p class="s4-subh"><bdi>${esc(c.name)}</bdi></p>` : ""}<div class="s4-rows">${ME_SHARE_LABELS.map((l) => meSwitchRow(l[1], l[2] ? esc(l[2]) : "", `data-share-setting="${l[0]}" data-circle="${esc(c.id)}"`, d[l[0]], l[1] + " ב" + c.name)).join("")}</div>`;
@@ -908,14 +899,12 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const opt = (days, label) => `<button type="button" data-community-action="c-pause" data-days="${days}" aria-pressed="${chosen === days ? "true" : "false"}">${label}</button>`;
     const pause = `<p class="s4-subh" id="mePauseLabel">הפסקה (פציעה, חופשה)</p><div class="seg" role="group" aria-labelledby="mePauseLabel">${opt(0, "בלי הפסקה")}${opt(7, "שבוע")}${opt(14, "שבועיים")}${opt(30, "חודש")}</div>
       ${paused ? `<p class="s4-note" data-pause-until="1">${esc("בהפסקה עד " + shortHebDate(mine.pausedUntil) + ". המעגל רואה \"בהפסקה\".")}</p>` : ""}`;
-    return meGroup("יעד שבועי", `<div class="s4-rows">${state.circles.list.map(row).join("")}</div>
-      <p class="s4-note">כל אימון נספר. שבוע שלא עמדתם בו לא מאפס כלום. ההפסקה אחת לכל המעגלים.</p>${pause}`, ' id="circleTargetPanel"');
+    return meGroup("יעד שבועי", `<div class="s4-rows">${state.circles.list.map(row).join("")}</div>${pause}`, ' id="circleTargetPanel"');
   }
   // Any member can send a friend a link to start a circle of their own.
   const FOUNDER_EXPLAIN_TEXT = "החברים מקבלים קישור, נרשמים ופותחים מעגל משלהם. הם לא מצטרפים למעגלים שלכם, ואתם לא רואים שום דבר ממה שהם עושים. הקישור תקף 7 ימים, לשימוש אחד.";
   function founderLinkPanelHtml() {
-    return meGroup("חבר שרוצה מעגל משלו", `<div class="s4-rows">${s4Row({ icon: C4_ICONS.link, title: "קישור לחבר שרוצה מעגל משלו", sub: "תקף 7 ימים, לשימוש אחד", attrs: 'data-community-action="c-founder-open"' })}</div>
-      <p class="s4-note">${bidiText(FOUNDER_EXPLAIN_TEXT)}</p>`, ' id="founderLinkPanel"');
+    return meGroup("חבר שרוצה מעגל משלו", `<div class="s4-rows">${s4Row({ icon: C4_ICONS.link, title: "קישור לחבר שרוצה מעגל משלו", sub: "תקף 7 ימים, לשימוש אחד", attrs: 'data-community-action="c-founder-open"' })}</div>`, ' id="founderLinkPanel"');
   }
   function meSignedOutPitch() {
     if (state.user && !state.user.is_anonymous) return false;
@@ -937,10 +926,8 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     if (gate && meSignedOutPitch()) return circleScene("me", "אני", `<div class="me-s4">${meLocalProfileRow()}${pages(null)}<div class="me-signup" data-me-signup="1">${gate}</div></div>`);
     if (gate) return circleScene("me", "אני", `<div class="me-s4">${gate}${pages(null)}</div>`);
     const p = state.profile || {};
-    const marksOn = termMarksSwitchOn();
-    const marksRetired = marksOn && !termMarksVisible();
-    const terms = meGroup("מונחים והסברים", `<div class="s4-rows">${meSwitchRow("סימוני הסבר על מונחים", bidiText(marksRetired ? "העיגול עם ? ליד מונחים כמו AMRAP. הוא מפסיק להופיע אחרי שלושה הסברים, וזה כבר קרה. אפשר להחזיר אותו." : "העיגול עם ? ליד מונחים כמו AMRAP. נעלם אחרי שפותחים שלושה הסברים."), 'data-term-marks="1"', marksOn)}
-      ${s4Row({ icon: "help", title: "כל המונחים", attrs: 'data-community-action="term-glossary-open"' })}</div>`);
+    // WP-D (I-29): the term marks retire by themselves after three explanations; the glossary stays, in אודות.
+    const terms = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: "help", title: "כל המונחים", attrs: 'data-community-action="term-glossary-open"' })}</div>`;
     // Who I am in one card; "עריכה" opens the name and emoji in place (BL-106).
     const n = state.circles.list.length;
     const where = n ? (n === 1 ? "במעגל אחד" : `ב-${n} מעגלים`) : "עוד בלי מעגל";
@@ -953,7 +940,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const inbox = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>', title: "ההתראות שקיבלתי", sub: unread ? (unread === 1 ? "התראה אחת חדשה" : `${unread} חדשות`) : "", attrs: `data-community-action="feed-notifications" aria-haspopup="dialog" aria-label="${esc("ההתראות שקיבלתי" + (unread ? (unread === 1 ? ", התראה אחת חדשה" : `, ${unread} חדשות`) : ""))}"`, end: (unread ? `<span class="tab-badge" aria-hidden="true">${unread}</span>` : "") + S4_CHEV })}</div>`;
     const security = meGroup("כניסה ושמירה", `${recoveryPanelHtml()}${passkeyPanelHtml()}${mfaPanelHtml()}`, ' id="meSecurity"');
     // BL-116: uploading the device's history is a backup, so it sits on the גיבוי page, under the cloud.
-    const migrate = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: "upload", title: "סנכרון היסטוריה פרטית", sub: "קורה לבד כשהגיבוי פעיל. כאן אפשר להעלות שוב", attrs: 'data-community-action="migrate"' })}</div>`;
+    const migrate = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: "upload", title: "סנכרון היסטוריה פרטית", sub: "העלאה חוזרת של מה שבמכשיר", attrs: 'data-community-action="migrate"' })}</div>`;
     const profile = head + targetAndPauseHtml() + shareSettingsHtml() + renderSharePromptPrefPanel()
       + founderLinkPanelHtml() + renderBlockedMembersPanel();
     const account = `<div class="me-account">
@@ -999,7 +986,21 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
         if (ids.length > 1 && ids.includes(me)) out.add(day);
       }
     }
+    // BL-148: a WOD logged on this device with a circle member as partner is a day together too.
+    const mine = typeof window.communityWodPartnerDays === "function" ? window.communityWodPartnerDays(month) : {};
+    const roster = new Set(state.circles.list.flatMap((c) => (state.circles.members[c.id] || []).map((m) => m.user_id)));
+    for (const day in mine) if (mine[day].some((id) => id !== me && roster.has(id))) out.add(day);
     return Array.from(out);
+  };
+  /** BL-148: the members of the member's circles (not the member), for a WOD's partner field. */
+  window.communityPartnerChoices = function () {
+    if (!state.user || !state.circles) return [];
+    const seen = new Set([state.user.id]), out = [];
+    for (const c of state.circles.list) for (const m of state.circles.members[c.id] || []) {
+      if (seen.has(m.user_id)) continue;
+      seen.add(m.user_id); out.push({ user_id: m.user_id, name: String(m.display_name || "חבר/ה") });
+    }
+    return out.slice(0, 8);
   };
   /** The member's weekly target in a circle, or 0 when none is set. The ring on Home and after a workout reads it. */
   window.communityWeeklyTarget = function () {

@@ -43,8 +43,11 @@ test("signed out: the week strip, the open logging card prefilled from last time
   assert.equal($(window, "[data-home-composer]").dataset.homeComposer, "pick", "the card is open on Home");
   const repeat = $(window, '[data-action="home-repeat"]');
   assert.ok(repeat, "one tap repeats the last set");
-  assert.match(repeat.textContent, /סקוואט אחורי/);
-  assert.match(repeat.textContent, /70/);
+  assert.match(repeat.getAttribute("aria-label"), /סקוואט אחורי/, "its name says what it repeats");
+  const rcard = repeat.closest(".repeat");
+  assert.ok(rcard.querySelector('[data-action="home-lift-page"][data-id="back-squat"]'), "WP-DAILY-3: the lift name opens its page");
+  assert.match(rcard.textContent, /סקוואט אחורי/);
+  assert.match(rcard.textContent, /70/);
   // BL-120: the repeat card is Back Squat, so no chip repeats it.
   assert.equal($(window, '[data-action="home-ex"][data-id="back-squat"]'), null, "no chip equal to the repeat card");
   assert.ok($(window, '[data-home-today="1"] [data-home-today-row="set"]'), "today's entries");
@@ -77,15 +80,17 @@ test("a chip opens the steppers prefilled, the estimate says 'מעל השיא' b
   // A deadlift last, so the repeat card is the deadlift and Back Squat is a chip (BL-120).
   await seedLog(window, [{ exerciseId: "deadlift", weight: 100, reps: 5, ago: 0 }, ...LOG].map((s) => ({ ...s, est1RM: Math.round(s.weight * (1 + s.reps / 30) * 10) / 10 })));
   await openHome(window);
-  assert.match($(window, '[data-action="home-repeat"]').textContent, /דדליפט/);
+  assert.match($(window, '[data-action="home-repeat"]').closest(".repeat").textContent, /דדליפט/);
   click(window, '[data-action="home-ex"][data-id="back-squat"]');
   await waitFor(() => $(window, '[data-home-composer="num"]'), 2000);
   assert.match(text(window), /בפעם הקודמת/);
-  assert.match($(window, ".composer .stepper .num").textContent, /^70$/, "the weight from last time");
+  assert.match($(window, '.composer [data-home-num="w"]').value, /^70$/, "the weight from last time");
   assert.equal($(window, "[data-home-e1rm]").dataset.homeE1rm, "below");
   click(window, '[data-action="home-inc"][data-k="w"][data-d="1"]');
   await waitFor(() => $(window, "[data-home-e1rm]").dataset.homeE1rm === "above", 2000);
-  assert.match($(window, "[data-home-e1rm]").textContent, /מעל השיא/);
+  // WP-DAILY-1: 72.5 x 5 beats the best for 5 reps, so the quiet mark names the record ("מעל השיא" is for
+  // an estimate that beats the best while the reps' own record stands).
+  assert.match($(window, "[data-home-e1rm]").textContent, /שיא חדש/);
   const before = [...window.document.querySelectorAll('[data-home-today-row="set"]')].reduce((n, r) => n + Number(r.dataset.homeTodaySets || 1), 0);
   click(window, '[data-action="home-save"]');
   await waitFor(() => [...window.document.querySelectorAll('[data-home-today-row="set"]')].reduce((n, r) => n + Number(r.dataset.homeTodaySets || 1), 0) === before + 1 || !!$(window, "#momentOverlay.open"), 4000);
@@ -105,7 +110,7 @@ test("rest day: one tap, and one tap undoes it", async () => {
   await seedLog(window, LOG.filter((s) => s.ago > 0));
   await openHome(window);
   click(window, '[data-community-action="c-next-home-rest"]');
-  await waitFor(() => /היום יום מנוחה. הגוף בונה עכשיו/.test(text(window)), 2000);
+  await waitFor(() => !!$(window, '[data-next-up="rest"]') && /יום מנוחה/.test(text(window)), 2000);
   click(window, '[data-community-action="c-next-rest-undo"]');
   await waitFor(() => !!$(window, '[data-community-action="c-next-home-rest"]'), 2000);
 });

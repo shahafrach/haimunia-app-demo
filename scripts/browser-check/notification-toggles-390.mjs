@@ -120,7 +120,12 @@ for (const theme of ["light", "dark"]) {
   const on = await knob('[data-notif-pref-toggle][data-type="reaction"]');
   check(`${theme}: an OFF switch shows its knob at the start (right) side, >= 3:1 against the track`, off.knobRight >= 3 && off.knobLeft < 1.5, JSON.stringify(off));
   check(`${theme}: an ON switch shows its knob at the end (left) side, >= 3:1 against the track`, on.knobLeft >= 3 && on.knobRight < 1.5, JSON.stringify(on));
+  // WP-D (I-24): the avatar is under the Me sheet; it is judged with Me closed.
+  await page.evaluate(() => window.closeMe());
+  await page.waitForTimeout(400);
   const av = await avatarPainted(page);
+  await page.evaluate(() => { window.switchAppTab("me"); window.openMePage("notif"); });
+  await page.waitForTimeout(400);
   check(`${theme}: the header avatar paints its emoji (BL-111)`, !!(av && av.ok), JSON.stringify(av));
 }
 await page.evaluate(() => document.documentElement.removeAttribute("data-theme"));

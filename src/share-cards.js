@@ -1,26 +1,6 @@
 // @ts-check
 "use strict";
 // ---- Share cards: PR card and week card -----------------------------------
-//
-// Pure: data in, canvas out. No network, no Supabase, no storage, no reads of
-// any member's data other than what the caller hands in. The Sharing pipeline
-// session decides what to pass (and passes only what the member's privacy
-// setting allows); this module additionally refuses to draw what it was not
-// asked to, so a stray field on `data` can never reach the image:
-//
-//   * every field is read by name from an allow-list (see build*Layout);
-//   * an absolute weight is read only when data.showWeight === true;
-//   * the week card has no weight field at all, and no ranking: members keep
-//     the order the caller gave them and no position number is ever drawn.
-//
-// The older gym-era painter in src/community/outward.js draws one fixed card
-// from hardcoded colours. It is left alone (this session may not edit it, and
-// the strip session removes it); this module shares its conventions - 1080x1350,
-// canvas direction "rtl", FSI/LRI isolates instead of <bdi> - but reads its
-// colours from the app's CSS tokens at render time.
-//
-// Classic <script>, wrapped in an IIFE so none of its names join the shared
-// global scope. Exposes window.boxlogShareCards.
 
 (function () {
   // ---- Constants: the one place to change look and feel -------------------
@@ -145,11 +125,11 @@
       const b = d.benchmark;
       return Object.assign(base, {
         kind: "benchmark",
-        chip: "בנצ'מרק",
+        chip: truncate(b.chip, 12) || "בנצ'מרק",
         title: truncate(b.name, 28),
         hero: truncate(b.result, 14),
-        heroLabel: "תוצאה",
-        badge: b.rx === false ? "מותאם" : "Rx",
+        heroLabel: truncate(b.unit, 24) || "תוצאה",
+        badge: b.rx === false ? "Scaled" : "Rx",
         weightText: null,
       });
     }

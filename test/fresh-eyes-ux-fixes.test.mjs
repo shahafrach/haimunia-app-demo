@@ -53,7 +53,8 @@ test("real-user report, root cause: opening a sheet from Me leaves nothing else 
   const window = await bootApp();
   await openSettings(window);
   assert.equal(settingsOpen(window), true);
-  assert.deepEqual([...window.document.querySelectorAll(".modal-overlay.open")].map((e) => e.id).filter((id) => id !== "welcomeOverlay"), ["supportOverlay"],
+  // WP-D (I-24): Me is itself a sheet now; support opens over it, and nothing else is left open.
+  assert.deepEqual([...window.document.querySelectorAll(".modal-overlay.open")].map((e) => e.id).filter((id) => id !== "welcomeOverlay" && id !== "meSheet"), ["supportOverlay"],
     "nothing is left open underneath the sheet");
 });
 

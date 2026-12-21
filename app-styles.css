@@ -136,21 +136,17 @@
 }
 
 /* ---- The nav bar: the large title, small and centred, once it has scrolled under the status bar ----
-   Scroll-driven where the engine has it (the title's view timeline); else src/large-title.js sets data-nav-small. */
+   src/large-title.js sets its opacity from the scroll (Wave 5.8: one path for every engine). */
 .navbar{
   position:fixed; z-index:41; inset-block-start:env(safe-area-inset-top,0px); inset-inline:0; block-size:44px; display:grid; place-items:center; padding-inline:64px;
   background:var(--bar-bg); -webkit-backdrop-filter:var(--bar-filter); backdrop-filter:var(--bar-filter); box-shadow:0 1px 0 var(--color-border);
   font-family:var(--font-display); font-weight:600; font-size:var(--text-nav); color:var(--color-text); pointer-events:none;
-  opacity:0; visibility:hidden; transition:opacity var(--motion-base) var(--ease-standard), visibility 0s linear var(--motion-base);
+  opacity:0; visibility:hidden;
 }
 @media (display-mode: standalone){ .navbar{ inset-block-start:max(env(safe-area-inset-top,0px), 28px); } }
 .navbar > span{ max-inline-size:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-:root[data-nav-small] .navbar{ opacity:1; visibility:visible; transition-delay:0s; }
 :root[data-layout="desktop"] .navbar{ display:none; }
 @supports (animation-timeline:view()){
-  :root{ timeline-scope:--large-title; }
-  #content > .scene-page > :is(.home-intro, .journal-head, .scene-page__intro) h1{ view-timeline:--large-title block; view-timeline-inset:env(safe-area-inset-top,0px) 0px; }
-  .navbar{ transition:none; animation:navbar-in linear both; animation-timeline:--large-title; animation-range:exit 0% exit 100%; }
   /* The status-bar strip comes in with the first scroll, so it never cuts through the large title at rest. */
   body::before{ animation:navbar-in linear both; animation-timeline:scroll(root); animation-range:0 24px; }
 }
@@ -261,3 +257,9 @@
   :root[data-style="poster"]{ --post-block:var(--p-ink); --post-hot:var(--p-blaze); }
   :root[data-style="sky"]{ --sky-a:var(--p-sky-n-a); --sky-b:var(--p-sky-n-b); --sky-ink:var(--p-sky-n-i); --sky-ink-2:var(--p-sky-n-i2); --sun:var(--p-sky-n-s); }
 }
+
+/* Wave 5.8: iOS keeps black-translucent (BL-144), so its status-bar glyphs are always white. On sky and calm in
+   light the top of the screen is light, so a soft darker band sits under the clock on every screen and sheet.
+   Zero tall in a Safari tab (no inset there); transparent in dark (--statusbar-scrim). */
+:root:is([data-style="sky"], [data-style="calm"]) body::after{ content:""; position:fixed; top:0; inset-inline:0; height:calc(env(safe-area-inset-top,0px) + 18px); max-height:calc(env(safe-area-inset-top,0px) * 2); background:linear-gradient(var(--statusbar-scrim), var(--statusbar-scrim) 45%, transparent); z-index:99; pointer-events:none; }
+@media (display-mode: standalone){ :root:is([data-style="sky"], [data-style="calm"]) body::after{ height:calc(max(env(safe-area-inset-top,0px), 28px) + 18px); max-height:none; } }

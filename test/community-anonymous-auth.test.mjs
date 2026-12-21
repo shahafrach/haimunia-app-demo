@@ -35,6 +35,8 @@ test("sign-in uses signInAnonymously(), with no email collection anywhere", () =
 test("ensureAnonymousSession only ever attempts once per page load, and only once a session doesn't already exist", () => {
   const fn = cloudJs.slice(cloudJs.indexOf("async function ensureAnonymousSession"), cloudJs.indexOf("async function signOut") > -1 ? cloudJs.indexOf("async function signOut") : cloudJs.indexOf("async function saveProfile"));
   assert.match(fn, /if \(!client \|\| state\.user \|\| anonSignInAttempted\) return;/);
+  // Wave 5.8: after an immediate failure the render waits (backoff or a tap), it does not loop.
+  assert.match(fn, /if \(opts && opts\.fromRender && anonSignInFailed\) return;/);
   assert.match(fn, /anonSignInAttempted = true;/);
 });
 
@@ -58,7 +60,7 @@ test("the signed-out (or backup-only anonymous, pre-signup) render state trigger
   assert.ok(branchStart > -1, "the login-or-start branch is still there");
   const branch = cloudJs.slice(branchStart, cloudJs.indexOf("if ((state.profileLoadError", branchStart));
   assert.ok(branch.length > 0, "and the slice actually captured it");
-  assert.match(branch, /ensureAnonymousSession\(\);/);
+  assert.match(branch, /ensureAnonymousSession\(\{ fromRender: true \}\);/);
   assert.doesNotMatch(branch, /type="email"/);
   assert.doesNotMatch(branch, /שליחת קישור/);
 });

@@ -48,12 +48,14 @@ for (const style of ["sky", "calm", "poster"]) {
     const d = new Date(Date.now() - 7 * 86400000);
     const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     await window.dbPut({ id: "pz-1", ts: Date.now() - 7 * 86400000, updatedAt: Date.now(), exerciseId: "back-squat", type: "reps", weight: 100, reps: 5, sets: 1, date: day, isPR: false, est1RM: 116.7, durationSeconds: 0, groupId: null, blockLabel: "" });
+    // WP-D: a later lift is the repeat card, so back-squat is a chip (Home's "next" card is gone).
+    await window.dbPut({ id: "pz-2", ts: Date.now() - 6 * 86400000, updatedAt: Date.now(), exerciseId: "deadlift", type: "reps", weight: 120, reps: 5, sets: 1, date: day, isPR: false, est1RM: 140, durationSeconds: 0, groupId: null, blockLabel: "" });
     await window.reloadFromDb(); window.switchAppTab("home");
   });
   await page.waitForSelector('[data-action="home-ex"][data-id="back-squat"]', { timeout: 8000 });
   await page.tap('[data-action="home-ex"][data-id="back-squat"]');
   await page.waitForSelector('[data-home-composer="num"]', { timeout: 4000 });
-  const weight = () => page.$eval('[data-home-composer="num"] .stepper .num', (e) => Number(e.textContent.replace(/[^\d.]/g, "")));
+  const weight = () => page.$eval('[data-home-composer="num"] [data-home-num="w"]', (e) => Number(e.value.replace(/[^\d.]/g, "")));
   const plus = '[data-action="home-inc"][data-k="w"][data-d="1"]';
   await page.waitForTimeout(400);
   const w0 = await weight();

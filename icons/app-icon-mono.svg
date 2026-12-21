@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>BOX-LOG</title>
+  <!-- BL-144: the monochrome icon (manifest purpose "monochrome", the push badge). Only the alpha counts:
+       the tile solid, the band at half strength, on a transparent ground, inside the maskable safe zone. -->
+  <path d="M589 272H408A136 136 0 0 0 272 408V616A136 136 0 0 0 408 752H589Z" fill="#FFFFFF"/>
+  <path d="M589 272H616A136 136 0 0 1 752 408V616A136 136 0 0 1 616 752H589Z" fill="#FFFFFF" fill-opacity="0.5"/>
+</svg>

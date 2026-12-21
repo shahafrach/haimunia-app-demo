@@ -1,45 +1,5 @@
 "use strict";
 // WHY THIS FILE IS NO LONGER AN IIFE.
-//
-// Splitting the community layer into src/community/*.js needs those files to
-// see what this one declares - state, rerender, client, setMessage - and a
-// separate classic <script> cannot reach into another script's IIFE. Real
-// browsers share one global LEXICAL environment across classic <script>
-// tags (the same property src/constants.js's own header describes, and the
-// reason test/helpers/boot.mjs concatenates the app's src files before
-// eval'ing them: jsdom does not reproduce it). Dropping the wrapper is what
-// puts this file and src/community/*.js in that one shared scope, with no
-// call-site changes anywhere.
-//
-// The body below is still indented two spaces. That is deliberate: it keeps
-// this commit's diff to the five lines that actually changed rather than
-// reindenting 22,000, and every source-text test that anchors on the old
-// indentation keeps matching.
-//
-// The cost is that these 1,132 top-level names are now global. Exactly five
-// of them already existed in a sibling classic script, and each is resolved
-// where it is declared: esc, cssSel and cleanStr are `var` here because
-// src/constants.js declares the same three with `var` (var + var is legal
-// and both bind the identical window.BoxLogSafe function); bidiText is `var`
-// here and in app.js for the same reason; and isIOSDevice was renamed to
-// communityIsIOSDevice, because app.js has its own near-copy and a silent
-// last-declaration-wins merge of two drifted implementations is precisely
-// the defect CLAUDE.md's "sibling drift" rule is about.
-  // COMM-367/COMM-368. THE HTML escape for every template literal in this
-  // file - ~370 call sites. Until COMM-367 this file carried its own
-  // byte-identical local copy called esc(), so a hardening fix to the
-  // escape had to be made twice; now there is exactly one definition, in
-  // src/shared/safe-helpers.js, shared with app.js and (by design) with the
-  // sibling Box Log client.
-  //
-  // Read off window, not as a bare identifier, for the same reason every
-  // other platform module is (eventbus/analytics/realtime/image): this file
-  // is its own IIFE and jsdom does not share a lexical environment across
-  // separately-eval'd classic scripts the way a browser does. Reached
-  // unguarded, and deliberately: safe-helpers.js is the first script
-  // index.html loads and a REQUIRED service-worker precache asset, so it is
-  // always there - and an escape function is the one dependency that must
-  // fail loudly rather than degrade to a no-op fallback that would ship XSS.
   var esc = window.BoxLogSafe.esc;
   // Security hunt (2026-09-11): first real call site - navigateToNotifTarget()
   // below used a naive manual escape instead. See that call site's own comment.
@@ -1017,19 +977,9 @@
   }
   // ONE FLUSH AT A TIME, and a re-run if anything was queued while it ran.
   //
-  // Live bug hunt, fresh round 2 (2026-09-15) - CRITICAL, reproduced live.
-  // queueSyncRecord() fires "haimunia-sync-needed" on EVERY local write, and
-  // that event calls this fire-and-forget. Two edits to the same entry within
-  // one network round trip therefore started two independent flushes, each
-  // reading the same outbox row. They completed out of order, the STALE
-  // upload landed last and overwrote the newer one in private_records, and
-  // then both deleted the same outbox row - so nothing was left queued to
-  // ever correct the drift. Local IndexedDB held the right value, the cloud
-  // backup held a permanently wrong one, and nothing would notice unless the
-  // member happened to edit that exact record again.
-  //
-  // The re-run matters as much as the lock: dropping the second call outright
-  // would lose a write that arrived mid-flush. This defers it instead.
+  // Live bug hunt (2026-09-15), CRITICAL: every local write fires "haimunia-sync-needed", and two
+  // flushes over one row finished out of order, the stale upload last, the row then deleted by
+  // both: the cloud held a wrong copy for good. The re-run keeps a write that arrived mid-flush.
   let outboxFlushing = null;
   let outboxFlushQueued = false;
   // BL-141: a flush that is already running is awaited, not skipped, so a caller
@@ -1058,7 +1008,8 @@
         outboxFlushQueued = false;
         const me = state.user && state.user.id;
         if (!me) break;
-        const rows = await window.dbLoadSyncOutbox();
+        // BL-143: in the order they were made (the store hands them back by key).
+        const rows = (await window.dbLoadSyncOutbox()).sort((a, b) => (a.queuedAt || 0) - (b.queuedAt || 0));
         for (const row of rows) {
           // Body weight never leaves the device. A row queued before it was
           // excluded is discarded here, not uploaded.
@@ -1102,8 +1053,41 @@
       } while (outboxFlushQueued && !offline);
     } catch (e) { failed++; }
     noteSyncResult((failed && !offline) || held ? "upload" : null);
+    netAfter(offline, sent);
+    if (!failed && !held && !offline) noteSynced();
     return { failed: failed + held, offline, sent };
   }
+  // BL-143: the connection, as the uploads meet it. A dead one (navigator.onLine can say yes on a
+  // captive Wi-Fi) shows src/offline.js's אין חיבור and retries by itself, 5 s doubling to 5 min;
+  // the online event and a return to the app retry at once (syncNow). What waited is confirmed once.
+  let netWaited = false, netRetry = 0, netDelay = 0;
+  function netAfter(offline, sent) {
+    window.__netFail = offline;
+    clearTimeout(netRetry); netRetry = 0;
+    if (offline) {
+      netWaited = true;
+      netDelay = Math.min(netDelay ? netDelay * 2 : 5000, 300000);
+      if (navigator.onLine !== false) netRetry = setTimeout(syncNow, netDelay);
+    } else {
+      netDelay = 0;
+      if (sent) netConfirm();
+    }
+    if (window.BoxNet) window.BoxNet.update();
+  }
+  function netConfirm() { window.__netFail = false; if (netWaited && window.BoxNet) window.BoxNet.confirm(); netWaited = false; }
+  function syncNow() {
+    if (!state.user) return Promise.resolve();
+    return Promise.all([flushOutbox(), flushCommunityOutbox()]).then(([res]) => (res && res.offline ? null : pullPrivateRecords()));
+  }
+  function loadNetIndicator() {
+    if (window.BoxNet || document.querySelector('script[src="./src/offline.js"]')) return;
+    const s = document.createElement("script");
+    s.src = "./src/offline.js";
+    s.onerror = () => s.remove();
+    document.head.appendChild(s);
+  }
+  (window.requestIdleCallback || setTimeout)(loadNetIndicator, { timeout: 2000 });
+  window.addEventListener("offline", () => { netWaited = true; loadNetIndicator(); });
   // BL-141 (BL-27 rule): an upload or a pull that failed says so, with נסו שוב, never silence.
   // Offline is not a failure: the rows stay queued and go out on "online".
   function noteSyncResult(kind) {
@@ -1113,6 +1097,15 @@
       window.showToast(SYNC_ERROR_TEXT[kind], { label: "נסו שוב", run: retrySync });
     }
     if (was !== kind) rerender();
+  }
+  // WP-D (I-23): the time of the last upload or pull that went through, for the one status line.
+  const SYNCED_AT_KEY = "haimunia-demo:syncedAt";
+  function noteSynced() { try { localStorage.setItem(SYNCED_AT_KEY, String(Date.now())); } catch (e) { /* the line says "מגובה" without a time */ } }
+  function syncedAgo() {
+    const t = Number(localStorage.getItem(SYNCED_AT_KEY)) || 0;
+    if (!t) return "";
+    const m = Math.floor((Date.now() - t) / 60000);
+    return m < 1 ? "לפני רגע" : m < 60 ? `לפני ${m} דק׳` : m < 1440 ? `לפני ${Math.floor(m / 60)} שע׳` : `לפני ${Math.floor(m / 1440)} ימים`;
   }
   const SYNC_ERROR_TEXT = {
     upload: "הגיבוי לענן נכשל. האימונים שמורים במכשיר.",
@@ -1210,7 +1203,10 @@
   // generic replacing a specific one is a downgrade, which is why this cannot
   // simply call serverErrorText() everywhere.
   const SERVER_ERROR_GENERIC = "הפעולה לא הושלמה. אפשר לנסות שוב, ואם זה חוזר כדאי לפנות לבעל/ת המעגל.";
+  // BL-143: an action that needs the server, tried with no connection, says that it waits for one.
+  const OFFLINE_ACTION_TEXT = "אין חיבור כרגע. הפעולה הזו צריכה חיבור, ואפשר לעשות אותה כשהחיבור חוזר.";
   function failText(domainMessage, error) {
+    if (error && isOfflineError(error)) return OFFLINE_ACTION_TEXT;
     const translated = serverErrorText(error);
     return translated && translated !== SERVER_ERROR_GENERIC ? translated : domainMessage;
   }
@@ -1435,7 +1431,10 @@
     // Security hunt (2026-09-11): userId here is what lets flush() refuse to
     // send a row that was queued under a different member's session - see
     // src/outbox.js's own flush() comment.
+    const waiting = async () => (await window.HaimuniaOutbox.list()).filter((r) => r.status === "pending" && !r.silent).length;
+    const before = netWaited ? await waiting() : 0;
     const result = await window.HaimuniaOutbox.flush({ userId: state.user.id });
+    if (before && (await waiting()) < before) netConfirm();
     if (result && (result.sent || result.failed)) {
       await refreshOutboxState();
       rerender();
@@ -1476,7 +1475,11 @@
   // account. Keyed per-user (dbGetSetting/dbSetSetting), not globally,
   // so a different account signing in on the same device never inherits
   // a stale cursor and silently misses its own older records.
-  function syncCursorKey(userId) { return `haimunia-demo:syncCursor:${userId}`; }
+  // BL-143: syncCursor2. A row first uploaded after a time offline carries its queue time as
+  // updated_at (only an UPDATE stamps now()), older than a cursor another device already holds, so
+  // that device never pulled it. The cursor is server time now: created_at, or updated_at no later
+  // than this pull began, and the pull reads either column past it. The new key pulls once in full.
+  function syncCursorKey(userId) { return `haimunia-demo:syncCursor2:${userId}`; }
   // BL-141: on a device opened with a saved session (the owner's computer), the session
   // path reached this before app.js had booted, found no applyRemotePrivateRecord and
   // returned, so that device never pulled until the next sign-in. It waits for the app now.
@@ -1490,15 +1493,20 @@
     if (!state.user || typeof window.applyRemotePrivateRecord !== "function") return;
     const cursorKey = syncCursorKey(state.user.id);
     const cursor = typeof window.dbGetSetting === "function" ? await window.dbGetSetting(cursorKey) : null;
-    let query = client.from("private_records").select("record_type,record_id,payload,deleted_at,updated_at").order("updated_at", { ascending: true }).limit(20000);
-    if (cursor) query = query.gt("updated_at", cursor);
+    const began = Date.now();
+    let query = client.from("private_records").select("record_type,record_id,payload,deleted_at,created_at,updated_at").order("updated_at", { ascending: true }).limit(20000);
+    if (cursor) query = query.or(`updated_at.gt.${cursor},created_at.gt.${cursor}`);
     let data, error;
     try { ({ data, error } = await query); } catch (e) { error = e || new Error("pull failed"); }
     if (error) { if (!isOfflineError(error)) noteSyncResult("pull"); return; }
     if (state.syncError === "pull") noteSyncResult(null);
+    noteSynced();
     for (const row of data || []) { if (isBackupRecordType(row.record_type)) await window.applyRemotePrivateRecord(row); }
-    const newest = (data || []).length ? data[data.length - 1].updated_at : null;
-    if (newest && typeof window.dbSetSetting === "function") await window.dbSetSetting(cursorKey, newest);
+    let mark = cursor ? Date.parse(cursor) : 0;
+    // +1: Date.parse drops the microseconds, and the row itself is behind the cursor, not on it.
+    for (const r of data || []) mark = Math.max(mark, (Date.parse(r.created_at) || 0) + 1, Math.min((Date.parse(r.updated_at) || 0) + 1, began));
+    const newest = mark ? new Date(mark).toISOString() : null;
+    if (newest && newest !== cursor && typeof window.dbSetSetting === "function") await window.dbSetSetting(cursorKey, newest);
     if ((data || []).length && typeof window.reloadFromDb === "function") { await window.reloadFromDb(); rerender(); }
     // BL-141: this account's settings are on the device now; from here a local change is news.
     pulledFor = state.user ? state.user.id : null;
@@ -2019,6 +2027,17 @@
   // A signed-up account (not the anonymous session mid sign-up): what the
   // פנייה form in app.js needs, whether or not backup sync is on.
   window.cloudSignedIn = function () { return !!(state.user && !state.user.is_anonymous); };
+  // WP-DAILY-3: what Home says on an empty log (records.js landingState). arrived: this device signed in
+  // to an existing account (auth.js login; a sign-up clears it); ageDays: the account's age.
+  window.communityLogLanding = function () {
+    if (!client || !state.user || state.user.is_anonymous || (typeof mfaUi === "function" && mfaUi().challenge)) return null;
+    const created = Date.parse(state.user.created_at || "");
+    return {
+      phase: window.communityFirstPullDone() ? "pulled" : state.syncError === "pull" ? "failed" : "pulling",
+      ageDays: isFinite(created) ? (Date.now() - created) / 86400000 : null,
+      arrived: localStorage.getItem("haimunia-demo:arrivedBySignIn") === "1",
+    };
+  };
   window.cloudStorageStatusText = function () {
     if (!configured) return "נשמר במכשיר הזה בלבד, ללא שרת";
     if (backupOptedOut()) return "נשמר במכשיר הזה בלבד. גיבוי אוטומטי כבוי";
@@ -2036,38 +2055,6 @@
     return state.syncEnabled ? "נשמר במכשיר ומגובה אוטומטית ופרטית לחשבון" : "נשמר במכשיר; סנכרון ענן ממתין לאישורכם";
   };
   // Settings > "נתונים וגיבוי" (window.renderSettingsBody in app.js embeds
-  // this HTML directly, same cross-file pattern as cloudStorageStatusText
-  // above and renderCloudConfirmDialog below). Deliberately outside the
-  // Community tab's whole gated sequence - COMM-016 (invite code, profile,
-  // recovery verification) never has to be reached just to keep a private
-  // backup running. "join community" stays a fully separate, later,
-  // optional decision on the Community tab, never blended into this one.
-  // ---- Five-persona UX audit: two cards, one word, one contradiction -----
-  //
-  // Three personas flagged this panel, and two separate defects were tangled
-  // together in it.
-  //
-  // ONE: "מתחילים להתגבות" is not Hebrew. There is no verb להתגבות - the
-  // reflexive of לגבות does not exist in this sense - so the single sentence
-  // introducing the whole backup feature was built on a made-up word. Now
-  // "מתחילים להיות מגובים".
-  //
-  // TWO: this is the CLOUD card and app.js's export reminder is the LOCAL
-  // FILE card, and both used to call themselves just "גיבוי". A member who
-  // had cloud backup running was told a few lines away that they had never
-  // backed up - two true statements about two different things, reading as
-  // one self-contradicting screen. app.js has since taken the file side of
-  // the split ("קובץ גיבוי להורדה" / "לא הורדתם קובץ גיבוי"); this is the
-  // cloud side of the same split. Every branch below now opens with the
-  // feature's full name, says the sync is automatic and runs in the
-  // background, and names the OTHER card explicitly so a member who reads
-  // both knows they are looking at two mechanisms and not one broken one.
-  // The other card is referenced by its title rather than its position on
-  // the screen, so re-ordering the settings pane cannot make this a lie.
-  // S15. window.haimuniaBackupConsentPending (app.js) is the one owner of the
-  // pending state; read through a wrapper so a missing app.js - the community
-  // module is loaded on its own in some tests - degrades to "not pending"
-  // rather than throwing inside a render.
   function backupConsentPending() {
     try {
       return typeof window.haimuniaBackupConsentPending === "function"
@@ -2077,9 +2064,31 @@
 
   // BL-118: cloud backup is one switch with its status under it. The switch
   // is a real checkbox (role="switch"); its action is the one a tap does now.
+  // WP-D (I-23): with BL-141 the backup runs by itself, so the page leads with a status line and the
+  // switch waits under מתקדם, unless it is off (then it is the one thing to do).
   function backupSwitchRow(on, status) {
     return `<div class="s4-rows"><label class="s4-row s4-row--switch"><span class="s4-row__main"><b>${state.user ? "גיבוי אוטומטי לענן" : "גיבוי אוטומטי"}</b><span data-backup-status>${esc(status)}</span></span><input type="checkbox" role="switch" class="s4-switch" data-community-action="${on ? "backup-optout" : "backup-enable"}" aria-label="${state.user ? "גיבוי אוטומטי לענן" : "גיבוי אוטומטי"}"${on ? " checked" : ""}/></label></div>`;
   }
+  /** "מגובה · לפני 2 דק׳": the one line a member reads about the backup (Me's row and the page). */
+  window.cloudBackupStatusLine = function () {
+    if (!configured) return "";
+    if (backupOptedOut()) return "כבוי";
+    if (!state.user) return backupConsentPending() ? "נשאל אחרי השמירה הבאה" : "מגובה מהשמירה הבאה";
+    if (!state.syncEnabled) return "עוד לא פעיל";
+    if (state.syncError) return "הגיבוי נכשל";
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return "ממתין לרשת";
+    const ago = syncedAgo();
+    return ago ? "מגובה · " + ago : "מגובה";
+  };
+  function backupStatusHtml() {
+    const line = window.cloudBackupStatusLine();
+    return `<div class="s4-rows"><div class="s4-row s4-row--status" data-backup-status-line="1"><span class="s4-row__main"><b>גיבוי לענן</b><span data-backup-status${state.syncError ? ' class="u-c-danger"' : ""}>${esc(line)}</span></span></div></div>`;
+  }
+  /** The switch, for מתקדם when the backup is on (an empty string while it is the page's own row). */
+  window.renderBackupSwitchHtml = function () {
+    if (!configured || backupOptedOut() || (state.user && !state.syncEnabled)) return "";
+    return backupSwitchRow(true, "");
+  };
   function backupMessageHtml() {
     return state.ui.message ? `<p class="s4-note" role="status">${esc(state.ui.message)}</p>` : "";
   }
@@ -2122,7 +2131,7 @@
     }
     if (!state.user) {
       // BL-120: no account yet, so no cloud talk: what it does, in plain words.
-      return backupSwitchRow(true, backupConsentPending() ? "אחרי השמירה הבאה נשאל אתכם אם לגבות. עד שתענו הכול נשאר במכשיר הזה בלבד." : "מהשמירה הראשונה האימונים מתחילים להיות מגובים ברקע, ורק אתם רואים אותם.");
+      return backupStatusHtml();
     }
     // How much is actually at stake, and how loudly to say it. See
     // src/dormancy.js - the short version is that an anonymous account is
@@ -2151,7 +2160,7 @@
     const credentialsCta = state.user.is_anonymous
       ? `<div class="s4-card s4-card--pad s4-rows--gap">${unreachableWarning}<div class="u-mb-6 footer-note">${backupRisk.level === "urgent" ? "הפתרון הקבוע: שם לכניסה וסיסמה. אחריהם אפשר להיכנס לאותם נתונים מכל מכשיר." : "גישה לאותם נתונים ממכשיר אחר דורשת שם לכניסה וסיסמה."}</div><form id="backupCredentials">${field("backupCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" data-live-validate="username" data-live-validate-form="backupCredentials" required/>`)}${field("backupCredentials", "password", "סיסמה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT, ' data-live-validate="password" data-live-validate-form="backupCredentials"'))}<button class="u-mt-6 chip-btn primary" type="submit">שמירת גישה ממכשיר אחר</button></form></div>`
       : "";
-    return `${backupSwitchRow(!!state.syncEnabled, state.syncEnabled ? "פעיל. כל שמירה מגובה לענן ברקע, ורק אתם רואים אותה." : "עוד לא פעיל.")}${syncErrorHtml()}${credentialsCta}${backupMessageHtml()}`;
+    return `${state.syncEnabled ? backupStatusHtml() : backupSwitchRow(false, "עוד לא פעיל.")}${syncErrorHtml()}${credentialsCta}${backupMessageHtml()}`;
   };
   // BL-118: deleting the cloud copy sits with the page's other delete, in the
   // same destructive style (app.js, "מחיקת נתונים").
@@ -2733,11 +2742,15 @@
   function pullOnReturn() {
     if (!state.user || Date.now() - lastReturnPull < 30000) return;
     lastReturnPull = Date.now();
-    flushOutbox().then(pullPrivateRecords);
+    syncNow();
   }
   window.addEventListener("focus", () => { if (state.user) { loadNotifUnread(); pullOnReturn(); } });
-  window.addEventListener("online", flushOutbox);
-  window.addEventListener("online", () => { flushCommunityOutbox(); });
+  window.addEventListener("online", () => {
+    if (!state.user) return;
+    // Started offline: the account itself never loaded, so it loads now, sync included.
+    if (state.profileLoadError || state.redemptionLoadError || !state.circles.loaded) return loadSignedInAccount();
+    syncNow().then(() => { netWaited = false; if (window.circleRefresh) window.circleRefresh(); loadNotifUnread(); });
+  });
   window.addEventListener("haimunia-sync-needed", () => { maybeAutoStartBackup(); flushOutbox(); });
   // What happens once a session is allowed in (aal2, or no second step): bind the log, load the account.
   function loadSignedInAccount() {

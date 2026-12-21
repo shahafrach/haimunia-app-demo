@@ -330,16 +330,18 @@ const cloudCode = cloudJs.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\
 test("THE NON-WORD: `להתגבות` is gone from every string the app can render", async () => {
   assert.ok(!cloudCode.includes("להתגבות"),
     "there is no such verb in Hebrew - the reflexive of לגבות does not exist in this sense");
-  assert.match(cloudCode, /מתחילים להיות מגובים/, "replaced with the grammatical passive");
+  // WP-D (I-23): the sentence is gone; the backup is one status line ("מגובה · לפני X").
+  assert.match(cloudCode, /"מגובה"/, "the status says it in the grammatical passive");
   const window = await bootedPanel({});
   assert.ok(!window.document.body.textContent.includes("להתגבות"));
 });
 
 test("the cloud card is one switch named for the feature, with no note about the other card (BL-118)", async () => {
   const window = await bootedPanel({ syncEnabled: true });
-  const panel = window.renderBackupSettingsPanel();
+  // WP-D (I-23): with the backup on, the page leads with a status line and the switch waits under מתקדם.
+  const panel = window.renderBackupSettingsPanel() + window.renderBackupSwitchHtml();
   assert.match(panel, /גיבוי אוטומטי לענן/, "the switch leads with the feature's full name, not a bare 'גיבוי'");
-  assert.match(panel, /role="switch"/);
+  assert.match(panel, /data-backup-status-line[\s\S]*גיבוי לענן[\s\S]*מגובה/, "the status line names the cloud and says it is backed up");
   assert.equal((panel.match(/role="switch"/g) || []).length, 1, "one switch");
   // BL-118: the page now has one file section first and one switch, so the explainer that told
   // the two apart is gone, and with it the third export-like action (the server copy is under אודות).
@@ -351,7 +353,7 @@ test("every state of the cloud card is unambiguous about being automatic and abo
   assert.match(off.renderBackupSettingsPanel(), /גיבוי אוטומטי/,
     "including the opted-out state, which is where a confused member most needs to know which backup this is");
   const on = await bootedPanel({ syncEnabled: true });
-  assert.match(on.renderBackupSettingsPanel(), /ברקע/, "the sync is described as running by itself");
+  assert.match(on.renderBackupSettingsPanel(), /מגובה/, "the status line says it is backed up, with nothing to do");
 });
 
 // ===========================================================================
@@ -442,7 +444,7 @@ test("a real click on the backup toggle reaches cloud.js, persists, and confirms
   window.switchAppTab("me");
   await waitFor(() => !!window.document.querySelector('#content [data-community-action="backup-optout"]'), 3000);
   const btn = window.document.querySelector('#content [data-community-action="backup-optout"]');
-  assert.ok(btn.closest("#meCloud"), "the button is in Me's cloud backup group");
+  assert.ok(btn.closest("#meAdvanced"), "the switch is under מתקדם on the backup page (WP-D, I-23)");
   btn.click();
   await waitFor(() => window.localStorage.getItem("haimunia-demo:backupOptOut") === "1", 3000);
   assert.equal(window.localStorage.getItem("haimunia-demo:backupOptOut"), "1",

@@ -338,25 +338,6 @@
   const USERNAME_RE = /^[a-z0-9_]{3,24}$/;
 
   // ONE source of truth for the two credential rules, because the screen and
-  // the validator had drifted into stating different ones. The password
-  // placeholder promised "לפחות 8 תווים" while the check below demanded ten
-  // characters plus three character classes, so eight characters - exactly
-  // what the app asked for - came back rejected. Three separate audit
-  // personas hit that on their first attempt, which is every member's first
-  // attempt. The username field had the same defect in milder form: the
-  // placeholder said "אותיות אנגליות" and the error added a case and a length
-  // the member had never been shown.
-  //
-  // These constants are what the placeholders render AND what the messages
-  // below quote, so the promise and the rule cannot come apart again.
-  //
-  // Phrasing note: the length is deliberately spelled "3 עד 24" rather than as
-  // a "3–24" range. A numeric range joined by a neutral dash inside an RTL
-  // sentence is reordered by the bidi algorithm and can paint as "24–3" - the
-  // same class of defect bidiText() exists for, and one <bdi> around the whole
-  // message cannot fix because the message's own base direction is still RTL.
-  // Separating the two numbers with a Hebrew word removes the ambiguity at the
-  // source instead of trying to mark it up afterwards.
   const USERNAME_RULE_TEXT = "3 עד 24 אותיות אנגליות קטנות, ספרות או קו תחתון";
   // Q-38g (2026-11-18, owner): length is the rule, 10 characters or more. No uppercase or digit rule: it made
   // members pick "Password1" and forget which letter was capital. The same in the club app and on the server.
@@ -623,7 +604,12 @@
   function isStepTimeout(result) { return !!result && !!result.error && result.error.message === "timed_out"; }
 
   let anonSignInAttempted = false;
-  async function ensureAnonymousSession() {
+  // Wave 5.8: a sign-in that failed at once (no backend, a blocked challenge) re-rendered the gate, whose render
+  // tried again at once: a loop that froze the page. The render now waits (3 s doubling to 1 min) or a tap on נסו שוב.
+  let anonSignInFailed = false, anonRetryDelay = 0;
+  function anonSignInFailedNow() { return anonSignInFailed && !state.user; }
+  async function ensureAnonymousSession(opts) {
+    if (opts && opts.fromRender && anonSignInFailed) return;
     if (!client || state.user || anonSignInAttempted) return;
     anonSignInAttempted = true;
     // Live bug hunt, round 10 (2026-09-11): a genuinely stalled connection
@@ -646,9 +632,15 @@
       // A failed challenge is retryable: clear the one-shot guard so the
       // member can try again rather than being stuck for the session.
       anonSignInAttempted = false;
+      // A timeout already waited its 15 s, so the render may try again at once.
+      if (!timedOut) {
+        anonSignInFailed = true;
+        anonRetryDelay = Math.min(anonRetryDelay ? anonRetryDelay * 2 : 3000, 60000);
+        setTimeout(() => { anonSignInFailed = false; if (!state.user && state.signupStarted) rerender(); }, anonRetryDelay);
+      }
       setMessage(error.message === "captcha_failed" ? "אימות האבטחה נכשל, נסו שוב"
         : timedOut ? SIGNIN_TIMEOUT_TEXT
-        : "לא ניתן להתחבר כרגע, נסו לרענן את הדף");
+        : "לא ניתן להתחבר כרגע. אפשר לנסות שוב.");
       return;
     }
     // onAuthStateChange below picks up the new session and loads everything.
@@ -759,6 +751,8 @@
     }
     setFieldErrors("communityLogin", {});
     markFreshSignIn(); // BL-11: Face ID may be turned on from this sign-in
+    // WP-DAILY-3: an account that existed before this device; an empty log here means it lives elsewhere.
+    try { localStorage.setItem("haimunia-demo:arrivedBySignIn", "1"); } catch (e) { /* the account's age still decides */ }
     // onAuthStateChange picks up the session and loads the existing account.
   }
   // Upgrades the bootstrap anonymous session to a permanent one by
@@ -814,6 +808,7 @@
     const refreshed = await withStepLimit(client.auth.refreshSession(), "refresh").then((r) => r, () => null);
     if (refreshed && refreshed.data && refreshed.data.session) state.user = refreshed.data.session.user;
     setFieldErrors(formId, {});
+    localStorage.removeItem("haimunia-demo:arrivedBySignIn"); // WP-DAILY-3: a new account, born here
     setMessage("החשבון נוצר, אפשר להתחבר איתו מכל מכשיר");
     // For a member who already had a profile before setting a recovery
     // method (an existing anonymous account after the Phase 0 migration),

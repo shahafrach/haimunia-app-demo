@@ -39,10 +39,12 @@ test("the share control resolves a record to its training day by id, regardless 
 test("the edit sheet is save and delete only (BL-10R), and the WOD detail card keeps its share control", () => {
   // BL-10R: the share icon left the edit sheet (re-audit: a stray control); a set is shared from
   // the done screen's circle chips and the day's share sheet.
-  const start = appJs.indexOf("function renderEditSheet()");
+  // WP-DAILY-1: the edit sheet's body moved to src/set-entry.js (loaded after the first screen).
+  const setEntryJs = fs.readFileSync(new URL("../src/set-entry.js", import.meta.url), "utf8");
+  const start = setEntryJs.indexOf("function renderEditSheet()");
   assert.notEqual(start, -1, "renderEditSheet must exist");
-  const end = appJs.indexOf("\nfunction ", start + 10);
-  assert.doesNotMatch(appJs.slice(start, end), /renderShareControl/);
+  const end = setEntryJs.indexOf("\nfunction ", start + 10);
+  assert.doesNotMatch(setEntryJs.slice(start, end), /renderShareControl/);
   // Both callers of the day list still share one definition.
   assert.match(appJs.slice(appJs.indexOf("function renderCalDetail()")), /renderDayEntriesListHtml\(/);
   assert.match(appJs.slice(appJs.indexOf("function renderLogTab()")), /renderDayEntriesListHtml\(dayEntries, \[\]\)/);

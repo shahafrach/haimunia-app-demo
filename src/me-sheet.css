@@ -1,0 +1,39 @@
+/* WP-D (I-24): Me as an iOS account sheet. app.js draws #meSheet; src/me-sheet.js adds the screen behind
+   (.me-under) and the gestures. The panel and its scroller are in app.css, so Me reads right before this
+   file loads. Every color is a token; nothing moves under reduced motion (the durations are zero). */
+#meSheet .me-sheet__done{ position:absolute; top:10px; inset-inline-end:12px; z-index:3; min-height:44px; min-width:44px; padding:0 14px; border:0; border-radius:var(--radius-pill); background:var(--color-surface-2); color:var(--color-accent); font:inherit; font-weight:700; font-size:1rem; cursor:pointer; }
+#meSheet .me-sheet__done:active{ opacity:.6; }
+/* The sheet has its own head: a compact title, no hero and no illustration. */
+#meSheet .scene-page{ padding:0; margin:0; min-height:0; background:none; }
+#meSheet .scene-page::before, #meSheet .scene-page::after{ content:none; }
+#meSheet .scene-page__intro{ display:flex; align-items:center; min-height:60px; margin:0; padding:6px 0 4px; padding-inline-end:84px; background:none; }
+#meSheet .scene-page__title{ font-size:1.75rem; color:var(--color-text); }
+#meSheet .scene-page__intro .ill-slot, #meSheet .scene-page__intro svg{ display:none; }
+#meSheet .scene-sheet{ background:none; box-shadow:none; border-radius:0; padding:0; margin:0; }
+/* A page open: its own row (‹ אני · title) takes the head's place, beside סיום. The h1 stays for VoiceOver's
+   rotor (אני, then the page's h2), off screen. */
+#meSheet:has([data-me-index][hidden]) .scene-page__intro{ position:absolute; width:1px; min-height:0; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+#meSheet .me-page__head{ min-height:60px; margin:0 0 8px; padding-inline-end:84px; }
+#meSheet .me-page__title:focus:not(:focus-visible){ outline:none; }
+
+/* The screen behind: a still copy that steps back while the sheet is up. */
+.me-under{ position:fixed; inset:0; z-index:45; overflow:hidden; pointer-events:none; background:var(--color-scrim); }
+.me-under__screen{ position:absolute; inset:0; overflow:hidden; background:var(--color-bg); transform-origin:50% 0; transition:transform var(--sheet-out-ms, 320ms) var(--sheet-ease-out, ease), border-radius var(--sheet-out-ms, 320ms), opacity var(--sheet-out-ms, 320ms); }
+.me-under[data-in] .me-under__screen{ transform:translate3d(0, max(env(safe-area-inset-top,0px), 20px), 0) scale(.92); border-radius:12px; opacity:.85; transition-duration:var(--sheet-in-ms, 500ms); transition-timing-function:var(--sheet-ease-in, ease); }
+.me-under__part{ position:absolute; inset-inline:auto; margin:0; }
+@media (prefers-reduced-motion: reduce){ .me-under__screen{ transition:none; } }
+:root[data-motion-off] .me-under__screen{ transition:none; }
+
+/* Desktop: a large centered dialog, the index beside the open page as before. */
+@media (min-width:1024px){
+  :root[data-layout="desktop"] #meSheet .me-sheet__panel{ width:min(960px, 92vw); max-width:none; height:min(88vh, 900px); max-height:none; border-radius:var(--radius-sheet); border-bottom:1px solid var(--color-border); }
+  :root[data-layout="desktop"] .me-under[data-in] .me-under__screen{ transform:none; border-radius:0; }
+}
+
+/* מתקדם (the backup page): one row that opens the spare file, the switch and the deletes. */
+#meSheet .s4-adv{ margin:var(--space-md) 0 0; }
+#meSheet .s4-adv__sum{ display:flex; align-items:center; justify-content:space-between; min-height:52px; padding:0 16px; border-radius:var(--radius-card); background:var(--color-surface); color:var(--color-text); font-weight:700; cursor:pointer; list-style:none; }
+#meSheet .s4-adv__sum::-webkit-details-marker{ display:none; }
+#meSheet .s4-adv__sum::after{ content:"›"; display:inline-block; color:var(--color-text-muted); font-size:1.25rem; transform:rotate(90deg); }
+#meSheet .s4-adv[open] > .s4-adv__sum{ margin-bottom:var(--space-md); }
+#meSheet .s4-adv[open] > .s4-adv__sum::after{ transform:rotate(-90deg); }

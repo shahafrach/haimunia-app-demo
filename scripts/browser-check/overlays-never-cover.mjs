@@ -102,6 +102,8 @@ const browser = await chromium.launch();
 // ===========================================================================
 {
   const { page, errors } = await newPage(browser, seed(), MEMBER);
+  // WP-D (I-13): an account that already syncs is never asked; this member has backup off, so the question shows.
+  await page.addInitScript(() => localStorage.setItem("haimunia-demo:backupOptOut", "1"));
   await page.goto(target.url, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#app", { state: "visible", timeout: 15000 });
   await dismissWelcomeModal(page);
@@ -134,6 +136,8 @@ const browser = await chromium.launch();
 // ===========================================================================
 {
   const { page, errors } = await newPage(browser, seed(), MEMBER);
+  // WP-D (I-13): an account that already syncs is never asked; this member has backup off, so the question shows.
+  await page.addInitScript(() => localStorage.setItem("haimunia-demo:backupOptOut", "1"));
   await page.goto(target.url, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#app", { state: "visible", timeout: 15000 });
   await dismissWelcomeModal(page);
@@ -199,6 +203,8 @@ const browser = await chromium.launch();
 // ===========================================================================
 {
   const { page, errors } = await newPage(browser, seed(), MEMBER);
+  // WP-D (I-13): an account that already syncs is never asked; this member has backup off, so the question shows.
+  await page.addInitScript(() => localStorage.setItem("haimunia-demo:backupOptOut", "1"));
   await page.goto(target.url, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#app", { state: "visible", timeout: 15000 });
   await dismissWelcomeModal(page);

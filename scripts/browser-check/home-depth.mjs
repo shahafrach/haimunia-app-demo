@@ -78,10 +78,10 @@ for (const [width, theme, scale] of RUNS) {
   // The card, end to end.
   await page.locator('[data-action="home-ex"]').first().click();
   await page.waitForSelector('[data-home-composer="num"]', { timeout: 4000 });
-  const before = await page.textContent('[data-home-composer="num"] .stepper .num');
+  const before = await page.inputValue('[data-home-composer="num"] [data-home-num="w"]');
   await page.click('[data-action="home-inc"][data-k="w"][data-d="1"]');
   await page.click('[data-action="home-inc"][data-k="w"][data-d="1"]');
-  const after = await page.textContent('[data-home-composer="num"] .stepper .num');
+  const after = await page.inputValue('[data-home-composer="num"] [data-home-num="w"]');
   check(`${label}: +2.5 twice moves the weight ${before} -> ${after}`, Number(after) === Number(before) + 5, `${before} -> ${after}`);
   check(`${label}: the estimate says "מעל השיא" before saving`, (await page.getAttribute("[data-home-e1rm]", "data-home-e1rm")) === "above");
   const steppers = await page.$$eval('[data-home-composer="num"] button', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { h: r.height, w: r.width, l: r.left, r: r.right }; }));

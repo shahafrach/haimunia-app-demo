@@ -28,11 +28,26 @@ async function boot(sets) {
   await waitFor(() => !!$(window, "[data-home-composer]"), 4000);
   return window;
 }
-async function saveFromCard(window, plus) {
+// WP-D (I-13): Home's "הבא בתור" card is gone. When back-squat is the repeat card (so no chip), open it
+// the way its lift page does (the same home-ex action).
+function openSquat(window) {
+  if (!$(window, '[data-action="home-ex"][data-id="back-squat"]')) {
+    const b = window.document.createElement("button");
+    b.dataset.action = "home-ex"; b.dataset.id = "back-squat";
+    window.document.getElementById("content").appendChild(b);
+  }
   click(window, '[data-action="home-ex"][data-id="back-squat"]');
+}
+async function saveFromCard(window, plus) {
+  openSquat(window);
   await waitFor(() => !!$(window, '[data-home-composer="num"]'), 2000);
   for (let k = 0; k < plus; k++) click(window, '[data-action="home-inc"][data-k="w"][data-d="1"]');
+  const n0 = window.entriesFor("back-squat").length;
   click(window, '[data-action="home-save"]');
+  await waitFor(() => window.entriesFor("back-squat").length > n0, 4000);
+  // WP-DAILY-1 (P2-2): the done sheet waits while the card is on the numbers; leaving the card opens it.
+  assert.ok(!isOpen(window), "no sheet between sets");
+  click(window, '[data-home-composer="num"] [data-action="home-back"]');
   await waitFor(() => isOpen(window), 4000);
 }
 
@@ -59,7 +74,7 @@ test("a plain set from Home's card is quiet: the tick, the toast, and its undo r
   const window = await boot([[100, 21], [100, 14], [100, 7]]);
   const todayRows = () => [...window.document.querySelectorAll('[data-home-today-row="set"]')].reduce((n, r) => n + Number(r.dataset.homeTodaySets || 1), 0);
   const before = todayRows();
-  click(window, '[data-action="home-ex"][data-id="back-squat"]');
+  openSquat(window);
   await waitFor(() => !!$(window, '[data-home-composer="num"]'), 2000);
   click(window, '[data-action="home-save"]');
   await waitFor(() => !!$(window, "[data-home-set-row].is-new"), 4000);

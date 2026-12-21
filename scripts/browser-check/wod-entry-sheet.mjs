@@ -64,7 +64,7 @@ for (const style of ["sky", "poster", "calm"]) {
   await page.click('[data-home-today-row="wod"] [data-action="open-wod-sheet"]');
   await page.waitForSelector("#wodSheetOverlay", { timeout: 5000 });
   const t = await sheetText(page);
-  check(`[${style}] the sheet shows every field`, ["Fran", "4:00", "מותאם", "עם דנה", "מתח עם גומייה", "איך מודדים"].every((x) => t.includes(x)), t);
+  check(`[${style}] the sheet shows every field`, ["Fran", "4:00", "Scaled", "עם דנה", "מתח עם גומייה", "21-15-9", "תראסטרים"].every((x) => t.includes(x)), t);
   const box = await page.evaluate(() => { const r = document.querySelector("#wodSheetOverlay .modal-sheet").getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
   check(`[${style}] the sheet fits the screen`, box.l >= 0 && box.r <= 393 && box.t >= 0 && box.b <= 852 + 1, JSON.stringify(box));
   if (shotDir) await page.screenshot({ path: `${shotDir}/sheet-${style}.png` });

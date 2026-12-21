@@ -142,6 +142,8 @@
   --card-shadow:var(--shadow-1);
   --bar-bg:var(--color-glass-bar);
   --bar-filter:blur(14px);
+  /* Wave 5.8: under iOS's white status-bar glyphs on a light screen (sky and calm, app-styles.css); none in dark. */
+  --statusbar-scrim:light-dark(color-mix(in srgb, var(--p-black) 34%, transparent), transparent);
   --sheet-bg:var(--color-surface);
   --header-bg:var(--color-bg);
   --header-fg:var(--color-text);
@@ -187,6 +189,7 @@
 /* No light-dark() (iOS Safari < 17.5, Chrome < 123): the light theme only, every light half here (guard test). */
 @supports not (color:light-dark(#000, #fff)){
   :root, :root[data-theme]{ color-scheme:light; }
+  :root{ --statusbar-scrim:color-mix(in srgb, var(--p-black) 34%, transparent); }
   :root{ --color-bg:var(--p-paper); --color-bg-top:var(--p-paper-top); --color-surface:var(--p-card); --color-surface-raised:var(--p-card); --color-surface-2:var(--p-paper-2); --color-text:var(--p-ink); --color-text-muted:var(--p-ink-2); --color-line:var(--p-paper-control); --color-hair:var(--p-paper-line); --color-accent:var(--p-cobalt-700); --color-accent-fill:var(--p-cobalt-700); --color-on-accent:var(--p-white); --color-accent-soft:var(--p-cobalt-100); --color-accent-soft-ink:var(--p-cobalt-800); --color-danger:var(--p-red-700); --color-on-danger:var(--p-white); --color-success:var(--p-sage-ink-l); --color-warning:var(--p-sun-ink-l); --color-info:var(--p-sky-ink-l); --color-violet:var(--p-lilac-ink-l); --color-tint-sun:var(--p-sun-l); --color-tint-sun-ink:var(--p-sun-ink-l); --color-tint-sky:var(--p-sky-l); --color-tint-sky-ink:var(--p-sky-ink-l); --color-tint-sage:var(--p-sage-l); --color-tint-sage-ink:var(--p-sage-ink-l); --color-tint-lilac:var(--p-lilac-l); --color-tint-lilac-ink:var(--p-lilac-ink-l); --color-shadow-1:color-mix(in srgb, var(--p-shadow-warm) 6%, transparent); --color-shadow:color-mix(in srgb, var(--p-shadow-warm) 9%, transparent); --color-shadow-3:color-mix(in srgb, var(--p-shadow-warm) 16%, transparent); --color-shadow-ring:transparent; }
 }
 

@@ -147,8 +147,13 @@ check("S2: the tour card retires once the tour has been taken",
 await tap("[data-home-first-lift='1'] >> nth=0");
 await page.waitForSelector("[data-home-composer='num']", { timeout: 5000 });
 await tap("[data-action='home-save']");
-await page.waitForFunction(() => document.getElementById("celebrationOverlay")?.classList.contains("open"), { timeout: 10000 });
+await page.waitForFunction(() => entries.length === 1, null, { timeout: 10000 });
 const tapsToFirstSet = taps;
+// WP-DAILY-1 (P2-2): the arrival card waits while the card is on the numbers (no sheet between sets),
+// and comes when the member leaves the card (סיום התרגיל).
+check("the arrival card does not open between sets", await page.evaluate(() => !document.getElementById("celebrationOverlay").classList.contains("open")));
+await tap("[data-home-composer='num'] [data-action='home-back']");
+await page.waitForFunction(() => document.getElementById("celebrationOverlay")?.classList.contains("open"), { timeout: 10000 });
 
 // ---- S4: arrival, not an award -----------------------------------------
 const s4 = await page.evaluate(() => {

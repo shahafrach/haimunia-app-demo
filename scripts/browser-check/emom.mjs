@@ -94,6 +94,12 @@ check("log form shows one prefilled stepper per rotation movement, in order", JS
 const scoreTypeLabel = await page.evaluate(() => document.body.textContent.includes("EMOM"));
 check("score-type stat card shows EMOM, not a fallback label", scoreTypeLabel);
 
+// BL-148: the score is the rounds done (all 12 by default); 11 of 12 here. The reps per station are
+// the prescription, folded under "חזרות בכל תחנה" and still editable.
+check("the score is rounds done, all of them by default", (await page.inputValue("[data-field='wodEmomRounds'].stepper-val")) === "12");
+await page.fill("[data-field='wodEmomRounds'].stepper-val", "11");
+await page.dispatchEvent("[data-field='wodEmomRounds'].stepper-val", "change");
+await page.evaluate(() => document.querySelectorAll("#wodContent details").forEach((d) => { d.open = true; }));
 // Log an attempt: matched wall balls, scaled down burpees.
 await page.fill("[data-action='wod-emom-step'][data-field='0'].stepper-val", "15");
 await page.dispatchEvent("[data-action='wod-emom-step'][data-field='0'].stepper-val", "change");
@@ -128,7 +134,7 @@ check("...and says nothing about a personal record", !!arrivalText && !arrivalTe
 await switchTab(page, "tabCalendarBtn");
 await page.waitForTimeout(200);
 const calText = (await page.evaluate(() => document.getElementById("calDetail")?.textContent || "")).replace(/\s+/g, " ").trim();
-check("calendar day view shows per-movement reps (15 · 7), not a generic score", calText.includes("15 · 7"), calText);
+check("calendar day view reads the EMOM as rounds done (11 of 12), not the prescription", calText.includes("11 מתוך 12 סבבים"), calText);
 
 check("no console errors", errors.length === 0, errors.join(" | "));
 

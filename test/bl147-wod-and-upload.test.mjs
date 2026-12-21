@@ -34,8 +34,10 @@ test("a WOD on Home opens a sheet with every field, and edit and delete start th
   const sheet = w.document.getElementById("wodSheetOverlay");
   assert.ok(sheet, "the sheet is open");
   const text = sheet.textContent;
-  for (const want of ["Fran", "4:05", "מותאם", "30", "עם דנה", "מתח עם גומייה"]) assert.ok(text.includes(want), `the sheet shows ${want}`);
-  for (const key of ["date", "format", "result", "effort", "scaled", "partner", "notes"]) assert.ok(sheet.querySelector(`[data-wod-field="${key}"]`), `field ${key}`);
+  for (const want of ["Fran", "4:05", "Scaled", "30", "עם דנה", "מתח עם גומייה"]) assert.ok(text.includes(want), `the sheet shows ${want}`);
+  for (const key of ["date", "format", "result", "effort", "partner", "notes"]) assert.ok(sheet.querySelector(`[data-wod-field="${key}"]`), `field ${key}`);
+  // BL-148: Fran's one weighted movement carries the scaled weight on its own line.
+  assert.match(sheet.querySelector('[data-wod-move="0"]').textContent, /תראסטרים[\s\S]*30/, "the scaled weight sits on the thrusters");
   assert.ok(sheet.querySelector('[data-action="wod-sheet-edit"]'), "edit");
   assert.ok(sheet.querySelector('[data-action="delete-wod-entry"][data-id="wod-147"]'), "delete");
   sheet.querySelector('[data-action="wod-sheet-edit"]').click();

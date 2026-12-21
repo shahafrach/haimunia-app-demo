@@ -62,13 +62,12 @@ test("editing an unrelated older entry does not silently re-lock an already-earn
   const movement = window.allMovements().find((m) => m.name === "Test Bronze Squat");
 
   const ids = [];
-  for (const [k, kg] of [40, 45, 50, 55, 60, 65].entries()) {
+  for (const [k, kg] of [40, 45, 50, 55].entries()) {
     await saveSquatEntry(window, movement.id, kg, 6 - k); /* one day each */
     const dbEntries = await window.dbLoadAll();
     ids.push(dbEntries.filter((e) => e.exerciseId === movement.id).sort((a, b) => b.ts - a.ts)[0].id);
   }
-  // MIN_ENTRIES_BEFORE_PR (3): only the 4th/5th/6th saves (indices 3-5, the
-  // 55/60/65kg entries) are real, celebratable PRs.
+  // MIN_ENTRIES_BEFORE_PR (1, WP-DAILY-3): every save after the first (45/50/55kg) is a real PR.
   assert.equal(window.categoryPRCounts().Squat, 3, "three genuine PRs expected from this sequence");
 
   window.openAchievements();
@@ -77,12 +76,12 @@ test("editing an unrelated older entry does not silently re-lock an already-earn
   assert.ok(bronzeBefore, "the bronze Squat badge should be rendered");
   assert.ok(bronzeBefore.classList.contains("earned"), "bronze should be earned after 3 real PRs");
 
-  // An ordinary correction to the 5th save (60kg -> 52kg) - not the badge-
+  // An ordinary correction to the 3rd save (50kg -> 42kg) - not the badge-
   // earning moment itself, and nowhere near the medal screen. This alone
   // drops the raw categoryPRCounts() back to 2 (see achievements-depth live
   // report), which used to re-lock the badge on the very next render.
-  await window.startEditEntry(ids[4]);
-  window.applyFieldValue("step", "weight", 52);
+  await window.startEditEntry(ids[2]);
+  window.applyFieldValue("step", "weight", 42);
   await window.saveSet();
   window.closeCelebration();
   assert.equal(window.categoryPRCounts().Squat, 2, "the live count itself does drop - that's expected and correct");
@@ -100,7 +99,7 @@ test("a celebration deferred behind an open dialog is flushed by Escape, not str
   const movement = window.allMovements().find((m) => m.name === "Test Escape Flush");
   // Baseline past MIN_ENTRIES_BEFORE_PR so the next save is a genuine,
   // celebratable PR.
-  for (const [k, kg] of [40, 45, 50].entries()) await saveSquatEntry(window, movement.id, kg, 21 - 7 * k);
+  for (const [k, kg] of [50, 45, 40].entries()) await saveSquatEntry(window, movement.id, kg, 21 - 7 * k); // descending: no record before the 55
 
   // BL-106: medals are a page now; BL-107b: Settings is part of Me. The support sheet is the blocking dialog here.
   window.openSupport();
@@ -129,7 +128,9 @@ test("the flame/record marker is gated the same way categoryPRCounts() already i
   const movement = window.allMovements().find((m) => m.name === "Test Flame Gate");
 
   const ids = [];
-  for (const [k, kg] of [40, 45, 50, 55, 60, 65].entries()) {
+  // WP-DAILY-1: a record counts from the second session now (MIN_ENTRIES_BEFORE_PR 1), so the first
+  // three go down and only the 4th/5th/6th beat the best before them, as before.
+  for (const [k, kg] of [50, 45, 40, 55, 60, 65].entries()) {
     await saveSquatEntry(window, movement.id, kg, 6 - k); /* one day each */
     const dbEntries = await window.dbLoadAll();
     ids.push(dbEntries.filter((e) => e.exerciseId === movement.id).sort((a, b) => b.ts - a.ts)[0].id);
@@ -138,7 +139,7 @@ test("the flame/record marker is gated the same way categoryPRCounts() already i
   let celebratable = window.celebratablePrEntryIds();
   assert.equal(celebratable.has(ids[0]), false, "the trivial first-ever entry has nothing to beat and must not show a record flame");
   assert.deepStrictEqual([...celebratable].sort(), [ids[3], ids[4], ids[5]].sort(),
-    "only the 4th/5th/6th saves (past MIN_ENTRIES_BEFORE_PR) are real records");
+    "past MIN_ENTRIES_BEFORE_PR (1), only a save that beats the best before it is a record (55, 60, 65)");
 
   // Edit the 4th save (55kg) up past the 5th (60kg) - an ordinary correction
   // to an entry that is NOT the one currently carrying the flame.
@@ -161,19 +162,28 @@ test("the flame/record marker is gated the same way categoryPRCounts() already i
 // WOD / benchmark catalogue
 // ---------------------------------------------------------------------------
 
-test("building a custom WOD with a name that already exists tells the member instead of silently discarding their work", async () => {
+// BL-148 (daily use): boxes reuse names like "AMRAP 12" every week. A name match asks "same workout?";
+// no keeps the build as a new dated WOD (no comparison, no false record), yes picks the existing one.
+test("building a custom WOD with a name that already exists asks, and never discards the build", async () => {
   const window = await bootApp();
   await window.addCustomWod("Test Existing WOD", "amrap", "");
   const existing = window.allWods().find((w) => w.name === "Test Existing WOD");
   assert.ok(existing);
 
   await window.addCustomWod("Test Existing WOD", "time", "a completely different format the builder just spent time on");
+  const sheet = window.document.getElementById("appConfirmOverlay");
+  assert.ok(sheet, "the collision asks instead of acting");
+  assert.match(sheet.textContent, /אותו אימון/);
+  sheet.querySelector('[data-action="app-confirm-no"]').click();
+  await waitFor(() => window.allWods().some((w) => w.name.startsWith("Test Existing WOD · ")), 3000);
+  const fresh = window.allWods().find((w) => w.name.startsWith("Test Existing WOD · "));
+  assert.equal(fresh.scoreType, "time", "the build is kept");
+  assert.equal(fresh.desc, "a completely different format the builder just spent time on");
+  assert.notEqual(fresh.id, existing.id, "a different workout, its own id: nothing is compared with the other one");
 
-  await waitFor(() => !!window.document.getElementById("appToastBar"), 3000);
-  assert.match(window.document.getElementById("appToastBar").textContent, /כבר קיים אימון בשם/,
-    "the collision used to be completely silent - the member had no idea their build was discarded");
-  assert.equal(window.allWods().filter((w) => w.name.toLowerCase() === "test existing wod").length, 1,
-    "still exactly one WOD of that name - the redirect-to-existing behavior itself is unchanged, only the silence is fixed");
+  await window.addCustomWod("Test Existing WOD", "time", "same again");
+  window.document.querySelector('#appConfirmOverlay [data-action="app-confirm-yes"]').click();
+  assert.equal(window.allWods().filter((w) => w.name.startsWith("Test Existing WOD")).length, 2, "yes adds nothing new");
 });
 
 test("undoing a deleted WOD attempt after its WOD definition was ALSO deleted in the meantime refuses, instead of resurrecting a permanently orphaned entry", async () => {

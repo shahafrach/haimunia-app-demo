@@ -140,7 +140,7 @@ test("what actually gets stored is the member's answer, and scaled inputs only a
   assert.equal(stored[0].rx, false, "filed as the member said, not as the app assumed");
 });
 
-test("history never prints a bare Rx or Scaled at a member", async () => {
+test("the choice is glossed in Hebrew where it is made, and the day row says it the gym's way", async () => {
   const window = await bootApp();
   window.saveWelcomeForm("רונית");
   const d = await openWodLogForm(window);
@@ -149,26 +149,14 @@ test("history never prints a bare Rx or Scaled at a member", async () => {
   window.closeCelebration(); // §1.2 S4's arrival card, this being the first entry
 
   // The words survive, glossed, on the control where the choice is made.
-  // Everywhere the app REPORTS the choice back, Hebrew leads — a history row
-  // reading a bare "Scaled" is the audit's complaint in miniature: the app
-  // telling a member something about her own training in a word it never
-  // defined for her.
   const wodTabText = window.document.getElementById("content").textContent;
   assert.match(wodTabText, /מותאם/, "the history surfaces name it in Hebrew");
 
   window.document.getElementById("tabCalendarBtn").click();
   const calText = window.document.getElementById("content").textContent;
-  assert.match(calText, /מותאם \(Scaled\)/, "the calendar day view names it too");
-  // THE RULE, stated as a rule rather than as a word-ban: the English may
-  // appear, but never on its own - always immediately after the Hebrew that
-  // explains it. A bare "Scaled" in a history row is the audit's complaint in
-  // miniature, the app telling a member something about her own training in a
-  // word it never defined for her. (Lookbehind, so this keeps holding if the
-  // surrounding copy changes around the label.)
-  assert.doesNotMatch(calText, /(?<!מותאם \()Scaled/,
-    "every 'Scaled' must be led by its Hebrew; none may stand alone");
-  assert.doesNotMatch(calText, /(?<!מלא \()Rx/,
-    "and the same for 'Rx'");
+  // BL-148 (owner, 2026-12-21): a logged WOD's row reads like the whiteboard, "AMRAP 12 · 5 סבבים · Scaled".
+  // The Hebrew gloss stays on the control where the choice is made (above); the rows use the gym's word.
+  assert.match(calText, /· Scaled/, "the calendar day row says it the gym's way");
 });
 
 test("the score-type card explains how the workout is measured, in Hebrew", async () => {

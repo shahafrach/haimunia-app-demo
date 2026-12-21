@@ -180,7 +180,7 @@ test("a member whose only attempts are Rx+ sees their result, not a dash", async
   // formatWodBest() used to try Rx, then Scaled, and stop. With Rx+ in its own
   // bucket that is null, null - and the headline read "—" beside results the
   // member had actually logged.
-  assert.equal(window.formatWodBest(wod.id), "6:15");
+  assert.equal(window.formatWodBest(wod.id), "6:15 · Rx+"); // BL-148: a best that is not Rx says which it is
 });
 
 test("every surface that names the effort names Rx+, not \"Scaled\" and not silence", async () => {

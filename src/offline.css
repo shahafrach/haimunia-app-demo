@@ -1,0 +1,24 @@
+/* BL-143: the connection pill (src/offline.js). A small capsule at the top, under the status bar,
+   in the tab bar's material: "אין חיבור" while there is none, then once "החיבור חזר" when what
+   waited went out. It never takes a tap (pointer-events:none) and never moves the page (fixed).
+   While it shows, the toast dock (app.css, I-17) moves below it. Every color is a token. Reduced
+   motion: it appears and goes without moving. */
+.net-pill{
+  position:fixed; z-index:70; inset-inline:0; inset-block-start:calc(env(safe-area-inset-top,0px) + 6px);
+  inline-size:max-content; max-inline-size:calc(100vw - 32px); margin-inline:auto;
+  display:flex; align-items:center; gap:6px; min-block-size:28px; padding-block:4px; padding-inline:10px 12px;
+  border-radius:999px; border:1px solid var(--color-border);
+  background:var(--bar-bg); color:var(--color-text); box-shadow:var(--shadow-1);
+  -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter);
+  font-size:.8125rem; font-weight:700; line-height:1.25; pointer-events:none;
+  opacity:0; transform:translateY(-6px) scale(.96);
+  transition:opacity var(--motion-fast) var(--p-ease-out), transform var(--motion-base) var(--p-ease-spring);
+}
+.net-pill[hidden]{ display:none; }
+.net-pill.is-in{ opacity:1; transform:none; }
+.net-pill svg{ inline-size:16px; block-size:16px; flex:none; color:var(--color-text-muted); }
+.net-pill.is-ok svg{ color:var(--color-success); }
+/* Desktop: centred over the page, beside the side rail. */
+@media (min-width:1024px){ :root[data-layout="desktop"] .net-pill{ inset-inline-start:var(--rail-w); max-inline-size:calc(100vw - var(--rail-w) - 32px); } }
+:root[data-net="down"]:not([data-vv]) #appToastDock{ inset-block-start:calc(env(safe-area-inset-top,0px) + 42px); }
+@media (prefers-reduced-motion: reduce){ .net-pill{ transform:none; transition:opacity var(--motion-fast) linear; } }

@@ -9,6 +9,7 @@
 //   O  older user, text 200%     P  offline     Q  version update     R  two tabs
 //   S  reading another circle's data (must fail)
 //   T  sheets and back gestures (WP-A): a sheet dragged down, a screen swiped back from the right edge
+//   U  iPhone finish (BL-144): Add to Home Screen's name, icons and launch images, and the VoiceOver layer
 //
 // A persona that needs an unmerged queue row is SKIP with the row's ID, never a silent pass.
 import { randomBytes } from "node:crypto";
@@ -458,6 +459,12 @@ export async function P(E) {
     await app.ctx.setOffline(true);
     await logSet(page, { weight: 62.5, reps: 5 });
     t.check(await count(page) === 2, "two entries while offline", String(await count(page)));
+    // BL-143: one calm "אין חיבור" pill, no failure toast or alert. A pull request's own lab serves main's BOX-LOG.
+    const hasPill = fs.existsSync(path.join(BOXLOG_DIR, "src/offline.js"));
+    const pill = !hasPill ? "" : await page.waitForFunction(() => { const el = document.getElementById("netPill"); return el && !el.hidden ? el.textContent.trim() : ""; }, null, { timeout: 8000 }).then((h) => h.jsonValue(), () => "");
+    if (!hasPill) t.skip("the served BOX-LOG has no offline pill yet (BL-143, src/offline.js)"); else t.check(/אין חיבור/.test(pill), "the pill says אין חיבור", pill);
+    const fails = await page.evaluate(() => [...document.querySelectorAll('#appToastBar, [role="alert"]')].filter((el) => el.offsetParent !== null).map((el) => el.textContent.trim()).filter((x) => /נכשל|לא הצלחנו|שגיאה/.test(x)));
+    t.check(fails.length === 0, "no failure text offline", fails.join(" | "));
     await run.screen(page, "offline-log");
     if (E.deviceKey === "webkit") { t.skip("Playwright's WebKit cannot navigate while offline; the offline reopen is checked in Chromium"); return; }
     await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
@@ -467,6 +474,10 @@ export async function P(E) {
   });
   if (E.deviceKey !== "webkit") await run.screen(page, "offline-after-reload");
   await app.ctx.setOffline(false);
+  await run.step("3 back online, the pill goes", async (t) => {
+    const gone = await page.waitForFunction(() => { const el = document.getElementById("netPill"); return !el || el.hidden || !/אין חיבור/.test(el.textContent); }, null, { timeout: 8000 }).then(() => true, () => false);
+    t.check(gone, "no אין חיבור once the connection is back");
+  });
   await app.ctx.close();
   // Playwright's WebKit fails the service worker's own fetch of sw.js while offline ("internal error"), as club F found.
   return { expectConsole: [OFFLINE, SW_UNROUTED, /WebKit encountered an internal error @ localhost:\d+\/sw\.js/] };
@@ -656,12 +667,16 @@ export async function T(E) {
     await sleep(600);
     t.check(await page.evaluate(() => getComputedStyle(document.getElementById("pickerOverlay")).display === "none" && !document.querySelector("[data-layer-inert]")), "it is hidden and the page is live again");
   });
-  await run.step("2 a Me page: pushed, swiped back from the right edge, and the system back", async (t) => {
+  // WP-D: Me is a sheet with its own page stack (src/me-sheet.js); a pull request's own lab serves main's BOX-LOG.
+  const meSheet = fs.existsSync(path.join(BOXLOG_DIR, "src/me-sheet.js"));
+  if (meSheet) await run.step("2 a Me page: pushed, swiped back from the right edge, and the system back", async (t) => {
     await page.locator("#meAvatarBtn").first().click();
     await sleep(400);
+    // WP-D (I-24): Me is a sheet with its own stack (src/me-sheet.js): a page is one more history entry.
+    const h0 = await page.evaluate(() => history.length);
     await page.locator('[data-action="me-open-page"]').first().click();
     await sleep(600);
-    t.check(await page.evaluate(() => window.BLNav.depth() === 1 && history.state && history.state.navDepth === 1), "opening a page pushes one screen and one history entry");
+    t.check(await page.evaluate((h0) => history.length === h0 + 1 && !!document.querySelector("#meSheet [data-me-index][hidden]") && !!document.querySelector("#meSheet [data-me-page]:not([hidden])"), h0), "opening a page pushes one screen and one history entry");
     const w = await page.evaluate(() => innerWidth);
     await swipe(page, null, w - 6, 400, w - 280, 405, 10, 16);
     await sleep(800);
@@ -672,7 +687,98 @@ export async function T(E) {
     await sleep(800);
     t.check(await page.evaluate(() => window.BLNav.depth() === 0 && !!document.querySelector("[data-me-index]:not([hidden])")), "the system back pops it once");
   });
+  if (meSheet) await run.step("3 Me again and again: close, reopen, another page, three rounds", async (t) => {
+    const meOpen = () => page.evaluate(() => !!document.querySelector("#meSheet.open"));
+    for (let round = 0; round < 3; round++) {
+      // Close: סיום, then the system back, then סיום (the drag and the edge swipe are step 2's).
+      if (await meOpen()) { if (round === 1) await page.evaluate(() => history.back()); else await page.locator("#meSheet .me-sheet__done").click(); }
+      await sleep(800);
+      t.check(!(await meOpen()), `round ${round + 1}: Me is closed`);
+      await page.locator("#meAvatarBtn").first().click();
+      await sleep(500);
+      t.check(await meOpen(), `round ${round + 1}: Me opens again from the avatar`);
+      const pages = await page.$$eval("#meSheet [data-action='me-open-page']", (e) => e.map((x) => x.dataset.page));
+      const pg = pages[(round + 1) % pages.length];
+      await page.locator(`#meSheet [data-action='me-open-page'][data-page='${pg}']`).click();
+      await sleep(600);
+      t.check(await page.evaluate((pg) => !document.getElementById("mePage-" + pg).hidden, pg), `round ${round + 1}: the page ${pg} opens`);
+      await page.evaluate(() => history.back());
+      await sleep(700);
+      t.check(await page.evaluate(() => !!document.querySelector("#meSheet [data-me-index]:not([hidden])")), `round ${round + 1}: back returns to Me's index`);
+    }
+    await page.locator("#meSheet .me-sheet__done").click();
+    await sleep(800);
+    t.check(!(await meOpen()) && await page.evaluate(() => { const b = document.getElementById("tabHomeBtn"); const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), "closed at the end, and the tab bar takes taps");
+  });
   await run.screen(page, "me-after-back");
+  await app.ctx.close();
+  return {};
+}
+
+export async function U(E) {
+  const { run } = E;
+  if (!fs.existsSync(path.join(BOXLOG_DIR, "src/install-head.js"))) { run.skipAll("BL-144", "the served BOX-LOG has no install head or VoiceOver layer yet (src/install-head.js)"); return {}; }
+  const app = run.track(await openContext(E.browser, E.deviceKey, { ...E.combo, passkey: "none" }));
+  const page = app.page;
+  await openApp(page, E.boxlog.url);
+  await firstRun(page, "קורא");
+  await clearIncidentals(page);
+  await run.step("1 Add to Home Screen: the name, the touch icons and a launch image for this phone", async (t) => {
+    await page.waitForFunction(() => !!document.querySelector('link[data-install-head="splash"]'), null, { timeout: 10000 }).catch(() => {});
+    const h = await page.evaluate(async () => {
+      const m = await (await fetch(document.querySelector('link[rel="manifest"]').href)).json();
+      const splash = [...document.querySelectorAll('link[rel="apple-touch-startup-image"]')];
+      const mine = splash.filter((l) => matchMedia(l.media).matches);
+      const icons = [...document.querySelectorAll('link[rel="apple-touch-icon"]')].map((l) => l.href);
+      const ok = async (u) => (await fetch(u)).ok;
+      return {
+        title: document.querySelector('meta[name="apple-mobile-web-app-title"]').content, name: m.name, short: m.short_name,
+        splash: splash.length, mine: mine.map((l) => l.getAttribute("href")), mineOk: mine.length ? await ok(mine[0].href) : false,
+        icons: icons.length, iconsOk: (await Promise.all(icons.map(ok))).every(Boolean), style: document.documentElement.getAttribute("data-style"),
+      };
+    });
+    t.check(h.title === "BOX-LOG" && h.name === "BOX-LOG" && h.short === "BOX-LOG", "the Home Screen name is BOX-LOG everywhere", JSON.stringify([h.title, h.name, h.short]));
+    t.check(h.icons >= 5 && h.iconsOk, "every touch icon loads", `${h.icons}`);
+    t.check(h.splash >= 24, "launch images for every iPhone size and orientation", `${h.splash}`);
+    // Chromium's Pixel 7 is no iPhone; WebKit's iPhone 15 must find its own image.
+    if (E.deviceKey === "webkit") t.check(h.mine.length >= 1 && h.mineOk && h.mine[0].includes(h.style + "-"), "this iPhone has a launch image in the style on screen, and it loads", h.mine.join(" "));
+  });
+  await run.screen(page, "voiceover-home");
+  await run.step("2 VoiceOver: a sheet takes focus and gives it back; a save and an undo are said", async (t) => {
+    t.check(await page.waitForFunction(() => !!document.getElementById("blAnnounce"), null, { timeout: 10000 }).then(() => true, () => false), "the announcer is on the page before anything is said");
+    await page.evaluate(() => { window.__said = []; new MutationObserver(() => { const s = document.getElementById("blAnnounce").textContent.trim(); if (s) window.__said.push(s); }).observe(document.getElementById("blAnnounce"), { childList: true, subtree: true, characterData: true }); });
+    const other = page.locator('[data-action="home-other"]').first();
+    await other.focus();
+    await other.press("Enter");
+    await sleep(700);
+    t.check(await page.evaluate(() => !!document.getElementById("pickerOverlay")?.contains(document.activeElement)), "focus moves into the lift picker");
+    await page.keyboard.press("Escape");
+    await sleep(700);
+    t.check(await page.evaluate(() => document.activeElement?.getAttribute("data-action") === "home-other"), "closed, focus is back on its button");
+    await other.click();
+    await page.locator("#pickerSearch").fill("סקוואט אחורי");
+    await sleep(300);
+    await page.locator('#pickerOverlay .movement-btn[data-id="back-squat"]').first().click();
+    await page.waitForSelector('[data-home-composer="num"]', { timeout: 5000 });
+    // A first-ever save opens the arrival sheet, which takes focus and is read as a dialog; the next one is a toast.
+    await page.locator('[data-action="home-save"]').first().click();
+    await sleep(1200);
+    await clearIncidentals(page);
+    if (await isOpen(page, "momentOverlay")) { await page.locator('#momentOverlay [data-action="close-moment"]').first().click(); await sleep(400); }
+    await page.evaluate(() => { window.__said.length = 0; });
+    await page.locator('[data-action="home-save"]').first().click();
+    await sleep(1200);
+    let said = await page.evaluate(() => window.__said.slice());
+    t.check(said.some((x) => /נשמר|שיא/.test(x)), "the save is said", said.join(" | "));
+    const undo = page.locator('[data-action="toast-action"]').first();
+    if (await undo.isVisible().catch(() => false)) {
+      await page.evaluate(() => { window.__said.length = 0; });
+      await undo.click();
+      await sleep(1200);
+      said = await page.evaluate(() => window.__said.slice());
+      t.check(said.some((x) => /נמחק|בוטל/.test(x)), "the undo is said", said.join(" | "));
+    } else t.check(false, "the save offers an undo");
+  });
   await app.ctx.close();
   return {};
 }
@@ -688,4 +794,5 @@ export const PERSONAS = [
   { key: "R", title: "BOX-LOG: two tabs", fn: R },
   { key: "S", title: "BOX-LOG: reading another circle's data must fail", fn: S, combos: (c) => c.text === 100 && c.theme === "light" },
   { key: "T", title: "BOX-LOG: sheets and back gestures", fn: T, combos: (c) => c.theme === "light" },
+  { key: "U", title: "BOX-LOG: iPhone finish, Add to Home Screen and VoiceOver", fn: U, combos: (c) => c.text === 100 },
 ];

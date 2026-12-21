@@ -106,7 +106,7 @@ await page.waitForSelector("#app", { state: "visible", timeout: 10000 });
 await dismissWelcomeModal(page);
 
 await page.evaluate(() => window.switchAppTab("me"));
-await page.waitForSelector("#content", { timeout: 5000 });
+await page.waitForSelector("#meSheet", { timeout: 5000 }); // WP-D (I-24): Me is a sheet
 
 // A page that scrolls sideways at 390px is the failure mode five of these
 // seven fixes share, so it is asserted after every section rather than once
