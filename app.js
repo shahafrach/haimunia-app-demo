@@ -5777,7 +5777,7 @@ function renderHistoryListArea() {
   // BL-104: a lift opens its own page (S4 "pageLift") in place of the list.
   const open = historyId ? active.find((m) => m.id === historyId) : null;
   // WP-DAILY-1: the lift page lives in src/set-entry.js, fetched after the first screen.
-  const pageHtml = !open ? "" : typeof renderLiftPage === "function" ? renderLiftPage(open, byExercise) : (loadSetEntry(), `<div class="empty">טוען…</div>`);
+  const pageHtml = !open ? "" : typeof renderLiftPage === "function" ? window.renderLiftPage(open, byExercise) : (loadSetEntry(), `<div class="empty">טוען…</div>`);
   // BL-127: on a wide screen the list stays, the open lift marked, and its page opens beside it.
   const side = open && isDesktopLayout() ? document.getElementById("liftPageArea") : null;
   const listHtml = open && !side ? "" : `<p class="records-note">המספר בצד: ${EST_LABEL}, לפי הסט הכי טוב. העלייה נמדדת מהרישום הראשון.</p><div class="rows records">${active.map((m) => renderRecordRow(m, byExercise, !!open && m.id === open.id)).join("")}</div>`;
@@ -6748,7 +6748,7 @@ async function homeSave() {
   render();
   homeSaveInFlow();
 }
-// The docked שמירה never covers the steppers (axe target-size): the page moves it back under them.
+// The docked שמירה never covers the steppers (axe target-size).
 function homeSaveInFlow() {
   const btn = document.querySelector('[data-home-composer="num"] > [data-action="home-save"]');
   const st = btn && btn.parentElement.querySelector(".steppers");
@@ -7027,8 +7027,7 @@ function renderHomeToday() {
     const count = g.list.length > 1 ? ` · ${n} סטים` : "";
     // WP-DAILY-1: one set opens its edit sheet; several open the card, each set editable there.
     const open = g.list.length > 1 && e.type !== "duration" ? `data-action="home-ex" data-id="${esc(e.exerciseId)}"` : `data-action="edit-entry" data-id="${esc(e.id)}"`;
-    const openLabel = g.list.length > 1 && e.type !== "duration" ? `${movementHeName(m)}: ${g.list.length} סטים, לסטים של היום` : `${movementHeName(m)}: ${setText(e)}, עריכה`;
-    return `<div class="row" data-home-today-row="set" data-home-today-sets="${g.list.length}"><button type="button" class="row__main row__open" ${open} aria-label="${esc(openLabel)}"><b><bdi>${esc(movementHeName(m))}</bdi>${tag}</b><span><span class="num">${bidiUnit(setText(g.list.length > 1 ? { ...best, sets: 1 } : best))}</span>${count}</span></button>
+    return `<div class="row" data-home-today-row="set" data-home-today-sets="${g.list.length}"><button type="button" class="row__main row__open" ${open}><b><bdi>${esc(movementHeName(m))}</bdi>${tag}</b><span><span class="num">${bidiUnit(setText(g.list.length > 1 ? { ...best, sets: 1 } : best))}</span>${count}</span><span class="sr-only">, עריכה</span></button>
       ${e.type === "duration" ? "" : `<button type="button" class="icon-round" data-action="home-again" data-id="${esc(e.id)}" aria-label="${esc("עוד אחד כזה: " + m.name)}">${HOME_ICONS.repeat}</button>`}${shareBtn(m.name)}</div>`;
   }).concat(wods.map((w) => `<div class="row" data-home-today-row="wod"><button type="button" class="row__main row__open" data-action="open-wod-sheet" data-id="${esc(w.id)}" aria-label="${esc(`${wodNameOf(w)}: ${formatWodEntry(w)}, פרטים`)}"><b><bdi>${esc(wodNameOf(w))}</bdi>${w.isPR ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${bidiUnit(formatWodEntry(w))}</span> · ${esc(wodEffortLabel(w.rx))}${w.partnerTag ? ` · ${bidiText(w.partnerTag)}` : ""}</span></button>${shareBtn(wodNameOf(w))}</div>`));
   // BL-115 (S4 Today): a share icon on each entry and "שיתוף היום" under them, both opening the
@@ -7789,7 +7788,7 @@ function render() {
   // WP-DAILY-1: a number being typed survives a render from elsewhere (a sync, a toast).
   const typing = document.activeElement && document.activeElement.dataset && (document.activeElement.dataset.homeNum || document.activeElement.dataset.editNum) ? document.activeElement : null;
   const typingKeep = typing ? { sel: typing.dataset.homeNum ? `[data-home-num="${typing.dataset.homeNum}"]` : `[data-edit-num="${typing.dataset.editNum}"]`, value: typing.value, a: typing.selectionStart, b: typing.selectionEnd } : null;
-  document.getElementById("content").innerHTML = loadBanner + content + cloudOverlay + (editSheet ? (typeof renderEditSheet === "function" ? renderEditSheet() : (loadSetEntry(), "")) : "") + renderWodSheet() + renderAppConfirmSheet();
+  document.getElementById("content").innerHTML = loadBanner + content + cloudOverlay + (editSheet ? (typeof renderEditSheet === "function" ? window.renderEditSheet() : (loadSetEntry(), "")) : "") + renderWodSheet() + renderAppConfirmSheet();
   if (typingKeep) {
     const again = document.querySelector(typingKeep.sel);
     if (again) { again.value = typingKeep.value; try { again.focus({ preventScroll: true }); again.setSelectionRange(typingKeep.a, typingKeep.b); } catch (e) { /* focus is enough */ } }
@@ -9244,7 +9243,7 @@ document.addEventListener("click", (e) => {
   // BL-107: from יומן (and Today's list) a set opens the S4 edit sheet; the old log page keeps its own editor.
   else if (action === "edit-entry") { if (tab === "add") startEditEntry(el.dataset.id); else openEditSheet(el.dataset.id); }
   else if (action === "close-edit-sheet") { if (el === e.target) closeEditSheet(); }
-  else if (action === "save-edit-sheet") { saveEditSheet(); }
+  else if (action === "save-edit-sheet") { window.saveEditSheet(); }
   else if (action === "edit-inc") {
     syncTypedFields();
     if (editSheet) {

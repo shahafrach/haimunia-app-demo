@@ -186,7 +186,7 @@ await tap('[data-action="home-other"]');
 await page.locator("#pickerSearch").fill("Power Clean");
 await tap('#pickerOverlay [data-action="pick-movement"][data-id="power-clean"]');
 await page.waitForFunction(() => document.activeElement && document.activeElement.dataset.homeNum === "w", null, { timeout: 1500 }).catch(() => {});
-const g0 = await page.evaluate(() => ({ w: weight, focused: document.activeElement && document.activeElement.dataset.homeNum, active: document.activeElement ? document.activeElement.tagName + "." + document.activeElement.className + "#" + document.activeElement.id : "", step: document.querySelector("[data-home-composer]")?.dataset.homeComposer, inp: !!document.querySelector("[data-home-num=w]") }));
+const g0 = await page.evaluate(() => ({ w: Number(document.querySelector('[data-home-num="w"]').value), focused: document.activeElement && document.activeElement.dataset.homeNum, active: document.activeElement ? document.activeElement.tagName + "." + document.activeElement.className + "#" + document.activeElement.id : "", step: document.querySelector("[data-home-composer]")?.dataset.homeComposer, inp: !!document.querySelector("[data-home-num=w]") }));
 check("G a new lift starts at the bar (20), not at the squat's weight, the keypad open", g0.w === 20 && g0.focused === "w", JSON.stringify(g0));
 await page.keyboard.type("120");
 await tap('[data-action="home-save"]');
@@ -371,7 +371,7 @@ if (process.env.BROWSER !== "webkit") {
     await wp.keyboard.press("Meta+A").catch(() => {});
     await wp.locator('[data-home-num="w"]').fill("");
     await wp.keyboard.type("72.5");
-    check("webkit: a tap on the weight focuses the decimal field, and typing sets it", await wp.evaluate(() => document.activeElement && document.activeElement.dataset.homeNum === "w" && document.activeElement.inputMode === "decimal" && weight === 72.5));
+    check("webkit: a tap on the weight focuses the decimal field, and typing sets it", await wp.evaluate(() => document.activeElement && document.activeElement.dataset.homeNum === "w" && document.activeElement.inputMode === "decimal" && document.activeElement.value === "72.5"));
     await wtap('[data-action="home-save"]');
     await wp.waitForFunction(() => entries.length === 12, null, { timeout: 5000 });
     const wid = await wp.evaluate(() => entries[0].id);
