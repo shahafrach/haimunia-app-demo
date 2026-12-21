@@ -85,6 +85,45 @@ for (const [style, theme, width, height, scale] of RUNS) {
   await context.close();
 }
 
+// Daily use: the class WOD from the whiteboard, from Home, at 393 and at 320 with 200% text.
+for (const [width, height, scale] of [[393, 852, 1], [320, 720, 2]]) {
+  const tag = `[quick ${width}${scale > 1 ? " 200%" : ""}]`;
+  const context = await browser.newContext({ viewport: { width, height } });
+  const page = await context.newPage();
+  if (scale > 1) await page.addInitScript({ content: `document.addEventListener("DOMContentLoaded", () => { const st = new CSSStyleSheet(); st.replaceSync("html{font-size:200% !important}"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, st]; });` });
+  const errors = await consoleErrorCollector(page);
+  await page.goto(target.url, { waitUntil: "networkidle" });
+  await page.waitForSelector("#app", { state: "visible" });
+  await dismissWelcomeModal(page);
+  await page.evaluate(() => window.switchAppTab("home"));
+  let taps = 0;
+  const tap = async (sel) => { taps++; await page.click(sel); };
+  await tap('[data-action="home-mode"][data-v="wod"]');
+  await tap("[data-home-wod-today]");
+  await page.waitForSelector("#wodBuilderOverlay.open", { timeout: 5000 });
+  await tap("[data-action='builder-set-format'][data-format='amrap']");
+  await page.fill("#wodBuilderBoard", "30 KB Swings 24kg\n20 Burpees\n10 Thrusters 40kg");
+  const fits = await page.evaluate(() => { const o = document.querySelector("#wodBuilderOverlay .modal-sheet") || document.getElementById("wodBuilderOverlay"); return o.scrollWidth - o.clientWidth; });
+  check(`${tag} the builder has no sideways scroll`, fits <= 1, String(fits));
+  await tap("[data-action='create-wod']");
+  await page.waitForSelector("[data-field='wodRounds'].stepper-val", { timeout: 5000 });
+  await page.fill("[data-field='wodRounds'].stepper-val", "6");
+  await page.dispatchEvent("[data-field='wodRounds'].stepper-val", "change");
+  await tap('[data-action="set-rx"][data-rx="1"]');
+  await tap("[data-action='save-wod']");
+  await dismissFirstLogArrival(page);
+  await dismissCelebrationIfOpen(page);
+  check(`${tag} logged in 6 taps or fewer and 2 typed fields`, taps <= 6, String(taps));
+  await page.evaluate(() => window.switchAppTab("home"));
+  await page.click('[data-home-today-row="wod"] [data-action="open-wod-sheet"]');
+  await page.waitForSelector("#wodSheetOverlay", { timeout: 5000 });
+  const m = await page.evaluate(() => [...document.querySelectorAll("#wodSheetOverlay [data-wod-move]")].map((li) => li.innerText.replace(/\s+/g, " ").trim()));
+  check(`${tag} the whiteboard reads back, one movement a line`, m.length === 3 && /קטלבל סווינג/.test(m[0]) && /24/.test(m[0]) && /תראסטר/.test(m[2]), m.join(" | "));
+  if (shotDir) await page.screenshot({ path: `${shotDir}/quick-${width}${scale > 1 ? "-200" : ""}.png` });
+  check(`${tag} no console errors`, errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
 await browser.close();
 await target.close();
 console.log(failed ? "\nwod-readable: FAILED" : "\nwod-readable: all checks passed");
