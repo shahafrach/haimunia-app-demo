@@ -36,7 +36,9 @@ async function cardTargets(pg) {
   if (!(await pg.evaluate(() => !!window.axe))) await pg.evaluate(axeSource);
   const out = [];
   for (const where of ["docked", "end"]) {
-    if (where === "end") await pg.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    // Scrolled to the end, measured once the save's toast has gone: the toast is a passing status that
+    // floats over whatever is under it while it shows (it never covers שמירה, checked above, I-17).
+    if (where === "end") { await pg.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await pg.waitForFunction(() => !document.querySelector("#appToastBar"), null, { timeout: 12000 }).catch(() => {}); }
     await pg.waitForTimeout(150);
     const r = await pg.evaluate(async () => {
       const card = document.querySelector("[data-home-composer]");
