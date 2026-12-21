@@ -126,6 +126,7 @@ export const goLog = nav("#tabHomeBtn", ".home-log-cta");
 export const goProgress = nav("#tabJournalBtn", '.journal-seg [data-tab="history"]');
 
 export async function openMe(s, p) {
+  await closeMe(p); // from its index, as a member would: close, then the avatar again
   await clearIncidentals(s, p);
   await p.tap('#meAvatarBtn:visible, .journal-head__av'); // BL-104: on יומן the big avatar in its header
   // BL-116: Me opens on its index of pages (פרופיל, כניסה ושמירה, התראות, תצוגה, גיבוי, אודות).

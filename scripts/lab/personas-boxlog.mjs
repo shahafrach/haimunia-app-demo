@@ -669,9 +669,11 @@ export async function T(E) {
   await run.step("2 a Me page: pushed, swiped back from the right edge, and the system back", async (t) => {
     await page.locator("#meAvatarBtn").first().click();
     await sleep(400);
+    // WP-D (I-24): Me is a sheet with its own stack (src/me-sheet.js): a page is one more history entry.
+    const h0 = await page.evaluate(() => history.length);
     await page.locator('[data-action="me-open-page"]').first().click();
     await sleep(600);
-    t.check(await page.evaluate(() => window.BLNav.depth() === 1 && history.state && history.state.navDepth === 1), "opening a page pushes one screen and one history entry");
+    t.check(await page.evaluate((h0) => history.length === h0 + 1 && !!document.querySelector("#meSheet [data-me-index][hidden]") && !!document.querySelector("#meSheet [data-me-page]:not([hidden])"), h0), "opening a page pushes one screen and one history entry");
     const w = await page.evaluate(() => innerWidth);
     await swipe(page, null, w - 6, 400, w - 280, 405, 10, 16);
     await sleep(800);
