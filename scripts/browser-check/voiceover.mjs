@@ -112,7 +112,8 @@ for (const [name, opts] of PASSES) {
   const mePages = await page.$$eval('[data-action="me-open-page"]', (els) => els.map((e) => e.getAttribute("data-page")).filter(Boolean));
   for (const p of mePages) {
     await screen(`Me > ${p}`, () => tap(`[data-action="me-open-page"][data-page="${p}"]`));
-    await page.evaluate(() => history.back());
+    // WP-D: on a phone a page is pushed inside the Me sheet (back pops it); at 1440 the index stays beside it.
+    if (await page.$("[data-me-index][hidden]")) await page.evaluate(() => history.back());
     await page.waitForSelector("[data-me-index]:not([hidden])", { timeout: 5000 }).catch(() => {});
   }
   check(`${name}: no console errors`, errors.length === 0, errors.join(" | ").slice(0, 200));

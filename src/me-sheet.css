@@ -10,8 +10,9 @@
 #meSheet .scene-page__title{ font-size:1.75rem; color:var(--color-text); }
 #meSheet .scene-page__intro .ill-slot, #meSheet .scene-page__intro svg{ display:none; }
 #meSheet .scene-sheet{ background:none; box-shadow:none; border-radius:0; padding:0; margin:0; }
-/* A page open: its own row (‹ אני · title) takes the head's place, beside סיום. */
-#meSheet:has([data-me-index][hidden]) .scene-page__intro{ display:none; }
+/* A page open: its own row (‹ אני · title) takes the head's place, beside סיום. The h1 stays for VoiceOver's
+   rotor (אני, then the page's h2), off screen. */
+#meSheet:has([data-me-index][hidden]) .scene-page__intro{ position:absolute; width:1px; min-height:0; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 #meSheet .me-page__head{ min-height:60px; margin:0 0 8px; padding-inline-end:84px; }
 #meSheet .me-page__title:focus:not(:focus-visible){ outline:none; }
 
