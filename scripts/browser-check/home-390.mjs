@@ -69,7 +69,8 @@ async function open(browser, tables, user, feed) {
     await window.reloadFromDb();
     window.switchAppTab("home");
   });
-  await page.waitForSelector("[data-home-circles]", { timeout: 8000 });
+  await page.waitForSelector("[data-week-ring]", { timeout: 8000 }); // BL-150: no circle, no circles card
+  await page.waitForTimeout(300);
   return { page, errors };
 }
 const box = (page, sel) => page.evaluate((s) => {
@@ -111,24 +112,33 @@ const browser = await chromium.launch();
 { // 1. signed out
   const { page, errors } = await open(browser, seed(false), null);
   await common("signed out", page, errors);
-  const card = await page.evaluate(() => { const c = document.querySelector('[data-home-circles="none"]'); return c ? { buttons: c.querySelectorAll("button").length, text: c.innerText } : null; });
-  check("signed out: the next card invites to a circle, with create and join", card && card.buttons === 2, JSON.stringify(card));
-  for (const b of await page.$$eval('[data-home-circles="none"] button', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { h: r.height, l: r.left, r: r.right }; }))) {
-    check("signed out: a circles button is a 44px target inside the screen", b.h >= 44 && b.l >= -1 && b.r <= VIEWPORT.width + 1, JSON.stringify(b));
-  }
+  // BL-150 (solo first): no circle, so no circles card on Home and two tabs.
+  check("signed out: no circles card on Home", await page.evaluate(() => !document.querySelector('[data-home-circles="none"], #content [data-community-action="c-create-open"], #content [data-community-action="c-join-open"]')));
+  check("signed out: two tabs", await page.evaluate(() => [...document.querySelectorAll("#bottomTabBar .tabbtn")].filter((b) => !b.hidden).length) === 2);
   await page.close();
 }
 { // 2. signed in, no circle
   const { page, errors } = await open(browser, seed(false), { id: ME, is_anonymous: false, email: "me@members.haimuniya.invalid" });
   await common("no circle", page, errors);
   check("no circle: greeting with the member's name and the avatar to Me", await page.evaluate(() => !!document.getElementById("communityHead") && /אני/.test(document.getElementById("communityHead").innerText) && /💪/.test(document.getElementById("meAvatarBtn").textContent)));
-  check("no circle: create and join are on Home", await page.evaluate(() => !!document.querySelector('[data-home-circles="none"] [data-community-action="c-create-open"]') && !!document.querySelector('[data-home-circles="none"] [data-community-action="c-join-open"]')));
+  // BL-150: create and join moved off Home to Me's one circles row.
+  check("no circle: no circles card on Home", await page.evaluate(() => !document.querySelector('[data-home-circles="none"], #content [data-community-action="c-create-open"]')));
+  check("no circle: two tabs", await page.evaluate(() => [...document.querySelectorAll("#bottomTabBar .tabbtn")].filter((b) => !b.hidden).length) === 2);
+  await page.click("#meAvatarBtn");
+  await page.waitForSelector('[data-me-circles="1"]', { state: "visible", timeout: 8000 });
+  await page.click('[data-me-circles="1"]');
+  await page.waitForSelector('#content [data-community-action="c-create-open"]', { state: "visible", timeout: 8000 });
+  check("no circle: Me's circles row opens the join field", await page.evaluate(() => !!document.querySelector("#content #circleJoin")));
+  const btns = await page.$$eval('#content [data-community-action="c-create-open"]', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { h: r.height, l: r.left, r: r.right }; }));
+  check("no circle: ... and create", btns.length === 1, JSON.stringify(btns));
+  for (const b of btns) check("no circle: a circles button is a 44px target inside the screen", b.h >= 44 && b.l >= -1 && b.r <= VIEWPORT.width + 1, JSON.stringify(b));
   await page.close();
 }
 { // 3. signed in, with a circle
   const { page, errors } = await open(browser, seed(true), { id: ME, is_anonymous: false, email: "me@members.haimuniya.invalid" }, FEED);
   await page.waitForSelector('[data-home-circles="list"]', { timeout: 8000 });
   await common("circles", page, errors);
+  check("circles: three tabs", await page.evaluate(() => [...document.querySelectorAll("#bottomTabBar .tabbtn")].filter((b) => !b.hidden).length) === 3);
   const row = await box(page, '[data-home-circles="list"][data-community-action="c-open-circle"]');
   check("circles: the strip names the circle and is a 44px target inside the screen", row && row.h >= 44 && fits(row), JSON.stringify(row));
   await page.close();

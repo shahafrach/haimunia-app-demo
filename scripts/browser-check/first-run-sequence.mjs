@@ -128,10 +128,13 @@ const s3 = await page.evaluate(() => ({
   note: document.getElementById("onboardingReopenNote")?.textContent.trim() || null,
   rows: document.querySelectorAll("#onboardingOverlay .flex.items-center.gap-10").length,
   alone: [...document.querySelectorAll(".modal-overlay.open")].length,
+  tabs: [...document.querySelectorAll("#bottomTabBar .tabbtn")].filter((b) => !b.hidden).length,
 }));
-// Also what makes the tour card's own "שלוש הלשוניות" true rather than
+// Also what makes the tour card's own "שתי הלשוניות" true rather than
 // hopeful: the card promises a count, so the count is asserted (BL-120: one row per tab).
-check("S3: one row per tab, the three the card promises", s3.rows === 3, String(s3.rows));
+// BL-150: a member in no circle has two tabs, היום and יומן; the tour names those two.
+check("S3: one row per tab, the two the card promises", s3.rows === 2, String(s3.rows));
+check("S3: the tab bar shows the same two tabs", s3.tabs === 2, String(s3.tabs));
 check("S3: its primary no longer duplicates S1's", s3.primary === "הבנתי, קדימה" && s3.primary !== s1.primary,
   `${s1.primary} then ${s3.primary}`);
 check("S3: it says it can be reopened, which is what makes skipping it free", !!s3.note, s3.note || "missing");

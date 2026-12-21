@@ -80,7 +80,7 @@ check("the empty state also offers the build-your-own path", emptyState.hasBuild
 // an action belonging to a different tab entirely — wired to save-wod.
 check(
   "the bottom CTA on the empty state points at the picker, not a stale save",
-  emptyState.ctaAction === "open-wod-picker" && emptyState.ctaLabel === "בחירת אימון",
+  emptyState.ctaAction === "open-wod-picker" && emptyState.ctaLabel === "בחירת WOD",
   `${emptyState.ctaAction} / "${emptyState.ctaLabel}"`,
 );
 

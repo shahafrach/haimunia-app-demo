@@ -11,7 +11,7 @@
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
-import { consoleErrorCollector, dismissWelcomeModal } from "./lib/actions.mjs";
+import { consoleErrorCollector, dismissWelcomeModal, switchTab } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
 import { checkNow, localDaysAgo, pageOptions, pinClock } from "./lib/clock.mjs";
 
@@ -172,7 +172,7 @@ for (const theme of ["light", "dark"]) {
   check(`${label}: Home's parts stack in one column`, await page.evaluate(() => getComputedStyle(document.querySelector(".dk-split--home")).display === "contents"));
   check(`${label}: no sideways scroll`, await noSideScroll(page));
   await shot(page, `390-${theme}-1-today`);
-  await page.click("#tabCommunityBtn");
+  await switchTab(page, "tabCommunityBtn");
   await page.waitForSelector(".dk-split--circle", { timeout: 8000 });
   await shot(page, `390-${theme}-4-circles`);
   check(`${label}: no console errors`, errors.length === 0, errors.join(" | ").slice(0, 300));

@@ -305,6 +305,8 @@
       founderLanding: false,
       // BL-121: "יצירת מעגל" tapped before signing up. Sign-up skips the invite step and ends on the create sheet.
       createIntent: false,
+      // BL-150: "יש לי קוד" tapped before signing up. Only then (or with an invite link) does sign-up show the invite step.
+      joinIntent: false,
       busy: {},
       // Text typed into a sheet or a form, keyed "form.field": the screen is
       // rebuilt on every render and would otherwise erase it.
@@ -677,14 +679,14 @@
   // JARGON DISCLOSURE (design spec section 3)
   const TERM_GLOSSARY = Object.freeze([
     { id: "wod", term: "WOD", gloss: "אימון היום", body: "האימון היומי המשותף. ראשי תיבות של Workout Of the Day." },
-    { id: "amrap", term: "AMRAP", gloss: "כמה סיבובים הספקתם", body: "עובדים בזמן קבוע, נניח 20 דקות, וסופרים כמה סיבובים שלמים הספקתם. אין \"לסיים\", יש \"כמה\"." },
+    { id: "amrap", term: "AMRAP", gloss: "כמה סבבים הספקתם", body: "עובדים בזמן קבוע, נניח 20 דקות, וסופרים כמה סבבים שלמים הספקתם. אין \"לסיים\", יש \"כמה\"." },
     { id: "emom", term: "EMOM", gloss: "תרגיל חדש כל דקה", body: "בתחילת כל דקה מתחילים את התרגיל הבא. מה שנשאר מהדקה הוא המנוחה שלכם." },
     { id: "fortime", term: "For Time", gloss: "כמה מהר סיימתם", body: "עושים את כל מה שכתוב, כמה שיותר מהר, ורושמים את הזמן." },
     { id: "rx", term: "Rx", gloss: "במשקלים המלאים שנכתבו", body: "האימון בדיוק כפי שנכתב: אותם משקלים, אותן חזרות." },
     { id: "scaled", term: "Scaled", gloss: "בהתאמה אישית", body: "אותו אימון, במשקלים או בתרגילים שמתאימים לכם. זו הבחירה של רוב המתאמנים, וזה נחשב בדיוק אותו אימון." },
     { id: "1rm", term: "1RM", gloss: "הערכה של המשקל המרבי לחזרה אחת", body: "חישוב בלבד, לפי המשקל והחזרות שרשמתם, לא משקל שהרמתם בפועל." },
     { id: "pr", term: "שיא אישי (PR)", gloss: "התוצאה הכי טובה שלכם עד היום", body: "בתרגיל הזה, מאז שהתחלתם לרשום כאן. לא השוואה לאף אחד אחר." },
-    { id: "repscheme", term: "21-15-9", gloss: "מספר החזרות בכל סיבוב", body: "שלושה סיבובים: בראשון 21 חזרות מכל תרגיל, בשני 15, בשלישי 9." },
+    { id: "repscheme", term: "21-15-9", gloss: "מספר החזרות בכל סבב", body: "שלושה סבבים: בראשון 21 חזרות מכל תרגיל, בשני 15, בשלישי 9." },
     { id: "thruster", term: "Thruster", gloss: "סקוואט קדמי ודחיפה מעל הראש", body: "תנועה אחת רציפה: עולים מהסקוואט ומיד דוחפים את המוט מעל הראש." },
     { id: "hspu", term: "HSPU", gloss: "שכיבת סמיכה בעמידת ידיים", body: "Handstand Push-Up. דחיפה כלפי מעלה מעמידת ידיים, בדרך כלל בעזרת הקיר." },
     { id: "ohs", term: "OHS", gloss: "סקוואט עם מוט מעל הראש", body: "Overhead Squat. סקוואט כשהמוט מוחזק ישר מעל הראש בידיים פשוטות." },
@@ -1184,7 +1186,7 @@
     "weight is out of range": "המשקל שנשלח מחוץ לטווח. אפשר להסיר את הפעולה מהתור ולשתף שוב.",
     // Thrown by registerOutboxHandlers() itself, not by the server: the
     // queue tried to send while nobody was signed in.
-    "session expired": "החיבור לחשבון פג, ולכן הפעולה לא נשלחה. אחרי התחברות מחדש עם שם המשתמש והסיסמה אפשר לשלוח אותה שוב מכאן.",
+    "session expired": "החיבור לחשבון פג, ולכן הפעולה לא נשלחה. אחרי התחברות מחדש עם שם הכניסה והסיסמה אפשר לשלוח אותה שוב מכאן.",
   };
   // Accepts a Supabase error object, an Error, or a bare string - the outbox
   // stores lastError as a string, every other caller holds the error object,
@@ -1525,7 +1527,7 @@
   async function requestDeletion() {
     if (!state.user) return;
     const { error } = await client.rpc("request_account_deletion");
-    if (error) return setMessage(failText("בקשת המחיקה נכשלה", error));
+    if (error) return setMessage(failText("בקשת המחיקה נכשלה. נסו שוב.", error));
     localStorage.setItem(BACKUP_OPTOUT_KEY, "1");
     if (state.syncEnabled) { state.syncEnabled = false; localStorage.setItem("haimunia-demo:cloudSyncEnabled", "0"); }
     // BL-141: nothing on this device may stay tied to the account that is going away. The log
@@ -2024,6 +2026,31 @@
     } catch (e) { return false; }
   };
   window.cloudSyncActive = function () { return !!(state.user && state.syncEnabled); };
+  // BL-150 (solo first): the one gate for circle surfaces outside the circle screens. While the list
+  // loads, the device's last list answers, so the tab never blinks away.
+  function circlesShown() {
+    if (state.circles.list.length) return true;
+    if ((state.sessionChecked && !state.user) || (state.user && state.circles.loaded)) return false;
+    const hint = readHomeCirclesHint();
+    return !!(hint && hint.length);
+  }
+  window.communityHasCircles = circlesShown;
+  // Is this sign-up about circles (a circle, an invite, "יש לי קוד", "יצירת מעגל", a first-owner code)?
+  function circlesContext() {
+    const c = state.circles;
+    return !!(circlesShown() || c.join.token || c.joinIntent || c.createIntent || c.founderLanding || state.redemption);
+  }
+  function soloSignupPitchHtml() {
+    return `<section class="card c4-invite" data-gate-pitch="1" data-gate-solo="1" aria-labelledby="soloSignupTitle">
+      <h2 id="soloSignupTitle">גיבוי וסנכרון בין המכשירים שלכם</h2><p class="c4-invite__text">${bidiText("היומן נשמר בחשבון פרטי ומופיע בכל מכשיר שלכם. בלי אימייל ובלי טלפון.")}</p>
+      <div class="c4-btns"><button class="save-btn" data-community-action="start-signup">יצירת חשבון</button></div>
+      <button class="gate-alt" data-community-action="show-login">כבר יש לי חשבון</button>${signupExplainerHtml()}${uiMessageHtml()}</section>`;
+  }
+  // Me's one way into circles for a member in none: the מעגלים screen (create and join).
+  window.communityMeCirclesRowHtml = function () {
+    if (!configured || circlesShown()) return "";
+    return s4Row({ icon: typeof ICONS !== "undefined" ? ICONS.circlesIcon : "", title: "מעגלים", sub: "אימון עם חברים, לא חובה", attrs: 'data-action="switch-tab" data-tab="community" data-me-circles="1"' });
+  };
   // A signed-up account (not the anonymous session mid sign-up): what the
   // פנייה form in app.js needs, whether or not backup sync is on.
   window.cloudSignedIn = function () { return !!(state.user && !state.user.is_anonymous); };
@@ -2155,7 +2182,7 @@
       });
     })();
     const unreachableWarning = backupRisk.level === "urgent"
-      ? `<div class="u-m-0-0-10 u-p-10 u-r-8 u-bd-1-solid-danger u-c-danger footer-note" role="status">האימונים שלכם מגובים לחשבון אנונימי. אין אליו שם משתמש או סיסמה, והדרך היחידה אליו היא הדפדפן הזה. אם תנקו את נתוני האתר, תחליפו מכשיר או תאבדו את הטלפון, הגיבוי יישאר בשרת ולא תוכלו להגיע אליו. אף אחד לא ימחק אותו. פשוט לא תוכלו לפתוח אותו.<div class="u-mt-8"><button class="chip-btn" data-community-action="backup-download-copy">הורדת עותק עכשיו</button></div></div>`
+      ? `<div class="u-m-0-0-10 u-p-10 u-r-8 u-bd-1-solid-danger u-c-danger footer-note" role="status">האימונים שלכם מגובים לחשבון אנונימי. אין אליו שם כניסה או סיסמה, והדרך היחידה אליו היא הדפדפן הזה. אם תנקו את נתוני האתר, תחליפו מכשיר או תאבדו את הטלפון, הגיבוי יישאר בשרת ולא תוכלו להגיע אליו. אף אחד לא ימחק אותו. פשוט לא תוכלו לפתוח אותו.<div class="u-mt-8"><button class="chip-btn" data-community-action="backup-download-copy">הורדת עותק עכשיו</button></div></div>`
       : "";
     const credentialsCta = state.user.is_anonymous
       ? `<div class="s4-card s4-card--pad s4-rows--gap">${unreachableWarning}<div class="u-mb-6 footer-note">${backupRisk.level === "urgent" ? "הפתרון הקבוע: שם לכניסה וסיסמה. אחריהם אפשר להיכנס לאותם נתונים מכל מכשיר." : "גישה לאותם נתונים ממכשיר אחר דורשת שם לכניסה וסיסמה."}</div><form id="backupCredentials">${field("backupCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" data-live-validate="username" data-live-validate-form="backupCredentials" required/>`)}${field("backupCredentials", "password", "סיסמה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT, ' data-live-validate="password" data-live-validate-form="backupCredentials"'))}<button class="u-mt-6 chip-btn primary" type="submit">שמירת גישה ממכשיר אחר</button></form></div>`
@@ -2625,7 +2652,7 @@
     else if (action && action.indexOf("mfa-") === 0 && mfaAction(action)) { /* handled in src/community/mfa.js */ }
     else if (action && action.indexOf("passkey-") === 0 && passkeyAction(action)) { /* handled in src/community/passkey.js */ }
     else if (action && action.indexOf("reminder-") === 0 && reminderAction(action, el)) { /* handled in src/community/reminders.js */ }
-    else if (action === "start-signup") startSignup();
+    else if (action === "start-signup") { state.circles.joinIntent = el.dataset.intent === "join" || !!state.circles.join.token; startSignup(); }
     // Design spec 7.1. The choice screen's secondary door.
     else if (action === "show-login") { state.ui.gateView = "login"; rerender(); }
     // Design spec 7.2. `‹ חזרה` from either the login form or the invite
@@ -2633,7 +2660,7 @@
     // from the invite step it has to undo signupStarted, and reached from
     // the login screen it has to undo gateView, and a member cannot tell
     // which of the two screens they are backing out of by looking.
-    else if (action === "gate-back") { state.signupStarted = false; state.circles.createIntent = false; state.ui.gateView = ""; rerender(); }
+    else if (action === "gate-back") { state.signupStarted = false; state.circles.createIntent = false; state.circles.joinIntent = false; state.ui.gateView = ""; rerender(); }
     // The way back out of the invite step for someone who already has an
     // account. It matters most for the QR deep link: captureInviteDeepLink()
     // puts a scanner straight onto the code screen, so a returning member who
@@ -2783,7 +2810,7 @@
       } else {
         state.communityDataLoaded = false; state.communityDataLoading = false;
         state.profile = null; state.redemption = null; state.signupStarted = false;
-        state.circles.createIntent = false;
+        state.circles.createIntent = false; state.circles.joinIntent = false;
         state.profileLoadError = false; state.redemptionLoadError = false;
         passkeyReset();
         try { if (window.HaimuniaAnalytics && window.HaimuniaAnalytics.discardHeld) window.HaimuniaAnalytics.discardHeld(); } catch (e) {}

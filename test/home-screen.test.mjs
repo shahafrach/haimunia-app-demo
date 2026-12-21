@@ -53,9 +53,9 @@ test("signed out: the week strip, the open logging card prefilled from last time
   assert.ok($(window, '[data-home-today="1"] [data-home-today-row="set"]'), "today's entries");
   assert.ok($(window, ".home-log-cta"), "the full log is one tap away");
   assert.ok(!$(window, '[data-home-prs], [data-home-happen], [data-board], .home-count'), "the Iron Ledger blocks are gone");
-  const card = $(window, '[data-home-circles="none"]');
-  assert.ok(card, "no circle: the next card invites to one");
-  assert.equal(card.querySelectorAll("button").length, 2, "create and join");
+  // BL-150 (solo first): no circle, no card inviting to one, and no circle words on Home.
+  assert.equal($(window, '[data-home-circles="none"]'), null, "no circle card");
+  assert.ok(!t.includes("מעגל"), "no circle words on Home");
   for (const gateText of ["הוזמנת להצטרף", "יש לי קישור הזמנה", "יש לי קוד", "התחברות", "קישור הזמנה"]) assert.ok(!t.includes(gateText), "no gate copy on Home: " + gateText);
   assert.equal(window.document.getElementById("communityHead"), null, "no signed-in header");
 });

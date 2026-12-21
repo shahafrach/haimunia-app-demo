@@ -31,12 +31,14 @@ test("the main tab bar and community sub-tab bar meet the 44px touch-target base
   assert.match(indexHtml, /\.subtabbtn\s*\{[^}]*min-height:44px/);
 });
 
-test("onboarding mentions circles, not just the offline screens", () => {
+// BL-150 (owner, 2026-12-21): solo first. A new member is in no circle and has two tabs, so the tour
+// names those two and no circle (it used to name a third tab, מעגלים, and the invite link).
+test("onboarding names the two tabs a new member has, and no circle", () => {
   const start = indexHtml.indexOf('id="onboardingOverlay"');
   const end = indexHtml.indexOf("close-onboarding");
   const block = indexHtml.slice(start, end);
-  assert.match(block, />מעגלים</);
-  assert.match(block, /קישור הזמנה/, "should mention it needs an invite code, not just name the tab");
+  assert.match(block, /שתי לשוניות/);
+  assert.doesNotMatch(block, /מעגל/);
 });
 
 // BL-148 (owner, 2026-12-21): the name is optional; a WOD without one is titled by its format and
@@ -49,7 +51,7 @@ test("submitting the WOD builder with an empty name is never silent: no format a
   const before = window.allWods().length;
   window.createWodFromBuilder();
   const hint = window.document.getElementById("wodBuilderFormatHint");
-  assert.match(hint.textContent, /יש לבחור פורמט/, "the missing format is named");
+  assert.match(hint.textContent, /בחרו פורמט/, "the missing format is named");
   assert.equal(window.allWods().length, before, "nothing saved yet");
   window.document.querySelector("[data-action='builder-set-format'][data-format='amrap']").click();
   window.createWodFromBuilder();

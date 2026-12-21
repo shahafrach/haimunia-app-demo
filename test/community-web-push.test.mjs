@@ -271,7 +271,7 @@ test("flag on, iOS Safari without an installed PWA: the install explanation, not
   stubIOSNonStandalone(window);
   await openAccount(window);
 
-  assert.match(window.document.querySelector("[data-notif-push-reason]").textContent, /להוסיף את האפליקציה למסך הבית/);
+  assert.match(window.document.querySelector("[data-notif-push-reason]").textContent, /מוסיפים את האפליקציה למסך הבית/);
   pickNotifPref(window, "reaction", true);
   await waitFor(() => mock.db.notification_preferences.length === 1, 4000);
   assert.equal(push.calls.requestPermission, 0, "no prompt outside the installed app");

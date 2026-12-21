@@ -98,7 +98,9 @@ test("every row sits under the one circles heading", async () => {
   const window = await bootCommunity(mock, { syncEnabled: false });
   await openCenter(window);
   const t = centerText(window);
-  assert.equal(t.split("מעגלים").length - 1, 1, "one heading, once");
+  // BL-150: the one category is headed "התראות" (a member in no circle gets reminders too).
+  assert.equal(window.document.querySelectorAll("[data-notif-center] .ach-section").length, 1, "one heading, once");
+  assert.doesNotMatch(t, /מעגלים/, "no circle heading");
   assert.match(t, /תיוג לאימון משותף/);
   assert.match(t, /כרטיס השבוע מוכן/);
   assert.doesNotMatch(t, /אימונים\s*$|קהילה/, "the gym-era headings are gone");
@@ -214,7 +216,7 @@ test("mark read is optimistic and rolls back when the server rejects it", async 
   await openCenter(window);
 
   window.document.querySelector('[data-community-action="notif-open"]').click();
-  await waitFor(() => /לא ניתן לסמן כנקרא/.test(window.document.getElementById("content").textContent), 4000);
+  await waitFor(() => /הסימון כנקרא נכשל/.test(window.document.getElementById("content").textContent), 4000);
   assert.equal(mock.db.notifications[0].read_at, null, "the failed mark-read left the row unread");
 });
 
@@ -375,7 +377,7 @@ test("a failed preference save reverts the switch and shows the Hebrew error", a
   await openAccount(window);
 
   pickNotifPref(window, "circle_joined", true);
-  await waitFor(() => /לא ניתן לשמור העדפה זו/.test(window.document.getElementById("content").textContent), 4000);
+  await waitFor(() => /ההעדפה לא נשמרה/.test(window.document.getElementById("content").textContent), 4000);
   assert.equal(notifPrefValue(window, "circle_joined"), "off", "the switch reverted to off");
 });
 

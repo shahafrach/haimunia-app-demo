@@ -45,14 +45,26 @@ test("the owner's WOD: format as the title, a clean result, each movement on its
   assert.match(m[0], /^30 קטלבל סווינג אמריקאי KB Swings \(American\) 20 ק״ג$/);
   assert.match(m[1], /^20 קלין בקטלבל KB Clean 16 ק״ג$/);
   assert.match(m[2], /^18 אופניים \(קלוריות\) Bike \(Calories\)$/);
-  // The older single scaled weight, two weighted movements: it is not pinned on either.
-  assert.match(sheet.querySelector('[data-wod-field="scaled"]').textContent, /משקל מותאם: 20 ק״ג/);
+  // BL-149: the older single scaled weight, two weighted movements: each row already shows a weight,
+  // so no trailing "משקל מותאם" line repeats one of them.
+  assert.equal(sheet.querySelector('[data-wod-field="scaled"]'), null, "no repeated scaled weight under per-movement weights");
   assert.equal(w.wodRowText(e), "AMRAP · 5 סבבים · Scaled", "the day and Home rows");
   assert.match(w.renderDayEntriesListHtml([], [e]), /wod-row-line/);
   assert.match(w.renderHomeToday(), /AMRAP<\/bdi><\/b> · /);
   const share = w.communityShareCandidateFor("wod_entry", e.id);
   assert.equal(share.title, "AMRAP");
   assert.equal(share.resultText, "5 סבבים · Scaled", "the share text reads the same way");
+});
+
+test("BL-149: an old WOD with one scaled weight and no weight on any movement keeps its scaled line", async () => {
+  const w = await bootApp();
+  const wod = { id: "customwod-bare", name: "אימון", category: "Custom", scoreType: "amrap", desc: "20 Burpees, 18 Bike (Calories)" };
+  await w.dbAddCustomWod(wod);
+  await w.reloadFromDb();
+  const e = await logged(w, null, { wodId: wod.id, scoreType: "amrap", rounds: 5, reps: 0, rx: false, scaledWeight: 20 });
+  const sheet = openSheet(w, e.id);
+  assert.ok(!moves(sheet).some((m) => /ק״ג/.test(m)), "no movement shows a weight");
+  assert.match(sheet.querySelector('[data-wod-field="scaled"]').textContent, /משקל מותאם: 20 ק״ג/);
 });
 
 test("a custom AMRAP saved without its length asks for it once, and the title gains the time", async () => {

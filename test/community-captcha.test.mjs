@@ -127,7 +127,7 @@ test("a failed challenge is retryable rather than locking the member out for the
 });
 
 test("a captcha failure at login is not reported as a wrong password", () => {
-  assert.match(cloudJs, /if \(error\.message === "captcha_failed"\) return setFieldErrors\("communityLogin", \{ password: "אימות האבטחה נכשל, נסו שוב" \}\);/,
+  assert.match(cloudJs, /if \(error\.message === "captcha_failed"\) return setFieldErrors\("communityLogin", \{ password: "אימות האבטחה נכשל\. נסו שוב\." \}\);/,
     "telling a member their password is wrong when the challenge failed sends them to reset a password that was fine");
 });
 

@@ -32,7 +32,7 @@ test("state carries per-form field errors, cleared on successful submit and on s
 
 test("the invite code field uses field() instead of a bare labelless input", () => {
   assert.match(src, /field\("communityInviteCode", "code", "קוד ליצירת מעגל/);
-  assert.match(src, /setFieldErrors\("communityInviteCode", \{ code: "יש להזין את הקוד ליצירת מעגל" \}\)/);
+  assert.match(src, /setFieldErrors\("communityInviteCode", \{ code: "הקלידו את הקוד ליצירת מעגל" \}\)/);
 });
 
 test("both handle inputs (profile gate and account tab) route through field() under the same form id, so a duplicate-handle error lands on the right one", () => {
@@ -44,7 +44,7 @@ test("both handle inputs (profile gate and account tab) route through field() un
   // generic banner - which was this test's real point all along.
   // The sign-up gate and Me draw the same form (profileFormHtml, keyed by its
   // form id), so there is one field() call and both screens use it.
-  const matches = src.match(/field\(formId, "displayName", CLUB_NAME_LABEL/g) || [];
+  const matches = src.match(/field\(formId, "displayName", nameLabel/g) || [];
   assert.equal(matches.length, 1);
   assert.equal((src.match(/field\("communityProfile", "handle"/g) || []).length, 0,
     "the member is never asked for a handle");

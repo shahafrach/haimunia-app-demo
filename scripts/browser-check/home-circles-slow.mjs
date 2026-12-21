@@ -75,14 +75,15 @@ async function run(browser, width, inCircle, storage) {
   await page.waitForSelector("[data-home-circles]", { timeout: 8000 });
   const early = await page.evaluate(() => {
     const c = document.querySelector("[data-home-circles]");
-    return { state: c.getAttribute("data-home-circles"), h: c.getBoundingClientRect().height, strip: document.querySelector("[data-week-ring]").getBoundingClientRect().height };
+    return { state: c ? c.getAttribute("data-home-circles") : "absent", strip: document.querySelector("[data-week-ring]").getBoundingClientRect().height };
   });
   const atEarly = Date.now() - t0;
-  const want = inCircle ? "list" : "none";
-  await page.waitForSelector(`[data-home-circles="${want}"]`, { timeout: SLOW_MS + 6000 });
+  if (inCircle) await page.waitForSelector('[data-home-circles="list"]', { timeout: SLOW_MS + 6000 });
+  // BL-150 (solo first): with no circle, the pending card goes away once the list loads; no create/join card.
+  else await page.waitForFunction(() => !document.querySelector("[data-home-circles]"), null, { timeout: SLOW_MS + 6000 });
   const late = await page.evaluate(() => {
     const c = document.querySelector("[data-home-circles]");
-    return { h: c.getBoundingClientRect().height, strip: document.querySelector("[data-week-ring]").getBoundingClientRect().height, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
+    return { state: c ? c.getAttribute("data-home-circles") : "absent", tabs: [...document.querySelectorAll("#bottomTabBar .tabbtn")].filter((b) => !b.hidden).length, strip: document.querySelector("[data-week-ring]").getBoundingClientRect().height, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
   });
   const seen = await page.evaluate(() => window.__seen);
   const doors = await page.evaluate(() => window.__doors);
@@ -98,7 +99,7 @@ for (const width of [390, 320]) {
   const first = await run(browser, width, true, null);
   check(`${width}px first open: the card waits (pending) while the list loads`, first.early.state === "pending" && first.atEarly < SLOW_MS, `${first.early.state} at ${first.atEarly} ms`);
   check(`${width}px first open: never the create/join card before the list`, first.doors.length === 0, `seen ${first.seen.join(" > ")}; doors ${first.doors.join(", ")}`);
-  check(`${width}px first open: pending, then the list`, first.seen.join(">") === "pending>list", first.seen.join(" > "));
+  check(`${width}px first open: pending, then the list, and three tabs`, first.seen.join(">") === "pending>list" && first.late.tabs === 3, `${first.seen.join(" > ")}; tabs ${first.late.tabs}`);
   check(`${width}px first open: no sideways scroll`, first.late.sw <= first.late.cw + 1, `${first.late.sw} vs ${first.late.cw}`);
   check(`${width}px first open: no console errors`, first.errors.length === 0, first.errors.join(" | ").slice(0, 200));
 
@@ -107,8 +108,8 @@ for (const width of [390, 320]) {
   check(`${width}px next open: never the create/join card`, next.doors.length === 0, next.doors.join(", "));
 
   const none = await run(browser, width, false, null);
-  check(`${width}px member with no circle: pending, then "no circle" only after the load`, none.seen.join(">") === "pending>none", none.seen.join(" > "));
-  check(`${width}px the week strip keeps its height from pending to "no circle" (within 8 px)`, Math.abs(none.early.strip - none.late.strip) <= 8, `${Math.round(none.early.strip)} vs ${Math.round(none.late.strip)}`);
+  check(`${width}px member with no circle: pending, then no circles card after the load, two tabs`, none.seen.join(">") === "pending" && none.doors.length === 0 && none.late.state === "absent" && none.late.tabs === 2, `seen ${none.seen.join(" > ")}; tabs ${none.late.tabs}`);
+  check(`${width}px the week strip keeps its height through the load (within 8 px)`, Math.abs(none.early.strip - none.late.strip) <= 8, `${Math.round(none.early.strip)} vs ${Math.round(none.late.strip)}`);
 }
 await browser.close();
 process.exit(failed ? 1 : 0);

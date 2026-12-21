@@ -107,7 +107,8 @@ for (const [name, opts] of PASSES) {
   await screen("יומן: ימים", async () => { await nav("journal"); await settle(); await tap('.journal-seg [data-tab="calendar"]'); });
   await screen("יומן: שיאים", () => tap('.journal-seg [data-tab="history"]'));
   await screen("יומן: WOD", () => tap('.journal-seg [data-tab="wod"]'));
-  await screen("מעגלים", () => nav("community"));
+  // BL-150 (solo first): with no circle, Me's one circles row opens the מעגלים screen.
+  await screen("מעגלים", async () => { await nav("home"); await settle(); await tap('#meAvatarBtn:visible, [data-rail="me"]:visible'); await settle(); await tap('[data-me-circles="1"]'); });
   await screen("Me", () => tap('#meAvatarBtn:visible, [data-rail="me"]:visible'));
   const mePages = await page.$$eval('[data-action="me-open-page"]', (els) => els.map((e) => e.getAttribute("data-page")).filter(Boolean));
   for (const p of mePages) {

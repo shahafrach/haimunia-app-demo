@@ -165,7 +165,7 @@ function renderLiftPage(m, byExercise) {
     const days = bestPerDay(list.filter((e) => e.type !== "duration"), (e) => e.est1RM).map((e) => ({ date: fmtDate(e.date), v: estKgText(Number(e.est1RM) || estimate1RM(e.weight, e.reps)) }));
     // BL-120: lead with what was lifted: the heaviest set, then the best per rep count, then the estimate.
     const top = bestLiftedSetFor(m.id);
-    lead = top ? `<div class="card lift-top" data-lift-top="1"><p class="eyebrow">הסט הכבד ביותר</p><p class="lift-top__big mono">${bidiUnit(setText(top))}</p><p class="lift-card__since">${esc(fmtDate(top.date))}</p></div>` : "";
+    lead = top ? `<div class="card lift-top" data-lift-top="1"><p class="eyebrow">הסט הכי כבד</p><p class="lift-top__big mono">${bidiUnit(setText(top))}</p><p class="lift-card__since">${esc(fmtDate(top.date))}</p></div>` : "";
     summary = `<div class="card lift-card"><p class="eyebrow">${EST_LABEL}</p><p class="lift-card__big mono">${bidiUnit(`${estKgText(g.best)} ק״ג`)}</p>
     <p class="lift-card__since">${g.ests.length > 1 && g.pct > 0.05 ? `<span class="tag"><span class="num">${esc(gainPctText(g.pct))}</span></span> ` : ""}מאז ${esc(fmtDate(g.firstDate))}</p>${renderLiftChart(days.map((d) => ({ date: d.date, v: Number(d.v) })), "ק״ג")}</div>`;
   } else {
@@ -217,8 +217,8 @@ function renderEditSheet() {
   if (!e) return "";
   const mov = movementById(e.exerciseId);
   const nums = es.type === "duration"
-    ? `<div class="steppers">${editSheetStepper("w", "משקל · ק״ג", Math.round(es.weight * 100) / 100)}</div><p class="edit-sheet__note">זמן ההחזקה: <span class="num">${bidiUnit(formatDuration(es.durationSeconds))}</span></p>`
-    : `<div class="steppers">${editSheetStepper("w", "משקל · ק״ג", Math.round(es.weight * 100) / 100)}<div class="steppers__pair">${editSheetStepper("r", "חזרות", es.reps)}${editSheetStepper("s", "סטים", es.sets)}</div></div>`;
+    ? `<div class="steppers">${editSheetStepper("w", "משקל (ק״ג)", Math.round(es.weight * 100) / 100)}</div><p class="edit-sheet__note">זמן ההחזקה: <span class="num">${bidiUnit(formatDuration(es.durationSeconds))}</span></p>`
+    : `<div class="steppers">${editSheetStepper("w", "משקל (ק״ג)", Math.round(es.weight * 100) / 100)}<div class="steppers__pair">${editSheetStepper("r", "חזרות", es.reps)}${editSheetStepper("s", "סטים", es.sets)}</div></div>`;
   return `<div class="modal-overlay open confirm-overlay" id="editSheetOverlay" data-action="close-edit-sheet" role="dialog" aria-modal="true" aria-labelledby="editSheetTitle">
       <div class="modal-sheet confirm-sheet edit-sheet">
         <h2 id="editSheetTitle" class="confirm-sheet__title">עריכת אימון</h2>

@@ -12,7 +12,7 @@
   button, input, textarea, select{ font-family:inherit; }
   button{ background:none; border:none; color:inherit; cursor:pointer; padding:0; }
   input{ font-size:max(16px, 1rem); }
-  /* גדול: the in-app override of the system size, text only (no zoom), so bars and safe areas keep their geometry. */
+  /* גדול: text-only size override (no zoom). */
   html[data-text-scale="large"]{ font-size:120%; }
   button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible{ outline:2px solid var(--color-focus); outline-offset:2px; }
 /* Numbers: tabular, LTR-isolated inside Hebrew. */
@@ -220,7 +220,7 @@
   .stat-card{ flex:1 1 5.5rem; min-width:0; border-radius:var(--radius-control); padding:10px 12px; }
   .settings-block{ border-radius:var(--card-radius); padding:14px var(--space-md); }
   .report-row{ display:flex; align-items:center; justify-content:space-between; border-radius:var(--radius-control); padding:10px 12px; margin-bottom:var(--space-sm); }
-  /* The cards wrap rather than clip once the member's text size outgrows a third of the row (BL-90: type is rem). */
+  /* Cards wrap, not clip, at large text (BL-90). */
   .stat-row{ display:flex; flex-wrap:wrap; gap:var(--space-sm); margin-bottom:var(--space-md); }
   .stat-hero{ border-color:var(--color-pr); background:var(--pr-card-bg); }
   .stat-hero .stat-value{ font-size:var(--text-title); }
@@ -420,6 +420,9 @@
   .tabbtn svg{ width:26px; height:26px; }
   .tabbtn.active{ color:var(--tab-active); }
   .tabbtn.active::before{ content:""; position:absolute; inset:4px 18%; border-radius:14px; background:var(--tab-active-bg); z-index:-1; }
+  /* BL-150: no circle, two tabs. */
+  .tabbtn[hidden]{ display:none; }
+  .tabbar:has(> .tabbtn[hidden]){ grid-template-columns:repeat(2, 1fr); }
   @media (orientation:landscape) and (max-height:500px){
     :root{ --tabbar-h:calc(52px + var(--safe-b)); --app-top:calc(env(safe-area-inset-top,0px) + var(--space-md)); }
     .tabbar{ padding-block:var(--space-xs) calc(var(--safe-b) + var(--space-xs)); }
@@ -438,7 +441,7 @@
   .update-pill{ position:fixed; top:calc(max(env(safe-area-inset-top,0px), 8px) + 6px); inset-inline:0; margin-inline:auto; width:max-content; max-width:calc(100% - 32px); padding:12px 18px; border:1px solid var(--color-hair); border-radius:var(--radius-pill); background:var(--sheet-bg); color:var(--color-text); font:inherit; font-size:0.9375rem; font-weight:600; box-shadow:var(--shadow-2); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); cursor:pointer; }
   .update-pill b{ margin-inline-start:10px; color:var(--color-accent); font-weight:800; }
   .update-pill:active{ opacity:.6; }
-  /* WP-D (I-24): Me is a full-height sheet (app.js render, src/me-sheet.css). Only the panel and its scroller here. */
+  /* WP-D (I-24): Me sheet panel and scroller (src/me-sheet.css). */
   .modal-sheet.me-sheet__panel{ position:relative; max-width:none; max-height:none; height:calc(100% - max(env(safe-area-inset-top,0px), 20px) - 10px); padding-bottom:0; }
   .me-sheet__body{ flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 var(--space-md) calc(env(safe-area-inset-bottom,0px) + var(--space-lg)); }
   .me-foot{ margin-top:28px; text-align:center; }
@@ -1129,7 +1132,7 @@
   .modal-sheet{ border-start-start-radius:28px; border-start-end-radius:28px; }
   .modal-title{ font-family:var(--font-display); font-weight:600; font-size:1.25rem; }
   .confirm-overlay{ align-items:flex-end; }
-  .confirm-sheet{ max-height:none; padding:10px 20px calc(env(safe-area-inset-bottom, 0px) + 24px); box-shadow:var(--shadow-3); }
+  .confirm-sheet{ max-height:calc(100% - env(safe-area-inset-top, 0px) - 8px); overflow-y:auto; overscroll-behavior:contain; padding:10px 20px calc(env(safe-area-inset-bottom, 0px) + 24px); box-shadow:var(--shadow-3); }
   .confirm-sheet::before{ content:""; display:block; width:40px; height:5px; margin:0 auto 14px; border-radius:3px; background:var(--color-hair); }
   .confirm-sheet__title{ margin:0 0 6px; font-family:var(--font-display); font-weight:600; font-size:1.25rem; color:var(--color-text); }
   .confirm-sheet__body{ margin-bottom:18px; color:var(--color-text-muted); font-size:1rem; line-height:1.55; }
@@ -1138,9 +1141,12 @@
   .confirm-sheet__btns .chip-btn.primary{ min-height:56px; border-radius:18px; font-family:var(--font-display); font-weight:600; font-size:1.125rem; }
   .toast-rail{ display:flex; justify-content:center; padding:0 16px; pointer-events:none; }
   /* I-17; Wave 5.8 placeToast: --low over the docked bar when a card control is at the top. */
-  #appToastDock{ position:fixed; inset-block:calc(env(safe-area-inset-top,0px) + 8px) auto; }
+  #appToastDock{ position:fixed; z-index:1; inset-block:max(calc(env(safe-area-inset-top,0px) + 8px), var(--toast-top, 0px)) auto; }
   :root[data-vv] #appToastDock{ position:absolute; inset-block:auto 100%; }
   .toast-rail.toast-rail--low{ --toast-low:var(--tabbar-h); position:fixed; inset-inline:0; bottom:var(--toast-low); }
+  .toast-rail--over{ position:fixed; inset-inline:0; bottom:var(--toast-low); }
+  :is(.toast-card--tight, .toast-card--line) .toast-card__text{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; padding-block:0; margin-block:8px; }
+  .toast-card--line .toast-card__text{ -webkit-line-clamp:1; }
   .toast-card{ animation:tick-pop var(--motion-base) var(--p-ease-enter); }
   .toast-rail--float{ position:fixed; inset-inline:0; bottom:calc(var(--bottom-nav-reserve) - 108px); z-index:60; }
   .toast-card{ pointer-events:auto; width:auto; max-width:min(420px, 100%); min-height:52px; display:flex; align-items:center; gap:10px; padding-block:6px; padding-inline:16px 8px; border-radius:16px; background:var(--color-text); color:var(--color-bg); box-shadow:var(--shadow-3); font-weight:700; }
@@ -1356,7 +1362,7 @@
 .notif-row:not(#_):not(#_){ width:100%; text-align:start; background:none; border:0; border-inline-start:3px solid transparent; padding:8px 10px; cursor:pointer; display:flex; gap:10px; align-items:flex-start; }
 .notif-row.is-unread:not(#_):not(#_){ border-inline-start-color:var(--color-accent-fill); }
 .chart-card--accent:not(#_):not(#_){ border-color:var(--color-accent); }
-/* Colour tokens as classes, for bgClass() in src/shared/safe-helpers.js (category dots, avatars, section dots). */
+/* Colour tokens as classes, for bgClass() (safe-helpers.js). */
 .u-bg-progress:not(#_):not(#_){ background:var(--color-progress); }
 .u-bg-danger:not(#_):not(#_){ background:var(--color-danger); }
 .u-bg-warning:not(#_):not(#_){ background:var(--color-warning); }

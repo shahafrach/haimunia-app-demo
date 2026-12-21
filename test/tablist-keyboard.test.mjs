@@ -53,7 +53,9 @@ test("Home/End jump to the first/last tab of a tablist", async () => {
   const window = await bootApp();
   const first = window.document.getElementById("tabHomeBtn");
   arrow(window, first, "End");
-  const lastTab = window.document.querySelectorAll("#bottomTabBar .tabbtn")[window.document.querySelectorAll("#bottomTabBar .tabbtn").length - 1];
+  // BL-150: the last tab a member can reach; a member in no circle has no מעגלים tab.
+  const shown = [...window.document.querySelectorAll("#bottomTabBar .tabbtn")].filter((t) => !t.hidden);
+  const lastTab = shown[shown.length - 1];
   assert.equal(lastTab.getAttribute("aria-selected"), "true");
   assert.equal(window.document.activeElement, lastTab);
 

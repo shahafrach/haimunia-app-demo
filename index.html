@@ -50,7 +50,7 @@ frame-ancestors 'none'">
 </div>
 <div id="loading" role="status" aria-live="polite" class="u-minh-100svh u-d-flex u-fd-column u-ai-center u-jc-center u-gap-14">
   <svg class="bl-mark" width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg>
-  <div class="u-c-text-muted u-fs-13 u-fw-700">טוען את היומן שלכם…</div>
+  <div class="u-c-text-muted u-fs-13 u-fw-700">טוענים את היומן…</div>
 </div>
 <div id="appShell" class="app-shell">
 <div id="app" class="u-d-none">
@@ -157,7 +157,7 @@ frame-ancestors 'none'">
     </div>
     <div class="search-box">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <input id="wodPickerSearch" dir="auto" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="חיפוש אימון" aria-label="חיפוש אימון" />
+      <input id="wodPickerSearch" dir="auto" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="חיפוש WOD" aria-label="חיפוש WOD" />
     </div>
     <div class="modal-list" id="wodPickerList"></div>
   </div>
@@ -165,7 +165,7 @@ frame-ancestors 'none'">
 <div class="modal-overlay" id="wodBuilderOverlay" data-action="close-wod-builder" role="dialog" aria-modal="true" aria-labelledby="wodBuilderTitle">
   <div class="modal-sheet">
     <div class="modal-head">
-      <h2 class="modal-title" id="wodBuilderTitle">אימון חדש</h2>
+      <h2 class="modal-title" id="wodBuilderTitle">WOD חדש</h2>
       <button data-action="close-wod-builder" class="u-c-text-muted icon-btn" aria-label="סגירה">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
@@ -178,7 +178,7 @@ frame-ancestors 'none'">
         <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6" id="wodBuilderFormatLabel">פורמט</div>
         <div class="u-gap-8 u-mb-4 flex" id="wodBuilderFormats" role="radiogroup" aria-labelledby="wodBuilderFormatLabel" aria-describedby="wodBuilderFormatHint">
           <button class="format-chip" data-action="builder-set-format" data-format="time" role="radio" aria-checked="false">זמן<span class="format-chip-sub">כמה מהר סיימתם</span></button>
-          <button class="format-chip" data-action="builder-set-format" data-format="amrap" role="radio" aria-checked="false">AMRAP<span class="format-chip-sub">כמה סיבובים הספקתם</span></button>
+          <button class="format-chip" data-action="builder-set-format" data-format="amrap" role="radio" aria-checked="false">AMRAP<span class="format-chip-sub">כמה סבבים הספקתם</span></button>
           <button class="format-chip" data-action="builder-set-format" data-format="load" role="radio" aria-checked="false">משקל מקסימלי<span class="format-chip-sub">המשקל הכי כבד שהרמתם</span></button>
           <button class="format-chip" data-action="builder-set-format" data-format="emom" role="radio" aria-checked="false">EMOM<span class="format-chip-sub">תרגיל חדש כל דקה</span></button>
         </div>
@@ -187,7 +187,7 @@ frame-ancestors 'none'">
         <div id="wodBuilderTimeCapOptions"></div>
       </div>
       <div class="wodbuild-card-moves">
-        <div id="wodBuilderMovesLabel" class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">תרגילים (אופציונלי)</div>
+        <div id="wodBuilderMovesLabel" class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">תרגילים (לא חובה)</div>
         <div class="u-m-0-0-12 search-box">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
           <input id="wodBuilderMoveSearch" dir="auto" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="חיפוש תרגילים" aria-label="חיפוש תרגילים" />
@@ -196,7 +196,7 @@ frame-ancestors 'none'">
       </div>
     </div>
     <div class="wodbuild-foot">
-      <button data-action="create-wod" class="u-maxw-none save-btn">יצירת אימון</button>
+      <button data-action="create-wod" class="u-maxw-none save-btn">יצירת WOD</button>
     </div>
   </div>
 </div>
@@ -228,11 +228,11 @@ frame-ancestors 'none'">
   </div>
 </div>
 <div class="u-ai-center u-p-0-20 modal-overlay" id="onboardingOverlay" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
-  <div class="u-r-22 u-border-bottom-1-solid-border u-maxh-none modal-sheet">
+  <div class="u-r-22 u-border-bottom-1-solid-border modal-sheet">
     <div class="u-p-0-20-calc-safebottom-24">
       <div class="u-mb-18 settings-club-edge" aria-hidden="true"></div>
       <div id="onboardingTitle" class="u-c-text u-fw-800 u-fs-19 u-mb-4 u-ta-center">כמה מילים על האפליקציה</div>
-      <div class="u-c-text-muted u-fs-13 u-mb-22 u-ta-center">שלוש לשוניות למטה, כל אחת למטרה שלה</div>
+      <div class="u-c-text-muted u-fs-13 u-mb-22 u-ta-center">שתי לשוניות למטה, כל אחת למטרה שלה</div>
       <div class="u-d-flex u-fd-column u-gap-14 u-mb-24">
         <div class="flex items-center gap-10">
           <span class="icon-chip icon-chip-brass"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6M20 9v6M2 10v4M22 10v4M7 12h10"/></svg></span>
@@ -241,10 +241,6 @@ frame-ancestors 'none'">
         <div class="flex items-center gap-10">
           <span class="icon-chip icon-chip-brass"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
           <div><div class="u-fw-700 u-fs-14">יומן</div><div class="u-c-text-muted u-fs-12_5">כל האימונים לפי תאריך, השיאים והגרפים, ה־WOD והמדליות</div></div>
-        </div>
-        <div class="flex items-center gap-10">
-          <span class="icon-chip icon-chip-brass"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><circle cx="17" cy="7" r="2.4"/><path d="M16.5 12.2c2.7.3 4.5 2.4 4.5 5.3"/></svg></span>
-          <div><div class="u-fw-700 u-fs-14">מעגלים</div><div class="u-c-text-muted u-fs-12_5">האימונים, השיאים והשבוע של החברים במעגל שלכם. נכנסים בקישור הזמנה מחבר/ה, או פותחים מעגל משלכם</div></div>
         </div>
       </div>
       <button data-action="close-onboarding" class="u-maxw-none save-btn">בואו נתחיל</button>
@@ -258,7 +254,7 @@ frame-ancestors 'none'">
   </div>
 </div>
 <div class="u-ai-center u-p-0-20 modal-overlay" id="celebrationOverlay" data-action="close-celebration" role="dialog" aria-modal="true" aria-labelledby="celebrationTitle">
-  <div class="u-r-24 u-border-bottom-1-solid-border u-maxh-none u-position-relative u-overflow-hidden modal-sheet celebration-sheet">
+  <div class="u-r-24 u-border-bottom-1-solid-border u-position-relative modal-sheet celebration-sheet">
     <div class="celebration-stars" aria-hidden="true">
       <svg class="u-top-6pct u-ie-10pct u-w-14 u-h-14 u-animation-delay-0s cstar" viewBox="0 0 24 24" fill="var(--color-accent)"><path d="M12 2 14.59 8.36 21.51 8.79 16.13 13.14 17.94 19.88 12 16.2 6.06 19.88 7.87 13.14 2.49 8.79 9.41 8.36Z"/></svg>
       <svg class="u-top-12pct u-ie-82pct u-w-20 u-h-20 u-animation-delay-_3s cstar" viewBox="0 0 24 24" fill="var(--color-accent-fill)"><path d="M12 2 14.59 8.36 21.51 8.79 16.13 13.14 17.94 19.88 12 16.2 6.06 19.88 7.87 13.14 2.49 8.79 9.41 8.36Z"/></svg>
@@ -270,12 +266,12 @@ frame-ancestors 'none'">
       <svg class="u-bottom-4pct u-ie-40pct u-w-10 u-h-10 u-animation-delay-1_05s cstar" viewBox="0 0 24 24" fill="var(--color-progress)"><path d="M12 2 14.59 8.36 21.51 8.79 16.13 13.14 17.94 19.88 12 16.2 6.06 19.88 7.87 13.14 2.49 8.79 9.41 8.36Z"/></svg>
     </div>
     <div class="u-p-34-22-calc-safebottom-26 u-ta-center u-position-relative u-z-index-1">
-      <div class="celebration-title" id="celebrationTitle">כל הכבוד!</div>
+      <div class="celebration-title" id="celebrationTitle">כל הכבוד</div>
       <div class="celebration-pr-line" id="celebrationPrLine"></div>
       <div class="celebration-sub" id="celebrationSub"></div>
       <div class="celebration-medals" id="celebrationMedals"></div>
       <div id="celebrationShare" class="u-mt-10 u-fs-13"></div>
-      <button data-action="close-celebration" class="u-maxw-none u-mt-20 save-btn">מעולה!</button>
+      <button data-action="close-celebration" class="u-maxw-none u-mt-20 save-btn">המשך</button>
     </div>
   </div>
 </div>
@@ -284,7 +280,7 @@ frame-ancestors 'none'">
     <div class="scene-page__intro">
       <svg class="bl-mark welcome-mark" width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg>
       <h2 id="welcomeTitle" class="scene-page__title">ברוכים הבאים ל־⁦BOX‑LOG⁩</h2>
-      <p class="scene-page__subtitle">רושמים אימון בכמה הקשות, רואים את השיאים, ומתאמנים יחד עם מי שבמעגל.</p>
+      <p class="scene-page__subtitle">רושמים אימון בכמה הקשות, רואים את השיאים, והיומן נשמר אצלכם.</p>
     </div>
     <div class="scene-sheet welcome-form">
       <label id="welcomeSubtitle" class="welcome-label" for="welcomeNameInput">איך נקרא לכם?</label>

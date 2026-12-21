@@ -146,7 +146,7 @@ test("the chips say what they are computed from, in the words the table uses", a
 
   const text = content(window).textContent;
   const est = window.bestEst1RM(movement.id);
-  assert.match(text, /הערכה מהסטים שרשמתם, לא מקס שנבדק/,
+  assert.match(text, /לפי הסטים שרשמתם, לא ממקסימום שנבדק/,
     "a member has to be able to tell an Epley estimate from a tested single before loading a bar to it");
   assert.ok(text.includes(String(est)), "and the estimate itself is named, not just referred to");
 });

@@ -95,21 +95,25 @@ test("BL-07: before the session check answers, Home, Circle and Me show no sign-
   await waitFor(() => !window.document.querySelector("[data-gate-pending]"), 3000);
 });
 
-test("BL-07: the doors still show when the device KNOWS: signed out, or a member with no circle", async () => {
+test("BL-07 / BL-150: once the device KNOWS there is no circle (signed out, or a member in none), Home has no circle card and no circle words", async () => {
+  const content = (w) => w.document.getElementById("content").textContent;
   // Signed out: once the session check says so.
   let mock = createCirclesMock({ signedIn: false });
   let window = await bootCommunity(mock, { syncEnabled: false });
-  await home(window);
-  await waitFor(() => cardOf(window).getAttribute("data-home-circles") === "none", 3000);
-  assert.ok(cardOf(window).querySelector('[data-action="switch-tab"][data-tab="community"]'));
+  window.document.getElementById("tabHomeBtn").click();
+  await waitFor(() => !!window.document.querySelector("[data-home-week]") && !cardOf(window), 3000);
+  assert.doesNotMatch(content(window), /מעגל/);
+  assert.equal(window.document.querySelector('[data-home-week]').dataset.tab, "calendar", "the week opens the log, not the circles");
+  assert.ok(window.document.getElementById("tabCommunityBtn").hidden, "no מעגלים tab");
   // Signed in, the list loaded and empty, even with an old hint on the device.
   mock = createCirclesMock({ circles: [] });
   const stale = JSON.stringify({ u: ME, list: [{ id: CIRCLE_A, name: "ישן", emoji: "🙂", type: "friends", role: "member" }] });
   window = await bootCommunity(mock, { syncEnabled: false, localStorage: { [HINT_KEY]: stale } });
-  await home(window);
-  await waitFor(() => cardOf(window).getAttribute("data-home-circles") === "none", 3000);
-  assert.ok(cardOf(window).querySelector('[data-community-action="c-create-open"]:not([disabled])'));
-  assert.deepEqual(JSON.parse(window.localStorage.getItem(HINT_KEY)).list, [], "the hint follows the real answer");
+  window.document.getElementById("tabHomeBtn").click();
+  await waitFor(() => JSON.parse(window.localStorage.getItem(HINT_KEY)).list.length === 0 && !cardOf(window), 3000);
+  assert.doesNotMatch(content(window), /מעגל/);
+  assert.equal(window.document.querySelector('[data-community-action="c-create-open"]'), null, "no create button on Home");
+  assert.ok(window.document.getElementById("tabCommunityBtn").hidden, "the stale hint does not keep the tab");
 });
 
 test("BL-07: the hint is one member's: another account's is ignored", async () => {

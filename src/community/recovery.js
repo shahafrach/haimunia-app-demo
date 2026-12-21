@@ -116,7 +116,7 @@
     if (r.busy) return;
     const password = String(form.elements.password.value || "");
     const email = recoverySignInEmail();
-    if (!password) return setFieldErrors("communityRecoveryRotate", { password: "יש להזין סיסמה" });
+    if (!password) return setFieldErrors("communityRecoveryRotate", { password: "הקלידו סיסמה" });
     if (!email) return setFieldErrors("communityRecoveryRotate", { password: "אי אפשר לאמת את הסיסמה כרגע" });
     r.busy = true;
     const checked = await withCaptcha((captchaToken) =>
