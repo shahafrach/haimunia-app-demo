@@ -120,10 +120,10 @@
   .composer .repeat svg{ width:24px; height:24px; flex:none; }
   .repeat__text{ flex:1; line-height:1.3; font-weight:600; font-size:0.9375rem; }
   .repeat__text b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; }
-  .repeat__go{ font-weight:800; min-height:44px; }
+  .repeat__go{ font-weight:800; min-height:44px; min-width:44px; }
   .composer .repeat{ position:relative; }
   .repeat__go::after{ content:""; position:absolute; inset:0; border-radius:inherit; }
-  .repeat__lift{ position:relative; z-index:1; display:block; min-height:32px; font:inherit; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; text-align:start; text-decoration:underline; text-underline-offset:3px; }
+  .repeat__lift{ position:relative; z-index:1; display:block; min-height:44px; min-width:44px; font:inherit; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; text-align:start; text-decoration:underline; text-underline-offset:3px; }
   .composer .steppers, .edit-sheet .steppers{ display:grid; gap:10px; margin:0; }
   .steppers__pair{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap:10px; }
   .composer .stepper, .edit-sheet .stepper{ display:grid; grid-template-columns:52px 1fr 52px; align-items:center; gap:0; padding:6px; border-radius:18px; background:var(--color-surface-2); }

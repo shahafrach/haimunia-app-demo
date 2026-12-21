@@ -13,6 +13,7 @@ import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
 import { consoleErrorCollector } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
+import { localDaysAgo } from "./lib/clock.mjs";
 
 let failed = false;
 function check(label, ok, detail = "") {
@@ -28,7 +29,7 @@ const SIZES = [
   { name: "320-200pct", viewport: { width: 320, height: 720 }, colorScheme: "light", scale: 2 },
   { name: "1440", viewport: { width: 1440, height: 900 }, colorScheme: "light" },
 ];
-function iso(daysAgo) { const d = new Date(); d.setDate(d.getDate() - daysAgo); return d.toISOString().slice(0, 10); }
+const iso = (daysAgo) => localDaysAgo(daysAgo);
 function row(type, payload, i) {
   return { user_id: UID, record_type: type, record_id: payload.id, payload, deleted_at: null, updated_at: new Date(Date.UTC(2026, 10, 1, 0, 0, i)).toISOString() };
 }
