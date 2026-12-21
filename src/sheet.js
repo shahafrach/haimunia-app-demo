@@ -63,13 +63,17 @@
     return own.has(el) ? own.get(el).dismissible : (el.hasAttribute("data-action") || el.hasAttribute("data-cloud-dialog") || el.classList.contains("date-sheet-overlay"));
   }
 
+  // BL-149: a sheet already on screen when this file arrives (a tap before it loaded) is marked
+  // data-sheet-bare: it keeps the height and place it was drawn with (no grabber added under the finger,
+  // no detent offset) until it closes, and gets both the next time it opens.
   function decorate(el) {
+    const grabber = !el.hasAttribute("data-sheet-bare");
     const panel = panelOf(el);
     if (!panel) return null;
     panel.setAttribute("data-sheet-panel", "");
     const kind = kindOf(el, panel);
     el.setAttribute("data-sheet", kind);
-    if (kind === "sheet" && dismissible(el) && !panel.querySelector(":scope > .sheet-grabber")) {
+    if (grabber && kind === "sheet" && dismissible(el) && !panel.querySelector(":scope > .sheet-grabber")) {
       const g = document.createElement("div");
       g.className = "sheet-grabber";
       g.setAttribute("aria-hidden", "true");
@@ -85,7 +89,8 @@
     const panel = decorate(el);
     if (!panel) return;
     live.set(keyOf(el), el);
-    const medium = detent === "large" ? 0 : mediumOffset(el, panel);
+    pin(el);
+    const medium = detent === "large" || el.hasAttribute("data-sheet-bare") ? 0 : mediumOffset(el, panel);
     el.setAttribute("data-sheet-state", "in");
     const ms = animate ? msVar(el.getAttribute("data-sheet") === "alert" || desktop() ? "--sheet-alert-ms" : "--sheet-in-ms", 500) : 0;
     if (ms) {
@@ -101,6 +106,7 @@
     exitTimers.delete(el);
     if (el.getAttribute("data-sheet-state") !== "out") return;
     el.removeAttribute("data-sheet-state");
+    el.removeAttribute("data-sheet-bare");
     const panel = el.querySelector("[data-sheet-panel]");
     if (panel) /** @type {HTMLElement} */ (panel).style.removeProperty("transform");
     el.style.removeProperty("--sheet-dim");
@@ -144,6 +150,9 @@
   function scan() {
     const open = /** @type {HTMLElement[]} */ ([...document.querySelectorAll(SEL)]).filter(isOpen);
     const openKeys = new Set(open.map(keyOf));
+    // BL-149: what was presented before this read. The loop below forgets a redrawn overlay's old element,
+    // and the redraw must still find it, or a render of an open sheet slid it up again from the bottom.
+    const before = new Map(live);
     for (const [key, el] of [...live]) {
       if (open.includes(el)) continue;
       live.delete(key);
@@ -158,7 +167,9 @@
         if (p && !p.hasAttribute("data-sheet-panel")) enter(el, false, el.dataset.sheetDetent);
         continue;
       }
-      const prev = live.get(keyOf(el));
+      const was = before.get(keyOf(el));
+      const prev = live.get(keyOf(el)) || (was && !was.isConnected ? was : null);
+      if (prev && prev.hasAttribute("data-sheet-bare")) el.setAttribute("data-sheet-bare", "");
       const redraw = !!prev || el.getAttribute("data-sheet-state") === "in";
       enter(el, !redraw, prev ? prev.dataset.sheetDetent : el.dataset.sheetDetent);
     }
@@ -342,6 +353,25 @@
     else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
   }, true);
 
+  // ---- BL-149: an overlay never scrolls ----
+  // An overlay clips (overflow:hidden), but a clipped box still scrolls from code. Its owner focuses the
+  // first button about 50 ms after the open (app.js focusFirstAppDialogEl, cloud.js, date-sheet.js), while
+  // the panel is still below the screen on its way up: the browser scrolled the overlay to show that
+  // button, so the sheet leapt to the top at once and then slid on from there, settling where the scroll
+  // left it (the owner's iPhone: "it jumps up, then settles"). The overlay goes back to 0 in the same
+  // task as the focus, before a frame is drawn, and again on any later scroll of the overlay itself.
+  function pin(o) {
+    if (!(o instanceof HTMLElement) || !o.hasAttribute("data-sheet") || !o.matches(SEL)) return;
+    if (getComputedStyle(o).overflowY !== "hidden") return;
+    if (o.scrollTop) o.scrollTop = 0;
+    if (o.scrollLeft) o.scrollLeft = 0;
+  }
+  document.addEventListener("focusin", (e) => {
+    const t = /** @type {Element} */ (e.target);
+    if (t && t.closest) pin(t.closest(SEL));
+  }, true);
+  document.addEventListener("scroll", (e) => pin(e.target), true);
+
   // ---- Wiring ----
   let queued = false;
   const observer = new MutationObserver(() => { if (!queued) { queued = true; queueMicrotask(() => { queued = false; scan(); }); } });
@@ -350,7 +380,7 @@
   document.addEventListener("touchend", onTouchEnd, { passive: true, capture: true });
   document.addEventListener("touchcancel", onTouchEnd, { passive: true, capture: true });
   // Sheets already open when this file arrives are shown as they are, not presented again.
-  for (const el of /** @type {HTMLElement[]} */ ([...document.querySelectorAll(SEL)]).filter(isOpen)) enter(el, false);
+  for (const el of /** @type {HTMLElement[]} */ ([...document.querySelectorAll(SEL)]).filter(isOpen)) { el.setAttribute("data-sheet-bare", ""); enter(el, false); }
 
   window.BLSheet = {
     /** Opens a sheet with no other owner: Escape, Tab trap, back and drag close it. */
