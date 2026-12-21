@@ -19,6 +19,7 @@ const ALLOWED = new Map([
   ["owner_issue_reset_code", "granted to no role: run by the owner in the SQL editor"],
   ["reset_lookup_user", "service_role only: the request-reset Edge Function's username lookup"],
   ["owner_user_by_name", "granted to no role: the club owner functions' username lookup (SQL editor or club-admin.yml), 202611120001"],
+  ["live_check_member", "granted to no role, returns a boolean only: is this the daily live check's test member (BL-142, 202612200002)"],
 ]);
 
 function functionsReadingEmail(sql) {

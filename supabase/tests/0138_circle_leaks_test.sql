@@ -296,6 +296,18 @@ select is(tests.leak_dml('update public.transfer_attempts set attempt_count = 0 
 select is(tests.leak_dml('delete from public.transfer_attempts where ip_hash = repeat(''c'', 64)'), 0, 'transfer_attempts: delete removes zero rows');
 select is(tests.leak_dml('insert into public.transfer_attempts (ip_hash, action) values (repeat(''d'', 64), ''take'')'), 0, 'transfer_attempts: insert is refused');
 
+-- live_check_members, live_check_rate (BL-142, 202612200002; no client grant at all)
+select tests.clear_auth();
+insert into public.live_check_members (username) values ('zz_livecheck_0138aa');
+insert into public.live_check_rate (id, calls) values (1, 0) on conflict (id) do nothing;
+select tests.set_auth(tests.uid('m1'));
+select is(tests.leak_count('live_check_members', 'true'), 0::bigint, 'live_check_members: select sees zero rows');
+select is(tests.leak_dml('update public.live_check_members set user_id = tests.uid(''m1'')'), 0, 'live_check_members: update touches zero rows');
+select is(tests.leak_dml('delete from public.live_check_members'), 0, 'live_check_members: delete removes zero rows');
+select is(tests.leak_dml('insert into public.live_check_members (username) values (''zz_livecheck_0138bb'')'), 0, 'live_check_members: insert is refused');
+select is(tests.leak_count('live_check_rate', 'true'), 0::bigint, 'live_check_rate: select sees zero rows');
+select is(tests.leak_dml('update public.live_check_rate set calls = 0'), 0, 'live_check_rate: update touches zero rows');
+
 -- training_log_usage (202611120001; anon may insert three columns, nobody reads)
 select tests.set_auth(tests.uid('m1'));
 select is(tests.leak_count('training_log_usage', 'device_id = ''e0000000-0000-4000-8000-000000000001'''), 0::bigint, 'training_log_usage: select sees zero rows');
@@ -495,7 +507,7 @@ select cmp_ok((select count(*) from public.client_report_key), '>', 0::bigint, '
 select is_empty(
   $$ select c.relname::text from pg_class c
       where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
-        and c.relname not in ('account_deletion_requests', 'achievement_definitions', 'analytics_events', 'blocks', 'bug_reports', 'benchmark_results', 'circle_invites', 'circle_members', 'circle_targets', 'clubs', 'edge_function_invocations', 'invite_attempts', 'invite_codes', 'invite_redemptions', 'invites', 'job_health_state', 'member_achievements', 'member_targets', 'notification_batches', 'notification_preferences', 'notifications', 'post_training_partners', 'private_records', 'profiles', 'push_subscriptions', 'rate_limits', 'reactions', 'recovery_attempts', 'recovery_codes', 'reset_requests', 'reminder_prefs', 'request_idempotency', 'workout_posts', 'club_announcements', 'transfer_blobs', 'transfer_attempts', 'training_log_usage', 'club_staff_actions', 'client_error_reports', 'app_feedback', 'client_report_key', 'account_activity') $$,
+        and c.relname not in ('account_deletion_requests', 'achievement_definitions', 'analytics_events', 'blocks', 'bug_reports', 'benchmark_results', 'circle_invites', 'circle_members', 'circle_targets', 'clubs', 'edge_function_invocations', 'invite_attempts', 'invite_codes', 'invite_redemptions', 'invites', 'job_health_state', 'member_achievements', 'member_targets', 'notification_batches', 'notification_preferences', 'notifications', 'post_training_partners', 'private_records', 'profiles', 'push_subscriptions', 'rate_limits', 'reactions', 'recovery_attempts', 'recovery_codes', 'reset_requests', 'reminder_prefs', 'request_idempotency', 'workout_posts', 'club_announcements', 'transfer_blobs', 'transfer_attempts', 'training_log_usage', 'club_staff_actions', 'client_error_reports', 'app_feedback', 'client_report_key', 'account_activity', 'live_check_members', 'live_check_rate') $$,
   'this file covers every table in public: a new table must be added here');
 
 select * from finish();

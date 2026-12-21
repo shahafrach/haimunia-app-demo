@@ -30,3 +30,4 @@ docs/owner-guide/
 # Q-71: the lab's run output (report, screenshots) and its in-memory overrides.
 scripts/lab/artifacts/
 scripts/lab/.run/
+scripts/live-check/artifacts/

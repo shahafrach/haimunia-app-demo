@@ -167,7 +167,16 @@ insert into tests.definer_reviewed (name, args, class, anon_allowed, reason) val
   ('set_weekly_target', 'uuid, integer', 'circle_scoped', false, 'the caller''s own weekly target in ONE circle they are in'),
   ('update_circle', 'uuid, jsonb', 'circle_scoped', false, 'owner changes settings of the owner''s own circle'),
   ('self_export_account', '', 'caller_own_rows', false, 'BL-134 (202612160001): the caller''s own rows in server-only tables for "download my data"; dates, counts and names only, never a hash, token or credential'),
-  ('retention_purge_reports_and_attempts', '', 'global_safe', false, 'cron job: bug reports older than 12 months, invite attempts idle 30 days (202612160001)');
+  ('retention_purge_reports_and_attempts', '', 'global_safe', false, 'cron job: bug reports older than 12 months, invite attempts idle 30 days (202612160001)'),
+  ('live_check_member', 'uuid', 'global_safe', false, 'BL-142 (202612200002): granted to no role; true only for a flagged daily live-check member, a boolean, used by the three triggers below'),
+  ('analytics_events_skip_live_check', '', 'caller_own_rows', false, 'trigger: drops a usage event sent by a live-check member''s own session (202612200002)'),
+  ('profiles_reserve_live_check_handle', '', 'global_safe', false, 'trigger: the handle prefix zz_livecheck_ is reserved for live-check members (202612200002)'),
+  ('circle_members_live_check_isolation', '', 'global_safe', false, 'trigger: a live-check member and a real member never share a circle; reads the circle''s members, so definer (202612200002)'),
+  ('live_check_leftovers', 'uuid', 'global_safe', false, 'service_role only (live-check Edge Function): counts the rows that still name a REGISTERED test member, counts only; raises for any other uuid (202612200002)'),
+  ('live_check_reserve', 'text, integer', 'global_safe', false, 'service_role only: reserves a test-member username under an advisory lock, so the cap of test members is atomic (202612200002)'),
+  ('live_check_bind', 'text, uuid', 'global_safe', false, 'service_role only: ties a reserved test-member username to its auth user (202612200002)'),
+  ('live_check_release', 'text, uuid', 'global_safe', false, 'service_role only: frees a test member''s registry row after its deletion (202612200002)'),
+  ('live_check_hit', 'integer', 'global_safe', false, 'service_role only: counts live-check function calls in a one-minute window, all callers together (202612200002)');
 
 -- The set under test: one row per definer function, keyed like the table.
 create temp table definers on commit drop as
