@@ -759,6 +759,8 @@
     }
     setFieldErrors("communityLogin", {});
     markFreshSignIn(); // BL-11: Face ID may be turned on from this sign-in
+    // WP-DAILY-3: an account that existed before this device; an empty log here means it lives elsewhere.
+    try { localStorage.setItem("haimunia-demo:arrivedBySignIn", "1"); } catch (e) { /* the account's age still decides */ }
     // onAuthStateChange picks up the session and loads the existing account.
   }
   // Upgrades the bootstrap anonymous session to a permanent one by
@@ -814,6 +816,7 @@
     const refreshed = await withStepLimit(client.auth.refreshSession(), "refresh").then((r) => r, () => null);
     if (refreshed && refreshed.data && refreshed.data.session) state.user = refreshed.data.session.user;
     setFieldErrors(formId, {});
+    localStorage.removeItem("haimunia-demo:arrivedBySignIn"); // WP-DAILY-3: a new account, born here
     setMessage("החשבון נוצר, אפשר להתחבר איתו מכל מכשיר");
     // For a member who already had a profile before setting a recovery
     // method (an existing anonymous account after the Phase 0 migration),

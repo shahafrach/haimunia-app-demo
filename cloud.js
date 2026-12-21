@@ -2067,6 +2067,17 @@
   // A signed-up account (not the anonymous session mid sign-up): what the
   // פנייה form in app.js needs, whether or not backup sync is on.
   window.cloudSignedIn = function () { return !!(state.user && !state.user.is_anonymous); };
+  // WP-DAILY-3: what Home says on an empty log (records.js landingState). arrived: this device signed in
+  // to an existing account (auth.js login; a sign-up clears it); ageDays: the account's age.
+  window.communityLogLanding = function () {
+    if (!client || !state.user || state.user.is_anonymous || (typeof mfaUi === "function" && mfaUi().challenge)) return null;
+    const created = Date.parse(state.user.created_at || "");
+    return {
+      phase: window.communityFirstPullDone() ? "pulled" : state.syncError === "pull" ? "failed" : "pulling",
+      ageDays: isFinite(created) ? (Date.now() - created) / 86400000 : null,
+      arrived: localStorage.getItem("haimunia-demo:arrivedBySignIn") === "1",
+    };
+  };
   window.cloudStorageStatusText = function () {
     if (!configured) return "נשמר במכשיר הזה בלבד, ללא שרת";
     if (backupOptedOut()) return "נשמר במכשיר הזה בלבד. גיבוי אוטומטי כבוי";

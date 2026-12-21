@@ -98,6 +98,9 @@ const OPTIONAL_ASSETS = [
   "./assets/ill/rings.svg",
   "./assets/ill/rope.svg",
   "./assets/ill/rower.svg",
+  // WP-DAILY-3: records at a glance, the % helper, the second-device landing (app.js recs()).
+  "./src/records.js",
+  "./src/records.css",
   // I-21: the long-press menus, loaded on demand after the first screen (circles-ui.js loadEntryMenu).
   "./src/entry-menu.js",
   "./src/entry-menu.css",

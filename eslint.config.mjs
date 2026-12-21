@@ -29,7 +29,7 @@ export default [
   // The service worker runs in its own scope: its globals only, none of the page's.
   { files: ["sw.js"], linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "off" }, languageOptions: { ecmaVersion: 2024, sourceType: "script", globals: { ...globals.serviceworker } }, rules: { "no-undef": "error" } },
   // Shared with the Node tests: "typeof module !== 'undefined' && module.exports = api".
-  { files: ["src/progress.js", "src/share-cards.js"], languageOptions: { globals: { module: "readonly" } } },
+  { files: ["src/progress.js", "src/share-cards.js", "src/records.js"], languageOptions: { globals: { module: "readonly" } } },
   // Deno runtime for the Edge Functions' shared helpers.
   { files: ["supabase/functions/**/*.mjs"], languageOptions: { globals: { Deno: "readonly", ...globals.browser } } },
 ];

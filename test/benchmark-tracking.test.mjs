@@ -224,9 +224,12 @@ test("Rx and scaled are not one line - the chart and the best come from one buck
   openProgress(window);
 
   const row = rowFor(window, "wod:fran");
-  assert.match(row.textContent, /6:20/, "the prescribed version is the comparable one, exactly as formatWodBest() headlines it");
-  assert.ok(!/5:05/.test(row.textContent),
-    "a scaled 5:05 is not a faster Fran - letting it win here is the defect the 2026-09-11 hunt fixed in bestWodScore()");
+  // WP-DAILY-3: the row shows the best of each effort, each on its own tagged line, so a scaled 5:05 is
+  // never read as a faster Fran (the defect the 2026-09-11 hunt fixed in bestWodScore()).
+  const lines = [...row.querySelectorAll(".rec-bench")].map((l) => l.textContent.replace(/\s+/g, " "));
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /^Rx 6:20/, "the prescribed best first");
+  assert.match(lines[1], /^מותאם 5:05/, "the scaled best on its own line, tagged");
 
   row.click();
   const card = area(window).querySelector(".chart-card");

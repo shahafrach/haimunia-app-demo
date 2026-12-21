@@ -791,18 +791,8 @@ function athleteLevel(score) {
   return { name: level.name, min: level.min, next };
 }
 
-// Fresh-eyes audit: a brand-new member's very first set unlocked "השיא
-// הראשון" (First PR) and the Progress tab read "3 שיאים החודש" after
-// exactly one session — because e.isPR (set in saveSet()) is honest
-// against everything on file, and with nothing on file yet a movement's
-// first few entries trivially beat "nothing". saveSet()'s own
-// MIN_ENTRIES_BEFORE_PR already encodes the right rule for the full-screen
-// celebration ("nothing is a personal record until there is something to
-// beat"); this applies that same rule to every OTHER place a PR gets
-// counted or badged, instead of each reading the raw flag independently
-// and drifting from it. Referenced before its declaration further down
-// this file — safe, since this only runs inside a function body, well
-// after MIN_ENTRIES_BEFORE_PR's const binding exists.
+// One rule for every place a PR is counted or badged: nothing is a record until there is something to
+// beat (MIN_ENTRIES_BEFORE_PR earlier entries). The raw e.isPR flag is honest against everything on file.
 // BL-122: by day, not by entry. A session is one entry per set, so the gate counts entries on EARLIER
 // days (a lift's first day has nothing to beat however many sets it has), and a day holds at most one
 // record per lift: its best set, when it beats the best of every earlier day. Sorted by date, then ts,
@@ -830,19 +820,8 @@ function celebratablePrEntryIds() {
   }
   return ids;
 }
-// Live bug hunt (2026-09-11): entry.isPR is the raw, honest-against-
-// everything-on-file flag saveSet() computes at save time - correct for
-// renderDetailCard()'s own history chart, which never reads this field and
-// recomputes its PR dots fresh every render, but three OTHER surfaces (the
-// day list's flame icon, the calendar's per-day dot/aria-label, and its
-// "ימי שיא" stat) read the stored flag directly. That flag isn't gated by
-// MIN_ENTRIES_BEFORE_PR the way celebratablePrEntryIds() already gates
-// every other PR-count/badge surface (so a movement's trivial first-ever
-// entry shows a "record" flame), and it's never retroactively cleared when
-// a later edit changes the real running max, unlike celebratablePrEntryIds()
-// which recomputes from scratch on every call. Duration entries are outside
-// celebratablePrEntryIds() itself (see its own comment above) and keep
-// reading the raw flag — there's no equivalent gate for that metric.
+// The stored isPR flag is not gated and never cleared by a later edit, so the day list, calendar and lift
+// page read celebratablePrEntryIds() instead. Duration entries keep the raw flag (no gate for holds).
 function isFlameworthyEntry(entry, celebratableIds) {
   return entry.type === "duration" ? !!entry.isPR : celebratableIds.has(entry.id);
 }
@@ -1577,7 +1556,7 @@ function buildMomentModel(date, extra) {
   const target = weeklyTargetForRing();
   const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
   const model = BoxLogProgress.workoutMoment({
-    entries, date, target, trainingDays: days, minPrior: MIN_ENTRIES_BEFORE_PR,
+    entries, date, target, trainingDays: days, minPrior: PR_LOUD_MIN_PRIOR,
     nameOf: (id) => { const m = movementById(id); return m ? m.name : id; },
     benchmarkPr: !!(extra && extra.wodPr && extra.wodPr.benchmark),
   });
@@ -2357,7 +2336,7 @@ function emitCommunityPrCreated(entry, mov, detail) {
     // open for a trivial record. Defaults true (treat as trivial / don't praise) if the
     // caller ever forgets to set priorForExercise, since silence is the
     // safe failure here, not an unearned invitation to share.
-    trivial: !(detail.priorForExercise >= MIN_ENTRIES_BEFORE_PR),
+    trivial: !(detail.priorForExercise >= PR_LOUD_MIN_PRIOR),
   };
   if (prevResult) record.previous_result = prevResult;
   if (improvement) record.improvement = improvement;
@@ -2404,13 +2383,11 @@ function weightNeedsSanityCheck(weight, reference, ceiling) {
   if (!isFinite(weight) || weight <= 0) return false;
   return reference > 0 ? weight >= reference * ABSURD_WEIGHT_MULTIPLE : weight >= ceiling;
 }
-// How many prior entries of the same kind an exercise needs before a result
-// can be celebrated as a personal record. Design spec 5.3.1: with nothing on
-// file every set trivially beats everything, so calling the first one a
-// record is what teaches the member the word means nothing. Matches the
-// bronze rung of PR_TIERS, which moved from need 1 to need 3 for the same
-// reason.
-const MIN_ENTRIES_BEFORE_PR = 3;
+// WP-DAILY-3 (P2-3): 1, a lift's second session is a record and marked "שיא" (120, 125, 130 marks 125
+// and 130). The praise stays low for these: the flash, the done sheet and the share prompt wait for
+// PR_LOUD_MIN_PRIOR earlier entries, as before.
+const MIN_ENTRIES_BEFORE_PR = 1;
+const PR_LOUD_MIN_PRIOR = 3;
 // Returns the athlete's own reference weight for one exercise, or 0 when
 // there is no history to be proportional to — a first-ever set of a movement
 // has no basis for suspicion and is never questioned.
@@ -2515,7 +2492,7 @@ async function saveSet(sanityConfirmed) {
     ? !entriesFor(selectedId, editId).some((e) => e.date === date && e.isPR && e.type === "duration")
     : !sameDaySetAtLeast({ exerciseId: selectedId, date, weight, reps, est1RM: estimate1RM(weight, reps) }, editId)
       && !entriesFor(selectedId, editId).some((e) => e.date === date && e.isPR && e.type !== "duration");
-  const celebratePR = isPR && !existing && firstPrToday && priorForExercise >= MIN_ENTRIES_BEFORE_PR;
+  const celebratePR = isPR && !existing && firstPrToday && priorForExercise >= PR_LOUD_MIN_PRIOR;
   // The community PR event takes only the never-on-an-edit half of the >= 3
   // gate. The share prompt is praise, so the record carries `trivial`
   // (from priorForExercise, attached below) and the prompt stays closed for a
@@ -3927,6 +3904,29 @@ function loadIllustrations() {
   s.src = "./src/illustrations.js";
   s.onerror = () => { illLoading = false; s.remove(); };
   document.head.appendChild(s);
+}
+// WP-DAILY-3: records at a glance, the % helper and the second-device landing (src/records.js, .css).
+let recLoading = false;
+function recs() {
+  if (window.BoxRecords || recLoading) return window.BoxRecords || null;
+  recLoading = true;
+  const l = document.createElement("link");
+  l.rel = "stylesheet"; l.href = "./src/records.css";
+  document.head.appendChild(l);
+  const s = document.createElement("script");
+  s.src = "./src/records.js";
+  s.onload = () => render();
+  s.onerror = () => { recLoading = false; s.remove(); };
+  document.head.appendChild(s);
+  return null;
+}
+(window.requestIdleCallback || setTimeout)(recs, { timeout: 2000 });
+const recH = () => ({ esc, bidiUnit, fmtDate, kg: kgText, est: estKgText, round: (kg) => roundToIncrement(kg, pctIncrement), inc: formatPlateKg(pctIncrement) });
+// The second-device landing (records.js landingState): an empty log of a signed-in member.
+function logLandingHtml() {
+  const R = recs(), info = typeof window.communityLogLanding === "function" ? window.communityLogLanding() : null;
+  if (!R) return info && info.phase === "pulling" && !entries.length && !wodEntries.length ? '<section class="composer" aria-busy="true"></section>' : "";
+  return R.landingHtml(R.landingState(info, !entries.length && !wodEntries.length, window.BoxRecords_dismissed()));
 }
 // WP-A: the sheet presentation and the navigation gestures (src/sheet.js, src/gestures.js, src/sheet.css).
 function loadShell() {
@@ -5799,7 +5799,7 @@ function renderHistoryListArea() {
     // BL-82: the empty state is a drawing (the barbell), not a 16px icon. Composed above the sink.
     const progressEmptyArt = ICONS.dumbbell;
     const progressEmptyHtml = `<div class="u-p-40-0 u-gap-8 flex col items-center">${progressEmptyArt}<span class="u-c-text-muted u-fs-13">רשמו סט כדי להתחיל לראות התקדמות</span></div>`;
-    area.innerHTML = progressEmptyHtml;
+    area.innerHTML = logLandingHtml() || progressEmptyHtml;
     return;
   }
   if (active.length === 0) {
@@ -5864,7 +5864,7 @@ function renderRecordRow(m, byExercise, current) {
   const said = `${EST_SHORT} ${estKgText(est > 0 ? est : g.best)} ק״ג${one ? ", רישום ראשון" : g.pct > 0.05 ? `, עלייה של ${Math.round(g.pct)}% מהרישום הראשון` : ""}`;
   return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"${cur}>
     <span class="grow"><span class="t"><bdi>${esc(movementHeName(m))}</bdi></span><span class="s">הכי טוב: ${top ? `<span class="mono">${bidiUnit(setText(top))}</span>` : "—"}</span></span>
-    ${sparkSvg(g.ests.map((x) => x.v))}<span class="end" aria-hidden="true"><span class="num">${esc(estKgText(g.best))}</span><small>${gainHtml}</small></span><span class="sr-only">${esc(said)}</span>${JOURNAL_CHEV}</button>`;
+    ${sparkSvg(g.ests.map((x) => x.v))}<span class="end" aria-hidden="true"><span class="num">${esc(estKgText(g.best))}</span><small>${gainHtml}</small></span><span class="sr-only">${esc(said)}</span>${JOURNAL_CHEV}${recs() ? recs().liftGridHtml(list, recH()) : ""}</button>`;
 }
 // The lift's page (S4 "pageLift"): the best estimate with the gain since the first entry, the
 // lift's chart and records (renderDetailCard), every set newest first, and "רישום היום".
@@ -5964,7 +5964,8 @@ function renderLiftPage(m, byExercise) {
   // every early set that was trivially the best so far.
   const celebratableIds = celebratablePrEntryIds();
   const rows = sets.map((e) => `<button class="row" data-action="edit-entry" data-id="${esc(e.id)}"><span class="row__main"><b><span class="num">${bidiUnit(setText(e))}</span>${isFlameworthyEntry(e, celebratableIds) ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${esc(fmtDate(e.date))}</span>${e.type !== "duration" && e.weight > 0 ? ` · ${EST_SHORT} <span class="num">${esc(estKgText(Number(e.est1RM) || estimate1RM(e.weight, e.reps)))}</span>` : ""}</span></span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("");
-  return `<div class="lift-page" data-lift-page="${esc(m.id)}">${back}${lead}${renderRepMaxRow(m)}${summary}${g ? liftThenNowHtml(list) : ""}
+  const pct = g && recs() ? recs().pctHtml(bestEst1RM(m.id) || 0, list, recH()) : "";
+  return `<div class="lift-page" data-lift-page="${esc(m.id)}">${back}${lead}${renderRepMaxRow(m)}${summary}${pct}${g ? liftThenNowHtml(list) : ""}
     <p class="day-h">כל הסטים</p><div class="rows">${rows}</div>
     <button type="button" class="secondary-btn lift-page__log" data-action="home-ex" data-id="${esc(m.id)}">רישום <bdi>${esc(movementHeName(m))}</bdi> היום</button></div>`;
 }
@@ -6539,7 +6540,9 @@ function renderBenchmarkRow(item) {
         ${item.retestDue ? `<span data-benchmark-retest="${esc(item.id)}" class="u-c-accent u-bd-1-solid-accent u-r-999 u-p-1-7 u-fs-10 u-fw-700">לבדיקה מחדש</span>` : ""}
       </div>
       <span class="u-ta-end">
-        ${best
+        ${best && recs() && item.scoreType !== "emom"
+          ? recs().benchBestHtml(item.all, scoreLowerIsBetter(item.scoreType), recH())
+          : best
           ? `<span class="u-d-block u-c-accent u-fw-700 u-fs-14 mono">${bidiUnit(best)}</span>`
           : `<span class="u-d-block u-c-text-muted u-fs-12">טרם נוסה</span>`}
       </span>
@@ -6954,6 +6957,8 @@ function renderHomeComposer() {
       <button type="button" class="primary-btn" data-action="home-save">${label}</button>
       ${done.length ? sessionNoteLineHtml(done[0].date) : ""}</section>`;
   }
+  const land = logLandingHtml();
+  if (land) return land;
   const seg = `<div class="seg" role="group" aria-label="סוג אימון">${[["strength", "כוח"], ["wod", "WOD"]].map(([k, l]) => `<button type="button" data-action="home-mode" data-v="${k}" aria-pressed="${c.mode === k}">${l}</button>`).join("")}</div>`;
   let body;
   if (c.mode === "wod") {
@@ -6966,7 +6971,8 @@ function renderHomeComposer() {
   } else {
     const last = homeLastLift();
     const lastM = last && movementById(last.exerciseId);
-    const repeat = last && lastM ? `<button type="button" class="repeat" data-action="home-repeat">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<b><bdi>${esc(movementHeName(lastM))}</bdi></b><span class="num">${bidiUnit(setText(last))}</span></span><span class="repeat__go">רישום</span></button>` : "";
+    // WP-DAILY-3 (P3-2): the lift's name opens its page; the rest of the card repeats the set.
+    const repeat = last && lastM ? `<div class="repeat">${HOME_ICONS.repeat}<span class="repeat__text">שוב כמו בפעם הקודמת<button type="button" class="repeat__lift" data-action="home-lift-page" data-id="${esc(lastM.id)}"><bdi>${esc(movementHeName(lastM))}</bdi><span class="sr-only">: ההתקדמות</span></button><span class="num">${bidiUnit(setText(last))}</span></span><button type="button" class="repeat__go" data-action="home-repeat" aria-label="${esc(`רישום שוב: ${movementHeName(lastM)}, ${setText(last)}`)}">רישום</button></div>` : "";
     // BL-120: a chip equal to the repeat card above it is the same tap twice, so it steps aside.
     const repeatId = repeat ? last.exerciseId : "";
     const recentIds = homeRecentLiftIds(4).filter((id) => id !== repeatId).slice(0, 3);

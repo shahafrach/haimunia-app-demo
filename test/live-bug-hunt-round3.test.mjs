@@ -62,13 +62,12 @@ test("editing an unrelated older entry does not silently re-lock an already-earn
   const movement = window.allMovements().find((m) => m.name === "Test Bronze Squat");
 
   const ids = [];
-  for (const [k, kg] of [40, 45, 50, 55, 60, 65].entries()) {
+  for (const [k, kg] of [40, 45, 50, 55].entries()) {
     await saveSquatEntry(window, movement.id, kg, 6 - k); /* one day each */
     const dbEntries = await window.dbLoadAll();
     ids.push(dbEntries.filter((e) => e.exerciseId === movement.id).sort((a, b) => b.ts - a.ts)[0].id);
   }
-  // MIN_ENTRIES_BEFORE_PR (3): only the 4th/5th/6th saves (indices 3-5, the
-  // 55/60/65kg entries) are real, celebratable PRs.
+  // MIN_ENTRIES_BEFORE_PR (1, WP-DAILY-3): every save after the first (45/50/55kg) is a real PR.
   assert.equal(window.categoryPRCounts().Squat, 3, "three genuine PRs expected from this sequence");
 
   window.openAchievements();
@@ -77,12 +76,12 @@ test("editing an unrelated older entry does not silently re-lock an already-earn
   assert.ok(bronzeBefore, "the bronze Squat badge should be rendered");
   assert.ok(bronzeBefore.classList.contains("earned"), "bronze should be earned after 3 real PRs");
 
-  // An ordinary correction to the 5th save (60kg -> 52kg) - not the badge-
+  // An ordinary correction to the 3rd save (50kg -> 42kg) - not the badge-
   // earning moment itself, and nowhere near the medal screen. This alone
   // drops the raw categoryPRCounts() back to 2 (see achievements-depth live
   // report), which used to re-lock the badge on the very next render.
-  await window.startEditEntry(ids[4]);
-  window.applyFieldValue("step", "weight", 52);
+  await window.startEditEntry(ids[2]);
+  window.applyFieldValue("step", "weight", 42);
   await window.saveSet();
   window.closeCelebration();
   assert.equal(window.categoryPRCounts().Squat, 2, "the live count itself does drop - that's expected and correct");
@@ -137,8 +136,8 @@ test("the flame/record marker is gated the same way categoryPRCounts() already i
 
   let celebratable = window.celebratablePrEntryIds();
   assert.equal(celebratable.has(ids[0]), false, "the trivial first-ever entry has nothing to beat and must not show a record flame");
-  assert.deepStrictEqual([...celebratable].sort(), [ids[3], ids[4], ids[5]].sort(),
-    "only the 4th/5th/6th saves (past MIN_ENTRIES_BEFORE_PR) are real records");
+  assert.deepStrictEqual([...celebratable].sort(), [ids[1], ids[2], ids[3], ids[4], ids[5]].sort(),
+    "every save after the first (past MIN_ENTRIES_BEFORE_PR, 1) is a real record");
 
   // Edit the 4th save (55kg) up past the 5th (60kg) - an ordinary correction
   // to an entry that is NOT the one currently carrying the flame.
