@@ -361,7 +361,8 @@ test("the section writes nothing - opening and browsing it queues no records at 
   for (const row of rows(window)) row.click();
   assert.deepEqual(await window.dbLoadSyncOutbox(), [],
     "this is a read over records that already exist; a surface that derives a number must not persist it");
-  assert.match(rowFor(window, "wod:cindy").textContent, /18\+12/, "an AMRAP prints as rounds+reps");
+  // Wave 5.8: WP-DAILY-3's row shows the best per effort, in BL-148's whiteboard words.
+  assert.match(rowFor(window, "wod:cindy").textContent, /18 סבבים \+ 12 חזרות/, "an AMRAP prints as rounds and reps");
 });
 
 test("benchmarks sit below the member's exercises, the order haimunia-app shows", async () => {

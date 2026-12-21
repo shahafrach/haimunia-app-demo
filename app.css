@@ -1140,7 +1140,7 @@
   /* I-17; Wave 5.8 placeToast: --low over the docked bar when a card control is at the top. */
   #appToastDock{ position:fixed; inset-block:calc(env(safe-area-inset-top,0px) + 8px) auto; }
   :root[data-vv] #appToastDock{ position:absolute; inset-block:auto 100%; }
-  .toast-rail.toast-rail--low{ position:fixed; inset-inline:0; bottom:var(--toast-low); }
+  .toast-rail.toast-rail--low{ --toast-low:var(--tabbar-h); position:fixed; inset-inline:0; bottom:var(--toast-low); }
   .toast-card{ animation:tick-pop var(--motion-base) var(--p-ease-enter); }
   .toast-rail--float{ position:fixed; inset-inline:0; bottom:calc(var(--bottom-nav-reserve) - 108px); z-index:60; }
   .toast-card{ pointer-events:auto; width:auto; max-width:min(420px, 100%); min-height:52px; display:flex; align-items:center; gap:10px; padding-block:6px; padding-inline:16px 8px; border-radius:16px; background:var(--color-text); color:var(--color-bg); box-shadow:var(--shadow-3); font-weight:700; }
