@@ -53,6 +53,8 @@ const NOT_MEMBER_DATA = {
   edge_function_invocations: "request ids for Edge Function replay protection",
   invite_codes: "hashed founder codes, not tied to a member until redeemed (invite_redemptions)",
   job_health_state: "scheduled job health",
+  live_check_members: "the daily live check's own test members (BL-142), flagged by the service role; never a real member",
+  live_check_rate: "one call counter for the live-check Edge Function, no member column",
   training_log_usage: "the club app's anonymous usage counts",
   transfer_attempts: "the club app's device transfer limits and the anonymous pools (hashed IP)",
   transfer_blobs: "the club app's encrypted device transfer, deleted after 24 hours",

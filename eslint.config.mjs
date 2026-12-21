@@ -21,9 +21,9 @@ export default [
     rules: { "no-undef": "error" },
   },
   // Scripts that drive a browser hand callbacks to the page (page.evaluate): the browser's globals are in scope there.
-  { files: ["scripts/browser-check/**/*.mjs", "scripts/e2e/**/*.mjs", "scripts/visual-qa/**/*.mjs", "scripts/lab/**/*.mjs", "scripts/owner-guide/**/*.mjs"], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
+  { files: ["scripts/browser-check/**/*.mjs", "scripts/e2e/**/*.mjs", "scripts/live-check/**/*.mjs", "scripts/visual-qa/**/*.mjs", "scripts/lab/**/*.mjs", "scripts/owner-guide/**/*.mjs"], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   // ...and this app's own page globals (scripts/page-globals.mjs, each checked to still exist in the app).
-  { files: ["scripts/browser-check/**/*.mjs", "scripts/e2e/**/*.mjs"], languageOptions: { globals: { ...globals.node, ...globals.browser, ...page } } },
+  { files: ["scripts/browser-check/**/*.mjs", "scripts/e2e/**/*.mjs", "scripts/live-check/**/*.mjs"], languageOptions: { globals: { ...globals.node, ...globals.browser, ...page } } },
   // noInlineConfig: a "// eslint-disable" comment in the app cannot silence this guard.
   { files: APP_SCRIPTS, ignores: ["sw.js"], linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "off" }, languageOptions: { ecmaVersion: 2024, sourceType: "script", globals: { ...globals.browser, ...shared } }, rules: { "no-undef": "error" } },
   // The service worker runs in its own scope: its globals only, none of the page's.

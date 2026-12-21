@@ -5,7 +5,7 @@ let barWeight = 20;
 // Single source of truth for the app version. After bumping this, run
 // `npm run sync-version` to copy it into SW_VERSION in sw.js — `npm test`
 // fails if the two drift apart.
-const APP_VERSION = "5.6.3";
+const APP_VERSION = "5.6.4";
 
 // A movement typed into the WOD builder that isn't in the built-in list
 // above - persisted (see WODTAGSTORE), same "custom X" pattern as
@@ -406,11 +406,7 @@ if (urlNotif) {
     history.replaceState(null, "", url.pathname + (url.search || "") + url.hash);
   } catch (e) { /* not fatal - the pending link still gets consumed once */ }
 }
-// The edge-swipe anchor (history-anchor-trap.mjs): an installed PWA's WKWebView still has iOS's own
-// swipe-back, so the app always keeps one entry of its own; with none, the swipe left the app. Planted
-// after the notif and invite-code cleanups (a credential is scrubbed before anything is pushed).
-// WP-A: one listener reads the entry a pop lands on. A dialog's own pop belongs to the dialog listeners;
-// a drill-in screen's pop to BLNav (src/gestures.js); any other pop plants the anchor again.
+// Live report: "when I move my finger from the left side it opens another (history: git log)
 try { history.pushState({ appAnchor: true }, ""); } catch (e) { /* history API unavailable in this embedding */ }
 window.addEventListener("popstate", (e) => {
   if (appDialogHistoryPushed) return; // declared later; read only once the script has run
@@ -641,29 +637,7 @@ const PCT_STEPS = [95, 90, 85, 80, 75, 70, 65, 60];
 function roundToPlate(kg) { return Math.round(kg / 2.5) * 2.5; }
 function formatPlateKg(kg) { return Number.isInteger(kg) ? String(kg) : kg.toFixed(1); }
 
-// ---- The percentage CHIPS, gated on club_features.strength_percentages ----
-//
-// The same idea as the table above, on the same screen, one step further: a
-// row of tappable chips that fills the weight stepper, so a member planning
-// 5x5 at 75% does not read a number off a list and then dial it in by hand
-// (~22 taps of a 2.5 kg stepper from the empty bar). The chips REPLACE the
-// table when the club turns the key on - see renderLogTab. Two percentage
-// surfaces on one screen, disagreeing about their rounding, is exactly the
-// drift this codebase is prone to.
-//
-// STRENGTH_PCT_CHIPS is PCT_STEPS' twin and deliberately a superset of it:
-// the same 5% ladder, carried down to 50%, because a chip row can hold ten
-// options where the collapsed table was a list to read. Descending for the
-// reason PCT_STEPS is descending - the heaviest number is the one being
-// planned around, so it is read first.
-//
-// PCT_STEPS and roundToPlate() are left exactly as they are, and that is the
-// deliberate half of the drift: they now serve ONLY the pre-key table, where
-// "rounded to 2.5 kg, the smallest jump a barbell can hold" is the whole
-// argument and there is no member setting to respect. When the key is on, the
-// member has answered that question themselves and roundToIncrement() takes
-// their answer. Both are reachable, neither is dead, and when the key is on
-// club-wide the table and its rounding can be retired together.
+// ---- The percentage CHIPS, gated on club_features.strength_percentages ---- (history: git log)
 const STRENGTH_PCT_CHIPS = [95, 90, 85, 80, 75, 70, 65, 60, 55, 50];
 // Nearest multiple of `inc`, float dust rounded out of the answer. 82.5 * 0.7
 // is 57.750000000000004 in IEEE 754 and the naive Math.round(x / inc) * inc
@@ -1382,9 +1356,7 @@ function celebrateFirstLog(label) {
   });
 }
 let celebrationOpenerEl = null;
-// UX audit: at most one .modal-overlay is open at a time, so a celebration that lands while any registered
-// app dialog is open waits and replays on close (the badge is already seen; dropping it would swallow it).
-// Excluded: "celebration" itself, and "welcome", which closes before the achievement check runs.
+// UX audit: a celebration rendered on top of the 5-screen onboarding (history: git log)
 const CELEBRATION_NON_BLOCKING_DIALOGS = ["celebration", "welcome"];
 let deferredCelebration = null;
 function blockingDialogOpen() {
@@ -1627,6 +1599,10 @@ function doneCirclesHtml(m) {
   const recNote = recOnly.length ? `<p class="done-note" data-done-record-only>${recOnly.map((c) => `ב\u2068${esc(c.name)}\u2069 יופיע רק השיא. האימון של היום הוסר משם קודם.`).join(" ")}</p>` : "";
   return `<p class="done-gl" id="doneCirclesLabel">יופיע אצל</p><div class="cchips" role="group" aria-labelledby="doneCirclesLabel">${list.map((c) => `<button type="button" class="cchip" data-action="done-circle" data-id="${esc(c.id)}" data-day="${esc(day)}" aria-pressed="${c.on ? "true" : "false"}"><span class="cchip__ck" aria-hidden="true">${c.on ? DONE_ICONS.check : ""}</span>${c.emoji ? `<span aria-hidden="true">${esc(c.emoji)}</span>` : ""}${bidiText(c.name)}</button>`).join("")}</div>${recNote}`;
 }
+// BL-147: the day's summary names its WODs too, each with its result.
+function doneDayWodsHtml(date) {
+  return wodEntries.filter((w) => w.date === date).map((w) => ` · <bdi>${esc(wodNameOf(w))}</bdi> <span class="num">${bidiUnit(formatWodEntry(w))}</span>`).join("");
+}
 function renderMomentBody(m) {
   if (momentState && momentState.step === "share") return renderDoneShare(m);
   const e = m.entry || null;
@@ -1635,7 +1611,7 @@ function renderMomentBody(m) {
   const title = m.wodPr ? `שיא חדש ב-⁨${m.wodPr.name}⁩` : pr ? "שיא אישי חדש" : m.prs[0] ? "שיא אישי חדש" : momentState && momentState.manual ? "סיכום האימון" : "האימון נשמר";
   // The name and the numbers each keep their own direction inside the Hebrew line (S4 "describe").
   const subHtml = e && mov ? `<bdi>${esc(movementHeName(mov))}</bdi> · <span class="num">${bidiUnit(setText(e))}</span>`
-    : m.wodPr ? `<span class="num">${esc(m.wodPr.result)}</span>` : `${esc(fmtDate(m.date))}${m.sets ? ` · ${esc(String(m.sets))} סטים` : ""}`;
+    : m.wodPr ? `<span class="num">${esc(m.wodPr.result)}</span>` : `${esc(fmtDate(m.date))}${m.sets ? ` · ${esc(String(m.sets))} סטים` : ""}${doneDayWodsHtml(m.date)}`;
   let band = "";
   if (pr) {
     const label = pr.kind === "e1rm" ? "1RM משוער חדש" : `שיא ב-${pr.reps} חזרות`;
@@ -1661,13 +1637,16 @@ function renderDoneShare(m) {
   const mov = e ? movementById(e.exerciseId) : null;
   const name = shownMemberName();
   const emoji = typeof window.communityProfileEmoji === "function" ? window.communityProfileEmoji() : "";
-  const whatHtml = e && mov ? `<bdi>${esc(movementHeName(mov))}</bdi> · <span class="num">${bidiUnit(setText(e))}</span>` : m.prs[0] ? `<bdi>${esc(m.prs[0].name)}</bdi>` : "";
+  // BL-147: a WOD record's card names the WOD and its result, not an empty line.
+  const whatHtml = e && mov ? `<bdi>${esc(movementHeName(mov))}</bdi> · <span class="num">${bidiUnit(setText(e))}</span>`
+    : m.wodPr ? `<bdi>${esc(m.wodPr.name)}</bdi> · <span class="num">${bidiUnit(m.wodPr.result)}</span>`
+    : m.prs[0] ? `<bdi>${esc(m.prs[0].name)}</bdi>` : "";
   const line = momentState.line || "";
   return `<div class="done-share"><div class="done-share__head"><h2 class="moment-headline" id="momentTitle" tabindex="-1">שיתוף בוואטסאפ</h2>
       <button type="button" class="icon-round" data-action="done-share-back" aria-label="חזרה">${DONE_ICONS.close}</button></div>
     <div class="share-card" aria-hidden="true"><div class="share-card__top"><span class="bl-wm share-card__wm"><svg class="bl-mark" viewBox="0 0 64 64"><use href="#boxlogMark"/></svg>${esc(brandName())}</span><span class="share-card__date num">${esc(fmtDate(e ? e.date : m.date))}</span></div>
       <p class="share-card__name">${emoji ? `<span>${esc(emoji)}</span> ` : ""}${bidiText(name)}</p>
-      <p class="share-card__what">${whatHtml}${m.donePr || m.prs[0] ? ' <span class="tag">שיא חדש</span>' : ""}</p>
+      <p class="share-card__what">${whatHtml}${m.donePr || m.prs[0] || m.wodPr ? ' <span class="tag">שיא חדש</span>' : ""}</p>
       ${line ? `<p class="share-card__line">"${bidiText(line)}"</p>` : ""}</div>
     <label class="done-field"><span>שורה אישית (לא חובה)</span><input type="text" id="doneShareLine" maxlength="80" dir="auto" value="${esc(line)}" autocomplete="off"></label></div>`;
 }
@@ -1951,26 +1930,7 @@ function openHeaderNotifications() {
   showToast("אין התראות חדשות");
   render();
 }
-// A real, user-reported bug: on Chrome/Android, "every time I open the app
-// it looks a bit up, then a scroll fixes it" - the bottom tab bar
-// specifically, confirmed by the user. Root cause: while a boot-time modal
-// (welcome / onboarding / release-notes) is open, document.body.style.overflow
-// is "hidden" (each open*() below sets it), which keeps the page unscrollable
-// - and Chrome will not collapse its own URL bar while the page can't scroll.
-// Closing the modal restores scrollability, but the browser only re-collapses
-// its chrome in response to an actual scroll gesture, not automatically. Until
-// that happens, #bottomBar/#bottomTabBar (position:fixed; bottom:0) are laid
-// out against the taller, stale viewport and sit visibly higher than their
-// real resting place - exactly "a bit up" - until the user's own first scroll
-// fixes it. A version bump (like this session's) makes this hit almost every
-// returning member on their next open, since openNotifications() below is
-// what shows them "what's new".
-//
-// Fix: nudge the browser into recalculating immediately instead of waiting
-// for the user. #app's own bottom padding (200px + safe-area-inset-bottom)
-// guarantees real scrollable room even on a short tab, so this always has
-// somewhere to move. rAF-deferred so it runs after the overflow unlock (and
-// this modal's close animation, if any) has actually taken effect.
+// A real, user-reported bug: on Chrome/Android, "every time I open the app (history: git log)
 function nudgeViewportAfterModalClose() {
   requestAnimationFrame(() => {
     window.scrollBy(0, 1);
@@ -2297,10 +2257,11 @@ function shouldShowBackupConsent() {
 // Inert when the community layer never loaded (cloud-config.js unset), which
 // is the same state that makes cloudBackupConfigured() false, so the card
 // this serves is not on screen in the first place.
-function dispatchCommunityAction(name) {
+function dispatchCommunityAction(name, data) {
   if (typeof handleCommunityClick !== "function") return;
   const proxy = document.createElement("button");
   proxy.dataset.communityAction = name;
+  if (data) for (const k of Object.keys(data)) proxy.dataset[k] = data[k];
   handleCommunityClick(proxy);
 }
 
@@ -2398,27 +2359,7 @@ function emitCommunityPrCreated(entry, mov, detail) {
 // of some unrelated lift. Design spec 5.3.3 states the rule as ">= 3x the
 // member's best-ever for that exercise, and they have >= 1 prior entry".
 const ABSURD_WEIGHT_MULTIPLE = 3;
-// THE OTHER HALF OF THE SAME GUARD, and the case the multiple structurally
-// cannot cover: the first set of a movement. With no history the reference
-// is 0, `reference > 0` makes the whole condition false, and the set saves
-// unquestioned — so a first-ever set could carry any number at all,
-// including a slipped decimal, and the ONE set most worth questioning was
-// the one set never questioned. It is also the most expensive one to get
-// wrong: it founds the record. Every later PR, tier and celebration for that
-// movement is measured against it, the first-log celebration fires on it,
-// and the only way back is to find the entry and edit it.
-//
-// The comment above argues against absolute kg numbers, and it is right:
-// 100 kg is a warm-up for one member and impossible for another. This is
-// that argument's one exception, kept narrow in two ways. It applies ONLY
-// where there is no proportion to use instead (the moment an athlete has one
-// prior set of this movement, their own history takes over again), and each
-// number sits far above anything anyone in this room lifts rather than at
-// what a member "should" — a ceiling that questioned a real athlete's real
-// lift would be worse than the typo it caught. Per category, because a
-// deadlift and a strict press are not the same question. Still a
-// confirmation and never a rejection: "כן, זה נכון" saves the number as
-// typed, exactly as it does for the proportional half.
+// THE OTHER HALF OF THE SAME GUARD, and the case the multiple structurally (history: git log)
 const FIRST_SET_WEIGHT_CEILING = { Squat: 300, Deadlift: 350, Press: 200, Olympic: 220, Pull: 200, Other: 250 };
 // A movement with no category, an unrecognised one, or one that arrived
 // through an imported backup (catColor's own "__proto__" reasoning, hence
@@ -2455,25 +2396,7 @@ function heaviestLoggedWeightFor(id, excludeId) {
   const list = entriesFor(id, excludeId).filter((e) => e.type !== "duration");
   return list.length ? Math.max(...list.map((e) => e.weight)) : 0;
 }
-// UX audit: a 300 kg squat typo — ten times the previous set — saved with no
-// check at all and then triggered a full celebration and a bronze medal. The
-// order was exactly backwards: question it before it lands, don't applaud it
-// after. This is a confirmation, never a rejection; "כן, לשמור" always saves
-// the number as typed, because the one thing worse than an unchallenged typo
-// is an app that refuses to believe a real PR.
-// Live bug hunt (2026-09-11): rapid double-tap on the save CTA - a real,
-// easy-to-hit case on a touchscreen, especially post-workout with tired/
-// sweaty hands - fired this function twice before the first call's render()
-// had visibly changed anything to signal "already saved", each creating its
-// own fresh uid() entry. Not a storage race (dbPut is awaited, but the
-// SYNCHRONOUS entry-creation/array-push above it runs to completion on
-// every call regardless); a plain in-flight guard around the whole
-// function is what's needed, same shape as cloud.js's reactionBusy for the
-// exact same class of bug on the cheer button. try/finally so every
-// existing early-return path (unchosen movement, invalid numbers, the
-// absurd-weight sanity-confirm prompt) still releases the guard - none of
-// those are "a save is in flight", only the path that reaches the actual
-// entries.unshift() below is.
+// UX audit: a 300 kg squat typo — ten times the previous set — saved with no (history: git log)
 let savingSet = false;
 async function saveSet(sanityConfirmed) {
   if (savingSet) return;
@@ -3190,26 +3113,7 @@ function renderToastBar() {
     </div>`;
 }
 
-// Live bug hunt (2026-09-11): used to seed the edit form straight from the
-// in-memory `entries` array, which can go stale for the whole rest of a
-// session on a device with two tabs/windows open against the same IndexedDB
-// origin — there is no cross-tab sync for the pure-offline path (unlike the
-// cloud-sync path's shouldApplyRemote() guard). A tab that booted before a
-// sibling tab's edit landed would silently overwrite that edit the next
-// time IT saved: saveSet() rebuilds the WHOLE record from whatever the form
-// was seeded with, and dbPut() is a blind full-record replace with no
-// version check — confirmed live, a Frankenstein record combining one tab's
-// stale weight with the other's fresh reps, with zero warning either side.
-// Re-reading the current on-disk record the instant editing actually begins
-// closes that down to a genuine same-instant race (both tabs opening the
-// SAME entry within the same moment) — much narrower than "stale for the
-// rest of the session." Falls back to the in-memory copy if the disk read
-// fails or somehow doesn't have it (should not normally happen).
-// BL-63: DELETE WINS (lab persona R, two tabs on one IndexedDB). Every local
-// delete writes a tombstone in its own transaction (src/db.js dbTombstone). A
-// copy whose last change is not newer than the tombstone is stale: edit open
-// and edit save refuse it, the tab drops it and says so, and nothing is
-// written. A failed tombstone read changes nothing.
+// Live bug hunt (2026-09-11): used to seed the edit form straight from the (history: git log)
 function recordLastChange(rec) {
   if (!rec) return null;
   const stamps = [rec.updatedAt, rec.ts].filter((v) => typeof v === "number" && isFinite(v));
@@ -3346,6 +3250,70 @@ function renderEditSheet() {
         <div class="edit-sheet__btns">
           <button type="button" class="chip-btn primary" data-action="save-edit-sheet">שמירת שינויים</button>
           <button type="button" class="chip-btn danger" data-action="delete-entry" data-id="${esc(e.id)}">מחיקה</button>
+        </div>
+      </div>
+    </div>`;
+}
+// BL-147. The owner logged a WOD and could not open it: on Home it was a name and the word WOD,
+// with nothing to tap. A logged WOD is a first-class entry now. Every place that lists one (Home,
+// the days, the benchmarks in שיאים, the WOD's own history) opens this sheet, which shows every
+// field that was saved, and from it the WOD is edited, deleted with undo, or shared.
+let wodSheet = null;
+let wodSheetOpener = null;
+// A WOD whose definition is gone (a custom WOD deleted elsewhere) still has a result to show.
+function wodNameOf(e) { const w = e && wodById(e.wodId); return w ? w.name : "WOD"; }
+function openWodSheet(id, opener) {
+  if (!wodEntries.some((x) => x.id === id)) return;
+  wodSheetOpener = opener || { action: "open-wod-sheet", id };
+  wodSheet = { id };
+  document.body.style.overflow = "hidden";
+  render();
+  setTimeout(() => focusFirstAppDialogEl("wodSheetOverlay"), 50);
+}
+function closeWodSheet(opts) {
+  if (!wodSheet) return;
+  wodSheet = null;
+  releaseScrollLockIfLastDialog();
+  render();
+  const o = wodSheetOpener;
+  wodSheetOpener = null;
+  if (opts && opts.noFocus) return;
+  const el = o && document.querySelector(`[data-action="${cssSel(o.action)}"][data-id="${cssSel(o.id)}"]`);
+  if (el && typeof el.focus === "function") el.focus();
+}
+function wodSheetField(label, valueHtml, key) {
+  return `<div class="wod-sheet__f" data-wod-field="${key}"><dt>${esc(label)}</dt><dd>${valueHtml}</dd></div>`;
+}
+function wodResultHtml(e) {
+  if (e.scoreType === "time") return `<span class="num">${bidiUnit(formatClock(e.timeSeconds || 0))}</span>`;
+  if (e.scoreType === "amrap") return `<span class="num">${esc(String(e.rounds || 0))}</span> סבבים + <span class="num">${esc(String(e.reps || 0))}</span> חזרות`;
+  if (e.scoreType === "emom") return `<span class="num">${bidiUnit((e.emomReps || []).join(" · ") || "0")}</span> חזרות`;
+  return `<span class="num">${bidiUnit(kgText(Number(e.weight) || 0) + " ק״ג")}</span>`;
+}
+function renderWodSheet() {
+  const e = wodSheet && wodEntries.find((x) => x.id === wodSheet.id);
+  if (!e) return "";
+  const w = wodById(e.wodId);
+  const name = wodNameOf(e);
+  const inCircle = typeof window.communityCircleIds === "function" && window.communityCircleIds().length > 0;
+  const fields = [
+    wodSheetField("תאריך", esc(calDayHeading(e.date)), "date"),
+    wodSheetField("איך מודדים", esc(SCORE_TYPE_LABELS[e.scoreType] || e.scoreType), "format"),
+    wodSheetField("תוצאה", wodResultHtml(e), "result"),
+    wodSheetField("איך ביצעתם", esc(wodEffortLabel(e.rx)), "effort"),
+    !e.rx && e.scaledWeight ? wodSheetField("משקל מותאם", `<span class="num">${bidiUnit(kgText(e.scaledWeight) + " ק״ג")}</span>`, "scaled") : "",
+    e.partnerTag ? wodSheetField("פרטנר", bidiText(e.partnerTag), "partner") : "",
+    e.notes ? wodSheetField("הערה", bidiText(e.notes), "notes") : "",
+  ].join("");
+  return `<div class="modal-overlay open confirm-overlay" id="wodSheetOverlay" data-action="close-wod-sheet" role="dialog" aria-modal="true" aria-labelledby="wodSheetTitle">
+      <div class="modal-sheet confirm-sheet edit-sheet wod-sheet" data-wod-sheet="${esc(e.id)}">
+        <h2 id="wodSheetTitle" class="confirm-sheet__title"><bdi>${esc(name)}</bdi>${e.isPR ? ' <span class="tag">שיא</span>' : ""}</h2>
+        ${w ? wodDescHtml(w) : ""}
+        <dl class="wod-sheet__fields">${fields}</dl>
+        <div class="edit-sheet__btns">
+          ${w ? `<button type="button" class="chip-btn primary" data-action="wod-sheet-edit" data-id="${esc(e.id)}">עריכה</button>` : ""}
+          ${inCircle ? `<button type="button" class="chip-btn" data-action="wod-sheet-share" data-day="${esc(e.date)}">${HOME_ICONS.share}שיתוף</button>` : ""}
+          <button type="button" class="chip-btn danger" data-action="delete-wod-entry" data-id="${esc(e.id)}">מחיקה</button>
         </div>
       </div>
     </div>`;
@@ -5211,6 +5179,7 @@ function askDeleteWodEntry(id) {
 async function deleteWodEntry(id) {
   const removed = wodEntries.find((e) => e.id === id);
   wodEntries = wodEntries.filter((e) => e.id !== id);
+  if (wodSheet && wodSheet.id === id) { wodSheet = null; wodSheetOpener = null; releaseScrollLockIfLastDialog(); }
   if (editingWodEntryId === id) { editingWodEntryId = null; wodLogDate = todayISO(); wodLogDateExplicitlyChosen = false; }
   try { await dbDeleteWodEntry(id); } catch (e) { noteStorageError(e); }
   if (removed) {
@@ -5506,30 +5475,7 @@ function ladderRoundSummary(r, showExercise) {
   return `${prefix}${setText(Object.assign({}, r, { sets: 1 }))}`;
 }
 
-// Design spec §1.2 S2. The five-screen explainer, demoted from a gate to a
-// pull. A gate is answered by whoever is in a hurry with a dismissal; a card
-// on an otherwise empty screen is answered by whoever actually wants it, and
-// it is still there tomorrow for whoever did not.
-//
-// PLACEMENT NOTE, and it is a deliberate departure from the spec's wording.
-// §1.2 S2 says "directly under the page title, above מה עשינו היום?". That
-// puts a tour advertisement above the app's primary control on the first
-// screen a member ever sees, which is the same mistake the install banner
-// makes, one size smaller - and it contradicts the spec's own next sentence,
-// which describes this as "the second-most prominent thing after the
-// exercise picker". It renders directly BELOW the picker instead: on a
-// first-run screen that is otherwise a paragraph of grey text and a large
-// void, nothing above the fold competes with it, and the app's whole job
-// stays the first thing on the page.
-//
-// PROMINENCE, revisited. The sentence above ("nothing above the fold
-// competes with it") was true only because the picker above it was styled
-// as flatly as this card was. Now that the picker reads as the primary
-// action it is meant to be, an optional one-minute explainer wearing a
-// brass border, a filled surface and a card shadow was the second-loudest
-// thing on the screen and out of proportion to what it offers. It keeps its
-// place, its copy and its 64px target - only the three accents are gone
-// (.tour-offer, index.html).
+// Design spec §1.2 S2. The five-screen explainer, demoted from a gate to a (history: git log)
 function renderTourCard() {
   if (!shouldShowTourCard()) return "";
   return `
@@ -5557,7 +5503,7 @@ function renderTourCard() {
 // Not a modal, and it renders below the day's entries: an unanswered
 // question must never be in front of the member's way to log a set.
 function renderBackupConsentCard() {
-  if (!shouldShowBackupConsent()) return "";
+  if (!shouldShowBackupConsent()) return renderAccountBackupCard();
   return `
     <div class="u-mt-12 card">
       <div class="u-fw-700 u-fs-14 u-c-text u-mb-4">לגבות את האימונים?</div>
@@ -5569,6 +5515,17 @@ function renderBackupConsentCard() {
     </div>`;
 }
 
+// BL-147: an account that signed up before the sign-up question existed, or answered it under the
+// old per-device rule, is asked once, here, with yes preselected (cloud: communityAccountBackupOwed).
+function renderAccountBackupCard() {
+  if (backupConsent === null || totalLoggedEntries() < 1) return "";
+  if (typeof window.communityAccountBackupOwed !== "function" || !window.communityAccountBackupOwed()) return "";
+  return `
+    <div class="u-mt-12" data-account-backup="1">
+      <div class="s4-rows"><label class="s4-row s4-row--switch"><span class="s4-row__main"><b>לגבות את היומן לחשבון ולראות אותו בכל מכשיר?</b><span>פרטי, רק אתם רואים אותו. האימונים שכבר במכשיר עולים עכשיו. משקל הגוף נשאר במכשיר.</span></span><input type="checkbox" role="switch" class="s4-switch" id="accountBackupSwitch" checked aria-label="לגבות את היומן לחשבון ולראות אותו בכל מכשיר?"/></label></div>
+      <button type="button" class="u-mt-12 save-btn" data-action="account-backup-answer">שמירה</button>
+    </div>`;
+}
 function renderLogTab() {
   const selected = movementById(selectedId);
   const isDuration = logEntryType === "duration";
@@ -6224,7 +6181,7 @@ function renderDayEntriesListHtml(dayEntries, dayWods) {
   }).join("");
   const wods = dayWods.map((e) => {
     const w = wodById(e.wodId);
-    return `<button type="button" class="row" data-action="edit-wod-entry" data-id="${esc(e.id)}"><span class="row__main"><b><bdi>${esc(w ? w.name : "?")}</bdi>${e.isPR ? ` ${tag}` : ""}</b><span><span class="num">${bidiUnit(formatWodEntry(e))}</span> · ${wodEffortLabel(e.rx)}${e.partnerTag ? ` · ${bidiText(e.partnerTag)}` : ""}</span>${e.notes ? `<span class="row__note">${bidiText(e.notes)}</span>` : ""}</span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`;
+    return `<button type="button" class="row" data-action="open-wod-sheet" data-id="${esc(e.id)}" aria-label="${esc(`${wodNameOf(e)}: ${formatWodEntry(e)}, פרטים`)}"><span class="row__main"><b><bdi>${esc(wodNameOf(e))}</bdi>${e.isPR ? ` ${tag}` : ""}</b><span><span class="num">${bidiUnit(formatWodEntry(e))}</span> · ${wodEffortLabel(e.rx)}${e.partnerTag ? ` · ${bidiText(e.partnerTag)}` : ""}</span>${e.notes ? `<span class="row__note">${bidiText(e.notes)}</span>` : ""}</span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`;
   }).join("");
   return `<div class="rows log-list">${rows}${wods}</div>`;
 }
@@ -6509,13 +6466,16 @@ function renderBenchmarkAttemptRow(item, attempt) {
   // rounds+reps pair, a kilo figure) and the run-level isolation rule keeps
   // those bare - see the bidi binding's own comment. The date and effort tag
   // are this file's own strings with no member input in them at all.
-  return `<div data-benchmark-attempt="${esc(attempt.id)}" class="u-p-7-0 u-border-bottom-1-solid-border flex items-center justify-between">
+  // BL-147: a WOD attempt opens its sheet, like the same result in the days.
+  const isWod = wodEntries.some((x) => x.id === attempt.id);
+  const tagName = isWod ? "button" : "div";
+  return `<${tagName}${isWod ? ` type="button" data-action="open-wod-sheet" data-id="${esc(attempt.id)}" aria-label="${esc(`${item.name}: ${attempt.text}, ${fmtDate(attempt.date)}, פרטים`)}"` : ""} data-benchmark-attempt="${esc(attempt.id)}" class="u-p-7-0 u-border-bottom-1-solid-border flex items-center justify-between bench-attempt">
     <span class="u-c-text-muted u-fs-12">${esc(fmtDate(attempt.date))}${esc(wodEffortTag(attempt.effort))}</span>
     <span class="flex items-center gap-6">
       ${isBest ? `<span class="u-c-accent u-fs-11 u-fw-700">שיא</span>` : ""}
       <span class="mono u-fw-700 u-fs-13 ${isBest ? "u-c-accent" : "u-c-text"}">${bidiUnit(attempt.text)}</span>
     </span>
-  </div>`;
+  </${tagName}>`;
 }
 
 function renderBenchmarkCard(item) {
@@ -7010,7 +6970,8 @@ function renderHomeComposer() {
 function renderHomeToday() {
   const today = todayISO();
   const sets = entries.filter((e) => e.date === today && movementById(e.exerciseId));
-  const wods = wodEntries.filter((w) => w.date === today && wodById(w.wodId));
+  // BL-147: every WOD of the day, its definition known or not (wodNameOf), as a row that opens it.
+  const wods = wodEntries.filter((w) => w.date === today);
   if (!sets.length && !wods.length) return "";
   const inCircle = typeof window.communityCircleIds === "function" && window.communityCircleIds().length > 0;
   const celebratableIds = celebratablePrEntryIds();
@@ -7034,7 +6995,7 @@ function renderHomeToday() {
     const count = g.list.length > 1 ? ` · ${n} סטים` : "";
     return `<div class="row" data-home-today-row="set" data-home-today-sets="${g.list.length}"><div class="row__main"><b><bdi>${esc(movementHeName(m))}</bdi>${tag}</b><span><span class="num">${bidiUnit(setText(g.list.length > 1 ? { ...best, sets: 1 } : best))}</span>${count}</span></div>
       ${e.type === "duration" ? "" : `<button type="button" class="icon-round" data-action="home-again" data-id="${esc(e.id)}" aria-label="${esc("עוד אחד כזה: " + m.name)}">${HOME_ICONS.repeat}</button>`}${shareBtn(m.name)}</div>`;
-  }).concat(wods.map((w) => `<div class="row" data-home-today-row="wod"><div class="row__main"><b><bdi>${esc(wodById(w.wodId).name)}</bdi></b><span>WOD</span></div>${shareBtn(wodById(w.wodId).name)}</div>`));
+  }).concat(wods.map((w) => `<div class="row" data-home-today-row="wod"><button type="button" class="row__main row__open" data-action="open-wod-sheet" data-id="${esc(w.id)}" aria-label="${esc(`${wodNameOf(w)}: ${formatWodEntry(w)}, פרטים`)}"><b><bdi>${esc(wodNameOf(w))}</bdi>${w.isPR ? ' <span class="tag">שיא</span>' : ""}</b><span><span class="num">${bidiUnit(formatWodEntry(w))}</span> · ${esc(wodEffortLabel(w.rx))}${w.partnerTag ? ` · ${bidiText(w.partnerTag)}` : ""}</span></button>${shareBtn(wodNameOf(w))}</div>`));
   // BL-115 (S4 Today): a share icon on each entry and "שיתוף היום" under them, both opening the
   // day's circle sheet (which circles see today). Only for a member who is in a circle.
   return `<div class="rows">${rows.join("")}</div>${inCircle ? `<button type="button" class="secondary-btn home-share-day" data-community-action="c-share-open" data-day="${esc(today)}">${HOME_ICONS.share}שיתוף היום</button>` : ""}`;
@@ -7099,7 +7060,9 @@ function monthRecapFor(month) {
     .map((e) => ({ date: e.date, id: e.exerciseId, name: movementHeName(movementById(e.exerciseId)), sets: e.sets }));
   const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
   const together = typeof window.communityTogetherDays === "function" ? window.communityTogetherDays(month) : null;
-  return BoxLogProgress.monthRecap({ month, sets, days, prs: monthPrEvents(month), target: weeklyTargetForRing(), together });
+  const r = BoxLogProgress.monthRecap({ month, sets, days, prs: monthPrEvents(month), target: weeklyTargetForRing(), together });
+  // BL-147: the month's WODs are counted on their own line; a WOD day already counts as a workout.
+  return { ...r, wods: wodEntries.filter((w) => w.date && w.date.startsWith(month)).length };
 }
 const countWord = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
 // Home's card: the month before, in one line, with the way in and a quiet way out.
@@ -7141,6 +7104,7 @@ function renderRecapPage() {
   const stats = r.workouts ? `<div class="recap-stats">
       ${stat(kindStat(r.workouts), r.workouts === 1 ? "אימון" : "אימונים", "workouts")}
       ${stat(kindStat(r.prs), r.prs === 1 ? "שיא חדש" : "שיאים חדשים", "prs")}
+      ${r.wods ? stat(kindStat(r.wods), r.wods === 1 ? "אימון WOD" : "אימוני WOD", "wods") : ""}
       ${r.together !== null ? stat(kindStat(r.together), r.together === 1 ? "יום יחד במעגל" : "ימים יחד במעגל", "together") : ""}
       ${r.target > 0 ? stat(kindStat(r.weeksMet), r.weeksMet === 1 ? "שבוע ביעד" : "שבועות ביעד", "weeks-met") : ""}
     </div>
@@ -7781,7 +7745,7 @@ function render() {
   }
   // BL-27: a failed device read shows on every screen; Log, History and WODs draw it in place already.
   const loadBanner = storageLoadFailed && !["add", "history", "wod"].includes(tab) ? `<div class="load-failed-dock">${storageBannerHtml()}</div>` : "";
-  document.getElementById("content").innerHTML = loadBanner + content + cloudOverlay + renderEditSheet() + renderAppConfirmSheet();
+  document.getElementById("content").innerHTML = loadBanner + content + cloudOverlay + renderEditSheet() + renderWodSheet() + renderAppConfirmSheet();
   // The toast is NOT part of #content any more - it is painted into its own
   // dock inside #bottomNavWrap so that it can be positioned against the
   // bottom nav instead of against the viewport (finding 1; see
@@ -8141,6 +8105,7 @@ function renderWodDetailCard(w) {
               <span class="flex items-center gap-6">
                 <span class="u-fs-13 mono">${bidiUnit(formatWodEntry(e))}</span>
                 ${typeof window.renderShareControl === "function" ? window.renderShareControl("wod_entry", e.id) : ""}
+                <button type="button" class="link-btn" data-action="open-wod-sheet" data-id="${esc(e.id)}" aria-label="${esc(`${fmtDate(e.date)}: ${formatWodEntry(e)}, פרטים`)}">פרטים</button>
               </span>
             </div>
             ${e.notes ? `<div class="u-c-text-muted u-fs-12">${bidiText(e.notes)}</div>` : ""}
@@ -8442,6 +8407,7 @@ document.addEventListener("keydown", (e) => {
 registerAppDialog("appConfirm", { overlayId: "appConfirmOverlay", isOpen: () => !!appConfirmDialog, close: closeAppConfirm });
 // After appConfirm on purpose: a delete asked from inside the edit sheet stacks on top, and Escape closes it first.
 registerAppDialog("editSheet", { overlayId: "editSheetOverlay", isOpen: () => !!editSheet, close: closeEditSheet });
+registerAppDialog("wodSheet", { overlayId: "wodSheetOverlay", isOpen: () => !!wodSheet, close: closeWodSheet });
 // Second, and for the same reason: support is opened FROM the Settings sheet
 // and sits on top of it, so while it is up BOTH are open. currentAppDialog()
 // returns the first open entry in insertion order, so registering support
@@ -9250,6 +9216,11 @@ document.addEventListener("click", (e) => {
   else if (action === "reset-wod-log-date") { wodLogDate = todayISO(); wodLogDateExplicitlyChosen = false; renderWodContent(); }
   else if (action === "cancel-edit-wod-entry") { cancelEditWodEntry(); }
   else if (action === "edit-wod-entry") { startEditWodEntry(el.dataset.id); }
+  // BL-147: a logged WOD opens its sheet; edit, share and delete start from there.
+  else if (action === "open-wod-sheet") { openWodSheet(el.dataset.id); }
+  else if (action === "close-wod-sheet") { if (el === e.target) closeWodSheet(); }
+  else if (action === "wod-sheet-edit") { const id = el.dataset.id; closeWodSheet({ noFocus: true }); startEditWodEntry(id); pageScrollTo(0); }
+  else if (action === "wod-sheet-share") { const day = el.dataset.day; closeWodSheet({ noFocus: true }); dispatchCommunityAction("c-share-open", { day }); }
   else if (action === "open-picker") { openPicker(el.dataset.target); }
   else if (action === "close-picker") {
     if (el.id === "pickerOverlay" && e.target !== el) return;
@@ -9446,6 +9417,19 @@ document.addEventListener("click", (e) => {
     setBackupConsent("yes");
     dispatchCommunityAction("backup-enable");
     showToast("הגיבוי האוטומטי פעיל. אפשר לכבות בכל שלב ב״אני״, בגיבוי.");
+    render();
+  }
+  else if (action === "account-backup-answer") {
+    const sw = document.getElementById("accountBackupSwitch");
+    const yes = !sw || sw.checked;
+    if (typeof window.communityAnswerAccountBackup === "function") {
+      window.communityAnswerAccountBackup(yes).then((res) => {
+        if (!yes) return;
+        showToast(res && res.failed ? (res.offline ? "אין חיבור לרשת. ההעלאה תמשיך כשהחיבור יחזור." : "ההעלאה נכשלה. האימונים שמורים במכשיר.") : "היומן עלה לחשבון. מעכשיו כל שמירה מגובה.");
+        render();
+      });
+    }
+    if (!yes) showToast("בסדר. האימונים נשמרים במכשיר הזה בלבד. אפשר להפעיל בהגדרות.");
     render();
   }
   else if (action === "backup-consent-no") {

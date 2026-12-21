@@ -63,7 +63,7 @@ const counter = () => page.evaluate(() => {
 const taps = () => page.evaluate(() => window.__taps);
 const typed = () => page.evaluate(() => window.__typed);
 const count = () => page.evaluate(() => entries.length);
-const wodCount = () => page.evaluate(() => wodEntries.length); // eslint-disable-line no-undef
+const wodCount = () => page.evaluate(() => wodEntries.length);
 const momentOpen = () => page.evaluate(() => !!document.getElementById("momentOverlay")?.classList.contains("open"));
 async function home() {
   await page.evaluate(() => {
@@ -146,7 +146,7 @@ await page.locator("[data-field='wodMinutes'].stepper-val").fill("4");
 await page.locator("[data-field='wodSeconds'].stepper-val").fill("30");
 await page.locator("[data-field='wodSeconds'].stepper-val").press("Enter");
 await tap("#bottomBarBtn");
-await page.waitForFunction((a) => wodEntries.length === a + 1, w0, { timeout: 5000 }); // eslint-disable-line no-undef
+await page.waitForFunction((a) => wodEntries.length === a + 1, w0, { timeout: 5000 });
 const D = await taps(), Dt = await typed();
 check(`D a WOD (Fran): ${D} taps + ${Dt} typed fields (before 5 + 2, budget 3 + 2)`, D <= 3 && Dt <= 2);
 

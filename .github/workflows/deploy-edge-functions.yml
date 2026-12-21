@@ -66,7 +66,7 @@ on:
         required: true
         default: all
         type: choice
-        options: [all, purge_abandoned_profiles, notif_push_send, issue-recovery-code, recover-password, mfa-recovery, request-reset, transfer-put, transfer-take]
+        options: [all, purge_abandoned_profiles, notif_push_send, issue-recovery-code, recover-password, mfa-recovery, request-reset, transfer-put, transfer-take, live-check]
 permissions:
   contents: read
 concurrency:

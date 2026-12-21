@@ -1,0 +1,14 @@
+{
+  "name": "box-log-live-check",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The daily live check of box-log.pages.dev (BL-142, docs/ops/LIVE_CHECK.md). playwright is pinned exactly, the same version as scripts/e2e and scripts/browser-check.",
+  "type": "module",
+  "scripts": {
+    "live": "node run.mjs --target live",
+    "read-only": "node run.mjs --target live --mode read-only"
+  },
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}

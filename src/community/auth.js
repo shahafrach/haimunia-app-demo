@@ -1,31 +1,8 @@
 "use strict";
 // ---- Community: sign-in, sign-up and the session --------------------------
-//
-// Invite redemption, the username/password credentials, the CAPTCHA around
-// them, the anonymous session the invite gate runs on, recovery
-// verification, profile completion, and the session refresh that ties them
-// together.
-//
-// Moved out of cloud.js unchanged — every line byte-identical to what it was
-// there. Classic <script>, no IIFE, loaded before cloud.js; see
-// src/community/events.js's header for why each of those matters.
-//
-// THERE IS NO EMAIL ADDRESS IN THIS FILE, and that is the whole design.
-// usernameToEmail() maps a username to a synthetic
-// <name>@members.haimuniya.invalid address so that Supabase Auth has
-// something shaped like an email to key on and this club has no real address
-// to leak. Read CLAUDE.md's rule on member data before adding a field here.
-//
-// WHAT STAYED BEHIND, deliberately:
-//
-//   LOGIN_RECOVERY_NOTE. It is a top-level `const` that interpolates
-//   bidiText() at evaluation time, and bidiText is declared in cloud.js —
-//   which loads after this file. Moving it would throw at load. The
-//   extraction refuses to move a const whose initialiser calls something
-//   left behind, and this is the one it caught.
-//
-//   ensureCommunityDataLoaded(), which fans out into every feature's loader
-//   and belongs with the core it coordinates.
+// Invites, credentials, CAPTCHA, the anonymous session, recovery and the session refresh.
+// Classic <script>, shared scope with cloud.js. NO EMAIL ADDRESS: usernameToEmail() maps a
+// username to <name>@members.haimuniya.invalid (CLAUDE.md). History of this header: git log.
 
   async function refreshSession() {
     if (!client) return;
@@ -46,25 +23,7 @@
       // below it writes instead of dropping.
       ensureAnalyticsConfigured();
       await loadRedemption();
-      // loadProfile() and loadChallenges() stay eager - see
-      // ensureCommunityDataLoaded()'s own comment for exactly why (both
-      // gate cross-tab flows triggered from the core training-log tabs,
-      // not just from Community). loadClubFeatures() rides along with
-      // loadChallenges() rather than living in the deferred batch: with
-      // challenges data present but the club-feature gate not yet
-      // resolved, a module the club has turned off would render (its
-      // resolver defaults "on" until a row loads) for the brief window
-      // before the deferred batch finishes - loading both together closes
-      // that gap instead of leaving it to self-correct after a flash.
-      // loadNotifUnread() joins this eager batch too (fresh-eyes audit):
-      // the main header's notification badge (app.js, every tab, not only
-      // Community) reads window.communityUnreadCount() and needs a real
-      // number from the very first paint after a restored session, not
-      // only once the member happens to visit Community and triggers
-      // ensureCommunityDataLoaded()'s deferred batch. It is one cheap RPC
-      // (notif_unread_count), not the ~15-call bundle PERF-1 deliberately
-      // keeps deferred, so promoting only this one call here does not
-      // reopen that tradeoff.
+      // Eager on purpose: the profile and the header badge's unread count (PERF-1, fresh-eyes audit; git log).
       await Promise.all([loadProfile(), loadNotifUnread()]);
       // Circles: the member's list, then any invite link that was waiting for
       // this session (join_circle), then their own target.
@@ -1055,8 +1014,38 @@
     if (typeof window.haimuniaLogOwnerIs === "function" && !(await window.haimuniaLogOwnerIs(uid))) return;
     if (state.user && state.user.id === uid) uploadHistoryNow();
   }
+  // BL-147: the backup answer is per account. An account that never answered (signed up before
+  // 5.6.3) and whose log has not gone up is asked once, yes preselected, where S5 is asked.
+  const BACKUP_ANSWER_KEY = "haimunia-demo:backupAnswerFor";
+  function accountBackupAnswer() {
+    try { const v = JSON.parse(localStorage.getItem(BACKUP_ANSWER_KEY) || "null"); return v && typeof v.uid === "string" ? v : null; } catch (e) { return null; }
+  }
+  function recordAccountBackupAnswer(yes) {
+    if (!state.user || state.user.is_anonymous) return;
+    try { localStorage.setItem(BACKUP_ANSWER_KEY, JSON.stringify({ uid: state.user.id, answer: yes ? "yes" : "no" })); } catch (e) { /* asked again next open */ }
+  }
+  window.communityAccountBackupOwed = function () {
+    if (!configured || !state.user || state.user.is_anonymous) return false;
+    const uid = state.user.id;
+    // After this session's first pull: the question is about this device's log, as it is then.
+    if (pulledFor !== uid) return false;
+    const a = accountBackupAnswer();
+    if (a && a.uid === uid) return false;
+    return localStorage.getItem(HISTORY_SYNCED_KEY) !== uid || backupOptedOut() || !state.syncEnabled;
+  };
+  // The card's answer. Yes is the sign-up yes: the whole device log goes up under this account.
+  window.communityAnswerAccountBackup = async function (yes) {
+    if (!state.user || state.user.is_anonymous) return null;
+    recordAccountBackupAnswer(yes);
+    if (!yes) { applySignupBackupChoice(false); rerender(); return null; }
+    if (typeof window.haimuniaSetBackupConsent === "function") window.haimuniaSetBackupConsent("yes");
+    if (typeof clearSyncHolds === "function") clearSyncHolds();
+    rerender();
+    return uploadHistoryNow();
+  };
   // The sign-up step's answer (the switch on the account form, default on).
   function applySignupBackupChoice(yes) {
+    recordAccountBackupAnswer(yes);
     if (typeof window.haimuniaSetBackupConsent === "function") window.haimuniaSetBackupConsent(yes ? "yes" : "later");
     if (yes) { uploadHistoryNow(); return; }
     localStorage.setItem(BACKUP_OPTOUT_KEY, "1");
