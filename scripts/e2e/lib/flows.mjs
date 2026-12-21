@@ -112,7 +112,14 @@ export async function clearIncidentals(s, p) {
 const quiet = { note() {}, flag() {}, check() {} };
 // BL-101 (S4): three tabs. The log is היום's log button, progress (שיאים) a יומן segment; each
 // route is the taps a member makes, in order.
-const nav = (...sels) => async (p) => { await clearIncidentals(p.s || quiet, p); for (const sel of sels) await p.tap(sel); };
+// WP-D (I-24): Me is a sheet over the tab bar; a member closes it (סיום) before tapping a tab.
+export async function closeMe(p) {
+  if (!(await p.page.evaluate(() => !!document.querySelector("#meSheet.open")).catch(() => false))) return false;
+  await p.tap("#meSheet .me-sheet__done");
+  await p.page.waitForFunction(() => !document.querySelector("#meSheet.open"), null, { timeout: 4000 }).catch(() => {});
+  return true;
+}
+const nav = (...sels) => async (p) => { await closeMe(p); await clearIncidentals(p.s || quiet, p); for (const sel of sels) await p.tap(sel); };
 export const goHome = nav("#tabHomeBtn");
 export const goCircle = nav("#tabCommunityBtn");
 export const goLog = nav("#tabHomeBtn", ".home-log-cta");

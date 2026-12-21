@@ -105,7 +105,7 @@ test("the gate order is: choice-or-login -> (bootstrap) -> invite code -> set cr
   // really about.
   const choiceGate = body.indexOf('if (!state.signupStarted && state.ui.gateView !== "login") {');
   const loginGate = body.indexOf("if (!state.signupStarted) {");
-  const bootstrapGate = body.indexOf("ensureAnonymousSession();");
+  const bootstrapGate = body.indexOf("ensureAnonymousSession({ fromRender: true });"); // Wave 5.8: the render waits after a failure
   const redemptionGate = body.indexOf("if (!inAny && !state.redemption && !meWithoutCircle && !state.circles.createIntent) return renderJoinStep();");
   const credentialsGate = body.indexOf("if (state.user.is_anonymous) {");
   const profileGate = body.indexOf("if (!state.profile ||");
