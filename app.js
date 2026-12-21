@@ -50,22 +50,6 @@ function isBarbellMovement(id) {
 }
 
 // ---------- Bidi isolation ----------
-// A BINDING, not a definition. bidiText/bidiHtml live in
-// src/shared/safe-helpers.js, and its header carries the whole rationale:
-// what the two halves of the defect are, where the run boundaries fall, why
-// the run-level isolation is gated on a line resolving RTL, and the rules
-// about where these may and may not be used (never in an attribute, inside
-// <textarea>, inside <option>, or inside SVG <text> - those keep bare esc();
-// .mono runs keep bare esc() too).
-//
-// It was promoted there the moment the run-level half landed. Two copies of a
-// one-line <bdi> wrapper were a manageable duplication; two copies of a
-// run-detection algorithm are not, and the drift failure mode is silent - one
-// copy quietly stops isolating and nobody sees a broken string, only a
-// plausible wrong workout.
-//
-// SAFE is src/constants.js's `const SAFE = window.BoxLogSafe`, and
-// src/constants.js loads immediately before this file (index.html:1592-1596).
 var bidiText = SAFE.bidiText;
 // The measurement-shaped sibling: a number, its Hebrew unit and whatever
 // multiplies them, with the base direction STATED as RTL instead of inferred
@@ -499,6 +483,7 @@ let wodScaledWeight = 20;
 let wodScaledWeights = [];
 let wodScaledWodId = null;
 let wodAmrapMinutes = 12;
+let wodEmomRounds = null, wodEmomLoad = 0, wodPartnerUserId = null, wodPartnerPicked = ""; // EMOM: rounds done (null = all); a circle partner
 let wodNotes = "";
 // Free-text tag for a partner WOD ("with Dana", a team name, ...) — per
 // entry (who you partnered with varies attempt to attempt), unlike
@@ -523,6 +508,8 @@ let builderEmomMinutes = 10;
 // Optional, any non-EMOM format — reference-only, never enforced. 0 = no cap.
 let builderTimeCapMinutes = 0;
 let builderRounds = 1; // BL-148: a For Time's rounds (1 = once through)
+// BL-148 (daily use): the whiteboard as typed (one line or several), its rep scheme, a partner WOD.
+let builderBoard = "", builderScheme = "", builderPartner = false;
 let confirmClear = false;
 let storageOK = true;
 let storageLoadFailed = false; // BL-27: the device read failed (not a save)
@@ -1187,20 +1174,6 @@ async function loadCommunityClaimed() {
   } catch (e) { /* first run, nothing claimed yet */ }
 }
 // Sends only the codes not sent before from this device. ach_claim is
-// idempotent for non-repeatable codes, so a stale local set never
-// double-writes server-side; the guard just keeps the call small and quiet.
-// Live bug hunt, round 10 (2026-09-11): fresh codes used to be marked
-// claimed (and persisted to disk) BEFORE knowing whether the server had
-// actually received them, and the RPC call was never awaited - confirmed
-// live, an achievement crossed while offline was permanently marked
-// claimed on this device, the rejected RPC surfaced as an uncaught "Failed
-// to fetch", and the real Community-side record (member_achievements) was
-// never written - and never retried, even once connectivity came back,
-// because the code was already (wrongly) considered claimed. Now only
-// marks a code claimed once claimCommunityAchievements() confirms the
-// server actually processed the request (returns an array, even an empty
-// one) rather than failing (returns null, the same shape as an offline
-// fetch or a caught exception) - see that function's own comment.
 async function syncCommunityMilestones() {
   if (typeof window.isCommunitySignedIn !== "function" || !window.isCommunitySignedIn()) return;
   if (typeof window.claimCommunityAchievements !== "function") return;
@@ -1262,20 +1235,6 @@ function celebrateAfterSave(prLabel, savedLabel, undo) {
   }
   if (!prLabel) {
     // FOUND BY WALKING IT (round 10): an ordinary save - not a first entry, not
-    // a PR, not a new badge - gave the member almost nothing back. The button
-    // stayed enabled with the same weight and reps still loaded, and the only
-    // change on screen was one more line in the session list. A member unsure
-    // whether the tap registered tapped again and logged the set twice.
-    //
-    // A confirmation, not a dedupe: two identical sets ARE a normal thing to
-    // log (three sets of 90x5 is three real rows), so refusing or merging the
-    // second one would break the most ordinary flow in the app to fix a
-    // feedback problem. Telling the member the save landed is the actual fix.
-    // render() is what PAINTS a toast - showToast() only stores it (see the
-    // note beside the restore-failed toast). Both callers here have already
-    // rendered by this point, so without this the confirmation would sit in
-    // pendingToast until some unrelated render happened to flush it, which is
-    // to say: it would look implemented and do nothing.
     if (savedLabel) { if (typeof undo === "function") offerUndo(savedLabel, undo); else showToast(savedLabel); render(); }
     return;
   }
@@ -2164,21 +2123,6 @@ function shouldShowBackupConsent() {
   if (backupConsent !== null) return false;
   if (totalLoggedEntries() < 1) return false;
   // S4 is owed an answer before S5 may ask its own question.
-  //
-  // THIS USED TO READ `celebrationIsOpen()` AND THAT WAS A BUG, exposed when
-  // cloud.js's consent guard removed an async hop from the first-save path.
-  // "The arrival overlay has the .open class at this instant" and "the member
-  // has dismissed the arrival card" are different claims, and only the second
-  // is what S5 means. The first is a race: the consent card is evaluated by
-  // the render() inside saveSet(), which runs BEFORE celebrateFirstLog() —
-  // so whether it saw an open overlay depended entirely on how many
-  // microtasks happened to sit between the two, and an unrelated change in
-  // cloud.js was enough to flip it.
-  //
-  // firstLogArrivalPending is set synchronously at the moment the save
-  // decides it owes an arrival card, before that render can run, and cleared
-  // when the card is actually dismissed. No amount of re-interleaving can
-  // move it, because nothing observes the DOM to compute it.
   if (firstLogArrivalPending) return false;
   return cloudBackupConfigured();
 }
@@ -2584,20 +2528,6 @@ async function queueAllLocalRecordsForSync() {
 }
 
 // ---- BL-141: everything else the member keeps, on every device ----------
-// The log syncs record by record above. What a member set or dismissed (style,
-// theme, text size, rest timer, targets, the done and recap dismissals, the
-// medals already announced, share preferences, session notes, WOD movement
-// tags) syncs here, by comparing it with what was last sent or received
-// (SETTINGS_SNAPSHOT_KEY) and queueing only what changed, as 'setting' rows
-// (session notes as 'session_note'). Last write wins by updatedAt.
-//
-// Device-only BY RULE, and so absent from both lists: body weight; the sync
-// machinery itself (consent, opt-out, cursors, the log owner, the outbox);
-// session, security and device identity (tokens, passkeys, MFA, the push
-// endpoint, the actor key); and facts about this install (install banners,
-// first-open date, last seen version, last file export). The inventory with
-// every key is in the BL-141 PR.
-// Literal names, not the *_KEY constants: most of those are declared further down this file.
 const SYNCED_LOCAL_SETTINGS = Object.freeze([
   "haimunia-demo:theme", "haimunia-demo:transparency", "haimunia-demo:style", "haimunia-demo:textScale", "haimunia-demo:emoji",
   "haimunia-demo:restSeconds", "haimunia-demo:restNotify", "haimunia-demo:recapDismissed", "haimunia-demo:personalWeeklyTarget", "haimunia-demo:momentWeekMet",
@@ -2914,20 +2844,6 @@ function prefillFromLast() {
   render();
 }
 // ---------- Confirm + undo for the offline log ----------
-// cloud.js already owns exactly this pattern for the community half
-// (askConfirm / closeConfirm / runConfirm + renderConfirmSheet, pinned by
-// test/community-confirm-flow.test.mjs), built precisely because three
-// different destructive-action patterns had grown side by side. It lives
-// inside that file's IIFE and never reaches window, so this side of the wall
-// cannot call it — what follows is the same pattern, the same markup, the
-// same two-button shape, deliberately NOT a third visual language and
-// deliberately not window.confirm(), which that same work removed.
-//
-// The finding that brought it here was an asymmetry, not a missing dialog:
-// blocking a club member confirms, deleting a post confirms, and deleting
-// the only data in this app that cannot be recreated — a logged set — did
-// not. A second finding was that no confirmation in the app names its
-// subject, so every message built below says which exercise and which set.
 let appConfirmDialog = null;
 // #content is rebuilt wholesale by render(), so the element that opened the
 // dialog is a stale node by the time we close it. The opener is re-found by
@@ -2949,7 +2865,9 @@ function restoreAppConfirmFocus() {
   if (el && typeof el.focus === "function") el.focus();
 }
 function closeAppConfirm() {
+  const c = appConfirmDialog;
   appConfirmDialog = null;
+  if (c && c.onCancel) setTimeout(c.onCancel, 0);
   // appConfirmDialog is already null, so this dialog no longer counts as open.
   // A confirm raised from inside another dialog (askDeleteCustomWod from the
   // WOD picker, say) must not unlock the page that dialog is still covering.
@@ -2970,6 +2888,7 @@ function runAppConfirm() {
   else if (c.action === "delete-custom-wod") deleteCustomWod(c.payload.id);
   else if (c.action === "save-set") saveSet(true);
   else if (c.action === "save-wod") saveWod(true);
+  else if (c.onConfirm) c.onConfirm();
   else render();
 }
 function renderAppConfirmSheet() {
@@ -3248,18 +3167,18 @@ function wodParseLine(s, he) {
   if ((m = (he ? /^(\d+)\s+סבבים(?:\s+של\s+(\d+))?[^:]*:\s*/ : /^(\d+)\s+rounds?(?:\s+of\s+(\d+))?[^:]*:\s*/i).exec(s))) { out.rounds = +m[1]; out.each = m[2] || ""; s = s.slice(m[0].length); }
   if ((m = /^(\d+(?:-\d+)+(?:\.\.\.\d+)?|\d+ עד \d+)\s*:?\s*/.exec(s))) { out.scheme = m[1]; s = s.slice(m[0].length); }
   const timeRe = he ? /,?\s*על זמן$/ : /,?\s*for time$/i;
-  let parts = s.split(/\s*,\s*/).map((p) => p.replace(timeRe, "").trim()).filter((p) => p && !/^לפי /.test(p));
+  let parts = s.split(/\s*[,\n]\s*/).map((p) => p.replace(timeRe, "").trim()).filter((p) => p && !/^לפי /.test(p));
   if (out.scheme && parts.length === 1) parts = parts[0].split(he ? /\s+ו(?=\S)/ : /\s+(?:&|and)\s+/i);
   out.items = parts.map((p) => {
     const r = /^(\d+(?:[.:]\d+)?(?:m|mi|cal|")?)\s+(.+)$/i.exec(p);
     let name = r ? r[2] : p, kg = 0;
-    const k = /\s*@\s*(\d+(?:\.\d+)?)\s*kg$/i.exec(name);
+    const k = /\s*@?\s*(\d+(?:\.\d+)?)\s*(?:kg|ק["״]ג)$/i.exec(name);
     if (k) { kg = +k[1]; name = name.slice(0, k.index); }
     return { reps: r ? r[1] : "", name: name.trim(), kg };
   });
   return out;
 }
-function wodMoveNames(en) { const he = wodMoveHe(en); return he ? { he, en } : { he: en, en: "" }; }
+function wodMoveNames(en) { const he = /[\u05d0-\u05ea]/.test(en) ? "" : wodMoveHe(en); return he ? { he, en } : { he: en, en: "" }; }
 function wodPlan(w) {
   const p = { fmt: "", minutes: 0, cap: 0, rounds: 0, scheme: "", moves: [] };
   if (!w) return p;
@@ -3280,7 +3199,8 @@ function wodPlan(w) {
   p.minutes = en.minutes || (he && he.minutes) || (p.fmt === "AMRAP" && w.timeCapSeconds ? Math.round(w.timeCapSeconds / 60) : 0);
   p.cap = p.fmt === "For Time" ? w.timeCapSeconds || 0 : 0;
   p.rounds = en.rounds || (he && he.rounds) || (w.rounds > 1 ? w.rounds : 0);
-  p.scheme = en.scheme || (he && he.scheme) || "";
+  p.scheme = w.scheme || en.scheme || (he && he.scheme) || "";
+  p.partner = w.partner === true;
   const each = en.each || (he && he.each) || "";
   const pair = !!he && he.items.length === en.items.length;
   p.moves = (he || en).items.map((it, i) => {
@@ -3289,6 +3209,11 @@ function wodPlan(w) {
   });
   return p;
 }
+// The benchmarks' prescribed loads, men/women, as the whiteboard writes them.
+const WOD_RX_LOADS = { fran: "תראסטר 43/29", grace: "61/43", isabel: "61/43", diane: "דדליפט 102/70", elizabeth: "קלין 61/43",
+  karen: "כדור 9/6", helen: "קטלבל 24/16", nancy: "43/29", jackie: "תראסטר 20/15", kelly: "כדור 9/6", eva: "קטלבל 32/24",
+  amanda: "סנאץ' 61/43", "fight-gone-bad": "כדור 9/6, סומו היי פול ופוש פרס 34/25", dt: "70/47", randy: "34/25", nate: "קטלבל 32/24",
+  danny: "פוש פרס 52/34", badger: "43/29", "the-seven": "תראסטר 61/43, דדליפט 111/75, קטלבל 32/24", hansen: "קטלבל 32/24, סקוואט 61/43", glen: "61/43" };
 // A custom WOD saved with no name of its own, or with a word that names nothing ("אימון"), is titled by
 // its format and time, as the whiteboard would.
 const WOD_GENERIC_NAMES = new Set(["אימון", "אימונים", "wod", "ווד", "workout", "אימוןהיום", "wodהיום", "ווdהיום"]);
@@ -3307,6 +3232,8 @@ function wodMetaParts(w, p) {
   if (p.fmt === "EMOM") out.push("תחנה בכל דקה, לפי הסדר");
   if (p.fmt === "For Time" && !p.rounds && !p.scheme && p.moves.length >= 5) out.push("צ'יפר: הכול ברצף, פעם אחת");
   if (p.cap) out.push(`מגבלת זמן ${formatClock(p.cap)}`);
+  if (p.partner) out.push("בזוגות");
+  if (w && WOD_RX_LOADS[w.id]) out.push(`Rx: ${WOD_RX_LOADS[w.id]} ק״ג`);
   return out;
 }
 // The result as the whiteboard writes it, with nothing at zero.
@@ -3317,7 +3244,11 @@ function wodScoreText(e) {
     const r = e.rounds || 0, x = e.reps || 0;
     return [r > 0 ? (r === 1 ? "סבב אחד" : `${r} סבבים`) : "", x > 0 ? (x === 1 ? "חזרה אחת" : `${x} חזרות`) : ""].filter(Boolean).join(" + ");
   }
-  if (e.scoreType === "emom") { const reps = (e.emomReps || []).filter((n) => n > 0); return reps.length ? `${reps.join(" · ")} חזרות` : ""; }
+  if (e.scoreType === "emom") {
+    const w = wodById(e.wodId), n = (w && w.emomMinutes) || 0, kg = Number(e.weight) > 0 ? ` · ${kgText(e.weight)} ק״ג` : "";
+    if (typeof e.emomRounds === "number") return (n && e.emomRounds >= n ? `כל ${n} הסבבים` : n ? `${e.emomRounds} מתוך ${n} סבבים` : `${e.emomRounds} סבבים`) + kg;
+    const reps = (e.emomReps || []).filter((x) => x > 0); return reps.length ? `${reps.join(" · ")} חזרות` : "";
+  }
   return Number(e.weight) > 0 ? `${kgText(e.weight)} ק״ג` : "";
 }
 // The share card's big number and the word under it.
@@ -3325,7 +3256,7 @@ function wodHero(e) {
   const r = e.rounds || 0, x = e.reps || 0;
   return e.scoreType === "time" ? { hero: formatClock(e.timeSeconds || 0), unit: "זמן" }
     : e.scoreType === "amrap" ? (x > 0 ? { hero: `${r}+${x}`, unit: "סבבים + חזרות" } : { hero: String(r), unit: "סבבים" })
-    : e.scoreType === "emom" ? { hero: (e.emomReps || []).join("·"), unit: "חזרות בכל תחנה" } : { hero: kgText(e.weight || 0), unit: "ק״ג" };
+    : e.scoreType === "emom" ? (typeof e.emomRounds === "number" ? { hero: String(e.emomRounds), unit: "סבבים" } : { hero: (e.emomReps || []).join("·"), unit: "חזרות בכל תחנה" }) : { hero: kgText(e.weight || 0), unit: "ק״ג" };
 }
 function wodEffortShort(rx) { return rx === WOD_EFFORT_PLUS ? "Rx+" : rx ? "Rx" : "Scaled"; }
 function wodEffortPill(rx) { return `<span class="wod-pill wod-pill--${rx === WOD_EFFORT_PLUS ? "plus" : rx ? "rx" : "scaled"}" lang="en">${wodEffortShort(rx)}</span>`; }
@@ -4539,9 +4470,11 @@ function formatWodBest(id) {
   // "—" next to results they had actually logged. Rx stays first (it is the
   // prescribed version, the one comparable to everybody else's), Rx+ second
   // because it is also at-or-above prescribed, Scaled last.
+  // BL-148: an EMOM shows its latest result, not "—"; a best that is not Rx says which it is.
+  if (w.scoreType === "emom") { const l = wodEntriesFor(id)[0]; return (l && wodScoreText(l)) || "—"; }
   const effort = bestWodEffort(id);
   if (effort === null) return "—";
-  return formatWodScore(w.scoreType, bestWodScore(id, null, effort));
+  return formatWodScore(w.scoreType, bestWodScore(id, null, effort)) + (effort === true ? "" : ` · ${wodEffortShort(effort)}`);
 }
 // The score-to-text half of formatWodBest(), on its own so the benchmark
 // tracker prints a time, a rounds+reps and a load the same way the WOD tab
@@ -4553,17 +4486,29 @@ function formatWodScore(scoreType, value) {
   return `${value} ק״ג`;
 }
 
+function wodByName(n) { return allWods().find((w) => w.name.toLowerCase() === String(n).toLowerCase()); }
 async function addCustomWod(name, scoreType, desc, extra) {
   const trimmed = cleanStr(name, LIMITS.nameLen);
   if (!trimmed) return;
   if (!WOD_SCORE_TYPES.includes(scoreType)) return;
-  const existing = allWods().find((w) => w.name.toLowerCase() === trimmed.toLowerCase());
+  const existing = wodByName(trimmed);
   // Live bug hunt (2026-09-11): this branch silently discarded everything the
   // member just built (format, movements, EMOM rotation, time cap...) and
   // swapped in the pre-existing WOD of that name instead, with no message at
   // all - confirmed live via the WOD builder. Redirecting to the existing WOD
   // is kept (a name is still a name), but it's no longer silent.
-  if (existing) { showToast(`כבר קיים אימון בשם "${trimmed}". נבחר האימון הקיים, והשינויים שבניתם לא נשמרו.`); choosePickedWod(existing.id); closeWodPicker(); closeWodBuilder(); render(); return; }
+  // BL-148: boxes reuse names ("AMRAP 12") every week. A name match asks; no keeps the build as a new
+  // dated WOD, so a different workout is never compared with this one. Never discards the build.
+  if (existing && !(extra && extra.asNew)) {
+    const last = wodEntriesFor(existing.id)[0];
+    askAppConfirm({ title: last ? `אותו אימון כמו ב-${fmtDate(last.date)}?` : `אותו אימון כמו "${trimmed}" הקיים?`,
+      message: `כבר יש אימון בשם "${trimmed}". אם זה אותו אימון, התוצאות יושוו. אם לא, הוא יישמר כאימון חדש עם התאריך.`,
+      confirmLabel: "כן, אותו אימון", cancelLabel: "לא, אימון חדש",
+      onConfirm: () => { choosePickedWod(existing.id); closeWodPicker(); closeWodBuilder(); tab = "wod"; wodSubTab = "log"; render(); },
+      onCancel: () => { let n = `${trimmed} · ${fmtDate(todayISO())}`; for (let k = 2; wodByName(n); k++) n = `${trimmed} · ${fmtDate(todayISO())} (${k})`; addCustomWod(n, scoreType, desc, { ...(extra || {}), asNew: true }); } });
+    return;
+  }
+  if (extra) delete extra.asNew;
   const id = uid("customwod");
   // extra carries scoreType-specific structured fields (currently just EMOM's
   // movement rotation — see sanitizeCustomWod) that, unlike every other
@@ -4574,6 +4519,7 @@ async function addCustomWod(name, scoreType, desc, extra) {
   choosePickedWod(id);
   closeWodPicker();
   closeWodBuilder();
+  tab = "wod"; wodSubTab = "log"; // from Home's "WOD של היום" straight to the result
   render();
 }
 
@@ -4661,6 +4607,12 @@ window.communityTrainingDays = function () {
   return Array.from(days);
 };
 window.communityDayItemFor = communityDayItemFor;
+// BL-148: a WOD logged with a circle member as partner, per day: { day: [user ids] }.
+window.communityWodPartnerDays = function (month) {
+  const out = {};
+  for (const e of wodEntries) if (e.partnerUserId && String(e.date).slice(0, 7) === String(month)) (out[e.date] = out[e.date] || []).push(e.partnerUserId);
+  return out;
+};
 
 // The one call saveSet() and saveWod() make into the community layer after a
 // save that actually landed on disk. src/community/circles.js owns every
@@ -4784,6 +4736,7 @@ function openWodBuilder(prefillName) {
   builderEmomMinutes = 10;
   builderTimeCapMinutes = 0;
   builderRounds = 1;
+  builderBoard = ""; builderScheme = ""; builderPartner = false;
   document.body.style.overflow = "hidden";
   const overlay = document.getElementById("wodBuilderOverlay");
   overlay.style.height = (window.visualViewport ? window.visualViewport.height : window.innerHeight) + "px";
@@ -4831,20 +4784,31 @@ function renderWodBuilderFormats() {
   // Every format but EMOM: a time cap (reference only). BL-148: an AMRAP's length is its time, asked
   // as such (12 minutes unless changed), and a For Time asks its rounds, so the WOD reads back whole.
   const capEl = document.getElementById("wodBuilderTimeCapOptions");
+  wodBuilderReadBoard();
   if (capEl) {
     const amrap = builderFormat === "amrap";
     capEl.innerHTML = (builderFormat && !isEmom) ? `
       <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">${amrap ? "כמה דקות" : "מגבלת זמן (אופציונלי, 0 = ללא)"}</div>
       <div class="u-mb-16 steppers">${renderStepper("timeCapMinutes", "דקות", builderTimeCapMinutes, 1, amrap ? 1 : 0, "builder-time-cap")}${builderFormat === "time" ? renderStepper("rounds", "סבבים", builderRounds, 1, 1, "builder-rounds") : ""}</div>
     ` : "";
+    if (builderFormat) capEl.innerHTML += `<label class="u-d-block u-c-text-muted u-fs-11 u-fw-700 u-mb-6" for="wodBuilderBoard">מה כתוב על הלוח (לא חובה)</label>
+      <textarea id="wodBuilderBoard" class="u-mb-8 text-input" dir="auto" rows="3" maxlength="${LIMITS.notesLen}" placeholder="שורה לכל תרגיל, לדוגמה&#10;30 KB Swings 24kg&#10;20 Burpees">${esc(builderBoard)}</textarea>
+      ${isEmom ? "" : `<input id="wodBuilderScheme" class="u-mb-8 text-input" dir="ltr" maxlength="40" placeholder="חזרות: 21-15-9 או 5 סבבים (לא חובה)" aria-label="מבנה החזרות (לא חובה)" value="${esc(builderScheme)}" />`}
+      <button type="button" class="u-mb-16 format-chip${builderPartner ? " active" : ""}" data-action="builder-partner" role="checkbox" aria-checked="${builderPartner}">בזוגות</button>`;
   }
+}
+function wodBuilderReadBoard() {
+  const b = document.getElementById("wodBuilderBoard"), sc = document.getElementById("wodBuilderScheme");
+  if (b) builderBoard = b.value;
+  if (sc) builderScheme = sc.value;
 }
 function renderWodBuilderMovements(query) {
   const el = document.getElementById("wodBuilderMovements");
   if (!el) return;
   if (typeof query === "string") builderMoveSearch = query;
   const q = builderMoveSearch.trim().toLowerCase();
-  const filtered = allWodMovementTags().filter((m) => m.name.toLowerCase().includes(q));
+  const fq = wodFold(q);
+  const filtered = allWodMovementTags().filter((m) => m.name.toLowerCase().includes(q) || (fq && wodFold(m.name).includes(fq)) || (q && wodMoveHe(m.name).includes(q)));
   const exactMatch = allWodMovementTags().some((m) => m.name.toLowerCase() === q);
   const byCategory = bag();
   filtered.forEach((m) => { (byCategory[m.category] = byCategory[m.category] || []).push(m); });
@@ -4933,6 +4897,10 @@ function toggleBuilderMovementRest(name) {
 function setBuilderFormat(format) {
   const wasEmom = builderFormat === "emom";
   builderFormat = format;
+  // The time from the last WOD of this format (a box repeats its lengths), else 12 for an AMRAP.
+  const last = customWods.slice().reverse().find((w) => w.scoreType === format);
+  if (format === "emom" && last && last.emomMinutes) builderEmomMinutes = last.emomMinutes;
+  else if (format !== "emom" && last && last.timeCapSeconds) builderTimeCapMinutes = Math.round(last.timeCapSeconds / 60);
   if (format === "amrap" && !builderTimeCapMinutes) builderTimeCapMinutes = 12;
   if (wasEmom && format !== "emom") {
     Object.keys(builderMovements).forEach((n) => { builderMovements[n].isRest = false; });
@@ -4962,6 +4930,16 @@ function createWodFromBuilder() {
     });
     return;
   }
+  wodBuilderReadBoard();
+  const board = cleanStr(builderBoard.split(/\s*\n\s*/).filter(Boolean).join(", "), LIMITS.notesLen); // one line per movement, kept as ", "
+  const sch = cleanStr(builderScheme, 40), schRounds = /^(\d+)\s*(?:rounds?|סבבים)?$/i.exec(sch);
+  const shape = { ...(builderPartner ? { partner: true } : {}), ...(sch && !schRounds ? { scheme: sch } : {}) };
+  if (builderFormat === "emom" && !activeBuilderMovementNames().length && board) {
+    const items = wodParseLine(board, false).items;
+    addCustomWod(name, "emom", board, { ...shape, ...(autoName ? { autoName } : {}), emomMinutes: builderEmomMinutes, emomMovements: items.map((i) => i.name),
+      emomMovementTypes: items.map(() => "reps"), emomTargetReps: items.map((i) => parseInt(i.reps, 10) || 0), emomTargetDurations: items.map(() => 0), emomTargetWeights: items.map((i) => i.kg || 0) });
+    return;
+  }
   if (builderFormat === "emom") {
     const emomMovements = activeBuilderMovementNames();
     if (emomMovements.length === 0) {
@@ -4978,15 +4956,17 @@ function createWodFromBuilder() {
     const emomTargetDurations = emomMovements.map((n, i) => emomMovementTypes[i] === "duration" ? (builderMovements[n].durationSeconds || 0) : 0);
     const emomTargetWeights = emomMovements.map((n, i) => emomMovementTypes[i] === "rest" ? 0 : (builderMovements[n].weight || 0));
     addCustomWod(name, "emom", emomWodDesc(builderEmomMinutes, emomMovements, emomMovementTypes, emomTargetReps, emomTargetDurations, emomTargetWeights), {
-      ...(autoName ? { autoName } : {}), emomMinutes: builderEmomMinutes, emomMovements, emomMovementTypes, emomTargetReps, emomTargetDurations, emomTargetWeights,
+      ...shape, ...(autoName ? { autoName } : {}), emomMinutes: builderEmomMinutes, emomMovements, emomMovementTypes, emomTargetReps, emomTargetDurations, emomTargetWeights,
     });
     return;
   }
   const activeMovements = {};
   for (const n of activeBuilderMovementNames()) activeMovements[n] = builderMovements[n];
-  addCustomWod(name, builderFormat, builderMovementsToDesc(activeMovements), {
+  const rounds = schRounds ? +schRounds[1] : builderFormat === "time" ? builderRounds : 0;
+  const body = [builderMovementsToDesc(activeMovements), board].filter(Boolean).join(", ");
+  addCustomWod(name, builderFormat, shape.scheme ? `${shape.scheme} ${body}` : body, {
     timeCapSeconds: builderTimeCapMinutes > 0 ? builderTimeCapMinutes * 60 : null,
-    ...(builderFormat === "time" && builderRounds > 1 ? { rounds: builderRounds } : {}), ...(autoName ? { autoName } : {}),
+    ...(rounds > 1 ? { rounds } : {}), ...shape, ...(autoName ? { autoName } : {}),
   });
 }
 // Pure by design, same reasoning as builderMovementsToDesc — a compact,
@@ -5034,20 +5014,6 @@ async function saveWod(sanityConfirmed) {
   // Live bug hunt (2026-09-11): rx-scoped now - see bestWodScore()'s comment.
   const prevBest = bestWodScore(selectedWodId, editId, wodRx);
   // Same guard as saveSet(), and missed here for the same reason the rest of
-  // this function's siblings were not: a load-format WOD is a max-lift
-  // benchmark, so it takes a raw weight and reaches the identical celebration
-  // overlay. Without this, a 400 typed where 40 was meant threw a full-screen
-  // "שיא אישי חדש" and wrote a permanent fake record, with no way back except
-  // finding and editing the entry.
-  //
-  // The first-attempt half arrived with the same fix as saveSet()'s, through
-  // the shared predicate: prevBest is rx-scoped, so "no previous best" is not
-  // only a brand-new WOD - a member's first Rx attempt at a WOD they have
-  // scaled ten times has no Rx best either, and reached the celebration with
-  // nothing standing between it and a typo. A load WOD names no movement
-  // category (the built-in library has no load entries at all; these are
-  // Custom and Club WODs), so it takes the unknown-category ceiling, which is
-  // the most forgiving one by construction.
   if (w.scoreType === "load" && !sanityConfirmed
       && weightNeedsSanityCheck(wodWeight, prevBest, firstSetWeightCeiling(null))) {
     // savingWod is cleared by this function's own finally, not here.
@@ -5077,7 +5043,11 @@ async function saveWod(sanityConfirmed) {
   // Only the loggable stations are stored: a rest minute has nothing to
   // log, and the older app (whose entries members already have on disk)
   // wrote emomReps this way. startEditWodEntry() re-expands it.
-  else if (w.scoreType === "emom") entry.emomReps = wodEmomReps.filter((_, i) => w.emomMovementTypes?.[i] !== "rest");
+  else if (w.scoreType === "emom") {
+    entry.emomReps = wodEmomReps.filter((_, i) => w.emomMovementTypes?.[i] !== "rest");
+    entry.emomRounds = Math.max(0, Math.min(w.emomMinutes || LIMITS.minutes, wodEmomRounds === null ? w.emomMinutes || 0 : wodEmomRounds));
+    if (wodEmomLoad > 0) entry.weight = wodEmomLoad;
+  }
   else entry.weight = wodWeight;
   entry.notes = wodNotes.trim() || null;
   entry.scaledWeight = wodRx === false ? wodScaledWeight : null;
@@ -5092,6 +5062,7 @@ async function saveWod(sanityConfirmed) {
     try { await dbAddCustomWod(w); } catch (err) { noteStorageError(err); }
   }
   entry.partnerTag = cleanStr(wodPartnerTag, LIMITS.partnerTag) || null;
+  if (wodPartnerUserId && entry.partnerTag && entry.partnerTag === wodPartnerPicked) entry.partnerUserId = wodPartnerUserId;
 
   // EMOM has no cross-attempt scoring (yet) — see bestWodScore/scoreValue.
   const val = scoreValue(entry);
@@ -5110,6 +5081,7 @@ async function saveWod(sanityConfirmed) {
   wodEntries.sort((a, b) => (b.ts || 0) - (a.ts || 0));
   wodNotes = "";
   wodPartnerTag = "";
+  wodPartnerUserId = null; wodEmomRounds = null; wodEmomLoad = 0;
   editingWodEntryId = null;
   wodLogDate = todayISO();
   wodLogDateExplicitlyChosen = false;
@@ -5181,6 +5153,8 @@ async function startEditWodEntry(id) {
   wodScaledWeight = entry.scaledWeight || 20;
   wodScaledWeights = Array.isArray(entry.scaledWeights) ? entry.scaledWeights.slice() : [];
   wodScaledWodId = entry.wodId;
+  wodPartnerUserId = entry.partnerUserId || null; wodPartnerPicked = entry.partnerUserId ? entry.partnerTag || "" : "";
+  wodEmomRounds = typeof entry.emomRounds === "number" ? entry.emomRounds : null; wodEmomLoad = entry.scoreType === "emom" ? Number(entry.weight) || 0 : 0;
   if (entry.scoreType === "time") { wodMinutes = Math.floor((entry.timeSeconds || 0) / 60); wodSeconds = (entry.timeSeconds || 0) % 60; }
   else if (entry.scoreType === "amrap") { wodRounds = entry.rounds || 0; wodReps = entry.reps || 0; }
   else if (entry.scoreType === "emom") {
@@ -5680,20 +5654,6 @@ function renderLogTab() {
         <div class="flex wrap gap-8">
           ${recent.map((e) => {
             // TAP TO PREFILL (2026-09-15). These chips existed already and were
-            // read-only decoration: the member could SEE that they squatted
-            // 100x5 on Sunday and then had to dial 100 back in by hand, which
-            // from the default is ~32 taps of a 2.5kg stepper.
-            //
-            // This is the one mechanic Hevy and Strong both build their whole
-            // logging loop around - a "previous" column you tap to copy
-            // forward - and the reason reviewers call those apps fast. Ours is
-            // strictly better suited to it: we log AFTER training, so the
-            // member is reconstructing a session they have already done, and
-            // the most likely value for today is a value from a recent day.
-            //
-            // Duration entries are deliberately not tappable: they carry no
-            // weight/reps/sets triple to copy, so a tap would silently do
-            // nothing, which is worse than a chip that plainly isn't a button.
             const fillable = !isDuration && typeof e.weight === "number" && typeof e.reps === "number";
             const label = `${esc(fmtDate(e.date))}: <span class="u-c-text">${bidiUnit(setText(e))}</span>`;
             if (!fillable) return `<span class="u-bg-surface-sunken u-r-10 u-p-6-10 u-fs-12_5 u-fw-700 u-c-text-muted mono">${label}</span>`;
@@ -5881,19 +5841,6 @@ function renderRecordRow(m, byExercise, current) {
     ${sparkSvg(g.ests.map((x) => x.v))}<span class="end" aria-hidden="true"><span class="num">${esc(estKgText(g.best))}</span><small>${gainHtml}</small></span><span class="sr-only">${esc(said)}</span>${JOURNAL_CHEV}</button>`;
 }
 // The lift's page (S4 "pageLift"): the best estimate with the gain since the first entry, the
-// lift's chart and records (renderDetailCard), every set newest first, and "רישום היום".
-// A progress chart plots progress over TIME (day to day), not every set —
-// several sets logged in one session are reps of the same workout, not
-// separate data points, and plotting one per set put multiple points on
-// the exact same date (reported directly, screenshots showing "10.09"
-// three times on one chart). Standard practice in every fitness tracker
-// that does this well (Strong, Hevy, ...): one point per day, the best
-// set of that day. Collapses `entries` to at most one per distinct date,
-// keeping whichever entry scores highest under `valueOf` — the trend/PR
-// math downstream already only cares about one number per day, so this
-// is the one place that needs to change, not renderChart or the RM table
-// (bestEst1RM/repRecordFor already take a global max across all sets
-// regardless of day, which was never the part that was wrong).
 function bestPerDay(entries, valueOf) {
   const byDate = new Map();
   for (const e of entries) {
@@ -6972,7 +6919,8 @@ function renderHomeComposer() {
     // WP-B: the recent WODs and the benchmarks on the card itself, so a WOD is one tap from the segment.
     const bench = BENCHMARK_WOD_IDS.filter((id) => !recent.includes(id) && wodById(id)).slice(0, 5 - recent.length);
     body = `<div class="chips">${recent.concat(bench).map((id) => { const l = wodEntriesFor(id)[0]; return `<button type="button" class="chip" data-action="home-wod" data-id="${esc(id)}"><b><bdi>${esc(wodTitle(wodById(id)))}</bdi></b><span>${l ? `<span class="num">${bidiUnit(wodScoreText(l) || formatWodEntry(l))}</span>` : "בנצ'מרק"}</span></button>`; }).join("")}
-      <button type="button" class="chip chip--ghost" data-action="switch-tab" data-tab="wod"><b>מהספרייה</b><span>או WOD חדש</span></button></div>`;
+      <button type="button" class="chip chip--ghost" data-action="open-wod-builder" data-name="" data-home-wod-today><b>WOD של היום</b><span>מהלוח</span></button>
+      <button type="button" class="chip chip--ghost" data-action="switch-tab" data-tab="wod"><b>מהספרייה</b><span>בנצ'מרקים ושלי</span></button></div>`;
   } else {
     const last = homeLastLift();
     const lastM = last && movementById(last.exerciseId);
@@ -7418,9 +7366,11 @@ const FIELD_ACTIONS = {
   },
   "wod-step": {
     max: (field) => FIELD_MAX[field] ?? LIMITS.weight,
-    get: (field) => ({ wodMinutes, wodSeconds, wodRounds, wodReps, wodWeight, wodScaledWeight, wodAmrapMinutes })[field],
+    get: (field) => ({ wodMinutes, wodSeconds, wodRounds, wodReps, wodWeight, wodScaledWeight, wodAmrapMinutes, wodEmomRounds, wodEmomLoad })[field],
     set: (field, value) => {
       if (field === "wodAmrapMinutes") wodAmrapMinutes = value;
+      else if (field === "wodEmomRounds") wodEmomRounds = value;
+      else if (field === "wodEmomLoad") wodEmomLoad = value;
       else if (field === "wodMinutes") wodMinutes = value;
       else if (field === "wodSeconds") wodSeconds = value;
       else if (field === "wodRounds") wodRounds = value;
@@ -7429,7 +7379,7 @@ const FIELD_ACTIONS = {
       else if (field === "wodScaledWeight") wodScaledWeight = value;
     },
     sync: (field) => {
-      const valMap = { wodMinutes, wodSeconds, wodRounds, wodReps, wodWeight, wodScaledWeight, wodAmrapMinutes };
+      const valMap = { wodMinutes, wodSeconds, wodRounds, wodReps, wodWeight, wodScaledWeight, wodAmrapMinutes, wodEmomRounds, wodEmomLoad };
       const inp = document.querySelector(`.stepper-val[data-action="wod-step"][data-field="${cssSel(field)}"]`);
       if (inp) inp.value = valMap[field];
     },
@@ -7898,6 +7848,11 @@ function wodScaledSteppersHtml(w) {
   wodScaledInit(w, list);
   return list.map(({ m, i }) => renderStepper(String(i), `${m.he}: ק״ג`, wodScaledWeights[i], 2.5, 0, "wod-scaled-step")).join("");
 }
+// BL-148: a partner from the member's circles is one tap, and the day then counts as a day together.
+function wodPartnerChipsHtml() {
+  const list = typeof window.communityPartnerChoices === "function" ? window.communityPartnerChoices() : [];
+  return list.length ? `<div class="chips u-mb-8">${list.map((m) => `<button type="button" class="chip" data-action="wod-partner-pick" data-id="${esc(m.user_id)}" data-name="${esc(m.name)}" aria-pressed="${wodPartnerUserId === m.user_id}"><bdi>${esc(m.name)}</bdi></button>`).join("")}</div>` : "";
+}
 function renderWodLogSection() {
   const w = wodById(selectedWodId);
   // UX audit: the default sub-tab of the אימונים tab used to be one grey
@@ -7938,8 +7893,11 @@ function renderWodLogSection() {
     }
     // A rest station gets a label and no stepper; a timed station steps in
     // seconds. Its target weight, when it has one, goes in the label.
-    inputsHtml = `
-    <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">EMOM ${w.emomMinutes}: לפי תרגיל, לכל סבב</div>
+    // BL-148: the score is the rounds done of the EMOM's minutes (all, unless changed) and an optional
+    // load; the reps per station are the prescription, folded away.
+    if (wodEmomRounds === null) wodEmomRounds = w.emomMinutes || 0;
+    inputsHtml = `<div class="steppers" data-wod-emom-score>${renderStepper("wodEmomRounds", `סבבים שהושלמו מתוך ${w.emomMinutes}`, wodEmomRounds, 1, 0, "wod-step")}${renderStepper("wodEmomLoad", "משקל (ק״ג, לא חובה)", wodEmomLoad, 2.5, 0, "wod-step")}</div>
+    <details class="wod-partner u-mb-16"><summary>חזרות בכל תחנה (לא חובה)</summary>
     <div class="steppers">
       ${w.emomMovements.map((name, i) => {
         const type = w.emomMovementTypes?.[i] || "reps";
@@ -7949,7 +7907,7 @@ function renderWodLogSection() {
         if (type === "duration") return renderStepper(String(i), `${i + 1}. ${name}${weightSuffix}: שניות`, wodEmomReps[i], 5, 0, "wod-emom-step");
         return renderStepper(String(i), `${i + 1}. ${name}${weightSuffix}: חזרות`, wodEmomReps[i], 1, 0, "wod-emom-step");
       }).join("")}
-    </div>`;
+    </div></details>`;
   } else {
     inputsHtml = `<div class="steppers">
       ${renderStepper("wodWeight", "משקל (ק״ג)", wodWeight, 2.5, 0, "wod-step")}
@@ -7995,12 +7953,13 @@ function renderWodLogSection() {
     <div class="u-mb-16 steppers">
       ${wodScaledSteppersHtml(w)}
     </div>
-    <input id="wodNotesInput" class="u-mb-8 text-input" dir="auto" placeholder="שינוי בתרגיל? (אופציונלי, לדוגמה מתח עם רצועה)" aria-label="שינוי בתרגיל (אופציונלי)" value="${esc(wodNotes)}" />
     <div class="u-mb-16 flex items-center justify-between">
       ${lastScaled ? `<button data-action="copy-last-scaled" class="u-c-text-muted u-fs-12 u-ta-start">↺ בפעם הקודמת: ${lastScaled.notes ? bidiText(lastScaled.notes) + ", " : ""}${formatWodEntry(lastScaled)}</button>` : `<span class="u-c-text-muted u-fs-12">פעם ראשונה שמתאימים את זה</span>`}
     </div>` : ""}
 
-    <details class="wod-partner u-mb-16"${wodPartnerTag ? " open" : ""}><summary>עם פרטנר?</summary>
+    ${wodRx !== null ? `<input id="wodNotesInput" class="u-mb-16 text-input" dir="auto" placeholder="${wodRx === false ? "מה שיניתם? לדוגמה מתח עם גומייה" : "הערה (לא חובה), לדוגמה תראסטרים ברצף"}" aria-label="הערה (לא חובה)" value="${esc(wodNotes)}" />` : ""}
+    <details class="wod-partner u-mb-16"${wodPartnerTag || w.partner ? " open" : ""}><summary>עם פרטנר?</summary>
+    ${wodPartnerChipsHtml()}
     <input id="wodPartnerTagInput" class="text-input" dir="auto" maxlength="${LIMITS.partnerTag}" placeholder="לדוגמה עם דנה (אופציונלי)" aria-label="שם הפרטנר (אופציונלי)" value="${esc(wodPartnerTag)}" /></details>
 
     ${history.length > 0 ? `
@@ -8092,7 +8051,7 @@ function renderWodDetailCard(w) {
               <div class="flex items-center gap-8">
                 ${e.isPR ? ICONS.flame : ""}
                 <span class="u-c-text-muted u-fs-12">${fmtDate(e.date)}</span>
-                <span class="u-c-text-muted u-fs-11" lang="en">${wodEffortShort(e.rx)}</span>
+                <span class="u-c-text-muted u-fs-11"><bdi lang="en">${wodEffortShort(e.rx)}</bdi>${e.rx === false && e.scaledWeight ? ` <span class="num">${bidiUnit(kgText(e.scaledWeight) + " ק״ג")}</span>` : ""}</span>
               </div>
               <span class="flex items-center gap-6">
                 <span class="u-fs-13 num">${bidiUnit(wodScoreText(e))}</span>
@@ -8314,7 +8273,7 @@ function choosePickedWod(id) {
   if (id !== selectedWodId) {
     endWodEditIfActive();
     wodNotes = "";
-    wodScaledWeights = []; wodScaledWodId = id;
+    wodScaledWeights = []; wodScaledWodId = id; wodEmomRounds = null; wodEmomLoad = 0;
     wodEmomReps = next.scoreType === "emom" ? emomPrefill(next) : [];
     emomStateWodId = next.scoreType === "emom" ? next.id : null;
   }
@@ -9069,20 +9028,6 @@ function dismissIOSInstallBanner() {
 // ---------- Event delegation ----------
 document.addEventListener("click", (e) => {
   // Community actions dispatch UNCONDITIONALLY, not only when no
-  // [data-action] ancestor exists. The old `if (!el)` guard meant any
-  // [data-community-action] rendered inside a [data-action] container was
-  // silently dropped: closest() found the container first, so the community
-  // branch was skipped, and the container's own branch then returned early
-  // on `e.target !== el`. Both paths dropped the click. That made the cloud
-  // backup opt-out (rendered into #settingsBody, inside #settingsOverlay's
-  // data-action="close-settings") completely inert since 8ab7ca6.
-  //
-  // Dispatching first and then falling through is strictly additive: no
-  // element carries both attributes, cloud.js emits no data-action at all,
-  // and every container-level data-action is a modal overlay whose branch
-  // returns early unless the click was on the backdrop itself (where there
-  // is no community ancestor to match). So nothing double-fires, and every
-  // data-action behaves exactly as it did before.
   const communityEl = e.target.closest("[data-community-action]");
   if (communityEl && typeof handleCommunityClick === "function") handleCommunityClick(communityEl);
   const el = e.target.closest("[data-action]");
@@ -9297,6 +9242,7 @@ document.addEventListener("click", (e) => {
     closeWodBuilder();
   }
   else if (action === "builder-set-format") { setBuilderFormat(el.dataset.format); }
+  else if (action === "builder-partner") { builderPartner = !builderPartner; renderWodBuilderFormats(); }
   else if (action === "toggle-builder-movement-rest") { toggleBuilderMovementRest(el.dataset.name); }
   else if (action === "toggle-builder-movement") { toggleBuilderMovement(el.dataset.name); }
   else if (action === "toggle-builder-movement-type") { setBuilderMovementType(el.dataset.name, el.dataset.type); }
@@ -9493,6 +9439,7 @@ document.addEventListener("click", (e) => {
     setWodRx(el.dataset.rx === "plus" ? WOD_EFFORT_PLUS : el.dataset.rx === "1");
     render();
   }
+  else if (action === "wod-partner-pick") { const on = wodPartnerUserId !== el.dataset.id; wodPartnerUserId = on ? el.dataset.id : null; wodPartnerTag = on ? el.dataset.name : ""; wodPartnerPicked = wodPartnerTag; render(); }
   else if (action === "copy-last-scaled") {
     const last = lastScaledAttempt(selectedWodId);
     wodNotes = last && last.notes ? last.notes : "";

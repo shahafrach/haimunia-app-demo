@@ -79,6 +79,9 @@ function sanitizeWodShape(w, category) {
   const rounds = Math.round(cleanNum(w.rounds, 0, LIMITS.rounds, 0));
   if (rounds > 1) out.rounds = rounds;
   if (w.autoName === true) out.autoName = true;
+  if (w.partner === true) out.partner = true;
+  const scheme = cleanStr(w.scheme, 40);
+  if (scheme) out.scheme = scheme;
   return out;
 }
 function sanitizeEntry(e) {
@@ -156,6 +159,10 @@ function sanitizeWodEntry(e) {
     // Clamped only (the WOD may not be loaded yet). Only the non-rest stations, in order: see saveWod().
     const reps = Array.isArray(e.emomReps) ? e.emomReps : [];
     out.emomReps = reps.slice(0, LIMITS.emomMovements).map((r) => Math.round(cleanNum(r, 0, LIMITS.reps, 0)));
+    // BL-148: the rounds done (the score) and an optional load.
+    if (e.emomRounds != null) out.emomRounds = Math.round(cleanNum(e.emomRounds, 0, LIMITS.minutes, 0));
+    const kg = cleanNum(e.weight, 0, LIMITS.weight, 0);
+    if (kg) out.weight = kg;
   } else out.weight = cleanNum(e.weight, 0, LIMITS.weight, 0);
   if (!out.rx) {
     const sw = cleanNum(e.scaledWeight, 0, LIMITS.weight, 0);
@@ -173,6 +180,8 @@ function sanitizeWodEntry(e) {
   if (wodMod !== undefined) out.updatedAt = wodMod;
   // Applies regardless of Rx/Scaled — a partner WOD is a partner WOD either way.
   out.partnerTag = cleanStr(e.partnerTag, LIMITS.partnerTag) || null;
+  const pu = cleanId(e.partnerUserId);
+  if (pu && out.partnerTag) out.partnerUserId = pu;
   return out;
 }
 function sanitizeBodyweight(e) {
@@ -196,19 +205,6 @@ function sanitizeMeasurement(e) {
   return { id, typeId, date, value, ts: cleanTs(e.ts, date) };
 }
 // Live bug hunt, round 9 (2026-09-11): `max` used to always default to
-// LIMITS.importItems (20000) inside this function, so reloadFromDb() - which
-// calls sanitizeList() on every ordinary boot, not just the explicit JSON
-// import flow the cap was designed for - silently truncated any store past
-// 20000 real rows. Confirmed live: 21001 seeded strength entries all
-// persisted correctly to IndexedDB, but after a reload only 20000 were ever
-// visible to the running app (no error, no warning) - and because
-// IndexedDB's getAll() orders by primary key (a random uuid), the ~1000
-// dropped rows were scattered roughly uniformly across the whole dataset,
-// not a clean "oldest N" trim. A years-active member logging multiple sets
-// a session is a realistic way to cross that count. `max` is now required
-// at the one call site (the JSON-import path) that actually needs to bound
-// untrusted input size; reloadFromDb()'s own on-disk reads - already
-// validated data this app wrote itself - pass no cap at all.
 function sanitizeList(list, fn, max) {
   if (!Array.isArray(list)) return [];
   const bounded = typeof max === "number" ? list.slice(0, max) : list;

@@ -161,19 +161,28 @@ test("the flame/record marker is gated the same way categoryPRCounts() already i
 // WOD / benchmark catalogue
 // ---------------------------------------------------------------------------
 
-test("building a custom WOD with a name that already exists tells the member instead of silently discarding their work", async () => {
+// BL-148 (daily use): boxes reuse names like "AMRAP 12" every week. A name match asks "same workout?";
+// no keeps the build as a new dated WOD (no comparison, no false record), yes picks the existing one.
+test("building a custom WOD with a name that already exists asks, and never discards the build", async () => {
   const window = await bootApp();
   await window.addCustomWod("Test Existing WOD", "amrap", "");
   const existing = window.allWods().find((w) => w.name === "Test Existing WOD");
   assert.ok(existing);
 
   await window.addCustomWod("Test Existing WOD", "time", "a completely different format the builder just spent time on");
+  const sheet = window.document.getElementById("appConfirmOverlay");
+  assert.ok(sheet, "the collision asks instead of acting");
+  assert.match(sheet.textContent, /אותו אימון/);
+  sheet.querySelector('[data-action="app-confirm-no"]').click();
+  await waitFor(() => window.allWods().some((w) => w.name.startsWith("Test Existing WOD · ")), 3000);
+  const fresh = window.allWods().find((w) => w.name.startsWith("Test Existing WOD · "));
+  assert.equal(fresh.scoreType, "time", "the build is kept");
+  assert.equal(fresh.desc, "a completely different format the builder just spent time on");
+  assert.notEqual(fresh.id, existing.id, "a different workout, its own id: nothing is compared with the other one");
 
-  await waitFor(() => !!window.document.getElementById("appToastBar"), 3000);
-  assert.match(window.document.getElementById("appToastBar").textContent, /כבר קיים אימון בשם/,
-    "the collision used to be completely silent - the member had no idea their build was discarded");
-  assert.equal(window.allWods().filter((w) => w.name.toLowerCase() === "test existing wod").length, 1,
-    "still exactly one WOD of that name - the redirect-to-existing behavior itself is unchanged, only the silence is fixed");
+  await window.addCustomWod("Test Existing WOD", "time", "same again");
+  window.document.querySelector('#appConfirmOverlay [data-action="app-confirm-yes"]').click();
+  assert.equal(window.allWods().filter((w) => w.name.startsWith("Test Existing WOD")).length, 2, "yes adds nothing new");
 });
 
 test("undoing a deleted WOD attempt after its WOD definition was ALSO deleted in the meantime refuses, instead of resurrecting a permanently orphaned entry", async () => {
