@@ -1138,9 +1138,12 @@
   .confirm-sheet__btns .chip-btn.primary{ min-height:56px; border-radius:18px; font-family:var(--font-display); font-weight:600; font-size:1.125rem; }
   .toast-rail{ display:flex; justify-content:center; padding:0 16px; pointer-events:none; }
   /* I-17; Wave 5.8 placeToast: --low over the docked bar when a card control is at the top. */
-  #appToastDock{ position:fixed; inset-block:calc(env(safe-area-inset-top,0px) + 8px) auto; }
+  #appToastDock{ position:fixed; z-index:1; inset-block:max(calc(env(safe-area-inset-top,0px) + 8px), var(--toast-top, 0px)) auto; }
   :root[data-vv] #appToastDock{ position:absolute; inset-block:auto 100%; }
   .toast-rail.toast-rail--low{ --toast-low:var(--tabbar-h); position:fixed; inset-inline:0; bottom:var(--toast-low); }
+  .toast-rail--over{ position:fixed; inset-inline:0; bottom:var(--toast-low); }
+  :is(.toast-card--tight, .toast-card--line) .toast-card__text{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; padding-block:0; margin-block:8px; }
+  .toast-card--line .toast-card__text{ -webkit-line-clamp:1; }
   .toast-card{ animation:tick-pop var(--motion-base) var(--p-ease-enter); }
   .toast-rail--float{ position:fixed; inset-inline:0; bottom:calc(var(--bottom-nav-reserve) - 108px); z-index:60; }
   .toast-card{ pointer-events:auto; width:auto; max-width:min(420px, 100%); min-height:52px; display:flex; align-items:center; gap:10px; padding-block:6px; padding-inline:16px 8px; border-radius:16px; background:var(--color-text); color:var(--color-bg); box-shadow:var(--shadow-3); font-weight:700; }
