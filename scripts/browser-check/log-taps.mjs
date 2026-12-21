@@ -27,6 +27,35 @@ import { chromium, webkit } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
 import { dismissWelcomeModal, consoleErrorCollector } from "./lib/actions.mjs";
 import { installMockCloud } from "./lib/mockCloud.mjs";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+// WP-DAILY-1: the card's controls after a save, as axe's target-size rule (WCAG 2.5.8) and as geometry:
+// at least 44x44 and not covered (the centre answers a tap), docked and scrolled to the end.
+async function cardTargets(pg) {
+  if (!(await pg.evaluate(() => !!window.axe))) await pg.evaluate(axeSource);
+  const out = [];
+  for (const where of ["docked", "end"]) {
+    if (where === "end") await pg.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await pg.waitForTimeout(150);
+    const r = await pg.evaluate(async () => {
+      const card = document.querySelector("[data-home-composer]");
+      const ax = await window.axe.run(card, { runOnly: { type: "rule", values: ["target-size"] }, resultTypes: ["violations"] });
+      const bad = ax.violations.flatMap((v) => v.nodes.map((n) => "axe " + n.target.join(" ")));
+      for (const el of card.querySelectorAll(".steppers button, .steppers input, [data-action='home-save']")) {
+        const b = el.getBoundingClientRect();
+        if (b.bottom < 0 || b.top > innerHeight) continue;
+        if (b.width < 43.5 || b.height < 43.5) bad.push(`${el.dataset.action || el.className} ${Math.round(b.width)}x${Math.round(b.height)}`);
+        const hit = document.elementFromPoint(b.left + b.width / 2, Math.min(innerHeight - 1, b.top + b.height / 2));
+        if (b.top + b.height / 2 < innerHeight && hit && !el.contains(hit) && !hit.contains(el)) bad.push(`covered: ${el.dataset.action || el.dataset.homeNum || el.className}${el.dataset.k ? "-" + el.dataset.k + el.dataset.d : ""} by ${hit.dataset.action || hit.className || hit.tagName}`);
+      }
+      return bad;
+    });
+    out.push(...r.map((x) => where + ": " + x));
+  }
+  await pg.evaluate(() => window.scrollTo(0, 0));
+  return out;
+}
 
 let failed = false;
 function check(label, ok, detail = "") {
@@ -136,6 +165,7 @@ for (let k = 1; k <= 5; k++) {
   savedW.push(await page.evaluate(() => entries[0].weight));
   const open = await anySheet();
   if (open.length) sheetsMid.push(`after set ${k}: ${open.join(",")}`);
+  if (k === 2 || k === 5) { const t = await cardTargets(page); check(`F after set ${k}: every stepper and keypad control at least 44x44 and uncovered (axe target-size)`, t.length === 0, t.join(", ")); }
 }
 const F = await taps();
 check(`F 5 climbing sets: ${F} taps (before 14-18, budget 8)`, F <= 8, savedW.join(" · "));
@@ -277,6 +307,29 @@ check(`E a lift's progress: ${E} taps (before 3, budget 2)`, E <= 2);
 
 check("no console errors", errors.length === 0, errors.join(" | "));
 
+// WP-DAILY-1: 320 px at 200% text, after a save.
+{
+  const sctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, serviceWorkers: "block" });
+  const sp = await sctx.newPage();
+  await sp.addInitScript(() => localStorage.setItem("haimunia-demo:textScale", "large"));
+  await installMockCloud(sp, {});
+  await sp.goto(target.url, { waitUntil: "load" });
+  await sp.waitForSelector("#app", { state: "visible" });
+  await dismissWelcomeModal(sp);
+  await sp.evaluate(async () => {
+    const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return window.localISODate(d); };
+    for (let i = 0; i < 5; i++) await window.dbPut({ id: "t-" + i, ts: Date.now() - 7 * 86400000 + i * 1000, updatedAt: Date.now(), exerciseId: "back-squat", type: "reps", weight: 60 + i * 2.5, reps: 5, sets: 1, date: day(7), isPR: false, est1RM: 0, durationSeconds: 0, groupId: null, blockLabel: "" });
+    await window.dbPut({ id: "t-dl", ts: Date.now() - 86400000, updatedAt: Date.now(), exerciseId: "deadlift", type: "reps", weight: 100, reps: 5, sets: 1, date: day(1), isPR: false, est1RM: 0, durationSeconds: 0, groupId: null, blockLabel: "" });
+    await window.reloadFromDb();
+    window.switchAppTab("home");
+  });
+  await sp.locator('[data-action="home-ex"][data-id="back-squat"]').first().click();
+  for (let k = 1; k <= 2; k++) { await sp.locator('[data-action="home-save"]').click(); await sp.waitForFunction((n) => entries.length === 6 + n, k, { timeout: 5000 }); }
+  const t = await cardTargets(sp);
+  check("320 at 200% text, after a save: every stepper control at least 44x44 and uncovered (axe target-size)", t.length === 0, t.join(", "));
+  await sctx.close();
+}
+
 // WP-DAILY-1 on the owner's engine: the climbing sets, the keypad and the edit sheet again in WebKit
 // (skipped where WebKit is not installed; CI installs it, and there a missing WebKit fails).
 if (process.env.BROWSER !== "webkit") {
@@ -312,6 +365,7 @@ if (process.env.BROWSER !== "webkit") {
       const o = await wp.evaluate(() => [...document.querySelectorAll(".modal-overlay.open")].map((x) => x.id));
       if (o.length) wsheets.push(o.join(","));
     }
+    { const t = await cardTargets(wp); check("webkit: after the saves, every stepper control at least 44x44 and uncovered (axe target-size)", t.length === 0, t.join(", ")); }
     check("webkit: five climbing sets follow last session (60..70), no sheet between them", ws.join(",") === "60,62.5,65,67.5,70" && !wsheets.length, ws.join(",") + " " + wsheets.join("|"));
     await wtap('[data-home-num="w"]');
     await wp.keyboard.press("Meta+A").catch(() => {});

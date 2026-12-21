@@ -6562,13 +6562,8 @@ function startLogSameLift(id) {
   render();
   pageScrollTo(0);
 }
-// ---- S4 Home: the logging card (BL-102, brand/s4/proto.html "composer") -------------------
-// Open on Home and prefilled from last time: כוח preselected with the last set as a one-tap
-// repeat, the recent exercises as chips, then steppers in place with the estimated 1RM and
-// "מעל השיא" before saving. It sets the log's own state (selectedId, weight, reps, sets) and
-// saves through saveSet(), so every rule of the log (sanity check, PR gates, outbox, the
-// moment after a set) holds here too. WODs, timed holds, ladders and supersets keep the full
-// log screens, one tap away.
+// ---- S4 Home: the logging card (BL-102). It sets the log's own state and saves through saveSet(), so
+// every rule of the log holds here. WODs, holds, ladders and supersets keep the full log. (history: git log)
 const HOME_ICONS = {
   share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
   repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 0 1-13.7 5.6L4 15M4 20v-5h5"/></svg>',
@@ -6751,6 +6746,15 @@ async function homeSave() {
     homeApplyDate(); // a card logging yesterday stays on yesterday
   }
   render();
+  homeSaveInFlow();
+}
+// The docked שמירה never covers the steppers (axe target-size): the page moves it back under them.
+function homeSaveInFlow() {
+  const btn = document.querySelector('[data-home-composer="num"] > [data-action="home-save"]');
+  const st = btn && btn.parentElement.querySelector(".steppers");
+  if (!st) return;
+  const gap = st.getBoundingClientRect().bottom + 16 - btn.getBoundingClientRect().top;
+  if (gap > 1) window.scrollBy(0, gap);
 }
 /** The sets saved in this card for its lift, oldest first; one deleted elsewhere (or undone) drops out. */
 function homeSetEntries(c) {
@@ -9211,7 +9215,7 @@ document.addEventListener("click", (e) => {
   else if (action === "log-same-lift") { startLogSameLift(el.dataset.id); }
   // BL-102: Home's logging card.
   else if (action === "home-mode") { homeComposer = { step: "pick", mode: el.dataset.v === "wod" ? "wod" : "strength", ex: null }; render(); }
-  else if (action === "home-ex") { homeStartLift(el.dataset.id); if (tab !== "home") { tab = "home"; pageScrollTo(0); } render(); if (homeComposer.typeFirst) homeFocusWeight(); else if (el.closest("[data-home-today-row]")) { const card = document.querySelector("[data-home-composer]"); if (card && card.scrollIntoView) card.scrollIntoView({ block: "nearest" }); } }
+  else if (action === "home-ex") { homeStartLift(el.dataset.id); if (tab !== "home") { tab = "home"; pageScrollTo(0); } render(); homeSaveInFlow(); if (homeComposer.typeFirst) homeFocusWeight(); else if (el.closest("[data-home-today-row]")) { const card = document.querySelector("[data-home-composer]"); if (card && card.scrollIntoView) card.scrollIntoView({ block: "nearest" }); } }
   // Leaving the card ends the lift (WP-B: no "עוד סט" step, the card stays on the numbers).
   else if (action === "home-back") { homeComposer = HOME_PICK(); render(); }
   else if (action === "home-lift-page") { historyId = el.dataset.id; window.switchAppTab("history"); }
