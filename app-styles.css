@@ -261,3 +261,9 @@
   :root[data-style="poster"]{ --post-block:var(--p-ink); --post-hot:var(--p-blaze); }
   :root[data-style="sky"]{ --sky-a:var(--p-sky-n-a); --sky-b:var(--p-sky-n-b); --sky-ink:var(--p-sky-n-i); --sky-ink-2:var(--p-sky-n-i2); --sun:var(--p-sky-n-s); }
 }
+
+/* Wave 5.8: iOS keeps black-translucent (BL-144), so its status-bar glyphs are always white. On sky and calm in
+   light the top of the screen is light, so a soft darker band sits under the clock on every screen and sheet.
+   Zero tall in a Safari tab (no inset there); transparent in dark (--statusbar-scrim). */
+:root:is([data-style="sky"], [data-style="calm"]) body::after{ content:""; position:fixed; top:0; inset-inline:0; height:calc(env(safe-area-inset-top,0px) + 18px); max-height:calc(env(safe-area-inset-top,0px) * 2); background:linear-gradient(var(--statusbar-scrim), var(--statusbar-scrim) 45%, transparent); z-index:99; pointer-events:none; }
+@media (display-mode: standalone){ :root:is([data-style="sky"], [data-style="calm"]) body::after{ height:calc(max(env(safe-area-inset-top,0px), 28px) + 18px); max-height:none; } }
