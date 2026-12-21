@@ -43,8 +43,11 @@ test("signed out: the week strip, the open logging card prefilled from last time
   assert.equal($(window, "[data-home-composer]").dataset.homeComposer, "pick", "the card is open on Home");
   const repeat = $(window, '[data-action="home-repeat"]');
   assert.ok(repeat, "one tap repeats the last set");
-  assert.match(repeat.textContent, /סקוואט אחורי/);
-  assert.match(repeat.textContent, /70/);
+  assert.match(repeat.getAttribute("aria-label"), /סקוואט אחורי/, "its name says what it repeats");
+  const rcard = repeat.closest(".repeat");
+  assert.ok(rcard.querySelector('[data-action="home-lift-page"][data-id="back-squat"]'), "WP-DAILY-3: the lift name opens its page");
+  assert.match(rcard.textContent, /סקוואט אחורי/);
+  assert.match(rcard.textContent, /70/);
   // BL-120: the repeat card is Back Squat, so no chip repeats it.
   assert.equal($(window, '[data-action="home-ex"][data-id="back-squat"]'), null, "no chip equal to the repeat card");
   assert.ok($(window, '[data-home-today="1"] [data-home-today-row="set"]'), "today's entries");
@@ -77,7 +80,7 @@ test("a chip opens the steppers prefilled, the estimate says 'מעל השיא' b
   // A deadlift last, so the repeat card is the deadlift and Back Squat is a chip (BL-120).
   await seedLog(window, [{ exerciseId: "deadlift", weight: 100, reps: 5, ago: 0 }, ...LOG].map((s) => ({ ...s, est1RM: Math.round(s.weight * (1 + s.reps / 30) * 10) / 10 })));
   await openHome(window);
-  assert.match($(window, '[data-action="home-repeat"]').textContent, /דדליפט/);
+  assert.match($(window, '[data-action="home-repeat"]').closest(".repeat").textContent, /דדליפט/);
   click(window, '[data-action="home-ex"][data-id="back-squat"]');
   await waitFor(() => $(window, '[data-home-composer="num"]'), 2000);
   assert.match(text(window), /בפעם הקודמת/);

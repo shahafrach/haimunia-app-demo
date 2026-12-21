@@ -124,26 +124,19 @@ test("fresh-eyes audit: categoryPRCounts and the first_pr milestone don't count 
   window.applyFieldValue("step", "reps", 5);
   window.applyFieldValue("step", "sets", 1);
 
-  // Same MIN_ENTRIES_BEFORE_PR=3 the celebration already enforces: the
-  // first 3 entries for a movement have nothing to beat, so none of them
-  // should register in categoryPRCounts() or communityMilestoneCodes()'s
-  // prTotal — this used to unlock "first_pr" and show "שיאים החודש: 3" for
-  // a member's very first-ever session (three sets, one movement).
-  for (const [k, kg] of [40, 45, 50].entries()) {
-    setLogDaysAgo(window, 21 - 7 * k); /* BL-122: priors are on earlier days */
-    window.applyFieldValue("step", "weight", kg);
-    await window.saveSet();
-    window.closeCelebration();
-    assert.equal(window.categoryPRCounts().Squat || 0, 0,
-      `entry at ${kg}kg is one of the first ${window.MIN_ENTRIES_BEFORE_PR ?? 3} for this movement and must not count as a PR`);
-    assert.ok(!window.communityMilestoneCodes().includes("first_pr"),
-      `first_pr must not unlock on entry #${[40, 45, 50].indexOf(kg) + 1} of a brand-new movement`);
-  }
-
-  // The 4th entry has three real prior entries to beat — a genuine PR.
-  window.applyFieldValue("step", "weight", 55);
+  // WP-DAILY-3 (P2-3): MIN_ENTRIES_BEFORE_PR is 1. A movement's first entry has nothing to beat, so it
+  // never registers in categoryPRCounts() or communityMilestoneCodes()'s prTotal; its second session can.
+  setLogDaysAgo(window, 21);
+  window.applyFieldValue("step", "weight", 40);
   await window.saveSet();
-  assert.equal(window.categoryPRCounts().Squat, 1, "the 4th entry, beating 3 real priors, is the movement's first real PR");
+  window.closeCelebration();
+  assert.equal(window.categoryPRCounts().Squat || 0, 0, "the first entry of a movement is never a PR");
+  assert.ok(!window.communityMilestoneCodes().includes("first_pr"), "first_pr must not unlock on a brand-new movement's first entry");
+  setLogDaysAgo(window, 14);
+  window.applyFieldValue("step", "weight", 45);
+  await window.saveSet();
+  window.closeCelebration();
+  assert.equal(window.categoryPRCounts().Squat, 1, "the second session, beating the first, is the movement's first real PR");
   assert.ok(window.communityMilestoneCodes().includes("first_pr"), "first_pr unlocks once a real comparison-based PR exists");
 });
 

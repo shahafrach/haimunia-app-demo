@@ -52,6 +52,8 @@ const platformSrcPaths = [
   path.join(root, "src", "shared", "safe-helpers.js"),
   path.join(root, "src", "theme.js"),
   path.join(root, "src", "progress.js"),
+  // WP-DAILY-3: lazy in the browser (app.js recs()); here as if it had arrived.
+  path.join(root, "src", "records.js"),
   path.join(root, "src", "eventbus.js"),
   path.join(root, "src", "analytics.js"),
   // The community write queue. Same position as index.html: before
