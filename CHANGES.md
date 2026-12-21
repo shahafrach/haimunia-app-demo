@@ -1,3 +1,10 @@
+## 5.6.4: WODs open from everywhere, an older account uploads its log — 2026-12-20
+
+App version **5.6.3 → 5.6.4**. Branches: #321 (BL-147), and this release. No migration.
+
+- **WODs (BL-147, #321):** a logged WOD opens from Home, the days, the benchmarks in שיאים and the WOD history, in a sheet that shows every saved field (result, Rx/Scaled/Rx+, scaled weight, partner, note). Edit, delete with undo and share start there. Home shows the WOD's result, the done screen and the monthly recap count WODs too.
+- **Sync for accounts created before 5.6.3 (BL-147, #321):** the backup answer is kept per account. An account that never answered it, or answered under the old per-device rule, is asked once (yes preselected), and a yes uploads everything already on the device: sets, WODs and settings.
+
 ## 5.6.3: the log syncs between devices, the date chip opens the calendar — 2026-12-20
 
 App version **5.6.2 → 5.6.3**. Branches: #312 (BL-140), #314 (BL-141), and this release. Migration: 202612200001 (BL-141).
