@@ -6209,7 +6209,7 @@ function renderDayEntriesListHtml(dayEntries, dayWods) {
       + group.map((e, i) => `<button type="button" class="row row--round" data-action="edit-entry" data-id="${esc(e.id)}" aria-label="${esc(`עריכת סט ${i + 1}: ${ladderRoundSummary(e, isSuperset)}`)}"><span class="row__main"><span class="num">${bidiUnit(`${i + 1}. ${ladderRoundSummary(e, isSuperset)}`)}</span>${isFlameworthyEntry(e, celebratableIds) ? ` ${tag}` : ""}</span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("");
   }).join("");
   const wods = dayWods.map((e) => {
-    return `<button type="button" class="row" data-action="open-wod-sheet" data-id="${esc(e.id)}" aria-label="${esc(`${wodRowText(e)}, פרטים`)}"><span class="row__main">${wodRowHtml(e)}</span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`;
+    return `<button type="button" class="row" data-action="open-wod-sheet" data-id="${esc(e.id)}" aria-label="${esc(`${wodRowText(e)}, פרטים`)}"><span class="row__main">${wodRowHtml(e)}${e.notes ? `<span class="row__note">${bidiText(e.notes)}</span>` : ""}</span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`;
   }).join("");
   return `<div class="rows log-list">${rows}${wods}</div>`;
 }
