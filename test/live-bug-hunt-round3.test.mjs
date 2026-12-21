@@ -138,8 +138,8 @@ test("the flame/record marker is gated the same way categoryPRCounts() already i
 
   let celebratable = window.celebratablePrEntryIds();
   assert.equal(celebratable.has(ids[0]), false, "the trivial first-ever entry has nothing to beat and must not show a record flame");
-  assert.deepStrictEqual([...celebratable].sort(), [ids[1], ids[2], ids[3], ids[4], ids[5]].sort(),
-    "every save after the first (past MIN_ENTRIES_BEFORE_PR, 1) is a real record");
+  assert.deepStrictEqual([...celebratable].sort(), [ids[3], ids[4], ids[5]].sort(),
+    "past MIN_ENTRIES_BEFORE_PR (1), only a save that beats the best before it is a record (55, 60, 65)");
 
   // Edit the 4th save (55kg) up past the 5th (60kg) - an ordinary correction
   // to an entry that is NOT the one currently carrying the flame.
