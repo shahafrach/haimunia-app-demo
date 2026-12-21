@@ -175,7 +175,7 @@ function renderLiftPage(m, byExercise) {
   }
   // WP-DAILY-3: the percentages sit under the estimate they are taken from.
   const R = g ? recs() : null;
-  const pct = R ? R.pctHtml(bestEst1RM(m.id) || 0, list, recH()) : "";
+  const pct = R ? R.pctHtml(g.best || bestEst1RM(m.id) || 0, list, recH()) : ""; // the estimate the card above shows
   return `<div class="lift-page" data-lift-page="${esc(m.id)}">${back}${lead}${renderRepMaxRow(m, list)}${summary}${pct}${g ? liftThenNowHtml(list) : ""}
     ${typeof liftSessionsHtml === "function" ? liftSessionsHtml(list) : (loadSetEntry(), "")}
     <button type="button" class="secondary-btn lift-page__log" data-action="home-ex" data-id="${esc(m.id)}">רישום <bdi>${esc(movementHeName(m))}</bdi> היום</button></div>`;
