@@ -220,7 +220,7 @@
   .stat-card{ flex:1 1 5.5rem; min-width:0; border-radius:var(--radius-control); padding:10px 12px; }
   .settings-block{ border-radius:var(--card-radius); padding:14px var(--space-md); }
   .report-row{ display:flex; align-items:center; justify-content:space-between; border-radius:var(--radius-control); padding:10px 12px; margin-bottom:var(--space-sm); }
-  /* The cards wrap rather than clip once the member's text size outgrows a third of the row (BL-90: type is rem). */
+  /* Cards wrap, not clip, at large text (BL-90). */
   .stat-row{ display:flex; flex-wrap:wrap; gap:var(--space-sm); margin-bottom:var(--space-md); }
   .stat-hero{ border-color:var(--color-pr); background:var(--pr-card-bg); }
   .stat-hero .stat-value{ font-size:var(--text-title); }
@@ -1362,7 +1362,7 @@
 .notif-row:not(#_):not(#_){ width:100%; text-align:start; background:none; border:0; border-inline-start:3px solid transparent; padding:8px 10px; cursor:pointer; display:flex; gap:10px; align-items:flex-start; }
 .notif-row.is-unread:not(#_):not(#_){ border-inline-start-color:var(--color-accent-fill); }
 .chart-card--accent:not(#_):not(#_){ border-color:var(--color-accent); }
-/* Colour tokens as classes, for bgClass() in src/shared/safe-helpers.js (category dots, avatars, section dots). */
+/* Colour tokens as classes, for bgClass() (safe-helpers.js). */
 .u-bg-progress:not(#_):not(#_){ background:var(--color-progress); }
 .u-bg-danger:not(#_):not(#_){ background:var(--color-danger); }
 .u-bg-warning:not(#_):not(#_){ background:var(--color-warning); }
