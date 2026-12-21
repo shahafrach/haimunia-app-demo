@@ -1,3 +1,12 @@
+## 5.9.0: a personal log first, calmer Hebrew, steady sheets — 2026-12-21
+
+App version **5.8.0 → 5.9.0**. Branches: #336 (wave 5.9: #333 BL-151, #334 BL-150, #332 BL-145, #335 BL-149), and this release. No migration.
+
+- **A personal log first (BL-150, #334):** with no circle there is no מעגלים tab, no circle card on Home and no circle words anywhere. An account means backup and sync between your devices. Circles are one row in Me ("מעגלים · אימון עם חברים"), and invite links work as before. The tab appears once you join or open a circle.
+- **Language (BL-145, #332):** clearer, calmer Hebrew everywhere: one word for each thing, the same plural voice, and errors that say what to do next.
+- **Steady sheets (BL-149, #335):** sheets on the phone slide up once and stay put: no jump when a sheet opens, and no replayed slide when the screen redraws behind it. Tall sheets scroll inside at large text. The workout sheet no longer repeats a scaled weight already shown on a movement.
+- **Fixes (BL-151, #333, and #336):** a record saved and then undone no longer comes back or gets shared to the circle. The save toast and its undo show below the nav bar and never cover the steppers. In landscape the save button stays above the tab bar. Undoing a delete puts the day back in the circles. After a ramped session, the repeat card logs last session's sets in order. The first-log card and the tour close at large text in landscape.
+
 ## 5.8.0: daily use, offline, iPhone finish — 2026-12-21
 
 App version **5.7.0 → 5.8.0**. Branches: #330 (wave 5.8: #326 BL-143, #325 WP-D, #324 BL-144, #328 WP-DAILY-3, #327 BL-148, #329 WP-DAILY-1), and this release. No migration.
