@@ -50,7 +50,7 @@ frame-ancestors 'none'">
 </div>
 <div id="loading" role="status" aria-live="polite" class="u-minh-100svh u-d-flex u-fd-column u-ai-center u-jc-center u-gap-14">
   <svg class="bl-mark" width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg>
-  <div class="u-c-text-muted u-fs-13 u-fw-700">טוען את היומן שלכם…</div>
+  <div class="u-c-text-muted u-fs-13 u-fw-700">טוענים את היומן…</div>
 </div>
 <div id="appShell" class="app-shell">
 <div id="app" class="u-d-none">
@@ -157,7 +157,7 @@ frame-ancestors 'none'">
     </div>
     <div class="search-box">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <input id="wodPickerSearch" dir="auto" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="חיפוש אימון" aria-label="חיפוש אימון" />
+      <input id="wodPickerSearch" dir="auto" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="חיפוש WOD" aria-label="חיפוש WOD" />
     </div>
     <div class="modal-list" id="wodPickerList"></div>
   </div>
@@ -165,7 +165,7 @@ frame-ancestors 'none'">
 <div class="modal-overlay" id="wodBuilderOverlay" data-action="close-wod-builder" role="dialog" aria-modal="true" aria-labelledby="wodBuilderTitle">
   <div class="modal-sheet">
     <div class="modal-head">
-      <h2 class="modal-title" id="wodBuilderTitle">אימון חדש</h2>
+      <h2 class="modal-title" id="wodBuilderTitle">WOD חדש</h2>
       <button data-action="close-wod-builder" class="u-c-text-muted icon-btn" aria-label="סגירה">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
@@ -178,7 +178,7 @@ frame-ancestors 'none'">
         <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6" id="wodBuilderFormatLabel">פורמט</div>
         <div class="u-gap-8 u-mb-4 flex" id="wodBuilderFormats" role="radiogroup" aria-labelledby="wodBuilderFormatLabel" aria-describedby="wodBuilderFormatHint">
           <button class="format-chip" data-action="builder-set-format" data-format="time" role="radio" aria-checked="false">זמן<span class="format-chip-sub">כמה מהר סיימתם</span></button>
-          <button class="format-chip" data-action="builder-set-format" data-format="amrap" role="radio" aria-checked="false">AMRAP<span class="format-chip-sub">כמה סיבובים הספקתם</span></button>
+          <button class="format-chip" data-action="builder-set-format" data-format="amrap" role="radio" aria-checked="false">AMRAP<span class="format-chip-sub">כמה סבבים הספקתם</span></button>
           <button class="format-chip" data-action="builder-set-format" data-format="load" role="radio" aria-checked="false">משקל מקסימלי<span class="format-chip-sub">המשקל הכי כבד שהרמתם</span></button>
           <button class="format-chip" data-action="builder-set-format" data-format="emom" role="radio" aria-checked="false">EMOM<span class="format-chip-sub">תרגיל חדש כל דקה</span></button>
         </div>
@@ -187,7 +187,7 @@ frame-ancestors 'none'">
         <div id="wodBuilderTimeCapOptions"></div>
       </div>
       <div class="wodbuild-card-moves">
-        <div id="wodBuilderMovesLabel" class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">תרגילים (אופציונלי)</div>
+        <div id="wodBuilderMovesLabel" class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">תרגילים (לא חובה)</div>
         <div class="u-m-0-0-12 search-box">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
           <input id="wodBuilderMoveSearch" dir="auto" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="חיפוש תרגילים" aria-label="חיפוש תרגילים" />
@@ -196,7 +196,7 @@ frame-ancestors 'none'">
       </div>
     </div>
     <div class="wodbuild-foot">
-      <button data-action="create-wod" class="u-maxw-none save-btn">יצירת אימון</button>
+      <button data-action="create-wod" class="u-maxw-none save-btn">יצירת WOD</button>
     </div>
   </div>
 </div>
@@ -270,12 +270,12 @@ frame-ancestors 'none'">
       <svg class="u-bottom-4pct u-ie-40pct u-w-10 u-h-10 u-animation-delay-1_05s cstar" viewBox="0 0 24 24" fill="var(--color-progress)"><path d="M12 2 14.59 8.36 21.51 8.79 16.13 13.14 17.94 19.88 12 16.2 6.06 19.88 7.87 13.14 2.49 8.79 9.41 8.36Z"/></svg>
     </div>
     <div class="u-p-34-22-calc-safebottom-26 u-ta-center u-position-relative u-z-index-1">
-      <div class="celebration-title" id="celebrationTitle">כל הכבוד!</div>
+      <div class="celebration-title" id="celebrationTitle">כל הכבוד</div>
       <div class="celebration-pr-line" id="celebrationPrLine"></div>
       <div class="celebration-sub" id="celebrationSub"></div>
       <div class="celebration-medals" id="celebrationMedals"></div>
       <div id="celebrationShare" class="u-mt-10 u-fs-13"></div>
-      <button data-action="close-celebration" class="u-maxw-none u-mt-20 save-btn">מעולה!</button>
+      <button data-action="close-celebration" class="u-maxw-none u-mt-20 save-btn">המשך</button>
     </div>
   </div>
 </div>

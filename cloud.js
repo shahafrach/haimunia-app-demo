@@ -677,14 +677,14 @@
   // JARGON DISCLOSURE (design spec section 3)
   const TERM_GLOSSARY = Object.freeze([
     { id: "wod", term: "WOD", gloss: "אימון היום", body: "האימון היומי המשותף. ראשי תיבות של Workout Of the Day." },
-    { id: "amrap", term: "AMRAP", gloss: "כמה סיבובים הספקתם", body: "עובדים בזמן קבוע, נניח 20 דקות, וסופרים כמה סיבובים שלמים הספקתם. אין \"לסיים\", יש \"כמה\"." },
+    { id: "amrap", term: "AMRAP", gloss: "כמה סבבים הספקתם", body: "עובדים בזמן קבוע, נניח 20 דקות, וסופרים כמה סבבים שלמים הספקתם. אין \"לסיים\", יש \"כמה\"." },
     { id: "emom", term: "EMOM", gloss: "תרגיל חדש כל דקה", body: "בתחילת כל דקה מתחילים את התרגיל הבא. מה שנשאר מהדקה הוא המנוחה שלכם." },
     { id: "fortime", term: "For Time", gloss: "כמה מהר סיימתם", body: "עושים את כל מה שכתוב, כמה שיותר מהר, ורושמים את הזמן." },
     { id: "rx", term: "Rx", gloss: "במשקלים המלאים שנכתבו", body: "האימון בדיוק כפי שנכתב: אותם משקלים, אותן חזרות." },
     { id: "scaled", term: "Scaled", gloss: "בהתאמה אישית", body: "אותו אימון, במשקלים או בתרגילים שמתאימים לכם. זו הבחירה של רוב המתאמנים, וזה נחשב בדיוק אותו אימון." },
     { id: "1rm", term: "1RM", gloss: "הערכה של המשקל המרבי לחזרה אחת", body: "חישוב בלבד, לפי המשקל והחזרות שרשמתם, לא משקל שהרמתם בפועל." },
     { id: "pr", term: "שיא אישי (PR)", gloss: "התוצאה הכי טובה שלכם עד היום", body: "בתרגיל הזה, מאז שהתחלתם לרשום כאן. לא השוואה לאף אחד אחר." },
-    { id: "repscheme", term: "21-15-9", gloss: "מספר החזרות בכל סיבוב", body: "שלושה סיבובים: בראשון 21 חזרות מכל תרגיל, בשני 15, בשלישי 9." },
+    { id: "repscheme", term: "21-15-9", gloss: "מספר החזרות בכל סבב", body: "שלושה סבבים: בראשון 21 חזרות מכל תרגיל, בשני 15, בשלישי 9." },
     { id: "thruster", term: "Thruster", gloss: "סקוואט קדמי ודחיפה מעל הראש", body: "תנועה אחת רציפה: עולים מהסקוואט ומיד דוחפים את המוט מעל הראש." },
     { id: "hspu", term: "HSPU", gloss: "שכיבת סמיכה בעמידת ידיים", body: "Handstand Push-Up. דחיפה כלפי מעלה מעמידת ידיים, בדרך כלל בעזרת הקיר." },
     { id: "ohs", term: "OHS", gloss: "סקוואט עם מוט מעל הראש", body: "Overhead Squat. סקוואט כשהמוט מוחזק ישר מעל הראש בידיים פשוטות." },
@@ -1184,7 +1184,7 @@
     "weight is out of range": "המשקל שנשלח מחוץ לטווח. אפשר להסיר את הפעולה מהתור ולשתף שוב.",
     // Thrown by registerOutboxHandlers() itself, not by the server: the
     // queue tried to send while nobody was signed in.
-    "session expired": "החיבור לחשבון פג, ולכן הפעולה לא נשלחה. אחרי התחברות מחדש עם שם המשתמש והסיסמה אפשר לשלוח אותה שוב מכאן.",
+    "session expired": "החיבור לחשבון פג, ולכן הפעולה לא נשלחה. אחרי התחברות מחדש עם שם הכניסה והסיסמה אפשר לשלוח אותה שוב מכאן.",
   };
   // Accepts a Supabase error object, an Error, or a bare string - the outbox
   // stores lastError as a string, every other caller holds the error object,
@@ -1525,7 +1525,7 @@
   async function requestDeletion() {
     if (!state.user) return;
     const { error } = await client.rpc("request_account_deletion");
-    if (error) return setMessage(failText("בקשת המחיקה נכשלה", error));
+    if (error) return setMessage(failText("בקשת המחיקה נכשלה. נסו שוב.", error));
     localStorage.setItem(BACKUP_OPTOUT_KEY, "1");
     if (state.syncEnabled) { state.syncEnabled = false; localStorage.setItem("haimunia-demo:cloudSyncEnabled", "0"); }
     // BL-141: nothing on this device may stay tied to the account that is going away. The log
@@ -2155,7 +2155,7 @@
       });
     })();
     const unreachableWarning = backupRisk.level === "urgent"
-      ? `<div class="u-m-0-0-10 u-p-10 u-r-8 u-bd-1-solid-danger u-c-danger footer-note" role="status">האימונים שלכם מגובים לחשבון אנונימי. אין אליו שם משתמש או סיסמה, והדרך היחידה אליו היא הדפדפן הזה. אם תנקו את נתוני האתר, תחליפו מכשיר או תאבדו את הטלפון, הגיבוי יישאר בשרת ולא תוכלו להגיע אליו. אף אחד לא ימחק אותו. פשוט לא תוכלו לפתוח אותו.<div class="u-mt-8"><button class="chip-btn" data-community-action="backup-download-copy">הורדת עותק עכשיו</button></div></div>`
+      ? `<div class="u-m-0-0-10 u-p-10 u-r-8 u-bd-1-solid-danger u-c-danger footer-note" role="status">האימונים שלכם מגובים לחשבון אנונימי. אין אליו שם כניסה או סיסמה, והדרך היחידה אליו היא הדפדפן הזה. אם תנקו את נתוני האתר, תחליפו מכשיר או תאבדו את הטלפון, הגיבוי יישאר בשרת ולא תוכלו להגיע אליו. אף אחד לא ימחק אותו. פשוט לא תוכלו לפתוח אותו.<div class="u-mt-8"><button class="chip-btn" data-community-action="backup-download-copy">הורדת עותק עכשיו</button></div></div>`
       : "";
     const credentialsCta = state.user.is_anonymous
       ? `<div class="s4-card s4-card--pad s4-rows--gap">${unreachableWarning}<div class="u-mb-6 footer-note">${backupRisk.level === "urgent" ? "הפתרון הקבוע: שם לכניסה וסיסמה. אחריהם אפשר להיכנס לאותם נתונים מכל מכשיר." : "גישה לאותם נתונים ממכשיר אחר דורשת שם לכניסה וסיסמה."}</div><form id="backupCredentials">${field("backupCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" data-live-validate="username" data-live-validate-form="backupCredentials" required/>`)}${field("backupCredentials", "password", "סיסמה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT, ' data-live-validate="password" data-live-validate-form="backupCredentials"'))}<button class="u-mt-6 chip-btn primary" type="submit">שמירת גישה ממכשיר אחר</button></form></div>`

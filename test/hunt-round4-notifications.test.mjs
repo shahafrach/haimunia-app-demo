@@ -57,11 +57,11 @@ test("the WOD-builder call to action uses the text-safe accent, not the fill", (
   // These two call sites did not.
   // Renamed by the Design session: the text-safe accent is --color-accent, the
   // fill is --color-accent-fill.
-  for (const label of ["+ הוספת תרגיל/סקילס חדש", "+ הוספת תרגיל חדש"]) {
-    const at = appJs.indexOf(label);
-    assert.ok(at > 0, label);
-    assert.match(appJs.slice(at - 120, at), /u-fs-14 u-c-accent">$/, `${label}: the CTA uses the text token`);
-  }
+  // BL-145: both call sites (the WOD builder and the movement picker) say "+ הוספת תרגיל חדש".
+  const label = "+ הוספת תרגיל חדש";
+  const sites = [...appJs.matchAll(/\+ הוספת תרגיל חדש/g)].map((m) => m.index);
+  assert.equal(sites.length, 2, label);
+  for (const at of sites) assert.match(appJs.slice(at - 120, at), /u-fs-14 u-c-accent">$/, `${label}: the CTA uses the text token`);
   // BL-25: the old style attributes are u-* classes now.
   assert.ok(!/u-fs-14 u-c-accent-fill\b/.test(appJs),
     "no small text may sit on the raw fill colour");

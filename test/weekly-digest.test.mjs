@@ -24,7 +24,7 @@ test("a week with a PR and a better estimate reports both, counts days, and neve
   const text = P.digestLines(d).join(" | ");
   assert.match(text, /2 מתוך 3 אימונים השבוע/);
   assert.match(text, /שיא אישי חדש: סקוואט/);
-  assert.match(text, /הערכת 1RM/);
+  assert.match(text, /מקסימום משוער ב-/);
   assert.doesNotMatch(text, /פספס|החמצ|ירידה|נכשל|רק /, "positive wording only");
 });
 
@@ -34,7 +34,7 @@ test("a lower estimate or an empty week gives no line of failure, only a way in"
   assert.deepEqual(P.digestLines(down), ["אימון אחד השבוע"]);
   const empty = P.weekDigest([lift([])], [], 3, TODAY, { minPrior: 3 });
   assert.equal(empty.workouts, 0);
-  assert.deepEqual(P.digestLines(empty), ["שבוע חדש מתחיל. אימון קטן אחד מספיק כדי להתחיל."]);
+  assert.deepEqual(P.digestLines(empty), ["שבוע חדש. אימון אחד מספיק כדי להתחיל."]);
 });
 
 test("the run counts consecutive weeks on target and the unfinished week never breaks it", () => {

@@ -1357,7 +1357,7 @@ function showCelebration(prLabel, badges, opts) {
     return;
   }
   const title = document.getElementById("celebrationTitle");
-  if (title) title.textContent = (opts && opts.title) ? opts.title : (badges.length ? "כל הכבוד!" : "שיא אישי חדש!");
+  if (title) title.textContent = (opts && opts.title) ? opts.title : (badges.length ? "כל הכבוד" : "שיא אישי חדש!");
   const prLine = document.getElementById("celebrationPrLine");
   if (prLine) {
     prLine.textContent = prLabel || "";
@@ -1568,7 +1568,7 @@ function renderMomentBody(m) {
     : m.wodPr ? `<span class="num">${esc(m.wodPr.result)}</span>` : `${esc(fmtDate(m.date))}${m.sets ? ` · ${esc(String(m.sets))} סטים` : ""}${doneDayWodsHtml(m.date)}`;
   let band = "";
   if (pr) {
-    const label = pr.kind === "e1rm" ? "1RM משוער חדש" : `שיא ב-${pr.reps} חזרות`;
+    const label = pr.kind === "e1rm" ? "מקסימום משוער חדש" : `שיא ב-${pr.reps} חזרות`;
     const gain = pr.pct > 0 ? `<span class="prband__up"><span class="num">+${esc(pr.pct.toFixed(1))}%</span> מהשיא הקודם${pr.from > 0 ? ` (<span class="num">${esc(halfKg(pr.from))}</span>)` : ""}</span>` : "";
     band = `<section class="moment-pr prband" role="status" aria-label="${esc(`שיא חדש · ${label}: ${halfKg(pr.to)} ק״ג`)}"><span class="prband__rg" aria-hidden="true"></span><span class="prband__rg" aria-hidden="true"></span><span class="prband__rg" aria-hidden="true"></span>
       <span class="pr-badge sr-only">${DONE_ICONS.star}<span>שיא חדש</span></span>
@@ -1758,7 +1758,7 @@ const RELEASE_NOTES = [
   // deploys - update it to the real ship date at that point, not the date
   // this entry was written.
   { version: "4.0.0", date: "2026-09-01", items: [
-    "מעגלים! זוג או כמה חברים, סגור לכל השאר. אימונים ושיאים נשלחים רק למעגלים שבחרתם",
+    "מעגלים: זוג או כמה חברים, סגור לכל השאר. אימונים ושיאים נשלחים רק למעגלים שבחרתם",
     "תגובות בשלושה סוגים: פיסט באמפ, אש ומחיאות כפיים",
     "השבוע של המעגל: כל אחד מול היעד של עצמו, בלי דירוג",
     "עיצוב חדש לתפריט הראשי ולהגדרות, נוח יותר גם בנייד וגם במסך רחב",
@@ -1989,7 +1989,7 @@ async function supportSendToClub() {
   try { ok = await window.communitySubmitBugReport(typed, supportDiagnosticsPayload()); } catch (e) { ok = false; }
   if (ok) {
     if (field) field.value = "";
-    supportNote("הפנייה נשלחה. תודה!");
+    supportNote("הפנייה נשלחה. תודה.");
     return;
   }
   // The text stays in the field: nothing is lost on a failed send.
@@ -2233,9 +2233,9 @@ function emitCommunityPrCreated(entry, mov, detail) {
       improvement = `+${kg(detail.weight - detail.prevRepRecord)}`;
     }
   } else {
-    newResult = `~${kg(detail.est)} (1RM משוער)`;
+    newResult = `~${kg(detail.est)} (מקסימום משוער)`;
     if (detail.prevEst1RM) {
-      prevResult = `~${kg(detail.prevEst1RM)} (1RM משוער)`;
+      prevResult = `~${kg(detail.prevEst1RM)} (מקסימום משוער)`;
       improvement = `+${kg(detail.est - detail.prevEst1RM)}`;
     }
   }
@@ -4703,8 +4703,8 @@ function askDeleteCustomWod(id) {
   const wod = customWods.find((item) => item.id === id);
   if (!wod) return;
   askAppConfirm({
-    title: "מחיקת אימון",
-    message: `${wod.name}. האימון המותאם אישית יימחק לצמיתות.`,
+    title: "מחיקת WOD",
+    message: `${wod.name}. ה-WOD שיצרתם יימחק לצמיתות.`,
     confirmLabel: "מחיקה", destructive: true,
     action: "delete-custom-wod", payload: { id },
     opener: { action: "delete-custom-wod", id },
@@ -4792,7 +4792,7 @@ function renderWodBuilderFormats() {
     ` : "";
   }
   const movesLabel = document.getElementById("wodBuilderMovesLabel");
-  if (movesLabel) movesLabel.textContent = isEmom ? "תרגילים (סדר הסיבוב לפי סדר הבחירה)" : "תרגילים (אופציונלי)";
+  if (movesLabel) movesLabel.textContent = isEmom ? "תרגילים (סדר הסבב לפי סדר הבחירה)" : "תרגילים (לא חובה)";
   // Every format but EMOM: a time cap (reference only). BL-148: an AMRAP's length is its time, asked
   // as such (12 minutes unless changed), and a For Time asks its rounds, so the WOD reads back whole.
   const capEl = document.getElementById("wodBuilderTimeCapOptions");
@@ -4800,7 +4800,7 @@ function renderWodBuilderFormats() {
   if (capEl) {
     const amrap = builderFormat === "amrap";
     capEl.innerHTML = (builderFormat && !isEmom) ? `
-      <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">${amrap ? "כמה דקות" : "מגבלת זמן (אופציונלי, 0 = ללא)"}</div>
+      <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6">${amrap ? "כמה דקות" : "מגבלת זמן (לא חובה, 0 = בלי)"}</div>
       <div class="u-mb-16 steppers">${renderStepper("timeCapMinutes", "דקות", builderTimeCapMinutes, 1, amrap ? 1 : 0, "builder-time-cap")}${builderFormat === "time" ? renderStepper("rounds", "סבבים", builderRounds, 1, 1, "builder-rounds") : ""}</div>
     ` : "";
     if (builderFormat) capEl.innerHTML += `<label class="u-d-block u-c-text-muted u-fs-11 u-fw-700 u-mb-6" for="wodBuilderBoard">מה כתוב על הלוח (לא חובה)</label>
@@ -4832,7 +4832,7 @@ function renderWodBuilderMovements(query) {
          </div>
        </div>`
     : `<button class="u-border-color-accent u-mb-10 movement-btn" data-action="focus-wod-builder-search">
-         <span class="u-fw-700 u-fs-14 u-c-accent">+ הוספת תרגיל/סקילס חדש</span>
+         <span class="u-fw-700 u-fs-14 u-c-accent">+ הוספת תרגיל חדש</span>
        </button>`;
   if (Object.keys(byCategory).length === 0) {
     const noneHtml = builderMoveSearch.trim() ? `<div class="u-c-text-muted u-ta-center u-p-16-0 u-fs-13">לא נמצא תרגיל התואם ל-"${bidiText(builderMoveSearch)}"</div>` : "";
@@ -4934,7 +4934,7 @@ function createWodFromBuilder() {
   if (!builderFormat) {
     const hint = document.getElementById("wodBuilderFormatHint");
     if (hint) {
-      hint.textContent = "יש לבחור פורמט למעלה כדי להמשיך";
+      hint.textContent = "בחרו פורמט למעלה כדי להמשיך";
       hint.style.color = "var(--color-danger)";
     }
     document.querySelectorAll("#wodBuilderFormats .format-chip").forEach((btn) => {
@@ -4956,7 +4956,7 @@ function createWodFromBuilder() {
     const emomMovements = activeBuilderMovementNames();
     if (emomMovements.length === 0) {
       const hint = document.getElementById("wodBuilderFormatHint");
-      if (hint) { hint.textContent = "יש לבחור לפחות תרגיל אחד לסיבוב"; hint.style.color = "var(--color-danger)"; }
+      if (hint) { hint.textContent = "בחרו לפחות תרגיל אחד לסבב"; hint.style.color = "var(--color-danger)"; }
       return;
     }
     // Every field that does not belong to a station's own type is zeroed,
@@ -5267,7 +5267,7 @@ function flashWodPR(rx) {
   const label = el.querySelector("[data-wod-flash-label]");
   // Named rather than qualified: "שיא אישי מסוקיילד" states the level as a
   // fact about the record. A hedge like "שיא (מסוקיילד)" reads as an asterisk.
-  if (label) label.textContent = rx === false ? "שיא אישי מסוקיילד!" : "שיא חדש!";
+  if (label) label.textContent = rx === false ? "שיא אישי במשקל מותאם!" : "שיא חדש!";
   el.style.display = "flex";
   clearTimeout(wodPrFlashTimeout);
   wodPrFlashTimeout = setTimeout(() => { if (el) el.style.display = "none"; }, 1400);
@@ -5360,7 +5360,7 @@ const ICONS = {
 function renderStrengthPctChips(est) {
   return `
     <div class="u-mb-12" id="strengthPctChips">
-      <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6" id="strengthPctLabel">משקלי עבודה: אחוז מ־1RM משוער (${est} ק״ג)</div>
+      <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6" id="strengthPctLabel">משקלי עבודה: אחוז מהמקסימום המשוער (${est} ק״ג)</div>
       <div class="flex wrap gap-8" role="group" aria-labelledby="strengthPctLabel">
         ${STRENGTH_PCT_CHIPS.map((pct) => {
           const loadKg = roundToIncrement(est * pct / 100, pctIncrement);
@@ -5372,7 +5372,7 @@ function renderStrengthPctChips(est) {
       <div class="flex gap-8" role="radiogroup" aria-labelledby="pctIncrementLabel">
         ${PCT_INCREMENTS.map((inc) => `<button class="format-chip ${pctIncrement === inc ? "active" : ""}" data-action="set-pct-increment" data-inc="${inc}" role="radio" aria-checked="${pctIncrement === inc}">${formatPlateKg(inc)} ק״ג</button>`).join("")}
       </div>
-      <div class="u-m-10-0-0 footer-note">מחושב מ־1RM משוער (${est} ק״ג), הערכה מהסטים שרשמתם, לא מקס שנבדק. נקודת פתיחה להתאמה.</div>
+      <div class="u-m-10-0-0 footer-note">מחושב מהמקסימום המשוער (${est} ק״ג), לפי הסטים שרשמתם, לא ממקסימום שנבדק. נקודת פתיחה להתאמה.</div>
     </div>`;
 }
 function renderBarWeightRow() {
@@ -5565,7 +5565,7 @@ function renderLogTab() {
     <section class="scene-page ${PAGE_SCENES.add.className}" aria-labelledby="pageTitle-add">
       <div class="scene-page__intro">
         <h1 id="pageTitle-add" class="scene-page__title">${hasLoggedToday ? `<span aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>` : ""}<span>סיכום אימון</span></h1>
-        <p class="scene-page__subtitle">${hasLoggedToday ? "עבודה מעולה!" : "מוכנים להתחיל?"}</p>
+        <p class="scene-page__subtitle">${hasLoggedToday ? "עבודה טובה" : "מוכנים להתחיל?"}</p>
       ${illSlot("box", "head")}</div>
       <div class="scene-sheet">
 
@@ -5600,7 +5600,7 @@ function renderLogTab() {
         <span class="u-fw-800 u-fs-16" data-name-en="${esc(selected.name)}">${bidiText(movementHeName(selected))}</span>
       </div>
       <span class="u-c-text-muted u-fs-12 u-fw-600 flex items-center gap-6">שינוי${ICONS.chevronsLeft}</span>` : `
-      <span class="pick-hero-title">מה עשינו היום?</span>
+      <span class="pick-hero-title">מה עשיתם היום?</span>
       <span class="pick-hero-cta">בחירת תרגיל${ICONS.chevronsLeft}</span>`}
     </button>
 
@@ -5692,7 +5692,7 @@ function renderLogTab() {
 
     ${isDuration
       ? `<div class="est-line">‹ משך ההחזקה: <b id="durationLineValue">${formatDuration(durationSeconds)}</b></div>`
-      : `<div class="est-line">‹ הסט הזה מעריך 1RM של <b id="estLineValue">${estimate1RM(weight, reps)} ק״ג</b></div>`}
+      : `<div class="est-line">‹ מקסימום משוער לפי הסט הזה: <b id="estLineValue">${estimate1RM(weight, reps)} ק״ג</b></div>`}
 
     ${!isDuration && !editingEntryId && !ladderMode ? renderLogSetTools() : ""}
 
@@ -5807,7 +5807,7 @@ function renderHistoryListArea() {
   // BL-104: a lift opens its own page (S4 "pageLift") in place of the list.
   const open = historyId ? active.find((m) => m.id === historyId) : null;
   // WP-DAILY-1: the lift page lives in src/set-entry.js, fetched after the first screen.
-  const pageHtml = !open ? "" : typeof renderLiftPage === "function" ? window.renderLiftPage(open, byExercise) : (loadSetEntry(), `<div class="empty">טוען…</div>`);
+  const pageHtml = !open ? "" : typeof renderLiftPage === "function" ? window.renderLiftPage(open, byExercise) : (loadSetEntry(), `<div class="empty">טוענים…</div>`);
   // BL-127: on a wide screen the list stays, the open lift marked, and its page opens beside it.
   const side = open && isDesktopLayout() ? document.getElementById("liftPageArea") : null;
   const listHtml = open && !side ? "" : `<p class="records-note">המספר בצד: ${EST_LABEL}, לפי הסט הכי טוב. העלייה נמדדת מהרישום הראשון.</p><div class="rows records">${active.map((m) => renderRecordRow(m, byExercise, !!open && m.id === open.id)).join("")}</div>`;
@@ -6982,7 +6982,7 @@ function renderHomeComposer() {
       <div class="composer__head"><button type="button" class="icon-round" data-action="home-back" aria-label="${done.length ? "סיום התרגיל" : "חזרה לבחירה"}">${HOME_ICONS.back}</button><h2 id="composerTitle"><button type="button" class="composer__lift" data-action="home-lift-page" data-id="${esc(m.id)}"><bdi>${esc(movementHeName(m))}</bdi><span class="sr-only">: ההתקדמות</span>${JOURNAL_CHEV}</button></h2></div>
       ${lastHtml}${homeSetListHtml(done, fresh)}${heldWeek ? `<p class="composer__held" role="status" data-home-week-held="1"><span class="tag">היעד הושג</span> היעד השבועי הושג. הסיכום יחכה לסוף התרגיל.</p>` : ""}
       ${done.length ? restTimerHtml() : `<div class="composer__meta">${homeDatePillHtml(c)}${restPillHtml()}</div>`}
-      <div class="steppers">${homeStepper("w", "משקל · ק״ג", kgText(weight), !!lastTop && weight > lastTop.weight)}
+      <div class="steppers">${homeStepper("w", "משקל (ק״ג)", kgText(weight), !!lastTop && weight > lastTop.weight)}
         <div class="composer__wline"><p class="composer__plates" data-home-plates="1">${esc(plates)}</p>
         <p class="composer__e1rm${live.hit ? " is-hit" : ""}" aria-live="polite" data-home-e1rm="${live.hit ? "above" : "below"}">${live.html}</p></div>
         <div class="steppers__pair">${homeStepper("r", "חזרות", reps)}${homeStepper("s", "סטים", sets)}</div></div>
@@ -7289,7 +7289,7 @@ function meAppParts() {
     ${typeof window.renderBackupDeleteHtml === "function" ? window.renderBackupDeleteHtml() : ""}</section>`;
   // BL-117: the start date is about me, so it sits on פרופיל (in אודות only while there is no profile page).
   const start = s4Group("ותק", `<div class="s4-rows">
-      ${s4Row({ icon: "cal", title: "מתי התחלתי להתאמן", sub: boxStartDate ? esc(fmtDate(boxStartDate)) : "לא הוגדר", attrs: 'data-action="edit-box-start-date"' })}
+      ${s4Row({ icon: "cal", title: "תאריך התחלה", sub: boxStartDate ? esc(fmtDate(boxStartDate)) : "לא הוגדר", attrs: 'data-action="edit-box-start-date"' })}
     </div>`, ' id="meStart"');
   // WP-D (I-23): the switch, when the backup is on, waits here with the file and the deletes.
   const backupSwitch = typeof window.renderBackupSwitchHtml === "function" ? window.renderBackupSwitchHtml() : "";
@@ -7649,8 +7649,8 @@ function render() {
       syncWodSaveCta(wodSubTab === "log" ? wodById(selectedWodId) : null);
     } else if (tab === "home" || tab === "me") {
       content = tab === "home"
-        ? (typeof renderHomeApp === "function" ? renderHomeApp() : `<div class="empty">טוען…</div>`)
-        : (typeof renderMeApp === "function" ? renderMeApp() : `<div class="empty">טוען…</div>`);
+        ? (typeof renderHomeApp === "function" ? renderHomeApp() : `<div class="empty">טוענים…</div>`)
+        : (typeof renderMeApp === "function" ? renderMeApp() : `<div class="empty">טוענים…</div>`);
     } else {
       content = typeof renderCommunityApp === "function" ? renderCommunityApp() : `<div class="empty">המעגלים בטעינה</div>`;
       // Signed-out, loading and recovery branches share the same scene as
@@ -7872,7 +7872,7 @@ function syncWodSaveCta(w) {
     // screen's action just because the bar happens to be hidden right now -
     // the audit caught אימונים › רישום showing a CTA reading "רישום סט".
     btn.dataset.action = "open-wod-picker";
-    label.textContent = "בחירת אימון";
+    label.textContent = "בחירת WOD";
     btn.disabled = false;
     btn.setAttribute("aria-disabled", "false");
     btn.style.opacity = "";
@@ -7899,7 +7899,7 @@ const SCORE_TYPE_LABELS = {
 };
 const SCORE_TYPE_GLOSS = {
   time: "כמה מהר סיימתם",
-  amrap: "כמה סיבובים הספקתם",
+  amrap: "כמה סבבים הספקתם",
   emom: "תרגיל חדש כל דקה",
   load: "המשקל הכי כבד שהרמתם",
 };
@@ -8029,11 +8029,11 @@ function renderWodLogSection() {
     ${wodRx !== null ? `<input id="wodNotesInput" class="u-mb-16 text-input" dir="auto" placeholder="${wodRx === false ? "מה שיניתם? לדוגמה מתח עם גומייה" : "הערה (לא חובה), לדוגמה תראסטרים ברצף"}" aria-label="הערה (לא חובה)" value="${esc(wodNotes)}" />` : ""}
     <details class="wod-partner u-mb-16"${wodPartnerTag || w.partner ? " open" : ""}><summary>עם פרטנר?</summary>
     ${wodPartnerChipsHtml()}
-    <input id="wodPartnerTagInput" class="text-input" dir="auto" maxlength="${LIMITS.partnerTag}" placeholder="לדוגמה עם דנה (אופציונלי)" aria-label="שם הפרטנר (אופציונלי)" value="${esc(wodPartnerTag)}" /></details>
+    <input id="wodPartnerTagInput" class="text-input" dir="auto" maxlength="${LIMITS.partnerTag}" placeholder="לדוגמה: דנה (לא חובה)" aria-label="שם הפרטנר (לא חובה)" value="${esc(wodPartnerTag)}" /></details>
 
     ${history.length > 0 ? `
     <div class="u-bg-accent-soft u-bd-1-solid-accent u-r-14 u-p-12-14 u-mb-16">
-      <div class="u-c-accent u-fw-800 u-fs-13 u-mb-8">↺ עשית את זה ${history.length === 1 ? "פעם אחת" : `${history.length} פעמים`} בעבר. השוואה למטה</div>
+      <div class="u-c-accent u-fw-800 u-fs-13 u-mb-8">↺ עשיתם את זה ${history.length === 1 ? "פעם אחת" : `${history.length} פעמים`} בעבר. השוואה למטה</div>
       <div class="flex items-center justify-between">
         <div>
           <div class="stat-label">שיא</div>
@@ -8744,13 +8744,13 @@ function renderWodPickerList(query) {
   const list = document.getElementById("wodPickerList");
   const addRow = query.trim() && !exactMatch
     ? `<button class="u-border-color-accent-fill u-mt-4 movement-btn" data-action="open-wod-builder" data-name="${esc(query.trim())}">
-         <span class="u-fw-700 u-fs-14 u-c-accent">+ בניית "${bidiText(query.trim())}" כאימון חדש</span>
+         <span class="u-fw-700 u-fs-14 u-c-accent">+ יצירת WOD בשם "${bidiText(query.trim())}"</span>
        </button>`
     : `<button class="u-border-color-accent-fill u-mt-4 movement-btn" data-action="open-wod-builder" data-name="">
-         <span class="u-fw-700 u-fs-14 u-c-accent">+ יצירת אימון</span>
+         <span class="u-fw-700 u-fs-14 u-c-accent">+ יצירת WOD</span>
        </button>`;
   if (Object.keys(byCategory).length === 0) {
-    list.innerHTML = addRow + `<div class="u-c-text-muted u-ta-center u-p-16-0 u-fs-13">לא נמצא אימון</div>`;
+    list.innerHTML = addRow + `<div class="u-c-text-muted u-ta-center u-p-16-0 u-fs-13">לא נמצא WOD</div>`;
     return;
   }
   const order = ["Girls", "Heroes", "Custom"];

@@ -61,7 +61,7 @@ test("a record from Home's card: the done screen with the new estimated 1RM and 
   assert.equal(num.dataset.to, String(Math.round(102.5 * (1 + 5 / 30) * 10) / 10), "the new estimate (102.5 x 5)");
   await waitFor(() => num.textContent === "119.5", 3000); // the count-up ends on it, rounded to the half
   assert.equal(num.dataset.from, String(Math.round(100 * (1 + 5 / 30) * 10) / 10), "and starts from the old best");
-  assert.match($(window, ".prband").textContent, /1RM משוער חדש/);
+  assert.match($(window, ".prband").textContent, /מקסימום משוער חדש/);
   assert.match($(window, ".prband__up").textContent, /\+2\.\d% מהשיא הקודם/);
   assert.ok($(window, ".moment-pr .pr-badge"), "a shape and a label, not color alone");
   assert.ok($(window, '[data-action="close-moment"]'), "סיום");

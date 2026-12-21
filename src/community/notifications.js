@@ -262,7 +262,7 @@
   // browser sees why, rather than a control that silently does nothing.
   function notifPushBrowserUnsupportedReason() {
     if (communityIsIOSDevice() && !isStandalonePwa()) {
-      return "כדי לקבל התראות דחיפה ב-iPhone/iPad יש קודם להוסיף את האפליקציה למסך הבית ולפתוח אותה משם.";
+      return "כדי לקבל התראות דחיפה באייפון או באייפד, קודם מוסיפים את האפליקציה למסך הבית ולפתוח אותה משם.";
     }
     const hasApi = ("serviceWorker" in navigator) && (typeof window.PushManager !== "undefined") && (typeof Notification !== "undefined");
     if (!hasApi) return "הדפדפן הזה לא תומך בהתראות דחיפה.";
@@ -475,10 +475,10 @@
     try {
       const reg = await navigator.serviceWorker.ready;
       const worker = reg.active || navigator.serviceWorker.controller;
-      if (!worker) return pushSelfTestSet("failed", "אין עובד שירות פעיל במכשיר הזה. נסו לסגור ולפתוח את האפליקציה.");
+      if (!worker) return pushSelfTestSet("failed", "ההתראות עוד לא מוכנות במכשיר הזה. סגרו ופתחו את האפליקציה ונסו שוב.");
       worker.postMessage({ type: "PUSH_SELF_TEST", id: id });
     } catch (err) {
-      return pushSelfTestSet("failed", "לא ניתן היה לשלוח התראת בדיקה. נסו שוב.");
+      return pushSelfTestSet("failed", "התראת הבדיקה לא נשלחה. נסו שוב.");
     }
     pushSelfTestSet("waiting", "");
     // NOT RECEIVED IS AN ANSWER, and it is the answer the member came for.
@@ -631,7 +631,7 @@
     delete state.notif.prefSaving[type];
     if (error) {
       if (prev == null) delete state.notif.prefs[type]; else state.notif.prefs[type] = prev;
-      setMessage("לא ניתן לשמור העדפה זו");
+      setMessage("ההעדפה לא נשמרה. נסו שוב.");
       return;
     }
     // BL-27: say it landed, unless a line about this same tap (why it is bell-only) is already up.
@@ -746,7 +746,7 @@
     if (error) {
       row.read_at = null;
       state.notif.unread = (Number(state.notif.unread) || 0) + 1;
-      setMessage("לא ניתן לסמן כנקרא");
+      setMessage("הסימון כנקרא נכשל. נסו שוב.");
       rerender();
     }
   }
@@ -898,7 +898,7 @@
       }).join("");
     }
     const moreHtml = c.rows.length && !c.end
-      ? `${c.moreError ? `<p class="u-ta-center u-mt-10 field-error" role="alert" data-load-failed="notif-more">טעינת ההתראות הקודמות נכשלה.</p>` : ""}<div class="u-jc-center u-mt-10 chip-row"><button class="chip-btn" data-community-action="notif-load-more"${c.loadingMore ? " disabled" : ""}>${c.loadingMore ? "טוען…" : c.moreError ? "נסו שוב" : "טעינת עוד"}</button></div>`
+      ? `${c.moreError ? `<p class="u-ta-center u-mt-10 field-error" role="alert" data-load-failed="notif-more">טעינת ההתראות הקודמות נכשלה.</p>` : ""}<div class="u-jc-center u-mt-10 chip-row"><button class="chip-btn" data-community-action="notif-load-more"${c.loadingMore ? " disabled" : ""}>${c.loadingMore ? "טוענים…" : c.moreError ? "נסו שוב" : "טעינת עוד"}</button></div>`
       : "";
     const olderHtml = c.end && c.hasOlder && !c.showOlder
       ? `<div class="u-jc-center u-mt-6 chip-row"><button class="link-btn" data-community-action="notif-show-older">הצגת התראות ישנות יותר</button></div>`
@@ -1026,7 +1026,7 @@
     } else if (st.status === "not_received") {
       resultHtml = `<div role="status" class="u-c-text-muted u-fs-12 u-mt-6">לא התקבלה התראה. בדקו שהתראות מהאפליקציה מאושרות בהגדרות המכשיר, ושהאפליקציה פתוחה מהמסך הבית ולא מהדפדפן.</div>${pushPermissionHelpHtml()}`;
     } else if (st.status === "failed") {
-      resultHtml = `<div role="alert" class="u-c-text-muted u-fs-12 u-mt-6">${esc(st.reason || "לא ניתן היה לשלוח התראת בדיקה.")}</div>`
+      resultHtml = `<div role="alert" class="u-c-text-muted u-fs-12 u-mt-6">${esc(st.reason || "התראת הבדיקה לא נשלחה. נסו שוב.")}</div>`
         + (st.reason === NOTIF_PERMISSION_DENIED_TEXT ? pushPermissionHelpHtml() : "");
     } else if (busy) {
       resultHtml = `<div role="status" class="u-c-text-muted u-fs-12 u-mt-6">ממתינים להתראה…</div>`;
@@ -1035,7 +1035,7 @@
       <div class="u-fw-800 u-fs-13">בדיקת התראות במכשיר הזה</div>
       <div class="u-c-text-muted u-fs-12 u-lh-1_6 u-mt-4">שליחת התראת בדיקה למכשיר הזה בלבד. הבדיקה מוודאת שההרשאה ניתנה ושהאפליקציה יכולה להציג התראה. היא לא בודקת התראות שנשלחות מהשרת.</div>
       <div class="u-mt-8 chip-row">
-        <button type="button" class="chip-btn primary" data-community-action="notif-push-self-test"${busy ? " disabled" : ""}>${busy ? "שולח…" : "שליחת התראת בדיקה"}</button>
+        <button type="button" class="chip-btn primary" data-community-action="notif-push-self-test"${busy ? " disabled" : ""}>${busy ? "שולחים…" : "שליחת התראת בדיקה"}</button>
       </div>
       ${resultHtml}
     </div>`;
