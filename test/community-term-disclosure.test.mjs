@@ -71,7 +71,7 @@ test("TIER 1: the four glosses the app already wrote are still there, verbatim, 
   // this team had already got right.
   const pairs = [
     ["זמן", "כמה מהר סיימתם"],
-    ["AMRAP", "כמה סיבובים הספקתם"],
+    ["AMRAP", "כמה סבבים הספקתם"],
     ["משקל מקסימלי", "המשקל הכי כבד שהרמתם"],
     ["EMOM", "תרגיל חדש כל דקה"],
   ];
@@ -207,7 +207,7 @@ test("TIER 3: the sheet explains the term, offers the full glossary, and is a bo
   const text = sheet.textContent.replace(/\s+/g, " ");
 
   assert.match(text, /AMRAP/);
-  assert.match(text, /כמה סיבובים הספקתם/, "the same one-line gloss the format chip uses - one vocabulary, not two");
+  assert.match(text, /כמה סבבים הספקתם/, "the same one-line gloss the format chip uses - one vocabulary, not two");
   assert.match(text, /עובדים בזמן קבוע/, "and the fuller explanation");
   // A bottom sheet, not a full-screen modal: the member asked what a word on
   // the screen means, so covering the screen it is on answers the question in

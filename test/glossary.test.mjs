@@ -232,3 +232,40 @@ test("a return after a week without is a quiet 'חזרה טובה', never a coun
   assert.deepEqual(hits, []);
   assert.deepEqual(ALL.filter(({ s }) => /שבועות בלי אימון|שבוע בלי אימון/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`), []);
 });
+
+// BL-145: one clear Hebrew voice. The glossary, extended (docs/copy/inventory.md holds the full table):
+//   the 1RM estimate   -> "מקסימום משוער"                  ("1RM" only as the glossary's secondary term)
+//   a round            -> "סבב"                            (never סיבוב, except a rope's turn)
+//   optional           -> "לא חובה"                        (never אופציונלי)
+//   in progress        -> "טוענים…", "שומרים…", "משתפים…", "שולחים…" (the plural, like מכינים…)
+//   the member is addressed in the plural: no singular past (עשית, עזבת, רשמת…), no את/ה, no "יש להזין".
+// The circle surfaces (BL-150 is rewording them) join this list once BL-150 lands; until then they are
+// read by the rules above this block only. Sign-in (כניסה), reaction (עידוד) and the private log (היומן)
+// are decided in inventory.md and wait for the same pass.
+const BL145_CIRCLE_FILES = /^src\/community\/(circles|circles-ui|circles-core|circles-sheets|sharing|sharing-core|posts|reactions)\.js$|^src\/entry-menu\.js$/;
+const BL145_RETIRED = [
+  [/1RM [א-ת]|[א-ת][\s־-]+1RM/, "מקסימום משוער"],
+  [/סיבוב(?!י חבל)/, "סבב"],
+  [/אופציונלי/, "לא חובה"],
+  [/(^|[^א-ת])(טוען|שומר|משתף|שולח)…/, "טוענים… / שומרים… / משתפים… / שולחים…"],
+  [/(^|[^א-ת])(עשית|עזבת|יצרת|רשמת|שלחת|הוזמנת|משלך)($|[^א-ת])|את\/ה|יש להזין|יש לבחור|יש לנסות/, "פנייה ברבים"],
+  [/מסוקייל|סקילס|עובד שירות|iPhone|iPad/, "עברית"],
+];
+test("BL-145: every retired word is gone from the screen", () => {
+  const hits = [];
+  for (const [re, use] of BL145_RETIRED) for (const { f, s } of ALL) if (!BL145_CIRCLE_FILES.test(f) && !/מעגל/.test(s) && re.test(s.replace(/<[^>]+>/g, " "))) hits.push(`${f}: "${s.slice(0, 60)}" (use ${use})`);
+  assert.deepEqual(hits, []);
+  assert.ok(ALL.some(({ s }) => s.includes("מקסימום משוער")), "the estimate is named");
+});
+
+test("BL-145: an exclamation mark only celebrates a real record", () => {
+  const hits = ALL.filter(({ f, s }) => !BL145_CIRCLE_FILES.test(f) && /!/.test(s.replace(/<[^>]+>|\$\{[^}]*\}|!==?|!\w|!\(/g, "")) && !/שיא/.test(s)).map(({ f, s }) => `${f}: "${s.slice(0, 60)}"`);
+  assert.deepEqual(hits, []);
+});
+
+test("BL-145: an error that names a failure also says what to do", () => {
+  // A bare "X נכשל" / "X נכשלה" as a whole string leaves the member with nothing to do.
+  // The backup row's status word "הגיבוי נכשל" stands beside its own "נסו שוב" button (syncErrorHtml).
+  const hits = ALL.filter(({ f, s }) => !BL145_CIRCLE_FILES.test(f) && /^[^.]*(נכשל|נכשלה|לא הושלם)$/.test(s.trim()) && s !== "הגיבוי נכשל").map(({ f, s }) => `${f}: "${s}"`);
+  assert.deepEqual(hits, []);
+});

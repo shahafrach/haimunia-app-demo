@@ -36,7 +36,7 @@ test("percentage weights are rounded to a step a barbell can actually hold", () 
 });
 
 test("the panel names its basis and never presents the estimate as a tested max", () => {
-  assert.match(src, /הערכה מהסטים שרשמתם, לא מקס שנבדק/,
+  assert.match(src, /לפי הסטים שרשמתם, לא ממקסימום שנבדק/,
     "a member has to be able to tell an estimate from a measurement before loading a bar to it");
   assert.match(src, /const PCT_STEPS = \[95, 90, 85, 80, 75, 70, 65, 60\];/,
     "descending, so the heaviest - the one being planned around - is read first");

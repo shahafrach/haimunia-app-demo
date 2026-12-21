@@ -111,7 +111,7 @@
     const rows = pctLoads(from, h.round).map((p) => `<li><b class="num">${p.pct}%</b><span class="num">${kgv(h, p.kg)}</span></li>`).join("");
     const seg = single ? `<div class="seg rec-pct__base" role="group" aria-label="אחוזים מתוך"><button type="button" data-rec-base="est" aria-pressed="${!useSingle}">משוער <span class="num">${h.esc(h.est(est))}</span></button><button type="button" data-rec-base="single" aria-pressed="${useSingle}">חזרה אחת <span class="num">${h.esc(h.kg(single.weight))}</span></button></div>` : "";
     return `<section class="card rec-pct" data-rec-pct="${useSingle ? "single" : "est"}" aria-labelledby="recPctH"><h3 id="recPctH" class="eyebrow">משקל לפי אחוזים</h3>${seg}
-      <ul class="rec-pct__grid">${rows}</ul><p class="rec-note">${useSingle ? "מתוך החזרה האחת הכבדה ביותר שרשמתם." : `מתוך המקסימום המשוער (${h.esc(h.est(est))} ק״ג) מהסטים שרשמתם, לא מקס שנבדק.`} מעוגל לקפיצה של <span class="num">${h.esc(String(h.inc))}</span> ק״ג.</p></section>`;
+      <ul class="rec-pct__grid">${rows}</ul><p class="rec-note">${useSingle ? "מתוך החזרה האחת הכי כבדה שרשמתם." : `מתוך המקסימום המשוער (${h.esc(h.est(est))} ק״ג) מהסטים שרשמתם, לא ממקסימום שנבדק.`} מעוגל לקפיצה של <span class="num">${h.esc(String(h.inc))}</span> ק״ג.</p></section>`;
   }
   /** Home's card on an empty log of a signed-in member, by landingState(). */
   function landingHtml(state) {

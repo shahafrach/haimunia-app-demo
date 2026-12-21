@@ -80,7 +80,7 @@ test("a rate_limited answer shows the generic Hebrew error on the code field and
     return err && /יותר מדי ניסיונות/.test(err.textContent);
   }, 3000);
   const err = window.document.querySelector("#communityInviteCode .field-error").textContent;
-  assert.match(err, /יותר מדי ניסיונות\. יש לנסות שוב מאוחר יותר/);
+  assert.match(err, /יותר מדי ניסיונות\. נסו שוב מאוחר יותר/);
   assert.doesNotMatch(err, /\d/, "no remaining-count or attempts-left number is leaked");
   assert.equal((mock.db.invite_redemptions || []).length, 0, "a throttled attempt creates no redemption");
   assert.ok(window.document.getElementById("communityInviteCode"), "still on the invite gate");

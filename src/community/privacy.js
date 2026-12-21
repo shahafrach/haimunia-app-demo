@@ -37,7 +37,7 @@
   async function block(userId) {
     if (!state.user) return;
     const { error } = await client.from("blocks").upsert({ blocker_id: state.user.id, blocked_id: userId });
-    if (error) { setMessage(failText("לא ניתן היה לחסום. נסו שוב", error)); return; }
+    if (error) { setMessage(failText("החסימה נכשלה. נסו שוב.", error)); return; }
     await loadBlockedIds();
     state.engagement.reactions = {};
     setMessage("המשתמש נחסם");
@@ -49,7 +49,7 @@
     state.members.unblocking = userId; rerender();
     const { error } = await client.from("blocks").delete().eq("blocker_id", state.user.id).eq("blocked_id", userId);
     state.members.unblocking = "";
-    if (error) { setMessage(failText("ביטול החסימה נכשל. נסו שוב", error)); rerender(); return; }
+    if (error) { setMessage(failText("ביטול החסימה נכשל. נסו שוב.", error)); rerender(); return; }
     await loadBlockedIds();
     setMessage("החסימה בוטלה");
     rerender();

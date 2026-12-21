@@ -138,9 +138,9 @@ test("Rx and scaled are separate lists; Rx+ rides with Rx", () => {
 
 test("digest lines: a Latin lift name after a Hebrew prefix is joined with a hyphen and isolated (audit L2)", () => {
   const lines = P.digestLines({ workouts: 2, target: 3, prs: [], e1rm: [{ name: "Back Squat", to: 120, pct: 5 }], run: 0, weeksMet: 0 });
-  const line = lines.find((l) => l.includes("1RM"));
+  const line = lines.find((l) => l.includes("מקסימום משוער"));
   // BL-73: the line opens in Hebrew, so its base direction is right to left.
-  assert.equal(line, "הערכת 1RM ב-\u2068Back Squat\u2069: 120 ק״ג, עלייה של 5%");
+  assert.equal(line, "מקסימום משוער ב-\u2068Back Squat\u2069: 120 ק״ג, עלייה של 5%");
 });
 
 // BL-73: kind numbers.

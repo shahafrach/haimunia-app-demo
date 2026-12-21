@@ -43,7 +43,7 @@ test("the PR flash names the level, so a scaled record is announced as a record"
   assert.ok(label, "it needs a label hook, or the level can never be named");
 
   window.flashWodPR(false);
-  assert.match(label.textContent, /מסוקיילד/,
+  assert.match(label.textContent, /במשקל מותאם/,
     "a scaled PR must say so - an unqualified 'שיא חדש' leaves the athlete unsure the app means it");
   assert.ok(!/\(|\)/.test(label.textContent),
     "and it must not be parenthesised - a bracket reads as an asterisk on the achievement");

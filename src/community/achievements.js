@@ -30,7 +30,7 @@
   // Hebrew display copy for the celebration, keyed by definition code. The
   // canonical seed is docs/community/achievement-seed.md; keep this in step.
   const COMMUNITY_ACHIEVEMENT_META = {
-    first_workout: { title: "האימון הראשון", explanation: "רשמת אימון ראשון ביומן.", icon: "🔥" },
+    first_workout: { title: "האימון הראשון", explanation: "רשמתם אימון ראשון ביומן.", icon: "🔥" },
     sessions_10: { title: "10 אימונים", explanation: "10 ימי אימון מתועדים.", icon: "🔥" },
     sessions_25: { title: "25 אימונים", explanation: "25 ימי אימון מתועדים.", icon: "🔥" },
     sessions_50: { title: "50 אימונים", explanation: "50 ימי אימון מתועדים.", icon: "🥉" },
@@ -45,13 +45,13 @@
     pr_25: { title: "25 שיאים", explanation: "25 שיאים אישיים.", icon: "🌟" },
     pr_50: { title: "50 שיאים", explanation: "50 שיאים אישיים.", icon: "🌟" },
     pr_100: { title: "100 שיאים", explanation: "100 שיאים אישיים.", icon: "💫" },
-    first_rx: { title: "Rx ראשון", explanation: "רשמת אימון ראשון כ-Rx.", icon: "🏋️" },
+    first_rx: { title: "Rx ראשון", explanation: "רשמתם אימון ראשון כ-Rx.", icon: "🏋️" },
     well_rounded: { title: "אתלט שלם", explanation: "שיא לפחות בכל אחת מחמש קבוצות התרגילים.", icon: "🧩" },
     anniversary_year_1: { title: "שנה עם BOX-LOG", explanation: "שנה מתאריך ההצטרפות.", icon: "🎉" },
     anniversary_year_2: { title: "שנתיים עם BOX-LOG", explanation: "שנתיים מתאריך ההצטרפות.", icon: "🎉" },
     anniversary_year_3: { title: "שלוש שנים עם BOX-LOG", explanation: "שלוש שנים מתאריך ההצטרפות.", icon: "🎉" },
     anniversary_year_5: { title: "חמש שנים עם BOX-LOG", explanation: "חמש שנים מתאריך ההצטרפות.", icon: "🎖️" },
-    first_cheer: { title: "עידוד ראשון", explanation: "שלחת עידוד ראשון לחבר/ה.", icon: "👏" },
+    first_cheer: { title: "עידוד ראשון", explanation: "שלחתם עידוד ראשון לחבר/ה.", icon: "👏" },
     supportive_10: { title: "10 עידודים", explanation: "10 עידודים לחברים.", icon: "🤝" },
   };
   // Three tiers, in this order, so a gap between the seed and this map
@@ -167,7 +167,7 @@
   async function shareAchievementUnlock() {
     const a = state.achievements.unlock;
     if (!a || a.sharing) return;
-    if (!a.memberAchievementId || a.visibility === "only_me") { a.error = "לא ניתן לשתף. נסו שוב."; return rerender(); }
+    if (!a.memberAchievementId || a.visibility === "only_me") { a.error = "השיתוף נכשל. נסו שוב."; return rerender(); }
     a.sharing = true;
     a.error = "";
     rerender();
@@ -177,7 +177,7 @@
     // is persisted with its own idempotency key and sent on reconnect.
     const res = await shareAchievementToCircles(a.memberAchievementId, a.picked.slice(), cleanPostBody(a.note));
     const queued = res.queued > 0 && !res.sent;
-    if (res.failed && !res.sent && !res.queued) { a.sharing = false; a.error = failText("לא ניתן לשתף. נסו שוב.", res.error); return rerender(); }
+    if (res.failed && !res.sent && !res.queued) { a.sharing = false; a.error = failText("השיתוף נכשל. נסו שוב.", res.error); return rerender(); }
     if (Array.isArray(state.achievements.mine)) {
       const row = state.achievements.mine.find((r) => r.id === a.memberAchievementId);
       if (row) row.shared_at = new Date().toISOString();
@@ -220,7 +220,7 @@
           ${canShare ? `<div class="u-ta-start u-mt-10">${circlePickListHtml(a.picked || [], "data-ach-circle")}</div>` : ""}
           ${a.error ? `<div class="u-mt-8 field-error" role="alert">${esc(a.error)}</div>` : ""}
           <div class="u-mt-14 u-jc-center chip-row">
-            ${canShare ? `<button class="chip-btn primary" data-community-action="ach-share"${a.sharing ? " disabled" : ""}>${a.sharing ? "משתף…" : "שיתוף"}</button>` : ""}
+            ${canShare ? `<button class="chip-btn primary" data-community-action="ach-share"${a.sharing ? " disabled" : ""}>${a.sharing ? "משתפים…" : "שיתוף"}</button>` : ""}
             ${canShare && !a.showNote ? `<button class="chip-btn" data-community-action="ach-add-note">הוספת הערה</button>` : ""}
             <button class="chip-btn" data-community-action="ach-not-now">לא עכשיו</button>
           </div>

@@ -215,7 +215,7 @@
     if (!p.prep) { if (!p.loading) setTimeout(preparePasskeySignIn, 0); return err; }
     if (!p.loading && passkeyPrepStale(p)) setTimeout(refreshStalePasskey, 0); // BL-139
     const label = (p.error ? "נסו שוב עם " : "כניסה עם ") + passkeyName();
-    const or = where === "recover" ? "או עם קוד השחזור:" : "או עם שם משתמש וסיסמה:";
+    const or = where === "recover" ? "או עם קוד השחזור:" : "או עם שם כניסה וסיסמה:";
     return `${err}<button class="save-btn" type="button" data-community-action="passkey-signin" data-passkey-signin="ready">${esc(label)}</button>
       <div class="u-c-text-muted u-fs-13 u-m-12-0-8">${bidiText(or)}</div>`;
   }
@@ -344,7 +344,7 @@
     if (g.busy) return;
     const password = String(form.elements.password.value || "");
     const email = recoverySignInEmail();
-    if (!password) return setFieldErrors("communityPasskeyReauth", { password: "יש להזין סיסמה" });
+    if (!password) return setFieldErrors("communityPasskeyReauth", { password: "הקלידו סיסמה" });
     if (!email) return setFieldErrors("communityPasskeyReauth", { password: "אי אפשר לאמת את הסיסמה כרגע" });
     g.busy = true;
     const checked = await withCaptcha((captchaToken) =>

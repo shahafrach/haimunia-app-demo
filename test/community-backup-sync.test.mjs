@@ -131,9 +131,9 @@ test("the privacy pages disclose the backup account: first save, asks first, rev
   assert.match(privacyHtmlText, /אם כבר נכנסתם למעגל עם קישור הזמנה, חשבון כבר נפתח לכם באותה כניסה/);
   assert.match(privacyHtmlText, /אפשר לכבות או להפעיל בכל רגע בהגדרות/);
   assert.match(privacyHtmlText, /אם תאבדו את המכשיר או תמחקו את נתוני הדפדפן/);
-  assert.match(privacyHtmlText, /אף אחד — גם לא אנחנו — לא יוכל לשחזר אותו עבורכם/);
+  assert.match(privacyHtmlText, /אף אחד, גם לא אנחנו, לא יוכל לשחזר אותו עבורכם/);
   assert.match(privacyHtmlText, /חשבון גיבוי בלבד וריק נסגר אחרי 30 יום/);
-  assert.match(privacyHtmlText, /אם שמרתם אליו ולו אימון אחד — הוא לא נמחק/);
+  assert.match(privacyHtmlText, /אם שמרתם אליו ולו אימון אחד, הוא לא נמחק/);
 });
 
 test("the privacy pages disclose the backup account - in English", () => {

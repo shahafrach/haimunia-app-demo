@@ -216,7 +216,7 @@
     // Was a bare `return` - a submit with no session did nothing at all,
     // with no error and no explanation, which is indistinguishable from the
     // app being broken. Same audit pass as the retry loop below.
-    if (!state.user) return setFieldErrors("communityInviteCode", { code: "אין חיבור כרגע, נסו שוב בעוד רגע" });
+    if (!state.user) return setFieldErrors("communityInviteCode", { code: "אין חיבור כרגע. נסו שוב בעוד רגע." });
     // Live bug hunt round 5 (2026-09-11): no in-flight guard existed at
     // all - a fast double-tap on submit fired redeem_invite_code twice
     // concurrently, confirmed live. The real RPC increments a shared
@@ -239,7 +239,7 @@
     // way - this was the asymmetry: manual entry, the far more common
     // path, did not.
     const code = String(state.ui.inviteCodeDraft || form.elements.code.value || "").trim().toLowerCase();
-    if (!code) return setFieldErrors("communityInviteCode", { code: "יש להזין את הקוד ליצירת מעגל" });
+    if (!code) return setFieldErrors("communityInviteCode", { code: "הקלידו את הקוד ליצירת מעגל" });
     state.ui.redeemingCode = true;
     try {
     // Two-arg overload: passes the actor key so the throttle holds across
@@ -249,7 +249,7 @@
     const redeemed = await withStepLimit(client.rpc("redeem_invite_code", { p_code: code, p_actor_key: communityActorKey() }), "redeem");
     const { data, error } = redeemed || {};
     if (isStepTimeout(redeemed)) return setFieldErrors("communityInviteCode", { code: SIGNIN_TIMEOUT_TEXT });
-    if (error || data === "rate_limited") return setFieldErrors("communityInviteCode", { code: data === "rate_limited" ? "יותר מדי ניסיונות. יש לנסות שוב מאוחר יותר" : "קוד ההזמנה שגוי או לא פעיל" });
+    if (error || data === "rate_limited") return setFieldErrors("communityInviteCode", { code: data === "rate_limited" ? "יותר מדי ניסיונות. נסו שוב מאוחר יותר." : "קוד ההזמנה שגוי או לא פעיל" });
     // COMM-380: the RPC now grants a per-person invite's own role, so a
     // successful redemption can return "coach" as well as "member"
     // (COMM-372). Checking for the literal "invalid" instead of the
@@ -381,7 +381,7 @@
   // thing cannot succeed; the member has to change it.
   function usernameRuleError(value) {
     const username = normalizeUsername(value);
-    if (!username) return "יש להזין שם לכניסה";
+    if (!username) return "הקלידו שם לכניסה";
     if (username.length < 3) return `שם הכניסה קצר מדי. צריך ${USERNAME_RULE_TEXT}.`;
     if (username.length > 24) return `שם הכניסה ארוך מדי. צריך ${USERNAME_RULE_TEXT}.`;
     if (!USERNAME_RE.test(username)) return "בשם הכניסה אפשר להשתמש באותיות אנגליות, בספרות ובקו תחתון בלבד, בלי עברית, רווחים או סימנים.";
@@ -389,7 +389,7 @@
   }
   function passwordRuleError(value) {
     const password = String(value || "");
-    if (!password) return "יש להזין סיסמה";
+    if (!password) return "הקלידו סיסמה";
     if (password.length < 10) return `הסיסמה קצרה מדי. צריך ${PASSWORD_RULE_TEXT}.`;
     // The server's cap (passwordOk in supabase/functions/_shared/recovery.mjs,
     // and bcrypt's 72 bytes): without it a long password passed here and then
@@ -643,9 +643,9 @@
         anonRetryDelay = Math.min(anonRetryDelay ? anonRetryDelay * 2 : 3000, 60000);
         setTimeout(() => { anonSignInFailed = false; if (!state.user && state.signupStarted) rerender(); }, anonRetryDelay);
       }
-      setMessage(error.message === "captcha_failed" ? "אימות האבטחה נכשל, נסו שוב"
+      setMessage(error.message === "captcha_failed" ? "אימות האבטחה נכשל. נסו שוב."
         : timedOut ? SIGNIN_TIMEOUT_TEXT
-        : "לא ניתן להתחבר כרגע. אפשר לנסות שוב.");
+        : "לא ניתן להתחבר כרגע. נסו שוב.");
       return;
     }
     // onAuthStateChange below picks up the new session and loads everything.
@@ -720,7 +720,7 @@
     if (!(opts && opts.force) && recoveryVerifyAttempted) return false;
     recoveryVerifyAttempted = true;
     const { data, error } = await client.rpc("mark_recovery_verified");
-    if (error || !data) { setMessage("אימות החשבון נכשל, אפשר לנסות שוב"); return false; }
+    if (error || !data) { setMessage("אימות החשבון נכשל. נסו שוב."); return false; }
     await loadProfile();
     if (state.profile && state.profile.recovery_verified_at) setMessage("");
     rerender();
@@ -739,7 +739,7 @@
     // allowed characters. usernameRuleError() is the sign-up rule.
     const usernameError = usernameRuleError(identifier);
     if (usernameError) errors.username = usernameError;
-    if (!password) errors.password = "יש להזין סיסמה";
+    if (!password) errors.password = "הקלידו סיסמה";
     if (Object.keys(errors).length) return setFieldErrors("communityLogin", errors);
     const result = await withCaptcha((captchaToken) =>
       withStepLimit(client.auth.signInWithPassword(Object.assign(
@@ -751,7 +751,7 @@
     if (error) {
       // A failed challenge is not a wrong password, and saying so avoids
       // sending a member off to reset a password that was fine.
-      if (error.message === "captcha_failed") return setFieldErrors("communityLogin", { password: "אימות האבטחה נכשל, נסו שוב" });
+      if (error.message === "captcha_failed") return setFieldErrors("communityLogin", { password: "אימות האבטחה נכשל. נסו שוב." });
       return setFieldErrors("communityLogin", { password: "שם הכניסה או הסיסמה שגויים" });
     }
     setFieldErrors("communityLogin", {});
@@ -802,7 +802,7 @@
       ), "upgrade"));
     const { data, error } = upgraded || {};
     if (isStepTimeout(upgraded)) return setFieldErrors(formId, { username: SIGNIN_TIMEOUT_TEXT });
-    if (error) return setFieldErrors(formId, { username: /registered|exists|taken/i.test(error.message || "") ? "שם הכניסה הזה כבר תפוס. בחרו שם אחר." : "השמירה נכשלה, נסו שוב" });
+    if (error) return setFieldErrors(formId, { username: /registered|exists|taken/i.test(error.message || "") ? "שם הכניסה הזה כבר תפוס. בחרו שם אחר." : "השמירה נכשלה. נסו שוב." });
     state.user = data.user;
     // updateUser() saves the new user but keeps the access token issued at the
     // anonymous sign-in, and that token's is_anonymous claim stays true until it
@@ -814,7 +814,7 @@
     if (refreshed && refreshed.data && refreshed.data.session) state.user = refreshed.data.session.user;
     setFieldErrors(formId, {});
     localStorage.removeItem("haimunia-demo:arrivedBySignIn"); // WP-DAILY-3: a new account, born here
-    setMessage("החשבון נוצר, אפשר להתחבר איתו מכל מכשיר");
+    setMessage("החשבון נוצר. אפשר להתחבר איתו מכל מכשיר.");
     // For a member who already had a profile before setting a recovery
     // method (an existing anonymous account after the Phase 0 migration),
     // the method is verifiable the moment credentials exist. A brand-new
@@ -928,7 +928,7 @@
     }
     if (error) {
       if (error.code === "23505") setFieldErrors(formId, { displayName: "השם הזה כבר תפוס. נסו להוסיף שם משפחה או כינוי." });
-      else setMessage("שמירת הפרופיל נכשלה");
+      else setMessage("שמירת הפרופיל נכשלה. נסו שוב.");
       return;
     }
     setFieldErrors(formId, {});
@@ -941,7 +941,7 @@
     // Account tab is already verified, so this no-ops for them.
     // Live bug hunt round 5 (2026-09-11): the unconditional setMessage()
     // below used to run regardless of verifyRecovery()'s own outcome,
-    // clobbering its "אימות החשבון נכשל, אפשר לנסות שוב" failure message
+    // clobbering its "אימות החשבון נכשל. נסו שוב." failure message
     // with "הפרופיל נשמר" - on exactly the flaky-connection path every new
     // member's FIRST automatic verification attempt goes through. The gate
     // screen and its manual retry button still rendered correctly; only

@@ -54,7 +54,7 @@
     for (const key of ["days", "hour", "minute"]) { const col = k[key]; if (col) payload[col] = next[col] == null ? k.defaults[key] : next[col]; }
     const { error } = await client.from("reminder_prefs").upsert(payload, { onConflict: "user_id" });
     r.saving = false;
-    if (error) { r.row = prev; setMessage("לא ניתן לשמור את התזמון"); return; }
+    if (error) { r.row = prev; setMessage("התזמון לא נשמר. נסו שוב."); return; }
     setMessage("התזמון נשמר");
   }
 

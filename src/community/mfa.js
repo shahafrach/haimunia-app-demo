@@ -257,7 +257,7 @@
       body = `<div class="u-fs-13_5 u-lh-1_7">${bidiText("האימות הדו-שלבי פעיל. בכל כניסה צריך סיסמה וגם קוד מהאפליקציה.")}</div>
         <button class="u-mt-8 chip-btn" data-community-action="mfa-disable-open">כיבוי אימות דו-שלבי</button>`;
     } else {
-      body = `<div class="u-fs-13_5 u-lh-1_7">${bidiText("שכבת הגנה נוספת לחשבון: אחרי הסיסמה מקלידים קוד מאפליקציית אימות בטלפון. אופציונלי.")}</div>
+      body = `<div class="u-fs-13_5 u-lh-1_7">${bidiText("שכבת הגנה נוספת לחשבון: אחרי הסיסמה מקלידים קוד מאפליקציית אימות בטלפון. לא חובה.")}</div>
         <button class="u-mt-8 chip-btn primary" data-community-action="mfa-enroll-start"${m.busy ? " disabled" : ""}>הפעלת אימות דו-שלבי</button>`;
     }
     const signOutAll = m.signOutAllOpen

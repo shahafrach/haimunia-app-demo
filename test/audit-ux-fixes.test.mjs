@@ -51,7 +51,7 @@ test("submitting the WOD builder with an empty name is never silent: no format a
   const before = window.allWods().length;
   window.createWodFromBuilder();
   const hint = window.document.getElementById("wodBuilderFormatHint");
-  assert.match(hint.textContent, /יש לבחור פורמט/, "the missing format is named");
+  assert.match(hint.textContent, /בחרו פורמט/, "the missing format is named");
   assert.equal(window.allWods().length, before, "nothing saved yet");
   window.document.querySelector("[data-action='builder-set-format'][data-format='amrap']").click();
   window.createWodFromBuilder();

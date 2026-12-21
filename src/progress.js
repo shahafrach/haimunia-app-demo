@@ -337,13 +337,13 @@
   function digestLines(d) {
     /** @type {string[]} */
     const out = [];
-    if (d.workouts === 0) out.push("שבוע חדש מתחיל. אימון קטן אחד מספיק כדי להתחיל.");
+    if (d.workouts === 0) out.push("שבוע חדש. אימון אחד מספיק כדי להתחיל.");
     else out.push(d.target > 0 && d.workouts >= d.target ? `${d.workouts} אימונים השבוע, והיעד של ${d.target} הושג` : d.target > 0 ? `${d.workouts} מתוך ${d.target} אימונים השבוע` : d.workouts === 1 ? "אימון אחד השבוע" : `${d.workouts} אימונים השבוע`);
     if (d.prs.length === 1) out.push("שיא אישי חדש: " + d.prs[0].name);
     else if (d.prs.length > 1) out.push(`${d.prs.length} שיאים אישיים חדשים, בהם ${d.prs[0].name}`);
     // The sentence opens in Hebrew so its base direction is right to left; the renderer
     // (bidiText) isolates the Latin name and the numbers inside it (BL-73).
-    for (const e of d.e1rm.slice(0, 2)) out.push(`הערכת 1RM ב-\u2068${e.name}\u2069: ${e.to} ק״ג, עלייה של ${e.pct}%`);
+    for (const e of d.e1rm.slice(0, 2)) out.push(`מקסימום משוער ב-\u2068${e.name}\u2069: ${e.to} ק״ג, עלייה של ${e.pct}%`);
     // Weeks met this year, not a run that a missed week resets (decisions.md; audit M3).
     if (d.weeksMet >= 2) out.push(`${d.weeksMet} שבועות ביעד, סך הכול`);
     return out;
