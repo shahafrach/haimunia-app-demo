@@ -29,8 +29,8 @@ test("editing a WOD result never re-fires the personal-record celebration", () =
     "the ungated flash must be gone");
   // The strength side's own guard must still be there - they are siblings and
   // should not drift apart again.
-  assert.match(appJs, /const celebratePR = isPR && !existing && firstPrToday && priorForExercise >= PR_LOUD_MIN_PRIOR;/,
-    "saveSet keeps its own, stricter gate");
+  assert.match(appJs, /const celebratePR = isPR && !existing && firstPrToday && priorForExercise >= MIN_ENTRIES_BEFORE_PR;/,
+    "saveSet keeps its own gate, on the one record rule");
 });
 
 test("typing 75 seconds records 6:15, not 5:59", () => {

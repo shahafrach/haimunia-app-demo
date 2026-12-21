@@ -1093,8 +1093,7 @@
     .modal-overlay[data-cloud-dialog] .modal-sheet{ padding-bottom:0; }
     .c4-sheet__body{ padding-bottom:16px; }
   }
-  /* BL-116 (BL-111): the avatar's emoji in a span of its own, in the system emoji fonts at a normal
-     weight, so no text face or synthetic bold stands between WebKit and the glyph. */
+  /* BL-116 (BL-111): */
   .header-avatar__face{ display:block; font-family:"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Segoe UI Symbol", system-ui, sans-serif; font-weight:400; font-style:normal; font-synthesis:none; line-height:1; font-size:24px; }
   .me-account .s4-btn{ margin:0; }
   /* The panels the circles layer draws keep their markup and take the S4 card. */
@@ -1138,14 +1137,15 @@
   .confirm-sheet__btns .chip-btn{ width:100%; min-height:52px; border-radius:16px; font-weight:700; font-size:1rem; }
   .confirm-sheet__btns .chip-btn.primary{ min-height:56px; border-radius:18px; font-family:var(--font-display); font-weight:600; font-size:1.125rem; }
   .toast-rail{ display:flex; justify-content:center; padding:0 16px; pointer-events:none; }
-  /* I-17. Wave 5.8: a compact capsule that lets taps through to the page, except its own undo. */
+  /* I-17; Wave 5.8 placeToast: --low over the docked bar when a card control is at the top. */
   #appToastDock{ position:fixed; inset-block:calc(env(safe-area-inset-top,0px) + 8px) auto; }
   :root[data-vv] #appToastDock{ position:absolute; inset-block:auto 100%; }
+  .toast-rail.toast-rail--low{ position:fixed; inset-inline:0; bottom:var(--toast-low); }
   .toast-card{ animation:tick-pop var(--motion-base) var(--p-ease-enter); }
   .toast-rail--float{ position:fixed; inset-inline:0; bottom:calc(var(--bottom-nav-reserve) - 108px); z-index:60; }
-  .toast-card{ pointer-events:none; width:auto; max-width:min(420px, 100%); min-height:52px; display:flex; align-items:center; gap:10px; padding-block:6px; padding-inline:16px 8px; border-radius:16px; background:var(--color-text); color:var(--color-bg); box-shadow:var(--shadow-3); font-weight:700; }
+  .toast-card{ pointer-events:auto; width:auto; max-width:min(420px, 100%); min-height:52px; display:flex; align-items:center; gap:10px; padding-block:6px; padding-inline:16px 8px; border-radius:16px; background:var(--color-text); color:var(--color-bg); box-shadow:var(--shadow-3); font-weight:700; }
   .toast-card__text{ flex:1; min-width:0; padding-block:8px; font-size:0.9375rem; line-height:1.4; }
-  .toast-card__act{ pointer-events:auto; flex:none; min-width:44px; min-height:44px; padding:0 10px; color:var(--color-bg); font-weight:800; text-decoration:underline; }
+  .toast-card__act{ flex:none; min-width:44px; min-height:44px; padding:0 10px; color:var(--color-bg); font-weight:800; text-decoration:underline; }
   .toast-card__act:focus-visible{ outline-color:var(--color-bg); }
   #welcomeOverlay{ align-items:stretch; padding:0; }
   .welcome-mark{ margin:0 0 16px; }
@@ -1165,8 +1165,7 @@
   .cal-month{ display:flex; flex-direction:column; align-items:center; gap:2px; }
   .cal-month-count{ font-size:0.875rem; font-weight:600; color:var(--color-text-muted); }
   .cal-nav-btn{ min-width:44px; min-height:44px; display:grid; place-items:center; border-radius:var(--radius-pill); color:var(--color-text); }
-  /* BL-107: at 320 px with 200% text the seven columns shrink instead of scrolling sideways;
-     a day's square is at most its column, and its number may sit tight in it. */
+  /* BL-107: */
   .cal-daynum{ width:min(34px, 100%); min-width:0; max-width:100%; }
   @media (max-width:360px){ .scene-page--history .cal-panel{ padding-inline:8px; } .cal-grid, .cal-weekdays{ gap:0; } }
   .cal-cell.is-rest .cal-daynum{ box-shadow:inset 0 0 0 1.5px var(--color-border-strong); }
@@ -1287,7 +1286,7 @@
     :root[data-layout="desktop"] #bottomTabBar{ display:none; }
     :root[data-layout="desktop"] #meAvatarBtn{ display:none !important; }
     :root[data-layout="desktop"] .side-rail{ position:fixed; z-index:35; top:0; bottom:0; inset-inline-start:0; width:var(--rail-w); display:flex; flex-direction:column; align-items:stretch; gap:var(--space-sm); padding:calc(max(env(safe-area-inset-top,0px), 28px) + 12px) 12px var(--space-lg); background:var(--bar-bg); border-inline-end:1px solid var(--color-border); -webkit-backdrop-filter:var(--bar-filter); backdrop-filter:var(--bar-filter); }
-    /* BL-21: the update banner sits beside the rail, not over its first button (axe target-size). Its utilities carry boosted specificity, so these use !important. */
+    /* BL-21: */
     :root[data-layout="desktop"] #updateBanner{ inset-inline-start:var(--rail-w) !important; inline-size:auto !important; }
     :root[data-layout="desktop"] .rail-tabs{ display:flex; flex-direction:column; gap:var(--space-sm); }
     :root[data-layout="desktop"] .rail-btn{ position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:72px; padding:8px 4px; border:0; border-radius:16px; background:none; color:var(--tab-inactive); font-weight:600; font-size:var(--text-tab); cursor:pointer; }

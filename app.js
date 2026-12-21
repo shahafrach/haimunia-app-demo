@@ -1509,7 +1509,7 @@ function buildMomentModel(date, extra) {
   const target = weeklyTargetForRing();
   const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
   const model = BoxLogProgress.workoutMoment({
-    entries, date, target, trainingDays: days, minPrior: PR_LOUD_MIN_PRIOR,
+    entries, date, target, trainingDays: days, minPrior: MIN_ENTRIES_BEFORE_PR,
     nameOf: (id) => { const m = movementById(id); return m ? m.name : id; },
     benchmarkPr: !!(extra && extra.wodPr && extra.wodPr.benchmark),
   });
@@ -2258,7 +2258,7 @@ function emitCommunityPrCreated(entry, mov, detail) {
     // open for a trivial record. Defaults true (treat as trivial / don't praise) if the
     // caller ever forgets to set priorForExercise, since silence is the
     // safe failure here, not an unearned invitation to share.
-    trivial: !(detail.priorForExercise >= PR_LOUD_MIN_PRIOR),
+    trivial: !(detail.priorForExercise >= MIN_ENTRIES_BEFORE_PR),
   };
   if (prevResult) record.previous_result = prevResult;
   if (improvement) record.improvement = improvement;
@@ -2309,11 +2309,10 @@ function weightNeedsSanityCheck(weight, reference, ceiling) {
   if (!isFinite(weight) || weight <= 0) return false;
   return reference > 0 ? weight >= reference * ABSURD_WEIGHT_MULTIPLE : weight >= ceiling;
 }
-// WP-DAILY-3 (P2-3): 1, a lift's second session is a record and marked "שיא" (120, 125, 130 marks 125
-// and 130). The praise stays low for these: the flash, the done sheet and the share prompt wait for
-// PR_LOUD_MIN_PRIOR earlier entries, as before.
+// The one record rule (WP-DAILY-1 and WP-DAILY-3, P2-3): a lift's second session can be a record (120, 125, 130
+// marks 125 and 130). The mark, the counts, the medals and the celebration all read it. Logged from the card, the
+// celebration waits until the trainee leaves the card and shows once (WP-DAILY-1).
 const MIN_ENTRIES_BEFORE_PR = 1;
-const PR_LOUD_MIN_PRIOR = 3;
 // Returns the athlete's own reference weight for one exercise, or 0 when
 // there is no history to be proportional to — a first-ever set of a movement
 // has no basis for suspicion and is never questioned.
@@ -2418,7 +2417,7 @@ async function saveSet(sanityConfirmed) {
     ? !entriesFor(selectedId, editId).some((e) => e.date === date && e.isPR && e.type === "duration")
     : !sameDaySetAtLeast({ exerciseId: selectedId, date, weight, reps, est1RM: estimate1RM(weight, reps) }, editId)
       && !entriesFor(selectedId, editId).some((e) => e.date === date && e.isPR && e.type !== "duration");
-  const celebratePR = isPR && !existing && firstPrToday && priorForExercise >= PR_LOUD_MIN_PRIOR;
+  const celebratePR = isPR && !existing && firstPrToday && priorForExercise >= MIN_ENTRIES_BEFORE_PR;
   // The community PR event takes only the never-on-an-edit half of the >= 3
   // gate. The share prompt is praise, so the record carries `trivial`
   // (from priorForExercise, attached below) and the prompt stays closed for a
@@ -3002,7 +3001,25 @@ let lastToastHtml = "";
 function paintToast() {
   const dock = document.getElementById("appToastDock");
   if (dock) dock.innerHTML = lastToastHtml = renderToastBar();
+  placeToast();
 }
+// Wave 5.8: the toast never covers a control of the logging card. Its slot is the top (under the status bar and
+// the offline pill); when a control is there, it sits just above the docked bar instead. Again on every scroll.
+function placeToast() {
+  const bar = document.getElementById("appToastBar"), card = bar && bar.firstElementChild;
+  if (!card) return;
+  const ctl = document.querySelectorAll("[data-home-composer] :is(button, input)");
+  const hits = () => { const t = card.getBoundingClientRect(); return [...ctl].some((c) => { const r = c.getBoundingClientRect(); return r.width > 0 && r.bottom > t.top && r.top < t.bottom && r.right > t.left && r.left < t.right; }); };
+  bar.classList.remove("toast-rail--low");
+  if (!ctl.length || !hits()) return;
+  const save = document.querySelector('[data-home-composer] > [data-action="home-save"]'), nav = document.getElementById("bottomNavWrap");
+  const navTop = nav ? nav.getBoundingClientRect().top : innerHeight, sr = save && save.getBoundingClientRect();
+  const edge = sr && sr.bottom > navTop - 12 && sr.top < navTop ? sr.top : navTop; // שמירה stuck to the bar is part of it
+  bar.style.setProperty("--toast-low", Math.max(0, innerHeight - edge + 8) + "px");
+  bar.classList.add("toast-rail--low");
+  if (hits()) bar.classList.remove("toast-rail--low");
+}
+window.addEventListener("scroll", () => { if (document.getElementById("appToastBar")) requestAnimationFrame(placeToast); }, { passive: true });
 function renderToastBar() {
   if (!pendingToast) return "";
   // Painted into #appToastDock (index.html, inside #bottomNavWrap: z-index 30, under every dialog). WP-B (I-17):
@@ -3769,21 +3786,6 @@ function saveWelcomeForm(name) {
   // BL-120: the first screen after the welcome sheet is Home's quick card ("רשמו את הסט הראשון").
   if (firstRun && tab === "add" && !urlTabRaw) tab = "home";
   // Design spec §1.2. This function used to open the five-screen explainer
-  // straight after the welcome sheet - a second full-screen gate whose
-  // primary button carried the same label as the one just tapped. The
-  // explainer is now pulled by the member from the tour card on רישום
-  // (shouldShowTourCard) or from Settings, and nothing at all opens between
-  // the welcome sheet and the logging screen.
-  //
-  // The celebration ordering this comment used to explain is now moot from
-  // here (there is no second overlay to stack against), but the deferral
-  // machinery it describes is unchanged and still governs every other
-  // dialog - see showCelebration()'s blockingDialogOpen() gate.
-  //
-  // Still checked here, because "edit profile" is the surface where a
-  // box-start date is actually entered, and a date entered by a member who
-  // already has sessions on file can legitimately qualify for tenure badges
-  // (which, since the audit, are silent anyway - §5.2 tier C).
   checkForNewAchievements();
   render();
 }
@@ -7782,6 +7784,7 @@ function render() {
   // Written only when it changed, so the toast's entrance plays once (WP-B).
   const toastHtml = renderToastBar();
   if (toastDock && (lastToastHtml !== toastHtml || !toastDock.firstChild === !!toastHtml)) { toastDock.innerHTML = toastHtml; lastToastHtml = toastHtml; }
+  placeToast();
   const contentPanel = document.getElementById("content");
   const activeNavItem = getNavItems().find((i) => i.tab === tab);
   if (activeNavItem && document.getElementById(activeNavItem.rowId)) contentPanel.setAttribute("aria-labelledby", activeNavItem.rowId);
@@ -8369,22 +8372,6 @@ function currentAppDialog() {
   return null;
 }
 // RELEASE THE BACKGROUND SCROLL LOCK ONLY WHEN THE LAST DIALOG CLOSES.
-//
-// Live bug hunt, fresh round 5 (2026-09-15). Every dialog's open routine sets
-// body.style.overflow = "hidden" and every close routine cleared it
-// unconditionally - which is correct for one dialog and wrong the moment one
-// is opened from inside another. Support opens from a row INSIDE the still
-// open Settings sheet; closing Support unlocked the page while Settings was
-// still on screen, and the background then scrolled behind it. The same holds
-// for any confirm raised from inside another dialog.
-//
-// This is the same shape as round 4's focus bug - a nested close that only
-// handled the "everything is closed now" case - found in a different shared
-// resource. That fix was scoped to focus in the community layer; this is the
-// app layer's scroll lock, and it was never revisited.
-//
-// Called AFTER the closing dialog's own isOpen() has already gone false, so
-// it asks a simple question: is anything still open?
 function releaseScrollLockIfLastDialog() {
   if (currentAppDialog()) return;
   document.body.style.overflow = "";
@@ -8642,19 +8629,6 @@ window.addEventListener("popstate", () => {
   const dlg = currentAppDialog();
   if (!dlg) return;
   // browser-check audit (dialog-back-button.mjs): the Escape handler right
-  // above this block already refuses to close a dialog whose def.escapable
-  // is false (onboarding/welcome opted out because a first-run flow is
-  // "meant to be stepped through deliberately, not dismissed by an
-  // accidental Escape" - see their own registerAppDialog() comments) but
-  // this handler, added afterward for the back-button gap, called dlg.close()
-  // unconditionally. On a real phone that meant a hardware back-press on the
-  // welcome sheet silently ran closeWelcomeModal() WITHOUT ever calling
-  // saveUserName() - the member's name was simply never recorded and the
-  // gate vanished, functionally worse than the bug this fix was written to
-  // close. Re-arm the same reserved history entry instead, so a
-  // non-escapable dialog treats back exactly like it already treats
-  // Escape - the press is swallowed, not treated as "leave" or "exit the
-  // app" on the NEXT press either.
   if (!dlg.escapable) {
     try { history.pushState({ appDialog: true }, ""); appDialogHistoryPushed = true; } catch (e) {}
     return;

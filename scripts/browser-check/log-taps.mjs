@@ -36,9 +36,7 @@ async function cardTargets(pg) {
   if (!(await pg.evaluate(() => !!window.axe))) await pg.evaluate(axeSource);
   const out = [];
   for (const where of ["docked", "end"]) {
-    // Scrolled to the end, measured once the save's toast has gone: the toast is a passing status that
-    // floats over whatever is under it while it shows (it never covers שמירה, checked above, I-17).
-    if (where === "end") { await pg.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await pg.waitForFunction(() => !document.querySelector("#appToastBar"), null, { timeout: 12000 }).catch(() => {}); }
+    if (where === "end") await pg.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await pg.waitForTimeout(150);
     const r = await pg.evaluate(async () => {
       const card = document.querySelector("[data-home-composer]");
@@ -49,6 +47,9 @@ async function cardTargets(pg) {
         if (b.bottom < 0 || b.top > innerHeight) continue;
         if (b.width < 43.5 || b.height < 43.5) bad.push(`${el.dataset.action || el.className} ${Math.round(b.width)}x${Math.round(b.height)}`);
         const hit = document.elementFromPoint(b.left + b.width / 2, Math.min(innerHeight - 1, b.top + b.height / 2));
+        // Wave 5.8: the toast's own box too, whatever its pointer-events say: it never sits over a card control.
+        const toast = document.querySelector("#appToastBar .toast-card"), tb = toast && toast.getBoundingClientRect();
+        if (tb && tb.width && b.bottom > tb.top && b.top < tb.bottom && b.right > tb.left && b.left < tb.right) bad.push(`under the toast: ${el.dataset.action || el.dataset.homeNum || el.className}`);
         if (b.top + b.height / 2 < innerHeight && hit && !el.contains(hit) && !hit.contains(el)) bad.push(`covered: ${el.dataset.action || el.dataset.homeNum || el.className}${el.dataset.k ? "-" + el.dataset.k + el.dataset.d : ""} by ${hit.dataset.action || hit.className || hit.tagName}`);
       }
       return bad;
