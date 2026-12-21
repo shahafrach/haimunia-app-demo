@@ -79,7 +79,8 @@ await page.waitForSelector("#supportOverlay.open");
 await frame();
 const settingsOpen = await state();
 const settingsLive = await page.evaluate(() => !document.getElementById("supportOverlay").hasAttribute("inert"));
-check("Settings open (menu -> הגדרות): the page and the bars are inert, Settings is not", settingsOpen.shell && settingsOpen.wrap && settingsLive, JSON.stringify(settingsOpen));
+// WP-D (I-24): Me is a sheet inside #content, so #appShell holds a layer and stays live; the bars and the header are inert.
+check("Settings open (menu -> הגדרות): the page and the bars are inert, Settings is not", settingsOpen.wrap && settingsLive && await page.evaluate(() => !!document.getElementById("meAvatarBtn").closest("[inert]")), JSON.stringify(settingsOpen));
 await page.evaluate(() => window.askAppConfirm({ title: "בדיקה", message: "בדיקה", action: "bl02-none" }));
 await page.waitForSelector("#appConfirmOverlay");
 await frame();
@@ -87,7 +88,7 @@ const conf = await page.evaluate(() => {
   const o = document.getElementById("appConfirmOverlay");
   const no = o.querySelector('[data-action="app-confirm-no"]').getBoundingClientRect();
   const at = document.elementFromPoint(no.left + no.width / 2, no.top + no.height / 2);
-  return { confirmInert: !!o.closest("[inert]"), shell: document.getElementById("appShell").hasAttribute("inert"), header: !!document.querySelector("#main")?.closest("[inert]") || !!document.querySelector("#content > :not(#appConfirmOverlay)[inert]"), hit: !!at && !!at.closest('[data-action="app-confirm-no"]'), settingsLive: !document.getElementById("supportOverlay").closest("[inert]") };
+  return { confirmInert: !!o.closest("[inert]"), shell: document.getElementById("appShell").hasAttribute("inert"), header: !!document.getElementById("meAvatarBtn").closest("[inert]"), hit: !!at && !!at.closest('[data-action="app-confirm-no"]'), settingsLive: !document.getElementById("supportOverlay").closest("[inert]") };
 });
 check("a confirm on top of Settings (rendered inside #appShell) is not inert and takes the tap; its container is not inert", !conf.confirmInert && !conf.shell && conf.hit, JSON.stringify(conf));
 check("with the confirm open, the page around it in #content is inert", conf.header, JSON.stringify(conf));
@@ -95,9 +96,11 @@ await page.click('#appConfirmOverlay [data-action="app-confirm-no"]');
 await page.waitForTimeout(200);
 check("the confirm's cancel closed it", await page.evaluate(() => !document.getElementById("appConfirmOverlay")));
 const stillSettings = await state();
-check("Settings still open after the confirm: the page and bars still inert", stillSettings.shell && stillSettings.wrap, JSON.stringify(stillSettings));
-await page.keyboard.press("Escape");
+check("Settings still open after the confirm: the page and bars still inert", stillSettings.wrap, JSON.stringify(stillSettings));
+await page.keyboard.press("Escape"); // the support sheet
 await page.waitForTimeout(300);
+// then Me: Escape goes back a page, then closes the sheet
+for (let i = 0; i < 2 && await page.evaluate(() => !!document.getElementById("meSheet")); i++) { await page.keyboard.press("Escape"); await page.waitForTimeout(600); }
 const afterSettings = await state();
 check("Settings closed: no inert left (besides Settings' own closed state), the tab bar takes the tap", afterSettings.marks === 0 && !afterSettings.shell && !afterSettings.wrap, JSON.stringify(afterSettings));
 await tapTab("community");
@@ -134,7 +137,7 @@ check("both closed: no inert left", cleared.marks === 0 && !cleared.shell && !cl
 
 // 4. keyboard focus back to the opener
 // BL-101: Settings from the foot of Me (the menu this used was retired).
-await page.evaluate(() => window.switchAppTab("me"));
+await page.evaluate(() => { window.switchAppTab("me"); window.openMePage("about"); });
 await page.focus('#meHelp [data-action="open-support"]');
 await page.keyboard.press("Enter");
 await page.waitForSelector("#supportOverlay.open");
@@ -143,6 +146,8 @@ await page.keyboard.press("Escape");
 await page.waitForTimeout(300);
 const back = await page.evaluate(() => document.activeElement?.getAttribute("data-action"));
 check("keyboard: Settings closed with Escape gives focus back to its row", back === "open-support", String(back));
+await page.evaluate(() => window.closeMe());
+await page.waitForTimeout(500);
 
 // 5. app chrome stays live over a sheet
 await page.evaluate(() => { document.getElementById("updateBanner").style.display = "block"; window.openSupport(); });

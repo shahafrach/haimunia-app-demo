@@ -6096,9 +6096,12 @@ function renderCalendarGrid() {
   // BL-75: a month that is over and has a workout opens its recap from here.
   const recapEl = document.getElementById("calRecapLink");
   if (recapEl) {
-    const shown = `${calYear}-${String(calMonth + 1).padStart(2, "0")}`;
-    const over = shown < todayISO().slice(0, 7) && computeCalendarMonthStats(calYear, calMonth).trainingDays > 0;
-    recapEl.innerHTML = over ? `<button type="button" class="link-btn" data-action="open-recap" data-month="${esc(shown)}">${esc("הסיכום של " + MONTH_NAMES[calMonth])}</button>` : "";
+    // WP-D (I-13): on the month now, the row is last month's recap (it left Home's card for here).
+    let y = calYear, m = calMonth;
+    if (`${y}-${String(m + 1).padStart(2, "0")}` >= todayISO().slice(0, 7)) { m--; if (m < 0) { m = 11; y--; } }
+    const shown = `${y}-${String(m + 1).padStart(2, "0")}`;
+    const over = shown < todayISO().slice(0, 7) && computeCalendarMonthStats(y, m).trainingDays > 0;
+    recapEl.innerHTML = over ? `<button type="button" class="link-btn" data-action="open-recap" data-month="${esc(shown)}">${esc("הסיכום של " + MONTH_NAMES[m])}</button>` : "";
   }
   renderCalDetail();
 }

@@ -252,6 +252,11 @@ export async function dismissCelebrationIfOpen(page) {
 // of, and intercept clicks on, the bottom bar underneath), then click the
 // bottom-bar button directly. No id opens the menu to be reached any more.
 export async function switchTab(page, tabId) {
+  // WP-D (I-24): Me is a sheet over the tabs; a member closes it (סיום) before tapping a tab.
+  if (tabId !== "tabMeBtn" && await page.evaluate(() => !!document.querySelector("#meSheet.open"))) {
+    await page.click("#meSheet .me-sheet__done");
+    await page.waitForFunction(() => !document.querySelector("#meSheet"), null, { timeout: 3000 }).catch(() => {});
+  }
   const menuOpen = await page.evaluate(() => document.getElementById("navMenuOverlay")?.classList.contains("open"));
   if (menuOpen) {
     // The explicit close (X) button, not the bare [data-action='close-

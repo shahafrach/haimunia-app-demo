@@ -94,7 +94,7 @@ async function tabOrderProblems(page) {
   // Only the screen's own content (#content) is judged; the header and the bottom bar are fixed furniture.
   for (let i = 0; i < 70; i++) {
     await page.keyboard.press("Tab");
-    const stop = await page.evaluate(() => { const e = document.activeElement; if (!e || !e.closest("#content")) return null; const r = e.getBoundingClientRect(); const again = e.__tabSeen === true; e.__tabSeen = true; return { y: r.top + window.scrollY, again, name: e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + "[" + (e.dataset.communityAction || e.dataset.action || e.name || "") + "]", pos: getComputedStyle(e).position }; });
+    const stop = await page.evaluate(() => { const e = document.activeElement; if (!e || !e.closest("#content")) return null; const r = e.getBoundingClientRect(); const sc = e.closest(".me-sheet__body"); const again = e.__tabSeen === true; e.__tabSeen = true; return { y: r.top + window.scrollY + (sc ? sc.scrollTop : 0), again, name: e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + "[" + (e.dataset.communityAction || e.dataset.action || e.name || "") + "]", pos: getComputedStyle(e).position }; });
     if (!stop) continue;
     // A full lap (the first stop again, even if the screen redrew in between) ends the walk.
     if (stop.again || (ys.length && stop.name === ys[0].name && Math.abs(stop.y - ys[0].y) < 2)) break;

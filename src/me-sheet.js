@@ -135,7 +135,8 @@
     if (own) { own--; return true; }
     if (!sheet()) return false;
     if (state && state.meSheet) {
-      if (!state.mePage && openPage() && !desktop()) pop("history");
+      // Back onto the sheet's entry from a page's own entry (not from a dialog opened over Me).
+      if (!state.mePage && pushed === 2 && openPage() && !desktop()) pop("history");
       return true;
     }
     pushed = 0;
@@ -198,11 +199,12 @@
   document.addEventListener("touchstart", onStart, { passive: true });
   document.addEventListener("touchend", onEnd, { passive: true });
   document.addEventListener("touchcancel", () => { stop(); if (g && g.on) { g.el.style.removeProperty("transform"); const o = sheet(); if (o) o.style.removeProperty("--sheet-dim"); } g = null; }, { passive: true });
-  document.addEventListener("keydown", (e) => {
+  // Capture, before any other Escape handler runs: Me acts only while nothing is open over it.
+  window.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.defaultPrevented || !meOnTop()) return;
     e.preventDefault();
     if (openPage() && !desktop()) pop(); else W.closeMe();
-  });
+  }, true);
 
   W.BLMe = { willOpen, didOpen, willClose, didClose, sync, push, pop, onPop, depth: () => pushed };
   // Me was already open when this file arrived (a deep link): it gets its history entry now.

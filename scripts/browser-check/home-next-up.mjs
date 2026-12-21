@@ -79,9 +79,8 @@ for (const width of [390, 320]) {
 
   await page.click('[data-community-action="c-next-react"]');
   await page.waitForFunction(() => !document.querySelector('[data-next-up="pr"]'), null, { timeout: 5000 });
-  check(`${width}: after the cheer the next card is the lift that waited longest, still one card`, JSON.stringify(await cards(page)) === '["lift"]' && /דדליפט/.test(await page.textContent('[data-next-up="lift"]')), JSON.stringify(await cards(page)));
-  const liftBtns = await buttons(page, '[data-next-up="lift"]');
-  for (const b of liftBtns) check(`${width}: "${b.t}" is a 44px target`, b.h >= 44 && b.w >= 44 && b.l >= -1 && b.r <= width + 1, JSON.stringify(b));
+  // WP-D (I-13): the next lift is a chip in the composer already, so after the cheer no card is left.
+  check(`${width}: after the cheer no card repeats a chip`, !(await cards(page)).includes("lift"), JSON.stringify(await cards(page)));
 
   await page.click('[data-community-action="c-next-home-rest"]');
   await page.waitForSelector('[data-next-up="rest"]', { timeout: 5000 });
@@ -95,14 +94,6 @@ for (const width of [390, 320]) {
   await page.waitForFunction(() => !document.querySelector('[data-next-up="rest"]'), null, { timeout: 5000 });
   check(`${width}: the rest day undoes in one tap`, true);
   check(`${width}: no console errors`, errors.length === 0, errors.join(" | ").slice(0, 200));
-  await page.close();
-}
-{ // "לפתוח ברישום" opens the card's lift in the logging card, prefilled.
-  const { page } = await open(browser, 390, []);
-  await page.waitForSelector('[data-next-up="lift"]', { timeout: 8000 });
-  await page.click('[data-next-up="lift"] [data-action="home-ex"]');
-  await page.waitForSelector('[data-home-composer="num"]', { timeout: 5000 });
-  check("לפתוח ברישום opens the lift in the card", /דדליפט/.test(await page.textContent('[data-home-composer="num"]')));
   await page.close();
 }
 await browser.close();
