@@ -90,7 +90,7 @@ test("PR card: benchmark shows the result and Rx or scaled, never a percent or w
   assert.equal(rx.weightText, null);
   assert.ok(!JSON.stringify(rx).includes("9%"));
   const scaled = sc.buildPrLayout({ memberName: "דנה", benchmark: { name: "Fran", result: "12:10", rx: false } });
-  assert.equal(scaled.badge, "מותאם");
+  assert.equal(scaled.badge, "Scaled"); // BL-148: as the whiteboard writes it
 });
 
 const WEEK = {

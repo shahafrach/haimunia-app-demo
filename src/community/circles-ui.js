@@ -74,7 +74,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     // Two-step login: a password-only session owes the code, and nothing else shows until it is given.
     if (mfaChallengeShowing()) return mfaChallengeHtml();
     // A recovery code on screen (after sign-up, after a recovery, after "קוד שחזור חדש")
-    // comes before everything: it is shown once and must be saved before anything else.
     if (recoveryShowing()) return recoveryShowHtml();
     // An invite opened inside WhatsApp, Instagram or Facebook: steps to open it in the real browser.
     const inApp = sharingInAppGateHtml();
@@ -150,7 +149,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
 
   // BL-141: the backup question is part of sign-up, one switch, on by default. Its answer is the
-  // S5 card's answer too (applySignupBackupChoice), so the log screen does not ask it again.
   function signupBackupRowHtml() {
     return `<div class="s4-rows u-mt-12" data-signup-backup="1"><label class="s4-row s4-row--switch"><span class="s4-row__main"><b>לגבות את היומן לחשבון ולראות אותו בכל מכשיר?</b><span>פרטי, רק אתם רואים אותו. משקל הגוף נשאר במכשיר.</span></span><input type="checkbox" role="switch" class="s4-switch" name="backup" checked aria-label="לגבות את היומן לחשבון ולראות אותו בכל מכשיר?"/></label></div>`;
   }
@@ -177,7 +175,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   }
 
   // A signed-up member in no circle: my week, and the card with the one join field (a code or a link)
-  // and "יצירת מעגל" (BL-121: anyone signed up may create one, no founder code).
   function renderNoCircleJoin() {
     landOnCreateOnce();
     const j = state.circles.join;
@@ -308,7 +305,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   const HOME_TARGET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.5" fill="currentColor"/></svg>';
 
   // BL-112: the first-run line says what is true for this member: without an account the log stays on
-  // the phone; signed in, it is backed up and the circles see only what the member shares.
   function homeFirstRunLine() {
     const lead = "בוחרים תרגיל, רושמים סט אחד, ושומרים. השבוע, השיאים והשבועות ביעד יופיעו כאן.";
     // "בלי חשבון" only when there is no account at all: a signed-in member whose profile is still
@@ -335,7 +331,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     return state.circles.list.length ? "list" : "none";
   }
   // Members of the shown circle who trained on each day of this week, from the circle's feed:
-  // their emoji only, at most three a day. Never me, never a count, never an order.
   function homeWeekMarks(c, week) {
     const out = week.map(() => []);
     if (!c || !state.user) return out;
@@ -349,13 +344,11 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     return out;
   }
   // The week strip: my days this week, the target said as what is left (BL-73: never "0 of 3"),
-  // the shown circle's name and its members' marks. A tap opens the circle (or מעגלים).
   function homeWeekStripHtml(sum) {
     if (!sum || !Array.isArray(sum.week)) return "";
     const known = homeCirclesState();
     const hinted = known === "unknown" ? readHomeCirclesHint() : null;
     // While the list loads, the last list this device saw names the circle (BL-07); only the live
-    // list opens it, a hinted one opens מעגלים, which waits for the real list.
     const live = known === "list";
     const c = live ? currentCircle() : hinted && hinted.length ? hinted[0] : null;
     const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
@@ -398,7 +391,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     return `<section class="home-sec" data-home-today="1" aria-labelledby="homeTodayTitle"><div class="sec-h"><h2 id="homeTodayTitle">היום</h2></div>${body}</section>`;
   }
   // One "next" card. No circle yet: an invitation, with create and join right here. Otherwise
-  // a circle member's new PR, else the lift that has waited longest among the recent ones.
   function homeNextCardHtml(sum) {
     const known = homeCirclesState();
     const card = (eyebrow, body, actions, attrs) => `<section class="card next-card" aria-label="הבא בתור"${attrs || ""}><span class="next-card__glyph">${HOME_TARGET}</span>${attrs ? illHtml("rope", "spot") : ""}
@@ -993,7 +985,21 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
         if (ids.length > 1 && ids.includes(me)) out.add(day);
       }
     }
+    // BL-148: a WOD logged on this device with a circle member as partner is a day together too.
+    const mine = typeof window.communityWodPartnerDays === "function" ? window.communityWodPartnerDays(month) : {};
+    const roster = new Set(state.circles.list.flatMap((c) => (state.circles.members[c.id] || []).map((m) => m.user_id)));
+    for (const day in mine) if (mine[day].some((id) => id !== me && roster.has(id))) out.add(day);
     return Array.from(out);
+  };
+  /** BL-148: the members of the member's circles (not the member), for a WOD's partner field. */
+  window.communityPartnerChoices = function () {
+    if (!state.user || !state.circles) return [];
+    const seen = new Set([state.user.id]), out = [];
+    for (const c of state.circles.list) for (const m of state.circles.members[c.id] || []) {
+      if (seen.has(m.user_id)) continue;
+      seen.add(m.user_id); out.push({ user_id: m.user_id, name: String(m.display_name || "חבר/ה") });
+    }
+    return out.slice(0, 8);
   };
   /** The member's weekly target in a circle, or 0 when none is set. The ring on Home and after a workout reads it. */
   window.communityWeeklyTarget = function () {

@@ -94,7 +94,8 @@ test("bestWodScore/formatWodBest: an EMOM WOD reports no best (—), never a fab
   await window.saveWod();
 
   assert.equal(window.bestWodScore(wod.id), null);
-  assert.equal(window.formatWodBest(wod.id), "—");
+  // BL-148: no best, but the line shows the latest result (rounds done), never a dash and never a record.
+  assert.equal(window.formatWodBest(wod.id), "כל 8 הסבבים");
   const entries = window.wodEntriesFor(wod.id);
   assert.ok(entries.every((e) => e.isPR === false), "neither attempt should be flagged as a PR");
 });
