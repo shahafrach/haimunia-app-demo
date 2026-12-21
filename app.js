@@ -3264,7 +3264,7 @@ function wodEffortPill(rx) { return `<span class="wod-pill wod-pill--${rx === WO
 function wodRowText(e) { return [wodNameOf(e), wodScoreText(e), wodEffortShort(e.rx)].filter(Boolean).join(" · "); }
 function wodRowHtml(e) {
   const s = wodScoreText(e);
-  return `<span class="wod-row-line"><b><bdi>${esc(wodNameOf(e))}</bdi></b>${s ? ` · <span class="num">${bidiUnit(s)}</span>` : ""} · <bdi lang="en">${wodEffortShort(e.rx)}</bdi>${e.isPR ? ' <span class="tag">שיא</span>' : ""}</span>`;
+  return `<span class="wod-row-line"><b><bdi>${esc(wodNameOf(e))}</bdi></b>${s ? ` · <span class="num">${bidiUnit(s)}</span>` : ""} · <bdi lang="en">${wodEffortShort(e.rx)}</bdi>${e.partnerTag ? ` · ${bidiText(e.partnerTag)}` : ""}${e.isPR ? ' <span class="tag">שיא</span>' : ""}</span>`;
 }
 // The scaled weight a saved entry gives movement i: its own (scaledWeights), or the single older
 // scaledWeight when only one movement carries a weight.
