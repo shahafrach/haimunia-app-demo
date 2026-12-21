@@ -1,45 +1,5 @@
 "use strict";
 // WHY THIS FILE IS NO LONGER AN IIFE.
-//
-// Splitting the community layer into src/community/*.js needs those files to
-// see what this one declares - state, rerender, client, setMessage - and a
-// separate classic <script> cannot reach into another script's IIFE. Real
-// browsers share one global LEXICAL environment across classic <script>
-// tags (the same property src/constants.js's own header describes, and the
-// reason test/helpers/boot.mjs concatenates the app's src files before
-// eval'ing them: jsdom does not reproduce it). Dropping the wrapper is what
-// puts this file and src/community/*.js in that one shared scope, with no
-// call-site changes anywhere.
-//
-// The body below is still indented two spaces. That is deliberate: it keeps
-// this commit's diff to the five lines that actually changed rather than
-// reindenting 22,000, and every source-text test that anchors on the old
-// indentation keeps matching.
-//
-// The cost is that these 1,132 top-level names are now global. Exactly five
-// of them already existed in a sibling classic script, and each is resolved
-// where it is declared: esc, cssSel and cleanStr are `var` here because
-// src/constants.js declares the same three with `var` (var + var is legal
-// and both bind the identical window.BoxLogSafe function); bidiText is `var`
-// here and in app.js for the same reason; and isIOSDevice was renamed to
-// communityIsIOSDevice, because app.js has its own near-copy and a silent
-// last-declaration-wins merge of two drifted implementations is precisely
-// the defect CLAUDE.md's "sibling drift" rule is about.
-  // COMM-367/COMM-368. THE HTML escape for every template literal in this
-  // file - ~370 call sites. Until COMM-367 this file carried its own
-  // byte-identical local copy called esc(), so a hardening fix to the
-  // escape had to be made twice; now there is exactly one definition, in
-  // src/shared/safe-helpers.js, shared with app.js and (by design) with the
-  // sibling Box Log client.
-  //
-  // Read off window, not as a bare identifier, for the same reason every
-  // other platform module is (eventbus/analytics/realtime/image): this file
-  // is its own IIFE and jsdom does not share a lexical environment across
-  // separately-eval'd classic scripts the way a browser does. Reached
-  // unguarded, and deliberately: safe-helpers.js is the first script
-  // index.html loads and a REQUIRED service-worker precache asset, so it is
-  // always there - and an escape function is the one dependency that must
-  // fail loudly rather than degrade to a no-op fallback that would ship XSS.
   var esc = window.BoxLogSafe.esc;
   // Security hunt (2026-09-11): first real call site - navigateToNotifTarget()
   // below used a naive manual escape instead. See that call site's own comment.
@@ -2095,38 +2055,6 @@
     return state.syncEnabled ? "נשמר במכשיר ומגובה אוטומטית ופרטית לחשבון" : "נשמר במכשיר; סנכרון ענן ממתין לאישורכם";
   };
   // Settings > "נתונים וגיבוי" (window.renderSettingsBody in app.js embeds
-  // this HTML directly, same cross-file pattern as cloudStorageStatusText
-  // above and renderCloudConfirmDialog below). Deliberately outside the
-  // Community tab's whole gated sequence - COMM-016 (invite code, profile,
-  // recovery verification) never has to be reached just to keep a private
-  // backup running. "join community" stays a fully separate, later,
-  // optional decision on the Community tab, never blended into this one.
-  // ---- Five-persona UX audit: two cards, one word, one contradiction -----
-  //
-  // Three personas flagged this panel, and two separate defects were tangled
-  // together in it.
-  //
-  // ONE: "מתחילים להתגבות" is not Hebrew. There is no verb להתגבות - the
-  // reflexive of לגבות does not exist in this sense - so the single sentence
-  // introducing the whole backup feature was built on a made-up word. Now
-  // "מתחילים להיות מגובים".
-  //
-  // TWO: this is the CLOUD card and app.js's export reminder is the LOCAL
-  // FILE card, and both used to call themselves just "גיבוי". A member who
-  // had cloud backup running was told a few lines away that they had never
-  // backed up - two true statements about two different things, reading as
-  // one self-contradicting screen. app.js has since taken the file side of
-  // the split ("קובץ גיבוי להורדה" / "לא הורדתם קובץ גיבוי"); this is the
-  // cloud side of the same split. Every branch below now opens with the
-  // feature's full name, says the sync is automatic and runs in the
-  // background, and names the OTHER card explicitly so a member who reads
-  // both knows they are looking at two mechanisms and not one broken one.
-  // The other card is referenced by its title rather than its position on
-  // the screen, so re-ordering the settings pane cannot make this a lie.
-  // S15. window.haimuniaBackupConsentPending (app.js) is the one owner of the
-  // pending state; read through a wrapper so a missing app.js - the community
-  // module is loaded on its own in some tests - degrades to "not pending"
-  // rather than throwing inside a render.
   function backupConsentPending() {
     try {
       return typeof window.haimuniaBackupConsentPending === "function"

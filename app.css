@@ -1,14 +1,11 @@
-/* app.css: the app stylesheet. It was the <style id="app-css"> block in index.html until BL-25
-   moved it here so style-src can drop 'unsafe-inline'. Loaded right after tokens.css, precached in
-   sw.js REQUIRED_ASSETS. */
+/* app.css: */
 /* ---- Base (git log) */
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   h1, h2, h3{ margin:0; font:inherit; }
   h1, h2, h3, .modal-title, .settings-block-title, .who-name{ font-family:var(--font-display); }
 /* No overflow-x:hidden on html/body: it makes a scroll container and breaks
    position:sticky and the fixed bottom stack. #app clips its own content. */
-  /* iOS Dynamic Type sets the root size (BL-90); elsewhere the line is unknown and dropped.
-     Every type step is rem, so the member's text size reaches all of it. The family is set below. */
+  /* iOS Dynamic Type sets the root size (BL-90); */
   html{ font:-apple-system-body; }
   html, body{ margin:0; padding:0; background-color:var(--color-bg); color:var(--color-text); font-family:var(--font-body); overscroll-behavior-y:contain; touch-action:manipulation; width:100%; }
   body{ min-height:100svh; background-image:var(--page-art); background-repeat:no-repeat; -webkit-font-smoothing:antialiased; }
@@ -43,8 +40,7 @@
   #app{ max-width:480px; margin:0 auto; padding:var(--app-top) max(var(--page-inline), env(safe-area-inset-left,0px), env(safe-area-inset-right,0px)) var(--content-end); overflow-x:clip; position:relative; }
   body::before{ content:""; position:fixed; top:0; inset-inline:0; height:env(safe-area-inset-top,0px); background:var(--bar-bg); -webkit-backdrop-filter:var(--bar-filter); backdrop-filter:var(--bar-filter); z-index:40; pointer-events:none; }
   @media (display-mode: standalone){ body::before { height:max(env(safe-area-inset-top,0px), 28px); } }
-  /* BL-101 (S4): the header is the avatar (and the "what's new" sparkle while there is news), at the
-     inline end of the screen's title row. It takes no row of its own: the title row leaves room. */
+  /* BL-101 (S4): */
   .header{ position:absolute; z-index:2; top:var(--app-top); inset-inline-end:var(--page-inline); display:flex; align-items:center; gap:var(--space-sm); }
   .header .icon-chip{ width:44px; height:44px; border-radius:var(--radius-pill); background:var(--color-surface); border:0; box-shadow:var(--shadow-1); color:var(--color-text); }
   .header-avatar{ width:48px; height:48px; flex:none; display:grid; place-items:center; border-radius:var(--radius-pill); background:var(--color-surface); box-shadow:var(--shadow-1); font-size:var(--text-avatar); line-height:1; color:var(--color-text); font-family:var(--font-display); font-weight:600; }
@@ -62,9 +58,7 @@
   :root[data-layout="desktop"] body:has(#notificationsBellBtn:not([hidden])){ --av-room:calc(44px + var(--space-md)); }
   #loading{ color:var(--color-text-muted); }
 
-/* ---- Page frame (every tab) ---------------------------------------------------
-   The frame is a short typographic title, then the content, in both themes (BL-70:
-   the photo hero left every tab). Home's title is the greeting (.home-intro below). */
+/* ---- Page frame (every tab) ---------------------------------------------------  */
   .scene-page{ position:relative; margin:0; }
   .scene-page__intro{ margin:0 0 var(--space-md); }
   .scene-page__title{ font-weight:800; font-size:var(--text-large-title); line-height:1.1; color:var(--color-text); margin:0; display:flex; align-items:center; gap:10px; }
@@ -359,12 +353,9 @@
   .save-btn{ width:100%; max-width:448px; background:var(--btn-primary-bg); color:var(--btn-primary-fg); font-family:var(--font-display); font-weight:600; font-size:var(--text-title); padding:16px 0; border-radius:var(--radius-card); display:flex; align-items:center; justify-content:center; gap:var(--space-sm); min-height:52px; box-shadow:none; transition:transform var(--motion-fast) var(--ease-standard), opacity var(--motion-fast); }
   .save-btn:active{ opacity:.88; transform:scale(.985); }
   .save-btn.is-saved{ background:var(--color-success); color:var(--color-surface); }
-  /* BL-07: the Home circles card's place while the member's circles load. The "no circle" card's own sentence and
-     chips, drawn from data-text and hidden, so the reserve wraps exactly like the card at any width and text size,
-     and nothing in it is text a reader or a screen reader meets. */
+  /* BL-07: */
   .home-circles-reserve::before{ content:attr(data-text); visibility:hidden; }
-  /* One button set (S4, BL-100). Default .chip-btn is the secondary: a pill with a control-colored
-     edge. .primary is cobalt, .ghost is accent text on nothing, .danger is for destructive actions only. */
+  /* One button set (S4, BL-100). */
   .chip-btn{ display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:9px var(--space-md); min-height:44px; border-radius:var(--btn-radius); border:1.5px solid var(--btn-secondary-border); background:var(--btn-secondary-bg); color:var(--btn-secondary-fg); font-weight:700; font-size:var(--text-label); white-space:nowrap; }
   .chip-btn.ghost{ border-color:transparent; background:var(--btn-ghost-bg); color:var(--btn-ghost-fg); }
   .chip-btn.primary{ background:var(--btn-primary-bg); color:var(--btn-primary-fg); border-color:var(--btn-primary-bg); }
@@ -465,9 +456,7 @@
   #navMenuList{ display:flex; flex-direction:column; }
   #welcomeOverlay .welcome-scene{ margin:0 auto; border:0; border-radius:0; max-height:100svh; height:100svh; width:100%; overflow:auto; background:var(--color-bg); padding:var(--space-lg) var(--page-inline); }
   #welcomeOverlay .scene-page__subtitle{ max-width:34ch; }
-  /* Audit M1, M2 (2026-11): the classic override above (line "plain column") zeroed the welcome
-     sheet's centring and top padding and left its subtitle in the on-scene white, unreadable on the
-     light sheet. These win over it (one more class) in both themes. */
+  /* Audit M1, M2 (2026-11): */
   #welcomeOverlay .welcome-scene.scene-page{ margin-inline:auto; padding-block-start:max(var(--space-lg), calc(env(safe-area-inset-top, 0px) + var(--space-md))); }
   #welcomeOverlay .scene-page .scene-page__subtitle{ color:var(--color-text-muted); opacity:1; }
   .who{ display:flex; align-items:center; gap:12px; border-radius:var(--radius-card); padding:14px; margin:var(--space-xs) 0 18px; }
@@ -510,9 +499,7 @@
   .scene-page--history .cal-panel{ padding:16px 14px 14px; backdrop-filter:none; -webkit-backdrop-filter:none; }
   .cal-legend{ display:flex; align-items:center; gap:var(--space-md); flex-wrap:wrap; margin-top:var(--space-xs); }
   .cal-legend-item{ display:flex; align-items:center; gap:6px; color:var(--color-text-muted); font-size:var(--text-caption); }
-  /* Audit L4 (2026-11): a day's set rows were two flex groups, so a long lift name wrapped
-     unevenly and its summary sat against it. Two columns with a fixed gap: the name takes the
-     room and wraps inside its own column; the summary and the buttons keep theirs. */
+  /* Audit L4 (2026-11): */
   .cal-entry-row{ display:grid; grid-template-columns:minmax(0, 1fr) auto; column-gap:var(--space-md); align-items:center; }
   .cal-entry-row > :first-child{ min-width:0; }
   .cal-entry-row > :first-child > span{ overflow-wrap:anywhere; }
@@ -626,9 +613,7 @@
   @keyframes doneUp{ from{ transform:translateY(40%); opacity:.4; } to{ transform:none; opacity:1; } }
   @keyframes checkDraw{ 0%{ stroke-dashoffset:40; } 100%{ stroke-dashoffset:0; } }
   @keyframes prRing{ 0%{ transform:scale(.4); opacity:.5; } 100%{ transform:scale(3); opacity:0; } }
-/* ---- יומן (BL-104, brand/s4 records.png and tabs.png) ------------------------------------------
-   The S2 profile header, the S4 records list with sparklines (time left to right), the lift's
-   page, the calendar's filled training days. */
+/* ---- יומן (BL-104, brand/s4 records.png and tabs.png) -------------------------- */
   .journal-head{ display:flex; align-items:center; gap:14px; margin:0 0 var(--space-md); }
   .journal-head__av{ flex:none; display:grid; place-items:center; min-width:64px; min-height:64px; border-radius:var(--radius-pill); }
   .av--lg{ width:64px; height:64px; font-size:34px; background:var(--color-tint-sun); box-shadow:var(--shadow-1); }
@@ -983,9 +968,7 @@
   .scene-summary-meta, .scene-page--add .log-row { flex-wrap:wrap; }
   }
   @media (min-width:900px){ .scene-page--add .steppers { grid-template-columns:repeat(3,minmax(0,1fr)); } .scene-page--add .steppers .stepper:last-child:nth-child(3) { grid-column:auto; } }
-/* ---- Medals (BL-106, S4 "journalMedals") -------------------------------------------------------
-   Calm tiles: a round mark on the group's member tint with a line icon, the name and the rule; a
-   locked medal is an outlined well with a lock. No metal, no glow, no points. */
+/* ---- Medals (BL-106, S4 "journalMedals") --------------------------------------- */
   .ach-row, .ach-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(6.5rem, 100%), 1fr)); gap:10px; overflow:visible; padding:0; }
   .medal-badge{ width:auto; min-height:112px; padding:14px 8px; border-radius:16px; background:var(--card-bg); box-shadow:var(--card-shadow); text-align:center; font-size:0.8125rem; font-weight:700; line-height:1.3; }
   .medal-badge.locked{ background:transparent; box-shadow:inset 0 0 0 1.5px var(--color-hair); }
@@ -1046,9 +1029,7 @@
   .s4-row__main > span{ display:block; font-size:0.875rem; font-weight:600; color:var(--color-text-muted); overflow-wrap:break-word; }
   .s4-row__chev{ width:20px; height:20px; flex:none; color:var(--color-text-muted); }
   .s4-row .tab-badge{ margin:0; }
-  /* BL-116 (BL-110): the knob is drawn on the control itself (a radial gradient), not in an ::after,
-     which WebKit on iPhone did not paint in the off state. Off: the knob at the start side (the right,
-     RTL) on --color-line (3.87:1 against the knob, AA for UI parts); on: at the end side on the accent. */
+  /* BL-116 (BL-110): */
   input.s4-switch, .me-s4 input[type="checkbox"]{ -webkit-appearance:none; appearance:none; position:relative; flex:none; width:52px; height:32px; margin:0; border-radius:16px; cursor:pointer;
     background:radial-gradient(circle at calc(100% - 16px) 50%, var(--color-surface) 0 12.5px, transparent 13.5px), var(--color-line); transition:background var(--motion-fast, .15s); }
   input.s4-switch::after, .me-s4 input[type="checkbox"]::after{ content:none; }
@@ -1166,9 +1147,7 @@
   .empty:not(.cal-cell){ padding:22px 16px; border:1.5px dashed var(--color-hair); border-radius:var(--radius-card); font-weight:600; font-size:0.9375rem; color:var(--color-text-muted); text-align:center; }
   .empty--error{ margin:var(--space-lg) 0; }
   .empty__title{ margin:0 0 4px; font-family:var(--font-display); font-weight:600; font-size:1.0625rem; color:var(--color-text); }
-/* ---- יומן days and the edit sheet (BL-107, S4 "journalDays" and sheet "edit") -----------------
-   The calendar on a card with the month's training-day count and an אימון / מנוחה legend; the
-   days below, each a heading and a card of rows. A set opens a sheet with Today's steppers. */
+/* ---- יומן days and the edit sheet (BL-107, S4 "journalDays" and sheet "edit") -- */
   .cal-month{ display:flex; flex-direction:column; align-items:center; gap:2px; }
   .cal-month-count{ font-size:0.875rem; font-weight:600; color:var(--color-text-muted); }
   .cal-nav-btn{ min-width:44px; min-height:44px; display:grid; place-items:center; border-radius:var(--radius-pill); color:var(--color-text); }
@@ -1241,9 +1220,7 @@
   /* BL-74: then and now on the lift page: the rep-max cells, with the date and the change under the number. */
   .lift-then .rm b + small{ margin-top:2px; font-weight:600; }
   .lift-then__delta{ color:var(--color-text); }
-/* ---- Home and יומן fixes (BL-115, 5.2.0 review) ----------------------------------------------
-   A recent chip says its set and, under it, its date (no dangling "·"). At 320 px with 200% text the
-   repeat bar wraps as a block, not a word per line, and the week's days keep their 34 px circles. */
+/* ---- Home and יומן fixes (BL-115, 5.2.0 review) -------------------------------- */
   .chip__when{ display:block; }
   .scene-page--progress .section-label{ margin:22px 4px 10px; }
   .wod-top{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-bottom:var(--space-md); }
@@ -1335,8 +1312,7 @@
     }
   }
 
-/* ---- Former inline styles (BL-25): strict CSP, so one-off declarations are u-* classes, one declaration each;
-   :not(#_) twice makes each outrank the selectors above as the style attribute did. Prefer component classes. */
+/* ---- Former inline styles (BL-25): */
 /* Components that held a computed style="" before BL-25. Same rank as the u-* rules below. */
 .pct-chip:not(#_):not(#_){ background:var(--color-surface-sunken); border:1px solid var(--color-border); border-radius:10px; padding:6px 10px; font-size:.78125rem; font-weight:700; color:var(--color-text-muted); min-height:44px; cursor:pointer; }
 /* Plate sizes per side, heaviest first (PLATE_DEFS in src/constants.js names the ids). */
