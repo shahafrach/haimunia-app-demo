@@ -9,6 +9,7 @@
 //   O  older user, text 200%     P  offline     Q  version update     R  two tabs
 //   S  reading another circle's data (must fail)
 //   T  sheets and back gestures (WP-A): a sheet dragged down, a screen swiped back from the right edge
+//   U  iPhone finish (BL-144): Add to Home Screen's name, icons and launch images, and the VoiceOver layer
 //
 // A persona that needs an unmerged queue row is SKIP with the row's ID, never a silent pass.
 import { randomBytes } from "node:crypto";
@@ -677,6 +678,72 @@ export async function T(E) {
   return {};
 }
 
+export async function U(E) {
+  const { run } = E;
+  if (!fs.existsSync(path.join(BOXLOG_DIR, "src/install-head.js"))) { run.skipAll("BL-144", "the served BOX-LOG has no install head or VoiceOver layer yet (src/install-head.js)"); return {}; }
+  const app = run.track(await openContext(E.browser, E.deviceKey, { ...E.combo, passkey: "none" }));
+  const page = app.page;
+  await openApp(page, E.boxlog.url);
+  await firstRun(page, "קורא");
+  await clearIncidentals(page);
+  await run.step("1 Add to Home Screen: the name, the touch icons and a launch image for this phone", async (t) => {
+    await page.waitForFunction(() => !!document.querySelector('link[data-install-head="splash"]'), null, { timeout: 10000 }).catch(() => {});
+    const h = await page.evaluate(async () => {
+      const m = await (await fetch(document.querySelector('link[rel="manifest"]').href)).json();
+      const splash = [...document.querySelectorAll('link[rel="apple-touch-startup-image"]')];
+      const mine = splash.filter((l) => matchMedia(l.media).matches);
+      const icons = [...document.querySelectorAll('link[rel="apple-touch-icon"]')].map((l) => l.href);
+      const ok = async (u) => (await fetch(u)).ok;
+      return {
+        title: document.querySelector('meta[name="apple-mobile-web-app-title"]').content, name: m.name, short: m.short_name,
+        splash: splash.length, mine: mine.map((l) => l.getAttribute("href")), mineOk: mine.length ? await ok(mine[0].href) : false,
+        icons: icons.length, iconsOk: (await Promise.all(icons.map(ok))).every(Boolean), style: document.documentElement.getAttribute("data-style"),
+      };
+    });
+    t.check(h.title === "BOX-LOG" && h.name === "BOX-LOG" && h.short === "BOX-LOG", "the Home Screen name is BOX-LOG everywhere", JSON.stringify([h.title, h.name, h.short]));
+    t.check(h.icons >= 5 && h.iconsOk, "every touch icon loads", `${h.icons}`);
+    t.check(h.splash >= 24, "launch images for every iPhone size and orientation", `${h.splash}`);
+    // Chromium's Pixel 7 is no iPhone; WebKit's iPhone 15 must find its own image.
+    if (E.deviceKey === "webkit") t.check(h.mine.length >= 1 && h.mineOk && h.mine[0].includes(h.style + "-"), "this iPhone has a launch image in the style on screen, and it loads", h.mine.join(" "));
+  });
+  await run.step("2 VoiceOver: a sheet takes focus and gives it back; a save and an undo are said", async (t) => {
+    t.check(await page.waitForFunction(() => !!document.getElementById("blAnnounce"), null, { timeout: 10000 }).then(() => true, () => false), "the announcer is on the page before anything is said");
+    await page.evaluate(() => { window.__said = []; new MutationObserver(() => { const s = document.getElementById("blAnnounce").textContent.trim(); if (s) window.__said.push(s); }).observe(document.getElementById("blAnnounce"), { childList: true, subtree: true, characterData: true }); });
+    const other = page.locator('[data-action="home-other"]').first();
+    await other.focus();
+    await other.press("Enter");
+    await sleep(700);
+    t.check(await page.evaluate(() => !!document.getElementById("pickerOverlay")?.contains(document.activeElement)), "focus moves into the lift picker");
+    await page.keyboard.press("Escape");
+    await sleep(700);
+    t.check(await page.evaluate(() => document.activeElement?.getAttribute("data-action") === "home-other"), "closed, focus is back on its button");
+    await other.click();
+    await page.locator("#pickerSearch").fill("סקוואט אחורי");
+    await sleep(300);
+    await page.locator('#pickerOverlay .movement-btn[data-id="back-squat"]').first().click();
+    await page.waitForSelector('[data-home-composer="num"]', { timeout: 5000 });
+    await page.locator('[data-action="home-save"]').first().click();
+    await sleep(1200);
+    await clearIncidentals(page);
+    if (await isOpen(page, "momentOverlay")) { await page.locator('#momentOverlay [data-action="close-moment"]').first().click(); await sleep(400); }
+    let said = await page.evaluate(() => window.__said.slice());
+    t.check(said.some((x) => /נשמר|שיא/.test(x)), "the save is said", said.join(" | "));
+    await page.locator('[data-action="home-save"]').first().click();
+    await sleep(1000);
+    const undo = page.locator('[data-action="toast-action"]').first();
+    if (await undo.isVisible().catch(() => false)) {
+      await page.evaluate(() => { window.__said.length = 0; });
+      await undo.click();
+      await sleep(1200);
+      said = await page.evaluate(() => window.__said.slice());
+      t.check(said.some((x) => /נמחק|בוטל/.test(x)), "the undo is said", said.join(" | "));
+    } else t.check(false, "the save offers an undo");
+  });
+  await run.screen(page, "voiceover-home");
+  await app.ctx.close();
+  return {};
+}
+
 export const PERSONAS = [
   { key: "K", title: "BOX-LOG: solo, no circle", fn: K },
   { key: "L", title: "BOX-LOG: couple, the week side by side, weights hidden", fn: L },
@@ -688,4 +755,5 @@ export const PERSONAS = [
   { key: "R", title: "BOX-LOG: two tabs", fn: R },
   { key: "S", title: "BOX-LOG: reading another circle's data must fail", fn: S, combos: (c) => c.text === 100 && c.theme === "light" },
   { key: "T", title: "BOX-LOG: sheets and back gestures", fn: T, combos: (c) => c.theme === "light" },
+  { key: "U", title: "BOX-LOG: iPhone finish, Add to Home Screen and VoiceOver", fn: U, combos: (c) => c.text === 100 },
 ];
