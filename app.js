@@ -3344,7 +3344,8 @@ function renderWodSheet() {
   if (!e) return "";
   const w = wodById(e.wodId), p = wodPlan(w), meta = wodMetaParts(w, p), score = wodScoreText(e);
   const inCircle = typeof window.communityCircleIds === "function" && window.communityCircleIds().length > 0;
-  const loose = e.rx === false && !Array.isArray(e.scaledWeights) && e.scaledWeight > 0 && !p.moves.some((_, i) => wodScaledFor(e, p, i));
+  // BL-149: the single older scaled weight gets its own line only when no movement row shows a weight.
+  const loose = e.rx === false && !Array.isArray(e.scaledWeights) && e.scaledWeight > 0 && !p.moves.some((m, i) => wodScaledFor(e, p, i) || m.kg);
   return `<div class="modal-overlay open confirm-overlay" id="wodSheetOverlay" data-action="close-wod-sheet" role="dialog" aria-modal="true" aria-labelledby="wodSheetTitle">
       <div class="modal-sheet confirm-sheet edit-sheet wod-sheet" data-wod-sheet="${esc(e.id)}">
         <h2 id="wodSheetTitle" class="wod-sheet__title"><bdi>${esc(wodTitle(w))}</bdi>${e.isPR ? ' <span class="tag">שיא</span>' : ""}</h2>

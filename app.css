@@ -1132,7 +1132,7 @@
   .modal-sheet{ border-start-start-radius:28px; border-start-end-radius:28px; }
   .modal-title{ font-family:var(--font-display); font-weight:600; font-size:1.25rem; }
   .confirm-overlay{ align-items:flex-end; }
-  .confirm-sheet{ max-height:none; padding:10px 20px calc(env(safe-area-inset-bottom, 0px) + 24px); box-shadow:var(--shadow-3); }
+  .confirm-sheet{ max-height:calc(100% - env(safe-area-inset-top, 0px) - 8px); overflow-y:auto; overscroll-behavior:contain; padding:10px 20px calc(env(safe-area-inset-bottom, 0px) + 24px); box-shadow:var(--shadow-3); }
   .confirm-sheet::before{ content:""; display:block; width:40px; height:5px; margin:0 auto 14px; border-radius:3px; background:var(--color-hair); }
   .confirm-sheet__title{ margin:0 0 6px; font-family:var(--font-display); font-weight:600; font-size:1.25rem; color:var(--color-text); }
   .confirm-sheet__body{ margin-bottom:18px; color:var(--color-text-muted); font-size:1rem; line-height:1.55; }
