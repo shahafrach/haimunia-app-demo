@@ -102,6 +102,8 @@ const OPTIONAL_ASSETS = [
   "./vendor/qrcode.js",
   // WP-C: the nav bar's large title, loaded after the first paint by theme-init.js.
   "./src/large-title.js",
+  "./src/offline.js",
+  "./src/offline.css",
   // Settings links to these two styled pages (app.js), not the raw .md
   // source files - precaching the .md files meant the actual legal pages
   // a member taps were never cached and silently fell back to the network

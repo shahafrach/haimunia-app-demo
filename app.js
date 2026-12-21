@@ -2847,6 +2847,8 @@ async function applyRemotePrivateRecord(row) {
     : row.record_type === "measure_type" ? sanitizeMeasureType(payload)
     : row.record_type === "measurement" ? sanitizeMeasurement(payload) : null;
   if (!deleted && !clean) return;
+  // BL-143: a delete older than this device's own later edit (still queued) loses, as on the server.
+  if (deleted && !shouldApplyRemote(row.record_type, row.record_id, Date.parse(row.deleted_at))) return;
   if (!deleted && clean && !shouldApplyRemote(row.record_type, row.record_id, isFinite(clean.updatedAt) ? clean.updatedAt : clean.ts)) return;
   // BL-63: delete wins. A live copy of a record this device deleted applies
   // only if its last change is newer than the tombstone. The device-authored
@@ -2867,6 +2869,8 @@ async function applyRemotePrivateRecord(row) {
     else if (row.record_type === "bodyweight") deleted ? await dbDeleteBodyweight(row.record_id) : await dbPutBodyweight(clean);
     else if (row.record_type === "measure_type") deleted ? await dbDeleteMeasureType(row.record_id) : await dbAddMeasureType(clean);
     else if (row.record_type === "measurement") deleted ? await dbDeleteMeasurement(row.record_id) : await dbPutMeasurement(clean);
+    const at = deleted ? Date.parse(row.deleted_at) : NaN;
+    if (isFinite(at)) await dbStampDeletion(row.record_type, row.record_id, at); // BL-143
   } finally { syncApplyingRemote.delete(key); }
 }
 

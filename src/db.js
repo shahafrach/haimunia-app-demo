@@ -18,19 +18,9 @@ const DB_NAME = "haimunia-demo-db", STORE = "entries", MOVSTORE = "movements", W
       // sees the record gone without its tombstone. See dbTombstone() below.
       DELSTORE = "deletions";
 let _dbPromise = null;
-// Live bug hunt (2026-09-11): confirmed live with two real tabs sharing one
-// origin - a v9 connection left open and idle in tab A (an entirely
-// ordinary "background PWA tab") permanently blocked tab B's v10 open
-// request the moment this app next ships a schema bump, because neither
-// half of the standard IndexedDB handshake existed: tab A's connection had
-// no onversionchange telling it to step aside, and tab B's request had no
-// onblocked to even notice it was stuck. Tab B sat on "טוען את היומן שלך…"
-// forever - no error, no timeout, no message - until the user manually
-// closed tab A. Fixed with the standard pair: every connection this module
-// opens closes itself the instant a newer version wants in (onversionchange
-// below), which is what stops the OTHER tab from blocking in the first
-// place; onblocked is a defensive log for the rare case a browser still
-// can't complete the handshake in time.
+// Live bug hunt (2026-09-11): an idle connection in another tab blocked a schema bump forever
+// ("טוען את היומן שלך…"). Every connection closes when a newer version wants in (onversionchange);
+// onblocked is a defensive log.
 function openDB() {
   if (_dbPromise) return _dbPromise;
   _dbPromise = new Promise((resolve, reject) => {
@@ -521,6 +511,17 @@ async function dbLoadDeletions() {
     const req = db.transaction(DELSTORE, "readonly").objectStore(DELSTORE).getAll();
     req.onsuccess = () => resolve(req.result || []);
     req.onerror = () => reject(req.error);
+  });
+}
+// BL-143: a delete pulled from the server keeps the time it was made, not the time it arrived, so an
+// edit made in between (on another device) still wins as it does on the server.
+async function dbStampDeletion(type, id, deletedAt) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DELSTORE, "readwrite");
+    tx.objectStore(DELSTORE).put({ key: deletionKey(type, id), type, id, deletedAt });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
   });
 }
 // Drops tombstones older than 90 days. Returns how many it removed.

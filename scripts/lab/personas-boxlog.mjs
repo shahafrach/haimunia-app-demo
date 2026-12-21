@@ -458,6 +458,11 @@ export async function P(E) {
     await app.ctx.setOffline(true);
     await logSet(page, { weight: 62.5, reps: 5 });
     t.check(await count(page) === 2, "two entries while offline", String(await count(page)));
+    // BL-143: one calm "אין חיבור" pill, no failure toast or alert.
+    const pill = await page.waitForFunction(() => { const el = document.getElementById("netPill"); return el && !el.hidden ? el.textContent.trim() : ""; }, null, { timeout: 8000 }).then((h) => h.jsonValue(), () => "");
+    t.check(/אין חיבור/.test(pill), "the pill says אין חיבור", pill);
+    const fails = await page.evaluate(() => [...document.querySelectorAll('#appToastBar, [role="alert"]')].filter((el) => el.offsetParent !== null).map((el) => el.textContent.trim()).filter((x) => /נכשל|לא הצלחנו|שגיאה/.test(x)));
+    t.check(fails.length === 0, "no failure text offline", fails.join(" | "));
     await run.screen(page, "offline-log");
     if (E.deviceKey === "webkit") { t.skip("Playwright's WebKit cannot navigate while offline; the offline reopen is checked in Chromium"); return; }
     await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
@@ -467,6 +472,10 @@ export async function P(E) {
   });
   if (E.deviceKey !== "webkit") await run.screen(page, "offline-after-reload");
   await app.ctx.setOffline(false);
+  await run.step("3 back online, the pill goes", async (t) => {
+    const gone = await page.waitForFunction(() => { const el = document.getElementById("netPill"); return !el || el.hidden || !/אין חיבור/.test(el.textContent); }, null, { timeout: 8000 }).then(() => true, () => false);
+    t.check(gone, "no אין חיבור once the connection is back");
+  });
   await app.ctx.close();
   // Playwright's WebKit fails the service worker's own fetch of sw.js while offline ("internal error"), as club F found.
   return { expectConsole: [OFFLINE, SW_UNROUTED, /WebKit encountered an internal error @ localhost:\d+\/sw\.js/] };

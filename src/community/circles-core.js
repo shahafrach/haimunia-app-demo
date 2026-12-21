@@ -8,11 +8,8 @@
 // leave the device for each of them, how circle_week rows become a view, and
 // how circle_feed rows become the post objects the card renderers draw.
 //
-// It is a function of its arguments and nothing else, which is what lets
-// test/circles-core.test.mjs run it with no browser at all, and what makes
-// "hidden fields are never sent" checkable: circlesWorkoutPostRow() below is the one
-// place a workout becomes a database row, so the privacy rule has one
-// definition and one test.
+// A function of its arguments only: test/circles-core.test.mjs runs it with no browser, and
+// circlesWorkoutPostRow() is the one place a workout becomes a database row (one privacy rule).
 //
 // Published on window.CirclesCore, like src/shared/safe-helpers.js, because
 // classic scripts share a global scope only in a real browser (see
@@ -147,10 +144,7 @@
     "emoji is too long": "האימוג'י ארוך מדי.",
     "unknown circle type": "סוג המעגל לא מוכר.",
   });
-  // create_founder_invite (rpcs.md): the "start your own circle" link a member
-  // sends a friend. 3 a day per member; the friend's side of a refused link is
-  // join_circle / redeem_invite_code, whose "invalid" text already covers
-  // expired and used, because the server does not say which.
+  // create_founder_invite (rpcs.md): a member's "start your own circle" link, 3 a day.
   const CIRCLES_FOUNDER_ERROR_TEXT = Object.freeze({
     rate_limited: "יצרת היום 3 קישורים לחברים, וזה המקסימום ליום. אפשר ליצור עוד מחר.",
     "not authorized": "אפשר ליצור קישור רק מחשבון עם פרופיל.",
@@ -163,6 +157,8 @@
   /** @param {any} error @param {string} [fallback] */
   function circlesCircleErrorText(error, fallback) {
     const msg = String((error && error.message) || error || "").trim();
+    // BL-143: no connection is not a failure of the action; it waits for one.
+    if (/failed to fetch|networkerror|load failed|fetch failed/i.test(msg)) return "אין חיבור כרגע. הפעולה הזו צריכה חיבור, ואפשר לעשות אותה כשהחיבור חוזר.";
     return /** @type {any} */ (CIRCLES_CIRCLE_ERROR_TEXT)[msg] || fallback || "הפעולה לא הושלמה. אפשר לנסות שוב.";
   }
 

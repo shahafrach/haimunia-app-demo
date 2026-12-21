@@ -30,7 +30,7 @@ the real RPCs (`lib/boxlog.mjs`):
 | M | Friends: owner and member, together mode, the owner's post in the member's feed, "no ranking", the members |
 | N | New phone, Face ID sign-in (BL-11): a password sign-in, Face ID on in Me, then a second phone signs in with the moved passkey. Chromium real (virtual authenticator); WebKit enrolment mocked, its sign-in SKIP; SKIP everywhere if the stack runs without passkeys |
 | O | Older user, text 200% only: sign in, a set, Home, Progress, Me |
-| P | Offline: a set offline, reopened offline (Chromium; Playwright's WebKit cannot navigate offline), both kept |
+| P | Offline: a set offline, the "אין חיבור" pill and no failure text, reopened offline (Chromium; Playwright's WebKit cannot navigate offline), both kept; back online, the pill goes |
 | Q | Version update: a new SW version, the banner, the new version's cache |
 | R | Two tabs: delete in one, edit in the other, no resurrection |
 | S | Another circle's data must fail: posts, members, circle, profile, private records, circle_feed, circle_week |

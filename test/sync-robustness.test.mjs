@@ -14,15 +14,17 @@ const cloudJs = fs.readFileSync(new URL("../cloud.js", import.meta.url), "utf8")
 const appJs = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
 
 test("pullPrivateRecords reads a per-user cursor and only queries records newer than it", () => {
-  assert.match(cloudJs, /function syncCursorKey\(userId\) \{ return `haimunia-demo:syncCursor:\$\{userId\}`; \}/);
-  assert.match(cloudJs, /if \(cursor\) query = query\.gt\("updated_at", cursor\);/);
+  // BL-143: syncCursor2, server time, read against updated_at or created_at (bl143-offline-sync.test.mjs).
+  assert.match(cloudJs, /function syncCursorKey\(userId\) \{ return `haimunia-demo:syncCursor2:\$\{userId\}`; \}/);
+  assert.match(cloudJs, /if \(cursor\) query = query\.or\(`updated_at\.gt\.\$\{cursor\},created_at\.gt\.\$\{cursor\}`\);/);
 });
 
-test("the cursor advances to the newest row's updated_at after a successful pull", () => {
+test("the cursor advances to the newest server time seen after a successful pull", () => {
   const start = cloudJs.indexOf("async function pullPrivateRecords()");
   const end = cloudJs.indexOf("\n  }", start);
   const body = cloudJs.slice(start, end);
-  assert.match(body, /const newest = \(data \|\| \[\]\)\.length \? data\[data\.length - 1\]\.updated_at : null;/);
+  // BL-143: the newest server time seen (created_at, or updated_at no later than the pull began).
+  assert.match(body, /mark = Math\.max\(mark, \(Date\.parse\(r\.created_at\) \|\| 0\) \+ 1, Math\.min\(\(Date\.parse\(r\.updated_at\) \|\| 0\) \+ 1, began\)\)/);
   assert.match(body, /window\.dbSetSetting\(cursorKey, newest\)/);
 });
 

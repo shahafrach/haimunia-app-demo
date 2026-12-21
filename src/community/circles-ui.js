@@ -44,13 +44,16 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
 
   // ---- The gate: no server config says so in member words (offline, or no project) ----------
   function gateNotConfigured() {
-    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    const offline = netOff();
     const title = offline ? "אין חיבור כרגע" : "המעגלים לא זמינים כרגע";
     const body = offline
       ? "היומן הפרטי עובד במלואו. המעגלים יופיעו כאן כשהחיבור יחזור."
       : "היומן הפרטי עובד במלואו. המעגלים יחזרו לכאן בקרוב.";
     return `<div class="chart-card" data-circles-unavailable="${offline ? "offline" : "config"}"><div class="u-fw-800 u-fs-18 u-mb-8">${title}</div><div class="u-c-text-muted u-fs-13 u-lh-1_7">${bidiText(body)}</div></div>`;
   }
+  // BL-143: offline, a load that failed waits for the connection (cloud.js reloads on "online").
+  function netOff() { return typeof navigator !== "undefined" && navigator.onLine === false; }
+  function c4Off(attr, what) { return `<div class="card c4-error" data-load-failed="${attr}" data-offline="1"><p>אין חיבור. ${what} יופיע כשהחיבור יחזור.</p></div>`; }
   function gateCard(inner) { return `<div class="chart-card">${inner}</div>`; }
   // What signing up involves, said before it starts (shown on both pre-signup screens).
   function signupExplainerHtml() {
@@ -113,6 +116,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       return gateCard(`<div class="u-fw-800 u-fs-18 u-mb-6">מתחברים…</div><div class="u-c-text-muted u-fs-13">שנייה אחת.</div>${uiMessageHtml()}`);
     }
     if ((state.profileLoadError && !state.profile) || (state.redemptionLoadError && !state.redemption) || (state.circles.loadError && !state.circles.loaded)) {
+      if (netOff()) return gateNotConfigured();
       return gateCard(`<div class="u-fw-800 u-fs-18 u-mb-6">בעיה בטעינת החשבון</div><div class="u-c-text-muted u-fs-13 u-mb-14">לא הצלחנו לטעון את פרטי החשבון והמעגלים. ייתכן שזו בעיית רשת זמנית.</div><button class="save-btn" data-community-action="retry-join-load">נסו שוב</button>`);
     }
     if (!state.circles.loaded && (state.circles.loading || !state.redemption)) {
@@ -463,7 +467,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
   };
   const C4_TINTS = ["sky", "sage", "lilac", "sun"];
-  // A member's tint: I am sun; the others by join order, a stable pick from the id before the roster loads.
+  // A member's tint: I am sun; the others by join order (by id before the roster loads).
   function circleTintFor(userId) {
     if (!userId) return "";
     if (state.user && userId === state.user.id) return "sun";
@@ -480,8 +484,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
   function c4Av(emoji, tint, cls) {
     return `<span class="av${tint ? " av--" + tint : ""}${cls ? " " + cls : ""}" aria-hidden="true">${esc(emoji || "🙂")}</span>`;
   }
-  // The days of this week, Sunday first, from the private log (homeSummary's week: date, trained,
-  // today, future). Falls back to the calendar alone when the log is not ready yet.
+  // This week, Sunday first, from the log (homeSummary's week); the calendar alone until it is ready.
   function c4Week() {
     const sum = typeof window.homeSummary === "function" ? window.homeSummary() : null;
     if (sum && Array.isArray(sum.week) && sum.week.length === 7) return sum.week;
@@ -496,7 +499,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     return out;
   }
   // "6–12 בדצמבר", or "28 בנובמבר – 4 בדצמבר" across a month.
-  // Month names from one cached formatter (BL-106: a new one on every render showed in the profile).
+  // One cached formatter (BL-106).
   let heMonthFmt = null;
   function heMonth(x) {
     if (!heMonthFmt) heMonthFmt = new Intl.DateTimeFormat("he-IL", { month: "long" });
@@ -598,10 +601,9 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     }).join("");
     return `<div class="c4-wk" role="list" aria-label="השבוע, יום אחר יום">${cols}</div>${detail}<details class="c4-days"><summary>מי התאמן, יום אחר יום</summary><ul>${lines.join("")}</ul></details>`;
   }
-  // The weeks I met my target, ever: every week from my first logged day to this one, against
-  // today's target. A missed week resets nothing (decisions.md, "Targets and metrics").
+  // The weeks I met my target, ever, against today's target. A missed week resets nothing.
   function c4WeeksMetEver(target) {
-    // BL-106: the one definition (src/progress.js weeksMetEver), the same count Home and the done screen show.
+    // BL-106: the one definition (src/progress.js weeksMetEver).
     const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
     if (!window.BoxLogProgress) return 0;
     const today = typeof todayISO === "function" ? todayISO() : CirclesCore.jerusalemDay(new Date());
@@ -616,8 +618,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const t = c && state.circles.mine.targets[c.id];
     return typeof t === "number" && t > 0 ? t : (typeof DEFAULT_WEEKLY_TARGET === "number" ? DEFAULT_WEEKLY_TARGET : 3);
   }
-  // Workouts this week in the circle that two or more members did together (a workout post with a
-  // confirmed partner).
+  // This week's workouts done together (a post with a confirmed partner).
   function c4TogetherCount(people) {
     return people.reduce((n, d) => n + d.groups.filter((g) => g.together && g.people.length > 1).length, 0);
   }
@@ -625,10 +626,9 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const days = typeof window.communityTrainingDays === "function" ? window.communityTrainingDays() : [];
     // BL-135: no days, no Jerusalem date (Intl, slow at boot).
     const done = days.length ? CirclesCore.daysThisWeek(days, CirclesCore.jerusalemDay(new Date())) : 0;
-    // BL-117: with no target chosen, nothing is measured against the default (no x/3, no weeks met).
-    // Alone in a circle the week card is "mine" (c null), and the target is still the shown circle's.
+    // BL-117: no target chosen, nothing measured. Alone (c null), the target is the shown circle's.
     const tc = c || currentCircle();
-    // BL-123: with no circle target, the personal one from Home (app.js effectiveWeeklyTarget, the one helper).
+    // BL-123: else the personal one (app.js effectiveWeeklyTarget).
     const circleT = c4TargetIsSet(tc) ? c4MyTarget(tc) : 0;
     const target = typeof window.effectiveWeeklyTarget === "function" ? window.effectiveWeeklyTarget(circleT) : circleT;
     const paused = homeSignedIn() && isPausedNow();
@@ -677,14 +677,13 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     }
     const total = people.reduce((n, d) => n + d.groups.reduce((k, g) => k + g.people.length, 0), 0);
     const roster = state.circles.members[c.id] || [];
-    // BL-123: a paused member is "בהפסקה"; back after a week off, "חזרה טובה".
-    // A word beside the name, never a count or an order.
+    // BL-123: "בהפסקה" or "חזרה טובה" beside the name, never a count or an order.
     const marks = c4MemberMarks(c, week);
     const legend = roster.length ? `<div class="c4-legend">${roster.map((m) => `<span data-member-mark="${marks[m.user_id] || ""}">${c4Av(m.emoji, circleTintFor(m.user_id))}${state.user && m.user_id === state.user.id ? "אני" : bidiText(m.display_name || "חבר/ה")}${marks[m.user_id] === "paused" ? '<small class="c4-mark">בהפסקה</small>' : marks[m.user_id] === "back" ? '<small class="c4-mark c4-mark--back">חזרה טובה</small>' : ""}</span>`).join("")}<span>${C4_ICONS.link}מחוברים: התאמנו יחד</span></div>` : "";
     const f = state.circles.feed[c.id];
     const loading = !f || (!f.loaded && f.loading);
     return `<section class="c4-ours" data-circle-week="ours"${loading ? ' aria-busy="true"' : ""} aria-labelledby="c4WeekTitle"><p class="c4-eyebrow">השבוע שלנו · <bdi>${esc(range)}</bdi></p>
-      <h2 id="c4WeekTitle">${f && f.error && !f.loaded ? "השבוע של המעגל לא נטען" : `<span class="num">${total}</span> ${total === 1 ? "אימון" : "אימונים"} במעגל השבוע`}</h2>${c4StripHtml(week, people)}${legend}${c4StatsHtml(c, week, people)}</section>`;
+      <h2 id="c4WeekTitle">${f && f.error && !f.loaded ? (netOff() ? "השבוע יופיע כשהחיבור יחזור" : "השבוע של המעגל לא נטען") : `<span class="num">${total}</span> ${total === 1 ? "אימון" : "אימונים"} במעגל השבוע`}</h2>${c4StripHtml(week, people)}${legend}${c4StatsHtml(c, week, people)}</section>`;
   }
   // The title row: the circle's name opens the switcher, the gear opens the circle's sheet.
   function c4HeadHtml(c) {
@@ -700,7 +699,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const n = Array.isArray(roster) ? roster.length : 0;
     const stack = (roster || []).slice(0, 4).map((m) => c4Av(m.emoji, circleTintFor(m.user_id))).join("");
     const kind = c.type === "couple" ? "מעגל זוגי" : "כל אחד מול היעד שלו";
-    // Invite in 2 taps: with others in the circle, "הזמנה" sends this session's ready code at once.
+    // Invite in 2 taps: "הזמנה" sends this session's ready code.
     const invite = !c4IsAlone(c) && canInvite(c) ? `<button class="chip-btn c4-invite-btn" data-community-action="c-invite-quick" data-id="${esc(c.id)}">${C4_ICONS.personPlus}הזמנה</button>` : "";
     return `<p class="c4-sub">${stack ? `<span class="stack">${stack}</span>` : ""}<span>${n === 1 ? (c.type === "couple" ? "רק אני כאן · " + esc(kind) : "רק אני כאן") : (n ? `<span class="num">${n}</span> חברים · ` : "") + esc(kind)}${c.mode === "weekly_competition" ? " · תחרות שבועית באחוזים" : ""}</span>${invite}</p>
       ${c.welcome_line ? `<p class="c4-welcome" data-welcome-line="1">${bidiText(c.welcome_line)}</p>` : ""}`;
@@ -763,10 +762,11 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       return `<div class="log-list" id="communityHeldPosts">${cards}</div>${f.done ? "" : `${f.error ? `<p class="u-ta-center u-mt-10 field-error" role="alert" data-load-failed="feed-more">טעינת הפוסטים הקודמים נכשלה.</p>` : ""}<button class="u-m-10-auto u-d-block chip-btn" data-community-action="c-feed-more"${f.loading ? " disabled" : ""}>${f.loading ? "טוען…" : f.error ? "נסו שוב" : "עוד"}</button>`}`;
     }
     if (!state.circles.feed[c.id] || (!f.loaded && f.loading)) return c4SkelFeed();
+    if (f.error && !f.loaded && netOff()) return c4Off("feed", "מה שקורה במעגל");
     if (f.error && !f.loaded) return `<div class="card c4-error" role="alert" data-load-failed="feed"><p>לא הצלחנו לטעון את מה שקורה במעגל.</p><button class="chip-btn" data-community-action="c-feed-retry">נסו שוב</button></div>`;
     return c4EmptyFeedHtml(c);
   }
-  // The feed's empty state by situation: alone, a circle of several (share today), more than one circle.
+  // The feed's empty state: alone, a circle of several, more than one circle.
   function c4EmptyFeedHtml(c) {
     const today = typeof todayISO === "function" ? todayISO() : CirclesCore.jerusalemDay(new Date());
     const mine = typeof window.communityDaySummary === "function" ? window.communityDaySummary(today) : null;
@@ -788,6 +788,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const b = state.circles.benchmark[c.id];
     if (!b || (!b.loaded && b.loading)) return ownerPick + c4SkelRows(2);
     // BL-27: a failed load says so and offers נסו שוב; it never falls through to the empty form.
+    if (b.error && !b.loaded && netOff()) return ownerPick + c4Off("benchmark", "הבנצ'מרק");
     if (b.error && !b.loaded) return ownerPick + `<div class="card c4-error" role="alert" data-load-failed="benchmark"><p>לא הצלחנו לטעון את תוצאות הבנצ'מרק.</p><button class="chip-btn" data-community-action="c-bench-retry">נסו שוב</button></div>`;
     const mineRow = b.rows.find((r) => r.user_id === state.user.id);
     const level = uiDraft("circleBenchmark.level", mineRow ? mineRow.rx_or_scaled : "rx");
