@@ -1017,19 +1017,9 @@
   }
   // ONE FLUSH AT A TIME, and a re-run if anything was queued while it ran.
   //
-  // Live bug hunt, fresh round 2 (2026-09-15) - CRITICAL, reproduced live.
-  // queueSyncRecord() fires "haimunia-sync-needed" on EVERY local write, and
-  // that event calls this fire-and-forget. Two edits to the same entry within
-  // one network round trip therefore started two independent flushes, each
-  // reading the same outbox row. They completed out of order, the STALE
-  // upload landed last and overwrote the newer one in private_records, and
-  // then both deleted the same outbox row - so nothing was left queued to
-  // ever correct the drift. Local IndexedDB held the right value, the cloud
-  // backup held a permanently wrong one, and nothing would notice unless the
-  // member happened to edit that exact record again.
-  //
-  // The re-run matters as much as the lock: dropping the second call outright
-  // would lose a write that arrived mid-flush. This defers it instead.
+  // Live bug hunt (2026-09-15), CRITICAL: every local write fires "haimunia-sync-needed", and two
+  // flushes over one row finished out of order, the stale upload last, the row then deleted by
+  // both: the cloud held a wrong copy for good. The re-run keeps a write that arrived mid-flush.
   let outboxFlushing = null;
   let outboxFlushQueued = false;
   // BL-141: a flush that is already running is awaited, not skipped, so a caller
@@ -1058,7 +1048,8 @@
         outboxFlushQueued = false;
         const me = state.user && state.user.id;
         if (!me) break;
-        const rows = await window.dbLoadSyncOutbox();
+        // BL-143: in the order they were made (the store hands them back by key).
+        const rows = (await window.dbLoadSyncOutbox()).sort((a, b) => (a.queuedAt || 0) - (b.queuedAt || 0));
         for (const row of rows) {
           // Body weight never leaves the device. A row queued before it was
           // excluded is discarded here, not uploaded.
@@ -1102,8 +1093,40 @@
       } while (outboxFlushQueued && !offline);
     } catch (e) { failed++; }
     noteSyncResult((failed && !offline) || held ? "upload" : null);
+    netAfter(offline, sent);
     return { failed: failed + held, offline, sent };
   }
+  // BL-143: the connection, as the uploads meet it. A dead one (navigator.onLine can say yes on a
+  // captive Wi-Fi) shows src/offline.js's אין חיבור and retries by itself, 5 s doubling to 5 min;
+  // the online event and a return to the app retry at once (syncNow). What waited is confirmed once.
+  let netWaited = false, netRetry = 0, netDelay = 0;
+  function netAfter(offline, sent) {
+    window.__netFail = offline;
+    clearTimeout(netRetry); netRetry = 0;
+    if (offline) {
+      netWaited = true;
+      netDelay = Math.min(netDelay ? netDelay * 2 : 5000, 300000);
+      if (navigator.onLine !== false) netRetry = setTimeout(syncNow, netDelay);
+    } else {
+      netDelay = 0;
+      if (sent) netConfirm();
+    }
+    if (window.BoxNet) window.BoxNet.update();
+  }
+  function netConfirm() { window.__netFail = false; if (netWaited && window.BoxNet) window.BoxNet.confirm(); netWaited = false; }
+  function syncNow() {
+    if (!state.user) return Promise.resolve();
+    return Promise.all([flushOutbox(), flushCommunityOutbox()]).then(([res]) => (res && res.offline ? null : pullPrivateRecords()));
+  }
+  function loadNetIndicator() {
+    if (window.BoxNet || document.querySelector('script[src="./src/offline.js"]')) return;
+    const s = document.createElement("script");
+    s.src = "./src/offline.js";
+    s.onerror = () => s.remove();
+    document.head.appendChild(s);
+  }
+  (window.requestIdleCallback || setTimeout)(loadNetIndicator, { timeout: 2000 });
+  window.addEventListener("offline", () => { netWaited = true; loadNetIndicator(); });
   // BL-141 (BL-27 rule): an upload or a pull that failed says so, with נסו שוב, never silence.
   // Offline is not a failure: the rows stay queued and go out on "online".
   function noteSyncResult(kind) {
@@ -1210,7 +1233,10 @@
   // generic replacing a specific one is a downgrade, which is why this cannot
   // simply call serverErrorText() everywhere.
   const SERVER_ERROR_GENERIC = "הפעולה לא הושלמה. אפשר לנסות שוב, ואם זה חוזר כדאי לפנות לבעל/ת המעגל.";
+  // BL-143: an action that needs the server, tried with no connection, says that it waits for one.
+  const OFFLINE_ACTION_TEXT = "אין חיבור כרגע. הפעולה הזו צריכה חיבור, ואפשר לעשות אותה כשהחיבור חוזר.";
   function failText(domainMessage, error) {
+    if (error && isOfflineError(error)) return OFFLINE_ACTION_TEXT;
     const translated = serverErrorText(error);
     return translated && translated !== SERVER_ERROR_GENERIC ? translated : domainMessage;
   }
@@ -1435,7 +1461,10 @@
     // Security hunt (2026-09-11): userId here is what lets flush() refuse to
     // send a row that was queued under a different member's session - see
     // src/outbox.js's own flush() comment.
+    const waiting = async () => (await window.HaimuniaOutbox.list()).filter((r) => r.status === "pending" && !r.silent).length;
+    const before = netWaited ? await waiting() : 0;
     const result = await window.HaimuniaOutbox.flush({ userId: state.user.id });
+    if (before && (await waiting()) < before) netConfirm();
     if (result && (result.sent || result.failed)) {
       await refreshOutboxState();
       rerender();
@@ -1476,7 +1505,11 @@
   // account. Keyed per-user (dbGetSetting/dbSetSetting), not globally,
   // so a different account signing in on the same device never inherits
   // a stale cursor and silently misses its own older records.
-  function syncCursorKey(userId) { return `haimunia-demo:syncCursor:${userId}`; }
+  // BL-143: syncCursor2. A row first uploaded after a time offline carries its queue time as
+  // updated_at (only an UPDATE stamps now()), older than a cursor another device already holds, so
+  // that device never pulled it. The cursor is server time now: created_at, or updated_at no later
+  // than this pull began, and the pull reads either column past it. The new key pulls once in full.
+  function syncCursorKey(userId) { return `haimunia-demo:syncCursor2:${userId}`; }
   // BL-141: on a device opened with a saved session (the owner's computer), the session
   // path reached this before app.js had booted, found no applyRemotePrivateRecord and
   // returned, so that device never pulled until the next sign-in. It waits for the app now.
@@ -1490,15 +1523,19 @@
     if (!state.user || typeof window.applyRemotePrivateRecord !== "function") return;
     const cursorKey = syncCursorKey(state.user.id);
     const cursor = typeof window.dbGetSetting === "function" ? await window.dbGetSetting(cursorKey) : null;
-    let query = client.from("private_records").select("record_type,record_id,payload,deleted_at,updated_at").order("updated_at", { ascending: true }).limit(20000);
-    if (cursor) query = query.gt("updated_at", cursor);
+    const began = Date.now();
+    let query = client.from("private_records").select("record_type,record_id,payload,deleted_at,created_at,updated_at").order("updated_at", { ascending: true }).limit(20000);
+    if (cursor) query = query.or(`updated_at.gt.${cursor},created_at.gt.${cursor}`);
     let data, error;
     try { ({ data, error } = await query); } catch (e) { error = e || new Error("pull failed"); }
     if (error) { if (!isOfflineError(error)) noteSyncResult("pull"); return; }
     if (state.syncError === "pull") noteSyncResult(null);
     for (const row of data || []) { if (isBackupRecordType(row.record_type)) await window.applyRemotePrivateRecord(row); }
-    const newest = (data || []).length ? data[data.length - 1].updated_at : null;
-    if (newest && typeof window.dbSetSetting === "function") await window.dbSetSetting(cursorKey, newest);
+    let mark = cursor ? Date.parse(cursor) : 0;
+    // +1: Date.parse drops the microseconds, and the row itself is behind the cursor, not on it.
+    for (const r of data || []) mark = Math.max(mark, (Date.parse(r.created_at) || 0) + 1, Math.min((Date.parse(r.updated_at) || 0) + 1, began));
+    const newest = mark ? new Date(mark).toISOString() : null;
+    if (newest && newest !== cursor && typeof window.dbSetSetting === "function") await window.dbSetSetting(cursorKey, newest);
     if ((data || []).length && typeof window.reloadFromDb === "function") { await window.reloadFromDb(); rerender(); }
     // BL-141: this account's settings are on the device now; from here a local change is news.
     pulledFor = state.user ? state.user.id : null;
@@ -2733,11 +2770,15 @@
   function pullOnReturn() {
     if (!state.user || Date.now() - lastReturnPull < 30000) return;
     lastReturnPull = Date.now();
-    flushOutbox().then(pullPrivateRecords);
+    syncNow();
   }
   window.addEventListener("focus", () => { if (state.user) { loadNotifUnread(); pullOnReturn(); } });
-  window.addEventListener("online", flushOutbox);
-  window.addEventListener("online", () => { flushCommunityOutbox(); });
+  window.addEventListener("online", () => {
+    if (!state.user) return;
+    // Started offline: the account itself never loaded, so it loads now, sync included.
+    if (state.profileLoadError || state.redemptionLoadError || !state.circles.loaded) return loadSignedInAccount();
+    syncNow().then(() => { netWaited = false; if (window.circleRefresh) window.circleRefresh(); loadNotifUnread(); });
+  });
   window.addEventListener("haimunia-sync-needed", () => { maybeAutoStartBackup(); flushOutbox(); });
   // What happens once a session is allowed in (aal2, or no second step): bind the log, load the account.
   function loadSignedInAccount() {

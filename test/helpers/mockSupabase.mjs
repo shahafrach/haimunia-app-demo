@@ -242,7 +242,12 @@ export function createMockSupabase(seedTables = {}, mockOpts = {}) {
       gte(col, val) { filters.push((r) => r[col] >= val); return api; },
       lte(col, val) { filters.push((r) => r[col] <= val); return api; },
       in(col, vals) { const set = new Set(vals || []); filters.push((r) => set.has(r[col])); return api; },
-      or() { return api; },
+      // BL-143: "a.gt.x,b.gt.y" (the private_records pull) filters; any other tree stays a no-op.
+      or(text) {
+        const parts = String(text || "").split(",").map((p) => /^([a-z_]+)\.gt\.(.+)$/.exec(p.trim()));
+        if (parts.length && parts.every(Boolean)) filters.push((r) => parts.some((m) => r[m[1]] != null && r[m[1]] > m[2].replace(/^"|"$/g, "")));
+        return api;
+      },
       order(col, opts) { api._orderCol = col; api._orderAsc = !opts || opts.ascending !== false; return api; },
       // COMM-231. Was a no-op until the members directory needed a real
       // page-size cap on a direct .from("profiles") read to test against

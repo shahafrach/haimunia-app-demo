@@ -138,8 +138,9 @@ await world.step(dana, "baseline-sets", "Log the same lift twice more", async (s
 
 // 7b. A second device (BL-141) ------------------------------------------------------------------------
 // Dana signs in on a computer, a second browser context: the three sets she logged on the phone are there.
+let desk = null;
 await world.step(dana, "second-device", "Sign in on a second device and see the same sets", async (s) => {
-  const desk = await world.person("dana-desktop", { ua: "android" });
+  desk = await world.person("dana-desktop", { ua: "android" });
   await desk.goto(world.baseUrl);
   await passWelcome(s, desk, "דנה");
   await desk.page.evaluate(() => window.switchAppTab("community"));
@@ -290,6 +291,51 @@ await world.step(dana, "notifications", "Turn on all seven notification switches
   s.check(count(`select count(*) from public.notification_preferences where user_id = ${q(uid)} and channel <> 'off'`) === 6, "six preference rows are stored (a reaction to your own post is on without a row)");
   s.note("Message shown: " + ((await dana.text()).match(/כדי לקבל התראות[^.]*\./) || ["none"])[0]);
 }, { primary: ["input[data-notif-pref-toggle]"], contrast: ["#notifPrefs [data-notif-pref-row] .s4-row__main", "#notifPrefs .s4-note"] });
+
+// 12b. Both devices offline and back (BL-143) ---------------------------------------------------------------------------------
+// Each device logs a set with no connection. The computer comes back first and uploads; the phone
+// comes back later, so its set reaches the server with an older queue time than the computer's
+// last pull. Both devices must end with both sets (the pull cursor is server time), the pill says
+// "אין חיבור" while it lasts, and the reconnect confirms once.
+const offlineSet = async (s, p, lift, weight, reps) => {
+  const r = await logSet(s, p, { ...lift, weight, reps });
+  if (r.moment) { await p.tap('#momentOverlay [data-action="close-moment"]'); await sleep(400); }
+  await clearIncidentals(s, p);
+  return p.page.evaluate((id) => ((typeof entries !== "undefined" ? entries : []).filter((x) => x.exerciseId === id)[0] || {}).id || "", lift.id);
+};
+const pillText = (p) => p.page.evaluate(() => { const el = document.getElementById("netPill"); return el && !el.hidden ? el.textContent.trim() : ""; });
+await world.step(dana, "two-devices-offline", "Both devices log offline and come back", async (s) => {
+  if (!desk) { s.check(false, "the second device from step 7b is there"); return; }
+  const before = count(`select count(*) from public.private_records where user_id = ${q(uid)} and record_type = 'strength_entry'`);
+  await dana.setOffline(true);
+  await desk.setOffline(true);
+  const phoneId = await offlineSet(s, dana, { id: "deadlift", name: "Deadlift" }, 100, 3);
+  const deskId = await offlineSet(s, desk, { id: "strict-press", name: "Strict Press" }, 40, 5);
+  s.check(!!phoneId && !!deskId, "each device logged its set offline", JSON.stringify({ phoneId, deskId }));
+  s.check(/אין חיבור/.test(await pillText(dana)) && /אין חיבור/.test(await pillText(desk)), "both show אין חיבור");
+  await sleep(1500);
+  s.check(count(`select count(*) from public.private_records where user_id = ${q(uid)} and record_type = 'strength_entry'`) === before, "nothing reached the server yet");
+  await desk.setOffline(false);
+  s.check(!!(await until(() => count(`select count(*) from public.private_records where user_id = ${q(uid)} and record_id = ${q(deskId)}`) === 1, { timeout: 20000 })), "the computer's set uploads when it is back");
+  await sleep(1500);
+  const pills = [];
+  const watch = setInterval(() => { pillText(dana).then((t) => { if (t && pills[pills.length - 1] !== t) pills.push(t); }).catch(() => {}); }, 150);
+  await dana.setOffline(false);
+  s.check(!!(await until(() => count(`select count(*) from public.private_records where user_id = ${q(uid)} and record_id = ${q(phoneId)}`) === 1, { timeout: 20000 })), "the phone's set uploads when it is back");
+  await sleep(3000);
+  clearInterval(watch);
+  s.check(pills.filter((t) => /החיבור חזר/.test(t)).length === 1, "the phone confirms the reconnect once", JSON.stringify(pills));
+  // The computer comes back to the app (a return to the tab pulls), and the phone already pulled after its upload.
+  let polls = 0;
+  const deskHas = await until(async () => {
+    // A return pulls at most every 30 s (cloud.js pullOnReturn), so the return is repeated every 10 s.
+    if (polls++ % 20 === 0) await desk.page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    return (await localEntryIds(desk)).includes(phoneId);
+  }, { timeout: 40000, every: 500 });
+  const phoneHas = await until(async () => (await localEntryIds(dana)).includes(deskId), { timeout: 20000, every: 500 });
+  s.check(!!deskHas, "the computer shows the set the phone logged offline");
+  s.check(!!phoneHas, "the phone shows the set the computer logged offline");
+}, { primary: ["#bottomBarBtn"] });
 
 // 13. Forgot the password: sign out, recover with the code saved at sign-up, sign in with the new one ----------------------
 const NEW_PASSWORD = "Newpassw0rd77";
