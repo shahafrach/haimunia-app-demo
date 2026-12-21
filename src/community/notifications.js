@@ -88,6 +88,10 @@
     { key: "weekly_digest",    label: "סיכום התקדמות שבועי" },
   ];
   const NOTIF_PREF_KEYS = new Set(NOTIF_PREF_TYPES.map((t) => t.key));
+  // BL-150 (solo first): a member in no circle is offered only the types about their own log.
+  const NOTIF_SOLO_TYPES = new Set(["workout_reminder", "weekly_digest"]);
+  function notifInCircles() { return typeof window.communityHasCircles === "function" && window.communityHasCircles(); }
+  function notifPrefTypesShown() { return notifInCircles() ? NOTIF_PREF_TYPES : NOTIF_PREF_TYPES.filter((t) => NOTIF_SOLO_TYPES.has(t.key)); }
   const NOTIF_CHANNELS = ["push", "in_app", "off"];
 
   // The one place that says how a type is delivered given the member's stored
@@ -221,7 +225,7 @@
   function pushAskGateReason(opts) {
     if (!opts || opts.userAction !== true) return "אפשר להפעיל התראות רק מתוך פעולה באפליקציה.";
     if (!isStandalonePwa()) return "כדי לקבל התראות יש להוסיף את האפליקציה למסך הבית ולפתוח אותה משם.";
-    if (!pushAskEarned()) return "נבקש הרשאת התראות אחרי האימון הראשון שתרשמו, או אחרי ההצטרפות למעגל.";
+    if (!pushAskEarned()) return notifInCircles() ? "נבקש הרשאת התראות אחרי האימון הראשון שתרשמו, או אחרי ההצטרפות למעגל." : "נבקש הרשאת התראות אחרי האימון הראשון שתרשמו.";
     return null;
   }
   // push_permission. The browser's own answer, recorded as it stands.
@@ -894,7 +898,7 @@
       body = NOTIF_CATEGORIES.map((cat) => {
         const rows = c.rows.filter((r) => notifRowCategory(r) === cat.id);
         if (!rows.length) return "";
-        return `<div class="u-mt-14 ach-section">${sectionHead("var(--color-info)", cat.label)}<div class="log-list">${renderNotifCategoryRows(rows)}</div></div>`;
+        return `<div class="u-mt-14 ach-section">${sectionHead("var(--color-info)", notifInCircles() ? cat.label : "התראות")}<div class="log-list">${renderNotifCategoryRows(rows)}</div></div>`;
       }).join("");
     }
     const moreHtml = c.rows.length && !c.end
@@ -953,9 +957,10 @@
         <input type="checkbox" role="switch" class="s4-switch" data-notif-pref-toggle data-type="${t.key}" aria-label="${esc(t.label)}"${on ? " checked" : ""}${saving ? " disabled" : ""}/>
       </label>${on && window.haimuniaReminders ? window.haimuniaReminders.scheduleHtml(t.key) : ""}`;
     };
+    const shown = notifPrefTypesShown();
     const rows = state.notif.prefsLoaded
-      ? NOTIF_PREF_TYPES.map(rowFor).join("")
-      : `<div class="s4-row" aria-hidden="true"><span class="u-h-12 u-w-60pct u-d-inline-block skeleton-block"></span></div>`.repeat(NOTIF_PREF_TYPES.length);
+      ? shown.map(rowFor).join("")
+      : `<div class="s4-row" aria-hidden="true"><span class="u-h-12 u-w-60pct u-d-inline-block skeleton-block"></span></div>`.repeat(shown.length);
     // A PushSubscription is per browser/device, so "turn push off" is a single
     // action here rather than one per row.
     const deviceStatusHtml = (pushOn && state.notif.pushSub)
@@ -963,7 +968,7 @@
       : "";
     const reasonHtml = pushReason
       ? `<div data-notif-push-reason class="u-c-text-muted u-fs-12 u-lh-1_6 u-mb-8">${esc(pushReason)} ההתראות יופיעו בפעמון.</div>` : "";
-    const introHtml = "כל ההתראות כבויות עד שתדליקו אותן, חוץ מעידוד על פוסט שלכם. מקבלים התראה רק על מעגל שעדיין חברים בו, ואף פעם לא ממי שחסמתם. עידוד על אותו פוסט מגיע לכל היותר פעם בשעה.";
+    const introHtml = notifInCircles() ? "כל ההתראות כבויות עד שתדליקו אותן, חוץ מעידוד על פוסט שלכם. מקבלים התראה רק על מעגל שעדיין חברים בו, ואף פעם לא ממי שחסמתם. עידוד על אותו פוסט מגיע לכל היותר פעם בשעה." : "כל ההתראות כבויות עד שתדליקו אותן.";
     return `<section class="s4-group" id="notifPrefs"><h2 class="s4-group__h">התראות</h2>
       ${reasonHtml}
       ${deviceStatusHtml}

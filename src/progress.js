@@ -182,7 +182,7 @@
   function ringCopy(done, target) {
     const d = Math.max(0, Math.floor(done));
     if (!(target > 0)) {
-      return { big: String(d), small: d === 1 ? "אימון" : "אימונים", title: d === 1 ? "אימון אחד השבוע" : `${d} אימונים השבוע`, sub: "אפשר לקבוע יעד שבועי בהגדרות המעגל", met: false, fraction: 0, framing: "none" };
+      return { big: String(d), small: d === 1 ? "אימון" : "אימונים", title: d === 1 ? "אימון אחד השבוע" : `${d} אימונים השבוע`, sub: "אפשר לקבוע יעד שבועי", met: false, fraction: 0, framing: "none" };
     }
     const fraction = Math.min(1, d / target);
     if (d >= target) {

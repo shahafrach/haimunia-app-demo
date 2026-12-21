@@ -305,6 +305,8 @@
       founderLanding: false,
       // BL-121: "יצירת מעגל" tapped before signing up. Sign-up skips the invite step and ends on the create sheet.
       createIntent: false,
+      // BL-150: "יש לי קוד" tapped before signing up. Only then (or with an invite link) does sign-up show the invite step.
+      joinIntent: false,
       busy: {},
       // Text typed into a sheet or a form, keyed "form.field": the screen is
       // rebuilt on every render and would otherwise erase it.
@@ -2625,7 +2627,7 @@
     else if (action && action.indexOf("mfa-") === 0 && mfaAction(action)) { /* handled in src/community/mfa.js */ }
     else if (action && action.indexOf("passkey-") === 0 && passkeyAction(action)) { /* handled in src/community/passkey.js */ }
     else if (action && action.indexOf("reminder-") === 0 && reminderAction(action, el)) { /* handled in src/community/reminders.js */ }
-    else if (action === "start-signup") startSignup();
+    else if (action === "start-signup") { state.circles.joinIntent = el.dataset.intent === "join" || !!state.circles.join.token; startSignup(); }
     // Design spec 7.1. The choice screen's secondary door.
     else if (action === "show-login") { state.ui.gateView = "login"; rerender(); }
     // Design spec 7.2. `‹ חזרה` from either the login form or the invite
@@ -2633,7 +2635,7 @@
     // from the invite step it has to undo signupStarted, and reached from
     // the login screen it has to undo gateView, and a member cannot tell
     // which of the two screens they are backing out of by looking.
-    else if (action === "gate-back") { state.signupStarted = false; state.circles.createIntent = false; state.ui.gateView = ""; rerender(); }
+    else if (action === "gate-back") { state.signupStarted = false; state.circles.createIntent = false; state.circles.joinIntent = false; state.ui.gateView = ""; rerender(); }
     // The way back out of the invite step for someone who already has an
     // account. It matters most for the QR deep link: captureInviteDeepLink()
     // puts a scanner straight onto the code screen, so a returning member who
@@ -2783,7 +2785,7 @@
       } else {
         state.communityDataLoaded = false; state.communityDataLoading = false;
         state.profile = null; state.redemption = null; state.signupStarted = false;
-        state.circles.createIntent = false;
+        state.circles.createIntent = false; state.circles.joinIntent = false;
         state.profileLoadError = false; state.redemptionLoadError = false;
         passkeyReset();
         try { if (window.HaimuniaAnalytics && window.HaimuniaAnalytics.discardHeld) window.HaimuniaAnalytics.discardHeld(); } catch (e) {}

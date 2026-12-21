@@ -112,7 +112,8 @@ function getNavItems() {
   const items = [
     { id: "home", tab: "home", group: "today", rowId: "tabHomeBtn", label: "היום", tint: "teal", icon: ICONS.todayIcon, main: true },
     { id: "journal", tab: lastJournalTab, group: "journal", rowId: "tabJournalBtn", label: "יומן", tint: "blue", icon: ICONS.journalIcon, main: true },
-    { id: "community", tab: "community", group: "circles", rowId: "tabCommunityBtn", label: "מעגלים", tint: "teal", icon: ICONS.circlesIcon, main: true },
+    // BL-150: solo first. The מעגלים tab shows only for a member in a circle (circlesTabShown).
+    { id: "community", tab: "community", group: "circles", rowId: "tabCommunityBtn", label: "מעגלים", tint: "teal", icon: ICONS.circlesIcon, main: true, off: !circlesTabShown() },
     { id: "add", tab: "add", rowId: "tabAddBtn", label: "רישום", tint: "energy", icon: ICONS.logIcon, main: false },
     { id: "calendar", tab: "calendar", rowId: "tabCalendarBtn", label: "ימים", tint: "yellow", icon: ICONS.calendarIcon, main: false },
     { id: "history", tab: "history", rowId: "tabHistoryBtn", label: "שיאים", tint: "blue", icon: ICONS.chartIcon, main: false },
@@ -121,6 +122,12 @@ function getNavItems() {
   ];
   return items;
 }
+// BL-150 (solo first): the one gate for every circle surface in app.js. A member in no circle has
+// no מעגלים tab and no circle words; circles are reached from Me's row and from an invite link.
+function circlesTabShown() {
+  return typeof window.communityHasCircles === "function" && window.communityHasCircles();
+}
+window.circlesTabShown = circlesTabShown;
 // Any code (the circles layer, an invite landing, a notification tap) that
 // needs to open a tab by name goes through here: same effect as tapping it.
 window.switchAppTab = function (name) {
@@ -141,7 +148,7 @@ function renderBottomTabBar() {
   return getNavItems().filter((item) => item.main).map((item) => {
     const isActive = item.group === group;
     return `
-      <button class="tabbtn${isActive ? " active" : ""}" id="${item.rowId}" data-action="switch-tab" data-tab="${item.tab}" role="tab" aria-selected="${isActive}" aria-controls="content" tabindex="${isActive ? "0" : "-1"}"${isActive ? ' aria-current="page"' : ""}>
+      <button class="tabbtn${isActive ? " active" : ""}" id="${item.rowId}" data-action="switch-tab" data-tab="${item.tab}" role="tab" aria-selected="${isActive}" aria-controls="content" tabindex="${isActive ? "0" : "-1"}"${isActive ? ' aria-current="page"' : ""}${item.off ? " hidden" : ""}>
         ${item.icon}
         <span>${esc(item.label)}</span>
       </button>`;
@@ -171,7 +178,7 @@ window.dkSplit = dkSplit;
 function renderSideRail() {
   const group = TAB_GROUP[tab] || "";
   const btn = (item, isActive, extra) => `<button type="button" class="rail-btn${isActive ? " active" : ""}" data-action="switch-tab" data-tab="${item.tab}" data-rail="${item.id}"${isActive ? ' aria-current="page"' : ""}${extra || ""}>${item.icon}<span>${esc(item.label)}</span></button>`;
-  const tabs = getNavItems().filter((item) => item.main).map((item) => btn(item, item.group === group)).join("");
+  const tabs = getNavItems().filter((item) => item.main && !item.off).map((item) => btn(item, item.group === group)).join("");
   const meBtn = document.getElementById("meAvatarBtn");
   const face = meBtn ? (meBtn.querySelector(".header-avatar__face") || meBtn).textContent : "🙂";
   const dot = meBtn && meBtn.classList.contains("has-news") ? '<span class="rail-me__dot" aria-hidden="true"></span>' : "";
@@ -1371,7 +1378,7 @@ function showCelebration(prLabel, badges, opts) {
     // entries are, so they can't join communityShareCandidates() — this is
     // a transient share offer, only for the badges just earned, only shown
     // if the community layer is actually signed in.
-    const canShare = badges.length && typeof window.isCommunitySignedIn === "function" && window.isCommunitySignedIn();
+    const canShare = badges.length && typeof window.isCommunitySignedIn === "function" && window.isCommunitySignedIn() && circlesTabShown();
     shareEl.innerHTML = canShare
       ? badges.map((a) => `<button class="link-btn" data-action="share-achievement" data-id="${esc(a.id)}" data-title="${esc(a.name)}" data-rule="${esc(a.rule)}">שיתוף ${esc(a.name)} במעגל</button>`).join(" · ")
       : "";
@@ -1546,7 +1553,8 @@ function doneCirclesHtml(m) {
   const day = m.entry ? m.entry.date : m.date;
   // With a record, the chips also carry the record's share (the circles that take records start ticked).
   const list = typeof window.communityDoneCircles === "function" ? window.communityDoneCircles(day, !!m.donePr || !!m.prs[0]) : null;
-  if (!list || !list.length) return `<p class="done-note">נשמר אצלכם. כשיהיה מעגל, הוא יראה מכאן והלאה.</p>`;
+  // BL-150: with no circle, nothing about circles.
+  if (!list || !list.length) return `<p class="done-note">נשמר אצלכם.</p>`;
   if (list.length === 1) return `<p class="done-note">יופיע במעגל \u2068${esc(list[0].name)}\u2069</p>`;
   // BL-109: a circle the day was removed from earlier gets the record only; the chip says so under the row.
   const recOnly = list.filter((c) => c.on && c.recordOnly);
@@ -5880,9 +5888,10 @@ function renderJournalHeader(h1Id) {
   const face = emoji || (shownMemberName() ? shownMemberName().trim().charAt(0) : "") || "🙂";
   const circles = typeof window.communityCircleIds === "function" ? window.communityCircleIds().length : 0;
   const days = new Set(entries.map((e) => e.date).concat(wodEntries.map((w) => w.date))).size;
-  // BL-112: by state: no account (the log lives on this phone), signed in with no circle, in circles.
-  const signedIn = typeof window.isCommunitySignedIn === "function" && window.isCommunitySignedIn();
-  const where = !signedIn ? "ביומן במכשיר הזה" : circles === 0 ? "עוד בלי מעגל" : circles === 1 ? "במעגל אחד" : `ב-<span class="num">${circles}</span> מעגלים`;
+  // BL-112: by state: no account (the log lives on this phone), signed in, in circles.
+  // BL-150: with no circle the line is about the log's sync, never about circles.
+  const synced = typeof window.cloudSyncActive === "function" && window.cloudSyncActive();
+  const where = circles === 0 ? (synced ? "מסונכרן" : "ביומן במכשיר הזה") : circles === 1 ? "במעגל אחד" : `ב-<span class="num">${circles}</span> מעגלים`;
   return `<header class="journal-head"><button type="button" class="journal-head__av" data-action="switch-tab" data-tab="me" aria-label="אני: הפרופיל וההגדרות"><span class="av av--lg">${esc(face)}</span></button>
     <div class="journal-head__text"><h1 id="${h1Id}" class="journal-head__name">${bidiText(name)}</h1><p class="journal-head__sub">${where} · <span class="num">${days}</span> ${days === 1 ? "אימון" : "אימונים"}</p></div>${illSlot("kettlebell", "head")}${illSlot("dumbbell", "head")}</header>`;
 }
@@ -6928,7 +6937,7 @@ window.renderPersonalTargetHtml = function () {
     return `<div class="ptarget is-open" data-personal-target="edit"><span class="ptarget__l" id="ptargetLabel">יעד שבועי</span>
       <span class="s4-step" role="group" aria-labelledby="ptargetLabel"><button type="button" data-action="ptarget-step" data-d="-1" aria-label="פחות אימונים בשבוע"${n <= 1 ? " disabled" : ""}>${HOME_ICONS.minus}</button><span class="num" data-ptarget-value="1" aria-live="polite">${n}</span><button type="button" data-action="ptarget-step" data-d="1" aria-label="יותר אימונים בשבוע"${n >= PERSONAL_TARGET_MAX ? " disabled" : ""}>${HOME_ICONS.plus}</button></span>
       <button type="button" class="link-btn" data-action="ptarget-clear">בלי יעד</button><button type="button" class="chip-btn primary" data-action="ptarget-close">סיום</button>
-      <p class="ptarget__note">נשמר במכשיר הזה בלבד. יעד שנקבע במעגל קודם לו.</p></div>`;
+      <p class="ptarget__note">נשמר במכשיר הזה בלבד.${circlesTabShown() ? " יעד שנקבע במעגל קודם לו." : ""}</p></div>`;
   }
   return n
     ? `<div class="ptarget" data-personal-target="set"><span>יעד שבועי: <span class="num">${n}</span> ${n === 1 ? "אימון" : "אימונים"}</span><button type="button" class="link-btn" data-action="ptarget-open">שינוי היעד</button></div>`
@@ -7324,7 +7333,7 @@ function renderMePages(own) {
   if (!pages.some((pg) => pg.id === meOpenPage)) meOpenPage = "";
   // BL-127: on a wide screen the index stays beside the open page, so a page is always open there.
   if (!meOpenPage && isDesktopLayout()) meOpenPage = pages[0].id;
-  const index = `<div class="s4-rows me-index" data-me-index="1"${meOpenPage && !isDesktopLayout() ? " hidden" : ""}>${pages.map((pg) => s4Row({ icon: pg.icon, title: esc(pg.title), sub: pg.sub ? esc(pg.sub) : "", attrs: `data-action="me-open-page" data-page="${pg.id}" aria-controls="mePage-${pg.id}"${meOpenPage === pg.id ? ' aria-current="true"' : ""}`, end: (pg.end || "") + S4_CHEV })).join("")}</div>`;
+  const index = `<div class="s4-rows me-index" data-me-index="1"${meOpenPage && !isDesktopLayout() ? " hidden" : ""}>${pages.map((pg) => s4Row({ icon: pg.icon, title: esc(pg.title), sub: pg.sub ? esc(pg.sub) : "", attrs: `data-action="me-open-page" data-page="${pg.id}" aria-controls="mePage-${pg.id}"${meOpenPage === pg.id ? ' aria-current="true"' : ""}`, end: (pg.end || "") + S4_CHEV })).join("")}${typeof window.communityMeCirclesRowHtml === "function" ? window.communityMeCirclesRowHtml() : ""}</div>`;
   const body = pages.map((pg) => `<section class="me-page" id="mePage-${pg.id}" data-me-page="${pg.id}" aria-labelledby="mePageTitle-${pg.id}"${meOpenPage === pg.id ? "" : " hidden"}>
     <div class="me-page__head"><button type="button" class="me-back" data-action="me-close-page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>אני</button><h2 class="me-page__title" id="mePageTitle-${pg.id}" tabindex="-1">${esc(pg.title)}</h2></div>
     ${meDedupeHeading(pg.html, pg.title)}</section>`).join("");

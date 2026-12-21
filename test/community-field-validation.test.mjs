@@ -44,7 +44,7 @@ test("both handle inputs (profile gate and account tab) route through field() un
   // generic banner - which was this test's real point all along.
   // The sign-up gate and Me draw the same form (profileFormHtml, keyed by its
   // form id), so there is one field() call and both screens use it.
-  const matches = src.match(/field\(formId, "displayName", CLUB_NAME_LABEL/g) || [];
+  const matches = src.match(/field\(formId, "displayName", nameLabel/g) || [];
   assert.equal(matches.length, 1);
   assert.equal((src.match(/field\("communityProfile", "handle"/g) || []).length, 0,
     "the member is never asked for a handle");
