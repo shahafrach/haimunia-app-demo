@@ -12,7 +12,7 @@
   button, input, textarea, select{ font-family:inherit; }
   button{ background:none; border:none; color:inherit; cursor:pointer; padding:0; }
   input{ font-size:max(16px, 1rem); }
-  /* גדול: the in-app override of the system size, text only (no zoom), so bars and safe areas keep their geometry. */
+  /* גדול: text-only size override (no zoom). */
   html[data-text-scale="large"]{ font-size:120%; }
   button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible{ outline:2px solid var(--color-focus); outline-offset:2px; }
 /* Numbers: tabular, LTR-isolated inside Hebrew. */
@@ -420,7 +420,7 @@
   .tabbtn svg{ width:26px; height:26px; }
   .tabbtn.active{ color:var(--tab-active); }
   .tabbtn.active::before{ content:""; position:absolute; inset:4px 18%; border-radius:14px; background:var(--tab-active-bg); z-index:-1; }
-  /* BL-150: a member in no circle has two tabs; the מעגלים tab is in the markup, hidden. */
+  /* BL-150: no circle, two tabs. */
   .tabbtn[hidden]{ display:none; }
   .tabbar:has(> .tabbtn[hidden]){ grid-template-columns:repeat(2, 1fr); }
   @media (orientation:landscape) and (max-height:500px){
@@ -441,7 +441,7 @@
   .update-pill{ position:fixed; top:calc(max(env(safe-area-inset-top,0px), 8px) + 6px); inset-inline:0; margin-inline:auto; width:max-content; max-width:calc(100% - 32px); padding:12px 18px; border:1px solid var(--color-hair); border-radius:var(--radius-pill); background:var(--sheet-bg); color:var(--color-text); font:inherit; font-size:0.9375rem; font-weight:600; box-shadow:var(--shadow-2); -webkit-backdrop-filter:var(--glass-filter); backdrop-filter:var(--glass-filter); cursor:pointer; }
   .update-pill b{ margin-inline-start:10px; color:var(--color-accent); font-weight:800; }
   .update-pill:active{ opacity:.6; }
-  /* WP-D (I-24): Me is a full-height sheet (app.js render, src/me-sheet.css). Only the panel and its scroller here. */
+  /* WP-D (I-24): Me sheet panel and scroller (src/me-sheet.css). */
   .modal-sheet.me-sheet__panel{ position:relative; max-width:none; max-height:none; height:calc(100% - max(env(safe-area-inset-top,0px), 20px) - 10px); padding-bottom:0; }
   .me-sheet__body{ flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 var(--space-md) calc(env(safe-area-inset-bottom,0px) + var(--space-lg)); }
   .me-foot{ margin-top:28px; text-align:center; }
