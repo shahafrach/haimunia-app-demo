@@ -467,8 +467,10 @@ export async function R(E) {
     await tab(one1, "days");
     await sleep(800);
     let edit = "no stale copy to edit";
-    if (await one1.locator("#calDetail [data-action='edit-entry']:visible").count()) {
-      await one1.locator("#calDetail [data-action='edit-entry']:visible").first().click();
+    // Tab 1 hears tab 2's delete and redraws the day, so the stale row can vanish between the
+    // count and the click. A row that is gone has nothing to edit: that is the "no stale copy" case.
+    const stale = one1.locator("#calDetail [data-action='edit-entry']:visible").first();
+    if (await stale.count() && await stale.click({ timeout: 3000 }).then(() => true, () => false)) {
       await sleep(500);
       // Save only if the edit sheet actually opened on the stale copy (S4, BL-107).
       if (await one1.locator("#editSheetOverlay [data-action='save-edit-sheet']").count()) {
