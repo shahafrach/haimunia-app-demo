@@ -1,3 +1,13 @@
+## 5.7.0: the iOS wave — 2026-12-21
+
+App version **5.6.4 → 5.7.0**. Branches: #320 (the iOS wave: #310 WP-A, #311 WP-C, #316 WP-B, #315 WP-E), #317 (BL-142), and this release. Migration: 202612200002 (BL-142, ops only).
+
+- **Sheets and gestures (WP-A, #310):** one sheet system (src/sheet.js) for every sheet and dialog, the WOD and date sheets included: iOS presentation curve, a grabber, drag-to-dismiss with velocity, medium and large detents, centered dialogs on desktop. Drill-ins are pushed screens with an edge swipe back from the right. Each tab and screen keeps its scroll position.
+- **Fewer taps when logging (WP-B, #316):** a saved set keeps the card on the numbers ("שמירת סט N"), so five sets are five taps; the saved row gets a tick, a haptic and the undo toast; the done sheet comes only for a record or a met week; steppers repeat when held; the toast sits at the top.
+- **Layout and type (WP-C, #311):** iOS type rhythm in rem, large titles that collapse into the bar, layout tokens for the bars and safe areas, a compact landscape layout, nothing under the tab bar.
+- **Circles (WP-E, #315):** one empty state, a long-press menu on posts and members with reactions that answer at once, the invite ready on the first tap, no invite asked for a full circle.
+- **Live check (BL-142, #317):** a daily check of box-log.pages.dev logs a set, a WOD and a setting as a test member, sees them on a second device, checks Face ID, the share card, offline reload and the version, then deletes the member. No app change.
+
 ## 5.6.4: WODs open from everywhere, an older account uploads its log — 2026-12-20
 
 App version **5.6.3 → 5.6.4**. Branches: #321 (BL-147), and this release. No migration.
