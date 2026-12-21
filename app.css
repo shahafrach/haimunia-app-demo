@@ -1189,12 +1189,24 @@
   .edit-sheet__share{ display:flex; justify-content:center; }
   /* BL-147: a logged WOD's sheet, and the rows that open it. */
   .row__open{ display:block; min-height:44px; padding:0; background:none; border:0; text-align:start; color:inherit; font:inherit; cursor:pointer; }
-  .wod-sheet .wod-desc{ margin:0 0 6px; }
-  .wod-sheet__fields{ display:grid; gap:0; margin:10px 0 0; }
-  .wod-sheet__f{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--color-hair); }
-  .wod-sheet__f dt{ color:var(--color-text-muted); font-weight:600; }
-  .wod-sheet__f dd{ margin:0; font-weight:700; color:var(--color-text); text-align:end; min-width:0; overflow-wrap:anywhere; }
-  .wod-sheet__f .num{ font-family:var(--font-display); white-space:nowrap; }
+  .wod-sheet__title{ margin:0; font-family:var(--font-display); font-size:1.5rem; font-weight:700; line-height:1.2; overflow-wrap:anywhere; }
+  .wod-sheet__date{ margin:2px 0 0; color:var(--color-text-muted); font-size:.875rem; font-weight:600; }
+  .wod-sheet__result{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:14px 0 0; }
+  .wod-sheet__score{ font-family:var(--font-display); font-size:2rem; font-weight:700; line-height:1.1; }
+  .wod-pill{ padding:2px 10px; border-radius:999px; font-size:.8125rem; font-weight:700; background:var(--color-accent-soft); color:var(--color-accent-soft-ink); }
+  .wod-pill--scaled{ background:var(--color-tint-sun); color:var(--color-tint-sun-ink); }
+  .wod-pill--plus{ background:var(--color-tint-lilac); color:var(--color-tint-lilac-ink); }
+  .wod-sheet__meta{ margin:16px 0 0; color:var(--color-text-muted); font-weight:700; }
+  .wod-sheet__moves{ list-style:none; margin:4px 0 0; padding:0; }
+  .wod-move{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; padding:10px 0; border-bottom:1px solid var(--color-hair); }
+  .wod-move__reps{ min-width:3ch; font-family:var(--font-display); font-size:1.125rem; font-weight:700; text-align:end; }
+  .wod-move__name{ flex:1 1 9em; min-width:0; font-weight:600; overflow-wrap:break-word; }
+  .wod-move small{ display:block; color:var(--color-text-muted); font-size:.8125rem; font-weight:500; }
+  .wod-move__kg{ font-weight:700; text-align:end; white-space:nowrap; }
+  .wod-sheet__line{ margin:12px 0 0; font-weight:600; }
+  .edit-sheet__btns .wod-sheet__delete{ background:none; box-shadow:none; border-color:transparent; min-height:44px; }
+  .wod-row-line{ display:block; }
+  .wod-row-line b{ display:inline; }
   .edit-sheet__btns .chip-btn svg{ width:18px; height:18px; margin-inline-end:6px; vertical-align:middle; }
   .bench-attempt{ width:100%; background:none; border-inline:0; border-top:0; min-height:44px; text-align:start; color:inherit; font:inherit; }
   button.bench-attempt{ cursor:pointer; }

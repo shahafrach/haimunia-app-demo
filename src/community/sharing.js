@@ -1,33 +1,6 @@
 // @ts-check
 "use strict";
 // ---- Sharing pipeline: cards, the in-app browser screen, Add to Home Screen --
-//
-// The side of sharing that has a screen and a tap. What goes ON a card, and when
-// an offer is due, is decided in sharing-core.js (pure, tested without a
-// browser); the drawing is src/share-cards.js (window.boxlogShareCards). This
-// file is the glue between them and the circles screens:
-//
-//   * PR card      - built when the PR prompt opens, so the File exists before
-//                    the tap and navigator.share() runs inside the user gesture
-//                    (iOS drops the activation across an await).
-//   * Week card    - built when circle_week loads; the button on the week view
-//                    shares it. The first open on a Sunday (Asia/Jerusalem)
-//                    offers last week's card once, from the snapshot of that
-//                    week this device saved (circle_week answers only for the
-//                    current week).
-//   * In-app browser - an invite opened inside WhatsApp, Instagram or Facebook
-//                    shows Hebrew steps to open it in Safari or Chrome. The
-//                    token stays in the URL fragment (the URL is left alone) so
-//                    it survives the switch; nothing is stored, the WebView
-//                    forgets it.
-//   * Install steps - once, after the member's first circle: the native prompt
-//                    on Android, short illustrated steps on iOS Safari. Any way
-//                    of closing it counts as "no", and no is permanent.
-//
-// Nothing here writes to the server; a card is a File that lives in this tab.
-// Classic <script>, no IIFE, loaded before cloud.js; it reads state, esc, track,
-// rerender and the circles helpers from the shared scope, from inside function
-// bodies only.
 
   // ---- The two share glyphs, one definition each ---------------------------------
   // Stroke icons on currentColor, so they take their button's colour in both
@@ -430,6 +403,8 @@
     if (!data.memberName) data.memberName = String(rec.memberName || "");
     // BL-103: the member's own line from the done screen, and a plain workout (no record).
     if (rec.line) data.line = String(rec.line);
+    // BL-148: a WOD's card reads like the whiteboard: its title, the result, Rx or Scaled.
+    if (rec.wod) { delete data.percent; data.benchmark = { name: String(rec.wod.name || ""), result: String(rec.wod.result || ""), unit: String(rec.wod.unit || ""), rx: rec.wod.rx, chip: "WOD" }; }
     if (rec.kind === "set") { delete data.percent; data.workout = { sets: Number(rec.sets) || 1, reps: Number(rec.reps) || 0 }; }
     return cards.canvasToFile(cards.renderPrCard(data));
   };

@@ -39,16 +39,23 @@ test("onboarding mentions circles, not just the offline screens", () => {
   assert.match(block, /קישור הזמנה/, "should mention it needs an invite code, not just name the tab");
 });
 
-test("submitting the WOD builder with an empty name shows a real error and marks the field invalid, instead of silently doing nothing", async () => {
+// BL-148 (owner, 2026-12-21): the name is optional; a WOD without one is titled by its format and
+// time. Submitting is still never silent: with no format the format hint says what is missing.
+test("submitting the WOD builder with an empty name is never silent: no format asks for one, a format saves", async () => {
   const window = await bootApp();
   window.document.getElementById("tabWodBtn").click();
   window.openWodBuilder("");
   window.document.getElementById("wodBuilderName").value = "";
+  const before = window.allWods().length;
   window.createWodFromBuilder();
-  const hint = window.document.getElementById("wodBuilderNameHint");
-  assert.equal(hint.style.display, "block");
-  assert.ok(hint.textContent.length > 0, "the hint must actually say something, not just become visible");
-  assert.equal(window.document.getElementById("wodBuilderName").getAttribute("aria-invalid"), "true");
+  const hint = window.document.getElementById("wodBuilderFormatHint");
+  assert.match(hint.textContent, /יש לבחור פורמט/, "the missing format is named");
+  assert.equal(window.allWods().length, before, "nothing saved yet");
+  window.document.querySelector("[data-action='builder-set-format'][data-format='amrap']").click();
+  window.createWodFromBuilder();
+  const wod = window.allWods().find((w) => w.autoName);
+  assert.ok(wod, "saved without a name");
+  assert.equal(window.wodTitle(wod), "AMRAP 12 דק׳");
 });
 
 test("the destructive clear-all-data trigger has its own red-bordered styling, not the plain footer link style", async () => {
