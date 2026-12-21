@@ -1102,6 +1102,7 @@
       } while (outboxFlushQueued && !offline);
     } catch (e) { failed++; }
     noteSyncResult((failed && !offline) || held ? "upload" : null);
+    if (!failed && !held && !offline) noteSynced();
     return { failed: failed + held, offline, sent };
   }
   // BL-141 (BL-27 rule): an upload or a pull that failed says so, with נסו שוב, never silence.
@@ -1113,6 +1114,15 @@
       window.showToast(SYNC_ERROR_TEXT[kind], { label: "נסו שוב", run: retrySync });
     }
     if (was !== kind) rerender();
+  }
+  // WP-D (I-23): the time of the last upload or pull that went through, for the one status line.
+  const SYNCED_AT_KEY = "haimunia-demo:syncedAt";
+  function noteSynced() { try { localStorage.setItem(SYNCED_AT_KEY, String(Date.now())); } catch (e) { /* the line says "מגובה" without a time */ } }
+  function syncedAgo() {
+    const t = Number(localStorage.getItem(SYNCED_AT_KEY)) || 0;
+    if (!t) return "";
+    const m = Math.floor((Date.now() - t) / 60000);
+    return m < 1 ? "לפני רגע" : m < 60 ? `לפני ${m} דק׳` : m < 1440 ? `לפני ${Math.floor(m / 60)} שע׳` : `לפני ${Math.floor(m / 1440)} ימים`;
   }
   const SYNC_ERROR_TEXT = {
     upload: "הגיבוי לענן נכשל. האימונים שמורים במכשיר.",
@@ -1496,6 +1506,7 @@
     try { ({ data, error } = await query); } catch (e) { error = e || new Error("pull failed"); }
     if (error) { if (!isOfflineError(error)) noteSyncResult("pull"); return; }
     if (state.syncError === "pull") noteSyncResult(null);
+    noteSynced();
     for (const row of data || []) { if (isBackupRecordType(row.record_type)) await window.applyRemotePrivateRecord(row); }
     const newest = (data || []).length ? data[data.length - 1].updated_at : null;
     if (newest && typeof window.dbSetSetting === "function") await window.dbSetSetting(cursorKey, newest);
@@ -2077,9 +2088,31 @@
 
   // BL-118: cloud backup is one switch with its status under it. The switch
   // is a real checkbox (role="switch"); its action is the one a tap does now.
+  // WP-D (I-23): with BL-141 the backup runs by itself, so the page leads with a status line and the
+  // switch waits under מתקדם, unless it is off (then it is the one thing to do).
   function backupSwitchRow(on, status) {
     return `<div class="s4-rows"><label class="s4-row s4-row--switch"><span class="s4-row__main"><b>${state.user ? "גיבוי אוטומטי לענן" : "גיבוי אוטומטי"}</b><span data-backup-status>${esc(status)}</span></span><input type="checkbox" role="switch" class="s4-switch" data-community-action="${on ? "backup-optout" : "backup-enable"}" aria-label="${state.user ? "גיבוי אוטומטי לענן" : "גיבוי אוטומטי"}"${on ? " checked" : ""}/></label></div>`;
   }
+  /** "מגובה · לפני 2 דק׳": the one line a member reads about the backup (Me's row and the page). */
+  window.cloudBackupStatusLine = function () {
+    if (!configured) return "";
+    if (backupOptedOut()) return "כבוי";
+    if (!state.user) return backupConsentPending() ? "נשאל אחרי השמירה הבאה" : "מגובה מהשמירה הבאה";
+    if (!state.syncEnabled) return "עוד לא פעיל";
+    if (state.syncError) return "הגיבוי נכשל";
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return "ממתין לרשת";
+    const ago = syncedAgo();
+    return ago ? "מגובה · " + ago : "מגובה";
+  };
+  function backupStatusHtml() {
+    const line = window.cloudBackupStatusLine();
+    return `<div class="s4-rows"><div class="s4-row s4-row--status" data-backup-status-line="1"><span class="s4-row__main"><b>גיבוי לענן</b><span data-backup-status${state.syncError ? ' class="u-c-danger"' : ""}>${esc(line)}</span></span></div></div>`;
+  }
+  /** The switch, for מתקדם when the backup is on (an empty string while it is the page's own row). */
+  window.renderBackupSwitchHtml = function () {
+    if (!configured || backupOptedOut() || (state.user && !state.syncEnabled)) return "";
+    return backupSwitchRow(true, "");
+  };
   function backupMessageHtml() {
     return state.ui.message ? `<p class="s4-note" role="status">${esc(state.ui.message)}</p>` : "";
   }
@@ -2122,7 +2155,7 @@
     }
     if (!state.user) {
       // BL-120: no account yet, so no cloud talk: what it does, in plain words.
-      return backupSwitchRow(true, backupConsentPending() ? "אחרי השמירה הבאה נשאל אתכם אם לגבות. עד שתענו הכול נשאר במכשיר הזה בלבד." : "מהשמירה הראשונה האימונים מתחילים להיות מגובים ברקע, ורק אתם רואים אותם.");
+      return backupStatusHtml();
     }
     // How much is actually at stake, and how loudly to say it. See
     // src/dormancy.js - the short version is that an anonymous account is
@@ -2151,7 +2184,7 @@
     const credentialsCta = state.user.is_anonymous
       ? `<div class="s4-card s4-card--pad s4-rows--gap">${unreachableWarning}<div class="u-mb-6 footer-note">${backupRisk.level === "urgent" ? "הפתרון הקבוע: שם לכניסה וסיסמה. אחריהם אפשר להיכנס לאותם נתונים מכל מכשיר." : "גישה לאותם נתונים ממכשיר אחר דורשת שם לכניסה וסיסמה."}</div><form id="backupCredentials">${field("backupCredentials", "username", LOGIN_NAME_LABEL, `<input class="text-input" name="username" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="${esc(USERNAME_RULE_TEXT)}" data-live-validate="username" data-live-validate-form="backupCredentials" required/>`)}${field("backupCredentials", "password", "סיסמה", passwordInputHtml("password", "new-password", PASSWORD_RULE_TEXT, ' data-live-validate="password" data-live-validate-form="backupCredentials"'))}<button class="u-mt-6 chip-btn primary" type="submit">שמירת גישה ממכשיר אחר</button></form></div>`
       : "";
-    return `${backupSwitchRow(!!state.syncEnabled, state.syncEnabled ? "פעיל. כל שמירה מגובה לענן ברקע, ורק אתם רואים אותה." : "עוד לא פעיל.")}${syncErrorHtml()}${credentialsCta}${backupMessageHtml()}`;
+    return `${state.syncEnabled ? backupStatusHtml() : backupSwitchRow(false, "עוד לא פעיל.")}${syncErrorHtml()}${credentialsCta}${backupMessageHtml()}`;
   };
   // BL-118: deleting the cloud copy sits with the page's other delete, in the
   // same destructive style (app.js, "מחיקת נתונים").

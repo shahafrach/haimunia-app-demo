@@ -282,14 +282,12 @@ test("one explicit switch overrides the counter in both directions, and says whi
   assert.equal(back.document.querySelectorAll(".term-mark").length, 0,
     "the counter still suppresses while the switch is merely at its default-on value");
 
-  // And the switch itself is reachable, with a status line that tells the
-  // truth - "on" is not the whole story once the counter has retired them.
+  // WP-D (I-29): the switch is no longer on Me (the marks retire by themselves); the glossary is, in אודות.
   const d = back.document;
-  back.switchAppTab("me"); // the switch is in Me
-  await waitFor(() => !!d.querySelector("[data-term-marks]"), 4000);
-  const row = d.querySelector("[data-term-marks]").closest("label");
-  assert.ok(row.textContent.includes("סימוני הסבר על מונחים"));
-  assert.match(row.textContent, /וזה כבר קרה/, "the row must say the auto-retire has already happened, not just 'on'");
+  back.switchAppTab("me");
+  await waitFor(() => !!d.querySelector('[data-community-action="term-glossary-open"]'), 4000);
+  assert.equal(d.querySelector("[data-term-marks]"), null, "no switch on Me");
+  assert.ok(d.querySelector('[data-community-action="term-glossary-open"]').closest('[data-me-page="about"]'), "the glossary row is in אודות");
 
   // The glossary stays reachable whatever the markers are doing - retiring
   // the circles must not take the vocabulary away with them.

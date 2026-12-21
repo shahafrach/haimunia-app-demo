@@ -141,6 +141,8 @@ function getNavItems() {
 // needs to open a tab by name goes through here: same effect as tapping it.
 window.switchAppTab = function (name) {
   if (!VALID_TABS.includes(name)) return;
+  if (name === "me") { openMe(); return; }
+  if (tab === "me") { closeMe(name); pageScrollTo(0); return; }
   // Leaving Me disarms its delete-everything confirm (COMM-339, Settings folded into Me in BL-107b).
   if (name !== "me") confirmClear = false;
   tab = name;
@@ -269,7 +271,26 @@ function renderNavRows(withIds, onlyOther) {
 // push-notification or deep-link tap can fire while another tab is up).
 window.switchToCommunityTopTab = function () { tab = "community"; };
 // A tapped reminder or weekly-summary push opens a core tab (notifications.js, sw.js).
-window.haimuniaOpenTab = function (name) { if (VALID_TABS.includes(name)) { tab = name; render(); pageScrollTo(0); } };
+window.haimuniaOpenTab = function (name) { window.switchAppTab(name); };
+// I-24: Me opens as a sheet over the current screen and closes back to it, which keeps its place
+// (a lift's page, the scroll). src/me-sheet.js, once loaded, adds the screen behind, history and gestures.
+let meFrom = "home";
+function openMe() {
+  if (tab === "me") return;
+  meFrom = tab; meOpenPage = ""; confirmClear = false;
+  if (window.BLMe) window.BLMe.willOpen();
+  tab = "me"; closeNavMenu(); render();
+  if (window.BLMe) window.BLMe.didOpen();
+}
+/** Closes Me, to `to` (default: the screen it was opened from). how: "history" when a back already moved. */
+function closeMe(to, how) {
+  if (tab !== "me") return;
+  confirmClear = false; meOpenPage = "";
+  if (window.BLMe) window.BLMe.willClose(how, !to || to === meFrom);
+  tab = to || meFrom; render();
+  if (window.BLMe) window.BLMe.didClose(!to || to === meFrom);
+}
+window.closeMe = closeMe;
 function renderNavSettingsRow() {
   // Fresh-eyes audit: on the desktop sidebar (renderDesktopSidebar below)
   // this section header renders in the same persistent column as
@@ -410,6 +431,7 @@ if (urlNotif) {
 try { history.pushState({ appAnchor: true }, ""); } catch (e) { /* history API unavailable in this embedding */ }
 window.addEventListener("popstate", (e) => {
   if (appDialogHistoryPushed) return; // declared later; read only once the script has run
+  if (window.BLMe && window.BLMe.onPop(e.state)) return;
   if (window.BLNav && window.BLNav.onPop(e.state)) return;
   if (!(e.state && typeof e.state.navDepth === "number")) { try { history.pushState({ appAnchor: true }, ""); } catch (err) { /* no history */ } }
 });
@@ -3908,7 +3930,8 @@ function loadShell() {
   const l = document.createElement("link");
   l.rel = "stylesheet"; l.href = "./src/sheet.css";
   document.head.appendChild(l);
-  for (const f of ["sheet", "gestures"]) { const s = document.createElement("script"); s.src = `./src/${f}.js`; document.head.appendChild(s); }
+  l.insertAdjacentHTML("afterend", '<link rel="stylesheet" href="./src/me-sheet.css">');
+  for (const f of ["sheet", "gestures", "me-sheet"]) { const s = document.createElement("script"); s.src = `./src/${f}.js`; document.head.appendChild(s); }
 }
 function setStylePref(v) {
   stylePref = BoxLogTheme.normalizeStyle(v);
@@ -3937,24 +3960,13 @@ function setThemePref(pref) {
   applyThemePref();
   refreshAppearanceFields();
 }
-function setTransparencyPref(v) {
-  if (v !== "on" && v !== "off") return;
-  transparencyPref = v;
-  BoxLogTheme.write("transparency", v, localStorage);
-  applyThemePref();
-  refreshAppearanceFields();
-}
 // One shape for both controls: a labelled radiogroup. Selection is carried
 // by border and weight, never by color alone.
 function renderAppearanceSection(scope) {
   // Drawn in the settings sheet and on Me; ids carry a suffix so they never repeat.
   const sx = scope ? "-" + scope : "";
   const themeNote = BoxLogTheme.darkSupported() ? "" : `<div class="appearance-note">הדפדפן הזה תומך רק בערכת נושא בהירה.</div>`;
-  const glassOff = BoxLogTheme.reducedTransparency() || !BoxLogTheme.blurSupported();
-  const glassNote = BoxLogTheme.reducedTransparency()
-    ? "המכשיר מבקש פחות שקיפות, אז הכרטיסים נשארים אטומים."
-    : !BoxLogTheme.blurSupported() ? "הדפדפן הזה לא יודע לטשטש רקע, אז הכרטיסים נשארים אטומים."
-    : "כרטיסים ופסים שקופים למחצה, עם טשטוש של מה שמאחוריהם.";
+  // WP-D (I-29): transparency is no longer a choice on Me; a stored preference still applies.
   const radio = (action, val, label, on, disabled) => `<button class="segmented-opt" data-action="${action}" data-pref="${val}" role="radio" aria-checked="${on}"${disabled ? " disabled" : ""}>${label}</button>`;
   return `<div id="appearanceField${sx}" data-appearance-root="${esc(scope || "")}">
     <div id="styleRowLabel${sx}" class="appearance-label">סגנון</div>
@@ -3965,11 +3977,6 @@ function renderAppearanceSection(scope) {
     <div id="themeRow${sx}" class="segmented" role="radiogroup" aria-labelledby="themeRowLabel${sx}">
       ${BoxLogTheme.THEMES.map((t) => radio("set-theme", t.id, t.name, themePref === t.id, false)).join("")}
     </div>${themeNote}
-    <div id="transparencyRowLabel${sx}" class="appearance-label">שקיפות</div>
-    <div id="transparencyRow${sx}" class="segmented" role="radiogroup" aria-labelledby="transparencyRowLabel${sx}">
-      ${radio("set-transparency", "off", "כבויה", transparencyPref === "off" || glassOff, glassOff)}${radio("set-transparency", "on", "פעילה", transparencyPref === "on" && !glassOff, glassOff)}
-    </div>
-    <div class="appearance-note">${esc(glassNote)}</div>
   </div>`;
 }
 // Kept for the callers that drew the old three-state row.
@@ -4364,6 +4371,8 @@ async function clearAllData() {
   wodLogDateExplicitlyChosen = false;
   editingWodEntryId = null;
   confirmClear = false;
+  // WP-D (I-24): an emptied device starts again at Home; Me does not stay open under the welcome sheet.
+  if (tab === "me") closeMe("home");
   // BL-27: the wipe says it happened, and where the safety copy went.
   showToast(hasData ? "כל הנתונים נמחקו מהמכשיר. קובץ גיבוי ירד לפני המחיקה." : "כל הנתונים נמחקו מהמכשיר.");
   renderUserGreeting();
@@ -5503,6 +5512,8 @@ function renderTourCard() {
 // Not a modal, and it renders below the day's entries: an unanswered
 // question must never be in front of the member's way to log a set.
 function renderBackupConsentCard() {
+  // WP-D (I-13): an account that already syncs has nothing to answer here.
+  if (typeof window.cloudSyncActive === "function" && window.cloudSyncActive()) return "";
   if (!shouldShowBackupConsent()) return renderAccountBackupCard();
   return `
     <div class="u-mt-12 card">
@@ -7000,22 +7011,6 @@ function renderHomeToday() {
   // day's circle sheet (which circles see today). Only for a member who is in a circle.
   return `<div class="rows">${rows.join("")}</div>${inCircle ? `<button type="button" class="secondary-btn home-share-day" data-community-action="c-share-open" data-day="${esc(today)}">${HOME_ICONS.share}שיתוף היום</button>` : ""}`;
 }
-// Home's "next" card when nothing in the circle needs me: the recent lift that has waited longest
-// (three days or more), with its last set. From this device's log only.
-window.homeNextLift = function () {
-  const today = todayISO();
-  let pick = null;
-  for (const id of homeRecentLiftIds(5)) {
-    const l = lastSetFor(id, false);
-    if (!l || l.date >= today) continue;
-    const days = Math.round((Date.parse(today) - Date.parse(l.date)) / 86400000);
-    if (days < 3) continue;
-    if (!pick || l.date < pick.last.date) pick = { id, last: l, days };
-  }
-  if (!pick) return null;
-  const when = pick.days === 7 ? "לפני שבוע" : pick.days < 7 ? `לפני ${pick.days} ימים` : `ב-${fmtDate(pick.last.date)}`;
-  return { id: pick.id, name: movementHeName(movementById(pick.id)), text: setText(pick.last), when };
-};
 window.renderHomeComposer = renderHomeComposer;
 window.renderHomeToday = renderHomeToday;
 // Real rep-max PRs dated in one month ("YYYY-MM"). One implementation for Home's PR number (BL-82).
@@ -7035,22 +7030,12 @@ function monthPrEvents(monthPrefix) {
 }
 
 // ---------- Monthly recap (BL-75) ----------
-// From the 1st of a month until the member dismisses it, Home shows one calm card about the month
-// before; it opens the recap page (a view of יומן > ימים), which also walks back through past months
+// The recap page (a view of יומן > ימים, reached from its month; WP-D took the card off Home) walks back through past months
 // and shares the month as an image. Everything is counted here from this device's log (and, for the
 // days trained together, the circle feeds already loaded); nothing new is sent anywhere. No
 // comparison with anyone, no ranking, no streak.
-const RECAP_DISMISS_KEY = "haimunia-demo:recapDismissed";
 let recapMonth = null;   // "YYYY-MM" while the recap page is open on the calendar route
 let recapShare = null;   // { month, status: "preparing"|"ready"|"failed", file, note }
-function recapDismissedMonth() {
-  try { const v = localStorage.getItem(RECAP_DISMISS_KEY) || ""; return /^\d{4}-\d{2}$/.test(v) ? v : ""; } catch (e) { return ""; }
-}
-function dismissRecap(month) {
-  try { localStorage.setItem(RECAP_DISMISS_KEY, month); } catch (e) { /* private mode: hidden until reload */ }
-  recapDismissedInMemory = month;
-}
-let recapDismissedInMemory = "";
 function recapMonthLabel(month) {
   const [y, m] = String(month).split("-").map(Number);
   return `${MONTH_NAMES[m - 1]} ${y}`;
@@ -7066,20 +7051,6 @@ function monthRecapFor(month) {
 }
 const countWord = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
 // Home's card: the month before, in one line, with the way in and a quiet way out.
-function renderRecapCardHtml() {
-  const month = BoxLogProgress.previousMonth(todayISO());
-  const dismissed = recapDismissedInMemory === month ? month : recapDismissedMonth();
-  const workouts = dismissed === month ? 0 : new Set(loggedDates().filter((d) => d.startsWith(month))).size;
-  if (!BoxLogProgress.recapCardMonth(todayISO(), dismissed, workouts)) return "";
-  const r = monthRecapFor(month);
-  const name = MONTH_NAMES[Number(month.slice(5, 7)) - 1];
-  const line = [countWord(r.workouts, "אימון אחד", "אימונים"), r.prs ? countWord(r.prs, "שיא חדש אחד", "שיאים חדשים") : ""].filter(Boolean).join(" · ");
-  return `<section class="card next-card recap-card" data-recap-card="${esc(month)}" aria-labelledby="recapCardTitle"><span class="next-card__glyph">${HOME_ICONS.cal}</span>${illSlot("rower", "spot")}
-    <div class="next-card__body"><h2 class="next-card__eyebrow" id="recapCardTitle">החודש שלכם: ${esc(name)}</h2><p class="next-card__text">${bidiText(line)}</p>
-    <div class="next-card__actions"><button type="button" class="link-btn" data-action="open-recap" data-month="${esc(month)}">לסיכום החודש</button></div></div>
-    <button type="button" class="icon-round recap-card__close" data-action="recap-dismiss" data-month="${esc(month)}" aria-label="${esc("הסתרת הסיכום של " + name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></section>`;
-}
-window.renderRecapCardHtml = renderRecapCardHtml;
 function openRecap(month) {
   if (!/^\d{4}-\d{2}$/.test(String(month))) return;
   recapMonth = month;
@@ -7227,7 +7198,8 @@ function meAppParts() {
   // not already covered by automatic cloud backup, so their threshold sits under that window.
   const cloudCovered = typeof window.cloudSyncActive === "function" && window.cloudSyncActive();
   const staleThreshold = cloudCovered ? 30 : 5;
-  const staleBackupNote = hasData && (days === null || days >= staleThreshold)
+  // WP-D (I-23): with the cloud backup on, the file is a spare under מתקדם and needs no reminder.
+  const staleBackupNote = hasData && !cloudCovered && (days === null || days >= staleThreshold)
     ? `<div class="settings-warn" role="status">⚠️<span>${esc(days === null ? "עוד לא הורדתם קובץ גיבוי. ייצוא גיבוי כאן למטה." : `קובץ הגיבוי האחרון שהורדתם הוא מלפני ${days} ימים. ייצוא גיבוי כאן למטה.`)}</span></div>`
     : "";
   const backupSettingsPanel = typeof window.renderBackupSettingsPanel === "function" ? window.renderBackupSettingsPanel() : "";
@@ -7236,17 +7208,17 @@ function meAppParts() {
   const display = s4Group("תצוגה", `<div class="s4-card s4-card--pad">${renderAppearanceSection()}${renderTextScaleRow()}</div>`, ' id="meDisplay"');
   // BL-120: signed out there is no account to talk about, so the group says what it does, not where.
   // BL-118: the panel is one switch row with its status, and the row's own label is the title.
-  const cloud = backupSettingsPanel ? s4Group("", `<div class="s4-backup">${backupSettingsPanel}</div>`, ' id="meCloud"') : "";
+  const cloud = backupSettingsPanel ? s4Group("", `<div class="s4-backup">${backupSettingsPanel}</div>${staleBackupNote}`, ' id="meCloud"') : "";
   // BL-118: the backup file is the page's main action, so it comes first. Where the cloud switch
   // shows, it carries the status, so the storage line here speaks only on a save error.
   const data = `<section class="s4-group settings-block" id="meData"><h2 class="s4-group__h settings-block-title">קובץ גיבוי</h2>
-    ${staleBackupNote}
+    ${backupSettingsPanel ? "" : staleBackupNote}
     <div class="s4-rows">
       ${s4Row({ icon: "file", title: "ייצוא גיבוי", sub: "כל האימונים בקובץ אחד", attrs: 'data-action="export-data"' })}
       ${s4Row({ icon: "upload", title: "ייבוא גיבוי", sub: "טעינת קובץ גיבוי קיים", attrs: 'data-action="import-data"' })}
     </div>
     ${storageOK && backupSettingsPanel ? "" : `<p class="u-c-danger s4-note"${storageOK ? "" : ' role="alert"'}>${storageLine}</p>`}
-    <p class="s4-note">קובץ הגיבוי הוא קובץ טקסט פשוט וכולל את יומן האימונים המלא, התרגילים והאימונים שהוספתם, משקל גוף ומדידות, בלי השם שלכם ובלי הגדרות. הוא יורד לתיקיית ההורדות של המכשיר ונשאר שם: במכשיר משותף כל מי שמשתמש בו יכול לפתוח אותו. שמרו אותו במקום בטוח, ומחקו אותו מההורדות אם אינכם צריכים אותו שם.</p></section>`;
+    <p class="s4-note">כל היומן, בלי השם וההגדרות. הקובץ נשאר בהורדות: במכשיר משותף מחקו אותו משם.</p></section>`;
   const help = s4Group("עזרה והתאמה", `<div class="s4-rows">
       ${s4Row({ icon: "spark", title: "מה חדש באפליקציה", attrs: 'data-action="open-release-notes"', end: (unseen ? `<span class="tab-badge" aria-label="${unseen} חדשים">${unseen}</span>` : "") + S4_CHEV })}
       ${s4Row({ icon: "map", title: "סיור באפליקציה", attrs: 'data-action="open-onboarding"' })}
@@ -7265,13 +7237,16 @@ function meAppParts() {
       ? `<button class="s4-danger danger" data-action="ask-clear">${S4_ROW_ICONS.trash}מחיקת כל הנתונים מהמכשיר</button>`
       : `<div class="s4-card s4-card--pad" role="group" aria-label="מחיקת כל הנתונים"><p class="u-m-0-0-10 s4-note">למחוק את הכל מהמכשיר הזה? לפני המחיקה יורד קובץ גיבוי.</p>
           <span class="s4-btns"><button class="s4-btn" data-action="cancel-clear">ביטול</button><button class="s4-danger danger" data-action="do-clear">כן, מחיקה</button></span></div>`}
-    <p class="s4-note">מוחק מהמכשיר הזה את יומן האימונים, התרגילים והאימונים שהוספתם, משקל הגוף והמדידות. לפני המחיקה יורד אוטומטית קובץ גיבוי, כדי שתמיד תהיה דרך חזרה.</p>
+    <p class="s4-note">מוחק מהמכשיר הזה את יומן האימונים, משקל הגוף והמדידות. קודם יורד קובץ גיבוי.</p>
     ${typeof window.renderBackupDeleteHtml === "function" ? window.renderBackupDeleteHtml() : ""}</section>`;
   // BL-117: the start date is about me, so it sits on פרופיל (in אודות only while there is no profile page).
   const start = s4Group("ותק", `<div class="s4-rows">
       ${s4Row({ icon: "cal", title: "מתי התחלתי להתאמן", sub: boxStartDate ? esc(fmtDate(boxStartDate)) : "לא הוגדר", attrs: 'data-action="edit-box-start-date"' })}
     </div>`, ' id="meStart"');
-  return { display, cloud, data, help, about, clear, start };
+  // WP-D (I-23): the switch, when the backup is on, waits here with the file and the deletes.
+  const backupSwitch = typeof window.renderBackupSwitchHtml === "function" ? window.renderBackupSwitchHtml() : "";
+  const advanced = (extra) => cloud ? `<details class="s4-adv" id="meAdvanced"${meAdvOpen || confirmClear ? " open" : ""}><summary class="s4-adv__sum">מתקדם</summary>${backupSwitch ? s4Group("", backupSwitch) : ""}${data}${extra || ""}${clear}</details>` : data + (extra || "") + clear;
+  return { display, cloud, data, help, about, clear, start, advanced };
 }
 
 // ---- Me as an index (BL-116) ----------------------------------------------------------------
@@ -7279,7 +7254,8 @@ function meAppParts() {
 // ושמירה, התראות, תצוגה, גיבוי, אודות. Every page is in the DOM (hidden), so a deep link or a test
 // reaches any control; one is shown at a time. The circles layer (circles-ui.js) gives the pages it
 // owns (profile, security, notifications, terms) through renderMePages(); the app adds its own.
-let meOpenPage = "";
+let meOpenPage = "", meAdvOpen = false;
+document.addEventListener("toggle", (e) => { if (e.target && e.target.id === "meAdvanced") meAdvOpen = e.target.open; }, true);
 const ME_PAGE_ICONS = {
   profile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
@@ -7289,11 +7265,13 @@ function renderMePages(own) {
   const p = meAppParts();
   const pages = [
     o.profile ? { id: "profile", title: "פרופיל", sub: o.profileSub || "", icon: ME_PAGE_ICONS.profile, html: o.profile + p.start } : null,
-    o.security ? { id: "security", title: "כניסה ושמירה", sub: "קוד שחזור, Face ID, התנתקות", icon: "lock", html: o.security } : null,
+    o.security ? { id: "security", title: "כניסה ושמירה", icon: "lock", html: o.security } : null,
     o.notif ? { id: "notif", title: "התראות", sub: o.notifSub || "", icon: ME_PAGE_ICONS.bell, html: o.notif, end: o.notifEnd } : null,
-    { id: "display", title: "תצוגה", sub: "ערכת צבע, גודל טקסט", icon: "sun", html: p.display + (o.terms || "") },
-    { id: "backup", title: "גיבוי", sub: o.profile ? "קובץ גיבוי, גיבוי לענן, מחיקה" : "קובץ גיבוי, גיבוי אוטומטי, מחיקה", icon: "file", html: p.data + p.cloud + (o.backupExtra || "") + p.clear },
-    { id: "about", title: "אודות", sub: "מה חדש, פנייה, פרטיות והמידע שלכם", icon: "info", html: p.help + (o.profile ? "" : p.start) + p.about },
+    { id: "display", title: "תצוגה", icon: "sun", html: p.display },
+    // WP-D (I-23): the backup row says how the backup is, not what is inside the page.
+    { id: "backup", title: "גיבוי", sub: typeof window.cloudBackupStatusLine === "function" ? window.cloudBackupStatusLine() : "", icon: "file", html: p.cloud + p.advanced(o.backupExtra) },
+    // I-14: the version and the update check appear once, here.
+    { id: "about", title: "אודות", icon: "info", html: p.help + (o.terms || "") + (o.profile ? "" : p.start) + p.about + renderMeFooter() },
   ].filter(Boolean);
   if (!pages.some((pg) => pg.id === meOpenPage)) meOpenPage = "";
   // BL-127: on a wide screen the index stays beside the open page, so a page is always open there.
@@ -7325,7 +7303,8 @@ function openMePage(id) {
   root.querySelectorAll("[data-me-page]").forEach((el) => { el.hidden = el.dataset.mePage !== meOpenPage; });
   root.querySelectorAll("[data-me-index] [data-page]").forEach((el) => { if (el.dataset.page === meOpenPage) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current"); });
   const target = meOpenPage ? document.getElementById("mePageTitle-" + meOpenPage) : root.querySelector(`[data-page]`);
-  try { window.scrollTo(0, 0); } catch (e) { /* jsdom */ }
+  const body = root.closest(".me-sheet__body");
+  if (body) body.scrollTop = 0; else try { window.scrollTo(0, 0); } catch (e) { /* jsdom */ }
   if (target && target.focus) target.focus({ preventScroll: true });
 }
 window.openMePage = openMePage;
@@ -7651,9 +7630,13 @@ function render() {
     // Me's app groups (Settings, folded in) are drawn by Me itself, before the account actions; when
     // the circles layer is missing they are added here, so the display and the backup never vanish.
     try { if (!content.includes('id="meAppGroups"')) content += renderMePages(null); } catch (err) { console.error("me groups render error:", err); }
-    try { content += renderMeFooter(); } catch (err) { console.error("me footer render error:", err); }
+    // I-24: Me is a full-height sheet over the screen it was opened from (src/me-sheet.js presents it:
+    // the screen behind, history, the back swipe). Its own close is סיום; a drag down closes it through
+    // the backdrop action (src/sheet.js).
+    content = `<div class="modal-overlay open me-sheet" id="meSheet" data-action="close-me" data-sheet-kind="sheet" role="dialog" aria-modal="true" aria-label="אני"><div class="modal-sheet me-sheet__panel"><button type="button" class="me-sheet__done" data-action="me-done">סיום</button><div class="me-sheet__body">${content}</div></div></div>`;
   }
   try { renderHeaderAvatar(); } catch (err) { console.error("header avatar render error:", err); }
+  if (window.BLMe) window.BLMe.sync(tab === "me");
   const navMenuListEl = document.getElementById("navMenuList");
   if (navMenuListEl) {
     // Own try/catch, same reasoning as the tab-content one above: a
@@ -9120,6 +9103,9 @@ document.addEventListener("click", (e) => {
   else if (action === "install-app") { installApp(); }
   else if (action === "dismiss-install-hint") { dismissInstallBanner(); }
   else if (action === "dismiss-ios-install-hint") { dismissIOSInstallBanner(); }
+  else if (action === "switch-tab" && (el.dataset.tab === "me" || tab === "me")) { window.switchAppTab(el.dataset.tab); }
+  else if (action === "me-done") { closeMe(); }
+  else if (action === "close-me") { if (el === e.target) closeMe(); }
   else if (action === "switch-tab") {
     // I-05: a tab keeps its place; the active tab tapped again goes back to its root, then to its top.
     const to = el.dataset.tab, same = to === tab;
@@ -9128,8 +9114,8 @@ document.addEventListener("click", (e) => {
     else if (same) window.BLNav.retap(go, !!(recapMonth || meOpenPage || (tab === "history" && historyId)));
     else window.BLNav.tab(go);
   }
-  else if (action === "me-open-page") { const id = el.dataset.page; if (isDesktopLayout()) openMePage(id); else navPush("me", () => openMePage(id), () => openMePage("")); }
-  else if (action === "me-close-page") { navPop(() => openMePage("")); }
+  else if (action === "me-open-page") { const id = el.dataset.page; if (isDesktopLayout() || !window.BLMe) openMePage(id); else window.BLMe.push(id); }
+  else if (action === "me-close-page") { if (window.BLMe) window.BLMe.pop(); else openMePage(""); }
   else if (action === "open-day") { openCalendarDay(el.dataset.date); }
   else if (action === "open-nav-menu") { openNavMenu(); }
   else if (action === "close-nav-menu") {
@@ -9264,7 +9250,6 @@ document.addEventListener("click", (e) => {
     }
   }
   else if (action === "open-moment") { openWorkoutMoment(buildMomentModel(logDate === todayISO() ? todayISO() : logDate), { manual: true }); }
-  else if (action === "set-transparency") { setTransparencyPref(el.dataset.pref); }
   else if (action === "set-text-scale") { setTextScalePref(el.dataset.pref); }
   else if (action === "delete-entry") { askDeleteEntry(el.dataset.id); }
   else if (action === "app-confirm-yes") { runAppConfirm(); }
@@ -9275,7 +9260,6 @@ document.addEventListener("click", (e) => {
   }
   else if (action === "toast-action") { runToastAction(); }
   else if (action === "open-recap") { const m = el.dataset.month; if (recapMonth) openRecap(m); else navPush("recap", () => openRecap(m), () => { recapMonth = null; tab = "calendar"; render(); }); }
-  else if (action === "recap-dismiss") { dismissRecap(el.dataset.month); render(); const h = document.getElementById("pageTitle-home"); if (h && h.querySelector("button")) h.querySelector("button").focus(); }
   else if (action === "recap-share") { sendRecapShare(); }
   else if (action === "cal-prev") { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendarGrid(); }
   else if (action === "cal-next") { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendarGrid(); }

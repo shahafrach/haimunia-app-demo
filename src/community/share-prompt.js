@@ -127,6 +127,5 @@
     // BL-107b: an S4 row with a switch, under "מה משתפים".
     return `<section class="s4-group s4-group--tight" id="sharePromptPrefPanel">
       <div class="s4-rows"><label class="s4-row s4-row--switch"><span class="s4-row__main"><b>להציע לי לשתף שיאים ומדליות</b><span>שום דבר לא מתפרסם בלי לחיצה שלכם</span></span><input type="checkbox" role="switch" class="s4-switch" data-share-prompt-pref${on ? " checked" : ""} aria-label="להציע לי לשתף שיאים ומדליות"/></label></div>
-      <p class="s4-note">אימון נשלח למעגלים לפי ההגדרות של כל מעגל. על שיא או מדליה נשאל פעם אחת איפה לשתף.</p>
     </section>`;
   }

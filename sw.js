@@ -83,6 +83,9 @@ const OPTIONAL_ASSETS = [
   "./src/sheet.js",
   "./src/gestures.js",
   "./src/sheet.css",
+  // WP-D (I-24): Me as a sheet, loaded with them.
+  "./src/me-sheet.js",
+  "./src/me-sheet.css",
   // BL-132: loaded on demand after the first render (app.js loadIllustrations), with its drawings.
   "./src/illustrations.js",
   // WP-B: loaded on demand after the first render (app.js loadHaptics).

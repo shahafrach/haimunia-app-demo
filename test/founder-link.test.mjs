@@ -20,13 +20,14 @@ async function openMe(mock) {
 }
 
 // ---- Me -------------------------------------------------------------------
-test("Me offers the action with a one-line explanation that the friend gets their own circle", async () => {
+test("Me offers the action as one row, the explanation in its sheet", async () => {
   const mock = createCirclesMock({ circles: [membership()] });
   const window = await openMe(mock);
   const btn = window.document.querySelector('[data-community-action="c-founder-open"]');
   assert.ok(btn);
   assert.equal(btn.querySelector(".s4-row__main b").textContent.trim(), "קישור לחבר שרוצה מעגל משלו", "an S4 row (BL-107b)");
-  assert.match(window.document.getElementById("founderLinkPanel").textContent, /מעגל משלהם/);
+  // WP-D (I-15): the row's own line says enough; the explanation is in the sheet the row opens.
+  assert.match(window.document.getElementById("founderLinkPanel").textContent, /תקף 7 ימים, לשימוש אחד/);
   assert.equal(mock.callsTo("create_founder_invite").length, 0, "opening Me creates nothing");
 });
 
