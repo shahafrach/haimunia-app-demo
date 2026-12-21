@@ -59,7 +59,10 @@ for (const [width, theme, scale] of RUNS) {
     await window.reloadFromDb(); window.switchAppTab("home");
     return d(1, 1).slice(0, 7);
   });
-  await page.waitForSelector(`[data-recap-card="${month}"]`, { timeout: 8000 });
+  // WP-D (I-13): the recap left Home; it is one row on יומן > ימים, for the month before.
+  check(`${label}: Home has no recap card`, (await page.$("[data-recap-card]")) === null);
+  await page.evaluate(() => window.switchAppTab("calendar"));
+  await page.waitForSelector(`#calRecapLink [data-month="${month}"]`, { timeout: 8000 });
   const measure = (sels) => page.evaluate((sels) => {
     const box = (el) => { const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), l: r.left, r: r.right }; };
     const ctrls = sels.flatMap((s) => Array.from(document.querySelectorAll(s)).filter((el) => el.offsetParent).map((el) => ({ s, ...box(el) })));
@@ -69,14 +72,12 @@ for (const [width, theme, scale] of RUNS) {
       sw: document.documentElement.scrollWidth,
     };
   }, sels);
-  const h = await measure(['[data-recap-card] [data-action="open-recap"]', '[data-action="recap-dismiss"]']);
-  check(`${label}: Home's recap card controls are 44px or more`, h.small.length === 0, h.small.join(", "));
-  check(`${label}: Home's recap card is inside the screen`, h.outside.length === 0, h.outside.join(", "));
-  check(`${label}: Home does not scroll sideways`, h.sw <= width + 1, String(h.sw));
-  await page.locator("[data-recap-card]").scrollIntoViewIfNeeded();
-  await page.screenshot({ path: path.join(outDir, `recap-home-${width}-${theme}${scale > 1 ? "-200" : ""}.png`) });
+  const h = await measure(['#calRecapLink [data-action="open-recap"]']);
+  check(`${label}: the recap row is 44px or more`, h.small.length === 0, h.small.join(", "));
+  check(`${label}: the recap row is inside the screen`, h.outside.length === 0, h.outside.join(", "));
+  check(`${label}: ימים does not scroll sideways`, h.sw <= width + 1, String(h.sw));
 
-  await page.click('[data-recap-card] [data-action="open-recap"]');
+  await page.click(`#calRecapLink [data-month="${month}"]`);
   await page.waitForSelector(`[data-recap-page="${month}"]`, { timeout: 4000 });
   await page.waitForSelector('[data-recap-share="ready"]', { timeout: 8000 }).catch(() => null);
   const r = await page.evaluate(() => {
@@ -95,11 +96,6 @@ for (const [width, theme, scale] of RUNS) {
   check(`${label}: the recap page does not scroll sideways`, p.sw <= width + 1, String(p.sw));
   await page.screenshot({ path: path.join(outDir, `recap-page-${width}-${theme}${scale > 1 ? "-200" : ""}.png`), fullPage: true });
 
-  // Hiding the card keeps it hidden.
-  await page.evaluate(() => window.switchAppTab("home"));
-  await page.click('[data-action="recap-dismiss"]');
-  const gone = await page.evaluate(() => !document.querySelector("[data-recap-card]") && localStorage.getItem("haimunia-demo:recapDismissed"));
-  check(`${label}: hiding the card is kept on the device`, gone === month, String(gone));
   check(`${label}: no console errors`, errors.length === 0, errors.slice(0, 3).join(" | "));
   await ctx.close();
 }

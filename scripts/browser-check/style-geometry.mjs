@@ -30,7 +30,8 @@ const SEED = {
   notifications: [], notification_preferences: [], analytics_events: [], invite_redemptions: [],
 };
 function rpcs() { const m = window.__mock; const ok = (d) => () => ({ data: d, error: null }); m.onRpc("circle_feed", ok([])); m.onRpc("circle_week", ok([])); m.onRpc("notif_unread_count", ok(0)); m.onRpc("post_training_partners_for", ok([])); m.onRpc("mark_recovery_verified", ok(true)); }
-const SCREENS = ["home", "add", "calendar", "history", "medals", "wod", "community", "me"];
+// WP-D (I-24): Me is a sheet, not a screen with a large title; me-sheet.mjs measures it.
+const SCREENS = ["home", "add", "calendar", "history", "medals", "wod", "community"];
 const STYLES = ["sky", "poster", "calm"];
 
 const target = await resolveLocalOnlyTarget();

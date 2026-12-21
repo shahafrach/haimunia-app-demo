@@ -110,43 +110,46 @@ const swipe = (page, sel, x0, y0, x1, y1, steps = 8, gap = 16) => page.evaluate(
     }
   }
 
-  // Navigation: Me pages are pushed screens.
+  // Navigation: Me is a sheet (WP-D, I-24); its pages are pushed inside it (src/me-sheet.js).
   await page.click("#meAvatarBtn");
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(600);
+  check("Me opens as a sheet with one history entry", await page.evaluate(() => !!document.querySelector("#meSheet[data-sheet]") && window.BLMe.depth() === 1 && history.state && history.state.meSheet === 1));
   await page.click('[data-action="me-open-page"]');
-  const pushed = await page.evaluate(() => ({ depth: window.BLNav.depth(), state: history.state, layer: !!document.querySelector(".nav-layer") }));
-  check("opening a Me page pushes one screen and one history entry", pushed.depth === 1 && pushed.state && pushed.state.navDepth === 1, JSON.stringify(pushed));
-  check("the push slides (a transition layer is up)", pushed.layer);
+  const pushed = await page.evaluate(() => ({ depth: window.BLMe.depth(), state: history.state, moving: (document.querySelector("#meSheet [data-me-page]:not([hidden])").getAnimations() || []).length }));
+  check("opening a Me page pushes one screen and one history entry", pushed.depth === 2 && pushed.state && !!pushed.state.mePage, JSON.stringify(pushed));
+  check("the push slides", pushed.moving > 0);
   await page.waitForTimeout(500);
-  check("the transition layer is gone after the slide", await page.evaluate(() => !document.querySelector(".nav-layer")));
 
   // A short edge swipe does not pop.
   await swipe(page, null, W - 6, 420, W - 60, 425, 6, 40);
   await page.waitForTimeout(500);
-  check("a short slow edge swipe does not pop", await page.evaluate(() => window.BLNav.depth() === 1 && !!document.querySelector("[data-me-page]:not([hidden])")));
+  check("a short slow edge swipe does not pop", await page.evaluate(() => window.BLMe.depth() === 2 && !!document.querySelector("[data-me-page]:not([hidden])")));
   // A swipe that starts away from the edge does nothing.
   await swipe(page, null, W / 2, 420, 20, 420, 6, 12);
   await page.waitForTimeout(300);
-  check("a swipe away from the edge does not pop", await page.evaluate(() => window.BLNav.depth() === 1));
+  check("a swipe away from the edge does not pop", await page.evaluate(() => window.BLMe.depth() === 2));
   // A full edge swipe from the right edge pops.
   await swipe(page, null, W - 6, 420, W - 300, 425, 10, 16);
   await page.waitForTimeout(700);
-  const popped = await page.evaluate(() => ({ depth: window.BLNav.depth(), index: !!document.querySelector("[data-me-index]:not([hidden])"), layer: !!document.querySelector(".nav-layer") }));
-  check("an edge swipe from the right edge pops back to the Me index", popped.depth === 0 && popped.index && !popped.layer, JSON.stringify(popped));
-  check("the edge swipe consumed its history entry", (await page.evaluate(() => history.state && history.state.navDepth)) !== 1);
+  const popped = await page.evaluate(() => ({ depth: window.BLMe.depth(), index: !!document.querySelector("[data-me-index]:not([hidden])") }));
+  check("an edge swipe from the right edge pops back to the Me index", popped.depth === 1 && popped.index, JSON.stringify(popped));
+  check("the edge swipe consumed its history entry", (await page.evaluate(() => history.state && history.state.mePage)) === undefined);
 
   // The system back pops once.
   await page.click('[data-action="me-open-page"]');
   await page.waitForTimeout(450);
   await page.evaluate(() => history.back());
   await page.waitForTimeout(700);
-  check("the system back pops the Me page", await page.evaluate(() => window.BLNav.depth() === 0 && !!document.querySelector("[data-me-index]:not([hidden])")));
+  check("the system back pops the Me page", await page.evaluate(() => window.BLMe.depth() === 1 && !!document.querySelector("[data-me-index]:not([hidden])")));
   // The app's own back button pops too, and consumes the entry.
   await page.click('[data-action="me-open-page"]');
   await page.waitForTimeout(450);
   await page.click('[data-me-page]:not([hidden]) [data-action="me-close-page"]');
   await page.waitForTimeout(700);
-  check("the back button pops and the history is back on the anchor", await page.evaluate(() => window.BLNav.depth() === 0 && !(history.state && history.state.navDepth)));
+  check("the back button pops and the history is back on the sheet", await page.evaluate(() => window.BLMe.depth() === 1 && !(history.state && history.state.mePage)));
+  await page.click("#meSheet .me-sheet__done");
+  await page.waitForTimeout(600);
+  check("סיום closes Me and the history is back on the anchor", await page.evaluate(() => !document.getElementById("meSheet") && !(history.state && history.state.meSheet) && !document.querySelector(".me-under")));
 
   // Scroll memory: a tab keeps its place.
   await page.click("#tabJournalBtn");

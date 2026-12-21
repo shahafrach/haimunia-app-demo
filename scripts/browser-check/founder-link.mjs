@@ -115,7 +115,8 @@ const browser = await chromium.launch();
   check("me: the page is right-to-left", l.dir === "rtl", l.dir);
   check("me: no sideways scroll at 390px", l.scrollWidth <= l.clientWidth + 1, `${l.scrollWidth} vs ${l.clientWidth}`);
   const panel = await page.textContent("#founderLinkPanel");
-  check("me: the action and its one-line explanation are there", panel.includes("קישור לחבר שרוצה מעגל משלו") && panel.includes("מעגל משלהם"), panel);
+  // WP-D (I-15): one row, its line says enough; the explanation is in the sheet it opens.
+  check("me: the action is one row with its one line", panel.includes("קישור לחבר שרוצה מעגל משלו") && panel.includes("תקף 7 ימים"), panel);
   const open = await box(page, '[data-community-action="c-founder-open"]');
   check("me: the action is a 44px tap target inside the screen", open && open.h >= 44 && inView(open), JSON.stringify(open));
   check("me: opening Me made no link", (await page.evaluate(() => window.__mock.rpcCalls.filter((c) => c.name === "create_founder_invite").length)) === 0);

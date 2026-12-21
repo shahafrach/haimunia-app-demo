@@ -63,7 +63,7 @@ test("Settings shows the two controls and reflects the current choice, with no p
   window.openSettings();
   const checked = (sel) => doc.querySelector(`#meDisplay ${sel}[aria-checked="true"]`);
   assert.equal(checked("[data-action='set-theme']").dataset.pref, "light");
-  assert.equal(checked("[data-action='set-transparency']").dataset.pref, "off");
+  assert.equal(doc.querySelectorAll("[data-action='set-transparency']").length, 0, "transparency is not a choice on Me (WP-D, I-29)");
   assert.equal(doc.querySelectorAll("[data-action='set-palette'], .palette-opt").length, 0, "the palette picker is retired");
   assert.equal(doc.querySelectorAll("#meDisplay [data-action='set-theme']").length, 3, "light, dark, system");
 });

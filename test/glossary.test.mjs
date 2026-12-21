@@ -141,7 +141,7 @@ test("the backup warning has no em dash and points to the export it sits above (
   const note = app.slice(at, app.indexOf("\n    : \"\";", at));
   assert.doesNotMatch(note, /—/);
   const data = app.slice(app.indexOf('id="meData"'), app.indexOf('title: "ייצוא גיבוי"'));
-  assert.match(data, /\$\{staleBackupNote\}/, "the warning comes before the export row it points down to");
+  assert.match(data, /staleBackupNote\}/, "the warning comes before the export row it points down to");
 });
 
 // BL-118: no em dash as punctuation in anything the app can put on screen. Every string literal
@@ -164,10 +164,11 @@ test("no em dash in user-facing strings: a comma, a colon or a full stop instead
   assert.ok(FILES.flatMap(allStrings).length > 2000, "the scan reads real strings");
 });
 
-test("one backup page: the file first, cloud backup as one switch, the server copy under אודות (BL-118)", () => {
+test("one backup page: the status first, the file, the switch and the deletes under מתקדם, the server copy under אודות (BL-118, WP-D)", () => {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const cloud = fs.readFileSync(path.join(root, "cloud.js"), "utf8");
-  assert.match(app, /id: "backup",[^\n]*html: p\.data \+ p\.cloud/, "the backup file is the page's main action");
+  assert.match(app, /id: "backup",[^\n]*html: p\.cloud \+ p\.advanced\(/, "the status line leads; the rest is under מתקדם (WP-D, I-23)");
+  assert.match(app, /<details class="s4-adv" id="meAdvanced"[^\n]*\$\{data\}[^\n]*\$\{clear\}/, "מתקדם holds the file and the deletes");
   const about = app.slice(app.indexOf("const about = s4Group"), app.indexOf("const clear ="));
   assert.match(about, /renderSelfExportRow/, "the right of access is a quiet row under אודות");
   const panel = cloud.slice(cloud.indexOf("window.renderBackupSettingsPanel = function"), cloud.indexOf("window.renderBackupDeleteHtml"));

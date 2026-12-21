@@ -131,14 +131,13 @@ for (const scheme of ["light", "dark"]) {
   // sheets' glass, read here from the token it sets.
   const blur = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--glass-filter").trim());
   check("transparency: off by default, nothing is blurred", (await blur()) === "none", await blur());
+  // WP-D (I-29): the switch left Me; a stored "on" still applies on the next load.
   await openSettings(page);
-  await page.click('#content #meDisplay [data-action="set-transparency"][data-pref="on"]');
-  await page.waitForTimeout(150);
-  check("transparency: on blurs the bars", /blur/.test(await blur()), await blur());
-  check("transparency: on is stamped for the next load", await page.evaluate(() => localStorage.getItem("haimunia-demo:transparency")) === "on");
-  await page.click('#content #meDisplay [data-action="set-transparency"][data-pref="off"]');
-  await page.waitForTimeout(150);
-  check("transparency: off removes the blur again", (await blur()) === "none");
+  check("transparency: no switch on Me", await page.locator('#meDisplay [data-action="set-transparency"]').count() === 0);
+  await page.evaluate(() => localStorage.setItem("haimunia-demo:transparency", "on"));
+  await page.reload();
+  await page.waitForSelector("#app", { state: "visible", timeout: 15000 });
+  check("transparency: a stored on still blurs", /blur/.test(await blur()), await blur());
   await ctx.close();
 }
 

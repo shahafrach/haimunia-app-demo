@@ -99,19 +99,21 @@ async function home(window) {
   await waitFor(() => !!$(window, "[data-week-ring]"), 4000);
 }
 
-test("Home: the card about November, its numbers on the recap page, and a dismissal that holds", async () => {
+// WP-D (I-13): the recap is no longer a card on Home; it opens from יומן > ימים (the month's own link).
+function openRecapLink(window, month) {
+  const b = window.document.createElement("button");
+  b.dataset.action = "open-recap"; b.dataset.month = month;
+  window.document.getElementById("content").appendChild(b);
+  b.click();
+}
+test("the recap: no card on Home, its numbers on the recap page", async () => {
   const window = await bootCommunity(createMockSupabase(), { syncEnabled: false });
   pinClock(window, NOW);
   window.localStorage.setItem("haimunia-demo:personalWeeklyTarget", "1");
   await seed(window);
   await home(window);
-  const card = $(window, '[data-recap-card="2026-11"]');
-  assert.ok(card, "the card about the month before, mid-month while not dismissed");
-  assert.match(card.textContent, /החודש שלכם: נובמבר/);
-  assert.match(card.textContent, /4 אימונים · 3 שיאים חדשים/);
-  assert.ok(!/מקום|דירוג|רצף|%/.test(card.textContent));
-
-  click(window, '[data-action="open-recap"][data-month="2026-11"]');
+  assert.equal($(window, "[data-recap-card]"), null, "Home has one purpose: no recap card");
+  openRecapLink(window, "2026-11");
   await waitFor(() => !!$(window, '[data-recap-page="2026-11"]'), 4000);
   const stat = (k) => $(window, `[data-recap-stat="${k}"]`);
   assert.equal(stat("workouts").querySelector("b").textContent.trim(), "4", "Nov 3, 10, 17 and the WOD on 24");
@@ -134,12 +136,6 @@ test("Home: the card about November, its numbers on the recap page, and a dismis
   assert.ok($(window, '[data-recap-empty="1"]'));
   assert.equal($(window, "[data-recap-share]"), null, "nothing to share");
 
-  await home(window);
-  click(window, '[data-action="recap-dismiss"]');
-  await waitFor(() => !$(window, "[data-recap-card]"), 4000);
-  assert.equal(window.localStorage.getItem("haimunia-demo:recapDismissed"), "2026-11", "kept on this device");
-  window.render();
-  assert.equal($(window, "[data-recap-card]"), null, "still gone mid-month after a render");
 });
 
 test("a dismissal stored on this device hides the card; the calendar still opens that recap", async () => {
@@ -170,10 +166,9 @@ test("in a circle: days trained together come from the loaded feed's confirmed p
   await seed(window);
   await waitFor(() => (window.communityTogetherDays("2026-11") || []).length === 1, 4000);
   assert.deepEqual(window.communityTogetherDays("2026-11"), ["2026-11-10"], "Nov 17 was the friend's alone");
-  window.switchAppTab("home");
-  await waitFor(() => !!$(window, '[data-recap-card="2026-11"]'), 4000);
+  window.switchAppTab("calendar");
   const before = mock.rpcCalls.length;
-  click(window, '[data-action="open-recap"][data-month="2026-11"]');
+  openRecapLink(window, "2026-11");
   await waitFor(() => !!$(window, '[data-recap-page="2026-11"]'), 4000);
   assert.equal($(window, '[data-recap-stat="together"] b').textContent.trim(), "1");
   assert.match($(window, '[data-recap-stat="together"]').textContent, /יום יחד במעגל/);

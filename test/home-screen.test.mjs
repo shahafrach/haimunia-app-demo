@@ -105,7 +105,7 @@ test("rest day: one tap, and one tap undoes it", async () => {
   await seedLog(window, LOG.filter((s) => s.ago > 0));
   await openHome(window);
   click(window, '[data-community-action="c-next-home-rest"]');
-  await waitFor(() => /היום יום מנוחה. הגוף בונה עכשיו/.test(text(window)), 2000);
+  await waitFor(() => !!$(window, '[data-next-up="rest"]') && /יום מנוחה/.test(text(window)), 2000);
   click(window, '[data-community-action="c-next-rest-undo"]');
   await waitFor(() => !!$(window, '[data-community-action="c-next-home-rest"]'), 2000);
 });
