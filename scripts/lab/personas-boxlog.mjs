@@ -684,6 +684,29 @@ export async function T(E) {
     await sleep(800);
     t.check(await page.evaluate(() => window.BLNav.depth() === 0 && !!document.querySelector("[data-me-index]:not([hidden])")), "the system back pops it once");
   });
+  await run.step("3 Me again and again: close, reopen, another page, three rounds", async (t) => {
+    const meOpen = () => page.evaluate(() => !!document.querySelector("#meSheet.open"));
+    for (let round = 0; round < 3; round++) {
+      // Close: סיום, then the system back, then סיום (the drag and the edge swipe are step 2's).
+      if (await meOpen()) { if (round === 1) await page.evaluate(() => history.back()); else await page.locator("#meSheet .me-sheet__done").click(); }
+      await sleep(800);
+      t.check(!(await meOpen()), `round ${round + 1}: Me is closed`);
+      await page.locator("#meAvatarBtn").first().click();
+      await sleep(500);
+      t.check(await meOpen(), `round ${round + 1}: Me opens again from the avatar`);
+      const pages = await page.$$eval("#meSheet [data-action='me-open-page']", (e) => e.map((x) => x.dataset.page));
+      const pg = pages[(round + 1) % pages.length];
+      await page.locator(`#meSheet [data-action='me-open-page'][data-page='${pg}']`).click();
+      await sleep(600);
+      t.check(await page.evaluate((pg) => !document.getElementById("mePage-" + pg).hidden, pg), `round ${round + 1}: the page ${pg} opens`);
+      await page.evaluate(() => history.back());
+      await sleep(700);
+      t.check(await page.evaluate(() => !!document.querySelector("#meSheet [data-me-index]:not([hidden])")), `round ${round + 1}: back returns to Me's index`);
+    }
+    await page.locator("#meSheet .me-sheet__done").click();
+    await sleep(800);
+    t.check(!(await meOpen()) && await page.evaluate(() => { const b = document.getElementById("tabHomeBtn"); const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), "closed at the end, and the tab bar takes taps");
+  });
   await run.screen(page, "me-after-back");
   await app.ctx.close();
   return {};
