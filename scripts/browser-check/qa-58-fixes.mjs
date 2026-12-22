@@ -141,7 +141,8 @@ const toastGeo = (page) => page.evaluate(() => {
   const barTop = document.getElementById("bottomNavWrap").getBoundingClientRect().top;
   const act = c.querySelector('[data-action="toast-action"]'), ar = act.getBoundingClientRect();
   const at = (x, y) => { const h = document.elementFromPoint(x, y); return !!h && c.contains(h); };
-  const covers = [...document.querySelectorAll("[data-home-composer] :is(button, input)")].filter((e) => {
+  // N4: the toast is a line inside the card now; its own בטלו is not a control it covers.
+  const covers = [...document.querySelectorAll("[data-home-composer] :is(button, input)")].filter((e) => !c.contains(e)).filter((e) => {
     const r = e.getBoundingClientRect(), bottom = Math.min(r.bottom, barTop);
     return r.width > 0 && bottom > r.top && bottom > t.top && r.top < t.bottom && r.right > t.left && r.left < t.right;
   }).map((e) => e.dataset.action || e.dataset.homeNum || e.tagName);

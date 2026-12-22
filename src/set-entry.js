@@ -193,8 +193,14 @@ async function saveEditSheet() {
   if (es.type === "duration") durationSeconds = es.durationSeconds;
   logDate = e.date; logDateExplicitlyChosen = true; editingEntryId = e.id;
   editSheet = null;
+  // N4 (daily P2-2): the card's next set came from this row; after a fix it comes from the fixed row
+  // (unless the member already changed the card's numbers by hand).
+  const card = homeComposer, cardSets = card.step === "num" && card.ex === e.exerciseId ? homeSetEntries(card) : [];
+  let follows = cardSets.length > 0 && cardSets[cardSets.length - 1].id === e.id;
+  if (follows) { homeApplyPlan(); follows = weight === keep.weight && reps === keep.reps && sets === keep.sets; weight = es.weight; reps = es.reps; sets = es.sets; }
   try { await saveSet(); }
   finally {
+    if (follows && !appConfirmDialog) { homeApplyPlan(); keep.weight = weight; keep.reps = reps; keep.sets = sets; }
     // A save stopped by the unusual-weight question finishes from that question, with this state.
     if (!appConfirmDialog) {
       selectedId = keep.selectedId; movementExplicitlyChosen = keep.movementExplicitlyChosen; logEntryType = keep.logEntryType;

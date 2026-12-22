@@ -62,7 +62,24 @@ frame-ancestors 'none'">
       </button>
       <button id="meAvatarBtn" class="header-avatar" data-action="switch-tab" data-tab="me" aria-label="אני: הפרופיל וההגדרות"><span class="header-avatar__face" aria-hidden="true">🙂</span></button>
   </header>
-  <main id="main" tabindex="-1" aria-label="תוכן ראשי"><div id="content" role="tabpanel"></div></main>
+  <main id="main" tabindex="-1" aria-label="תוכן ראשי"><div id="content" role="tabpanel"></div>
+  <div id="iosInstallBanner" class="u-d-none u-p-0-16" role="status">
+    <div class="install-dock-card">
+      <div class="u-mb-12 flex items-center gap-10">
+        <div class="u-w-52 u-h-52 u-r-16 u-bg-surface-sunken u-bd-1-solid-border u-d-flex u-ai-center u-jc-center u-fsh-0 u-overflow-hidden u-sh-card-shadow">
+          <svg class="bl-mark" width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg>
+        </div>
+        <div>
+          <div class="u-fw-800 u-fs-15 u-c-text">כדי שהנתונים לא יימחקו</div>
+          <div class="u-fw-600 u-fs-14 u-c-text-muted">הוסיפו למסך הבית: שיתוף ← הוספה למסך הבית</div>
+        </div>
+      </div>
+      <div class="u-fw-600 u-fs-13 u-c-text-muted u-mb-12">גם התראות עובדות רק מהאפליקציה המותקנת. בדפדפן iOS לא ניתן לקבל אותן.</div>
+      <div class="flex items-center gap-10">
+        <button data-action="dismiss-ios-install-hint" class="u-flex-1 u-maxw-none u-ff-inherit u-fw-800 u-fs-15 u-p-12-0 u-sh-none save-btn">הבנתי</button>
+      </div>
+    </div>
+  </div></main>
 </div>
 </div>
 <div class="u-ai-stretch u-p-0 modal-overlay" id="navMenuOverlay" data-action="close-nav-menu" role="dialog" aria-modal="true" aria-labelledby="navMenuTitle">
@@ -104,23 +121,6 @@ frame-ancestors 'none'">
         <button data-action="dismiss-install-hint" class="u-c-text-muted icon-btn" aria-label="סגירה">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
-      </div>
-    </div>
-  </div>
-  <div id="iosInstallBanner" class="u-d-none install-dock" role="status">
-    <div class="install-dock-card">
-      <div class="u-mb-12 flex items-center gap-10">
-        <div class="u-w-52 u-h-52 u-r-16 u-bg-surface-sunken u-bd-1-solid-border u-d-flex u-ai-center u-jc-center u-fsh-0 u-overflow-hidden u-sh-card-shadow">
-          <svg class="bl-mark" width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><use href="#boxlogMark"/></svg>
-        </div>
-        <div>
-          <div class="u-fw-800 u-fs-15 u-c-text">כדי שהנתונים לא יימחקו</div>
-          <div class="u-fw-600 u-fs-14 u-c-text-muted">הוסיפו למסך הבית: שיתוף ← הוספה למסך הבית</div>
-        </div>
-      </div>
-      <div class="u-fw-600 u-fs-13 u-c-text-muted u-mb-12">גם התראות עובדות רק מהאפליקציה המותקנת. בדפדפן iOS לא ניתן לקבל אותן.</div>
-      <div class="flex items-center gap-10">
-        <button data-action="dismiss-ios-install-hint" class="u-flex-1 u-maxw-none u-ff-inherit u-fw-800 u-fs-15 u-p-12-0 u-sh-none save-btn">הבנתי</button>
       </div>
     </div>
   </div>
@@ -175,6 +175,7 @@ frame-ancestors 'none'">
         <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6" id="wodBuilderNameLabel">שם (לא חובה)</div>
         <input id="wodBuilderName" class="u-mb-6 text-input" dir="auto" maxlength="80" autocomplete="off" placeholder="לדוגמה: Murph" aria-labelledby="wodBuilderNameLabel" aria-describedby="wodBuilderNameHint" />
         <div id="wodBuilderNameHint" role="alert" class="u-c-danger u-fs-11 u-mb-16 u-d-none"></div>
+        <div id="wodBuilderNameLast" role="status" class="u-d-none"></div>
         <div class="u-c-text-muted u-fs-11 u-fw-700 u-ls-_5 u-mb-6" id="wodBuilderFormatLabel">פורמט</div>
         <div class="u-gap-8 u-mb-4 flex" id="wodBuilderFormats" role="radiogroup" aria-labelledby="wodBuilderFormatLabel" aria-describedby="wodBuilderFormatHint">
           <button class="format-chip" data-action="builder-set-format" data-format="time" role="radio" aria-checked="false">זמן<span class="format-chip-sub">כמה מהר סיימתם</span></button>

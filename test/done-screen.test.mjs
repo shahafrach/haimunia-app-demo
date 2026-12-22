@@ -38,7 +38,14 @@ function openSquat(window) {
   }
   click(window, '[data-action="home-ex"][data-id="back-squat"]');
 }
-async function saveFromCard(window, plus) {
+// N4 (daily P2-1): a steady record (no round number, not a heaviest single or triple, not the lift's first)
+// stays in the card and the toast; tapping the toast opens the same sheet.
+async function openFromToast(window) {
+  assert.ok(!isOpen(window), "a steady record opens no sheet by itself");
+  click(window, '#appToastBar [data-action="toast-open-moment"]');
+  await waitFor(() => isOpen(window), 4000);
+}
+async function saveFromCard(window, plus, steady) {
   openSquat(window);
   await waitFor(() => !!$(window, '[data-home-composer="num"]'), 2000);
   for (let k = 0; k < plus; k++) click(window, '[data-action="home-inc"][data-k="w"][data-d="1"]');
@@ -48,12 +55,13 @@ async function saveFromCard(window, plus) {
   // WP-DAILY-1 (P2-2): the done sheet waits while the card is on the numbers; leaving the card opens it.
   assert.ok(!isOpen(window), "no sheet between sets");
   click(window, '[data-home-composer="num"] [data-action="home-back"]');
+  if (steady) return openFromToast(window);
   await waitFor(() => isOpen(window), 4000);
 }
 
 test("a record from Home's card: the done screen with the new estimated 1RM and the gain", async () => {
   const window = await boot([[90, 21], [95, 14], [100, 7]]);
-  await saveFromCard(window, 1); // 102.5 x 5
+  await saveFromCard(window, 1, true); // 102.5 x 5, a steady record: from the toast
   assert.match($(window, "#momentTitle").textContent, /שיא אישי חדש/);
   assert.match($(window, ".done-sub").textContent, /סקוואט אחורי/);
   const num = $(window, "#momentPrNum");
@@ -139,7 +147,7 @@ test("a record from Home's card in a circle: the chips are the only share prompt
   const shared = [];
   const real = window.communitySharePrFromDone;
   window.communitySharePrFromDone = (rec, day) => { shared.push({ rec, day }); return real(rec, day); };
-  await saveFromCard(window, 1);
+  await saveFromCard(window, 1, true);
   await new Promise((r) => setTimeout(r, 200));
   assert.equal($(window, '[data-cloud-dialog="prPrompt"]'), null, "no old 'לשתף עם המעגלים?' sheet");
   assert.equal($(window, "[data-share-bar]"), null, "no 'shared' bar either");

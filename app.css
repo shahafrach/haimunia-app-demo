@@ -100,7 +100,7 @@
   /* The logging card (S4 .composer): open on Home, the one main thing on the screen. */
   .composer{ position:relative; margin-top:18px; padding:18px; border-radius:var(--radius-large); background:var(--color-surface); box-shadow:var(--shadow-2); }
   .composer h2{ margin:0 0 14px; font-family:var(--font-display); font-weight:600; font-size:1.1875rem; line-height:1.25; }
-  .composer__head{ display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+  .composer__head{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:6px; }
   .composer__head h2{ margin:0; flex:1; }
   .composer__lift{ display:inline-flex; align-items:center; gap:4px; min-height:44px; font:inherit; color:inherit; }
   @media (min-height:560px){ .composer > [data-action="home-save"]{ position:sticky; bottom:calc(var(--bottom-wrap-h, 92px) + 8px); z-index:1; } }
@@ -1153,6 +1153,9 @@
   .toast-card__text{ flex:1; min-width:0; padding-block:8px; font-size:0.9375rem; line-height:1.4; }
   .toast-card__act{ flex:none; min-width:44px; min-height:44px; padding:0 10px; color:var(--color-bg); font-weight:800; text-decoration:underline; }
   .toast-card__act:focus-visible{ outline-color:var(--color-bg); }
+  .composer>.toast-rail{ padding:0; margin-bottom:8px; }
+  .composer .toast-card{ flex:1; max-width:none; box-shadow:none; animation:none; }
+  button.toast-card__text{ text-align:start; }
   #welcomeOverlay{ align-items:stretch; padding:0; }
   .welcome-mark{ margin:0 0 16px; }
   #welcomeOverlay .scene-page__title{ font-family:var(--font-display); font-weight:600; }
@@ -1404,7 +1407,6 @@
 .u-r-6:not(#_):not(#_){ border-radius:6px; }
 .u-r-8:not(#_):not(#_){ border-radius:8px; }
 .u-r-999:not(#_):not(#_){ border-radius:999px; }
-.u-r-radius-control:not(#_):not(#_){ border-radius:var(--radius-control); }
 .u-border-top-1-solid-border:not(#_):not(#_){ border-top:1px solid var(--color-border); }
 .u-border-top-none:not(#_):not(#_){ border-top:none; }
 .u-flex-0-0-auto:not(#_):not(#_){ flex:0 0 auto; }
@@ -1483,7 +1485,6 @@
 .u-p-7-0:not(#_):not(#_){ padding:7px 0; }
 .u-p-8-10:not(#_):not(#_){ padding:8px 10px; }
 .u-p-8-14:not(#_):not(#_){ padding:8px 14px; }
-.u-p-calc-max-safetop-28-16-20-16:not(#_):not(#_){ padding:calc(max(env(safe-area-inset-top,0px), 28px) + 16px) 20px 16px; }
 .u-td-underline:not(#_):not(#_){ text-decoration:underline; }
 .u--webkit-overflow-scrolling-touch:not(#_):not(#_){ -webkit-overflow-scrolling:touch; }
 .u-ai-center:not(#_):not(#_){ align-items:center; }
@@ -1508,7 +1509,6 @@
 .u-bottom-calc-bottom-nav-reserve-n-108:not(#_):not(#_){ bottom:calc(var(--bottom-nav-reserve) - 108px); }
 .u-sh-card-shadow:not(#_):not(#_){ box-shadow:var(--card-shadow); }
 .u-sh-none:not(#_):not(#_){ box-shadow:none; }
-.u-sh-shadow-2:not(#_):not(#_){ box-shadow:var(--shadow-2); }
 .u-c-accent:not(#_):not(#_){ color:var(--color-accent); }
 .u-c-danger:not(#_):not(#_){ color:var(--color-danger); }
 .u-c-on-accent:not(#_):not(#_){ color:var(--color-on-accent); }

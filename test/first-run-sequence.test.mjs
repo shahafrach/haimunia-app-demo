@@ -181,7 +181,7 @@ test("fresh-eyes audit: the arrival card gets an opaque backdrop, unlike every r
   // saveSet()'s own MIN_ENTRIES_BEFORE_PR) must NOT get the opaque
   // backdrop - only the once-ever arrival moment does.
   for (const [k, kg] of [45, 50].entries()) { setLogDaysAgo(window, 14 - 7 * k); await logASet(window, kg); window.closeCelebration(); window.closeMoment(); }
-  await logASet(window, 55);
+  await logASet(window, 60); // N4: a record that matters (the first set over 60) opens the full sheet
   assert.equal(window.document.getElementById("momentOverlay").classList.contains("open"), true, "a real PR still opens the moment");
   assert.equal(window.document.getElementById("celebrationOverlay").classList.contains("arrival-card"), false,
     "the opaque scrim stays the arrival card's alone");
