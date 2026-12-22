@@ -209,13 +209,20 @@ test("a queued post from before circles, with no club_id, fails visibly instead 
 // ---- PRs and medals -----------------------------------------------------------------
 
 // BL-103: a record's share prompt is the done screen's circle chips; "סיום" sends it.
-async function prPrompt(window, mock, name) {
+// sameDay: a second record on a day whose record sheet already opened. N4 (daily P2-1): the sheet opens at most
+// once a day on its own, so this record waits in its toast, and a tap on the toast opens the same done screen.
+async function prPrompt(window, mock, name, sameDay = false) {
   await window.addMovement(name, "Deadlift");
   // WP-DAILY-1: a record counts from the second session (MIN_ENTRIES_BEFORE_PR 1), so the baseline
   // goes down, not up, and the only record is the 140.
   for (const [k, kg] of [110, 105, 100].entries()) {
     setLogDaysAgo(window, 21 - 7 * k); /* BL-122: the baseline is on earlier days */ await logSet(window, kg); await clearDecks(window, 150); }
   await logSet(window, 140);
+  if (sameDay) {
+    await waitFor(() => !!window.document.querySelector('#appToastBar [data-action="toast-open-moment"]'), 4000);
+    assert.ok(!window.document.getElementById("momentOverlay").classList.contains("open"), "the second record of the day does not open the sheet by itself");
+    click(window, '#appToastBar [data-action="toast-open-moment"]');
+  }
   await waitFor(() => window.document.getElementById("momentOverlay").classList.contains("open") && !!window.document.querySelector(".moment-pr"), 4000);
   assert.equal(window.document.getElementById("prPrompt"), null, "no second sheet under the done screen");
 }
@@ -320,7 +327,7 @@ test("two records on one day, each to one circle: the chips decide, one pr_share
   // stays there, removed; the chip does not bring it back (BL-109 decision (b)): the record goes alone.
   assert.ok(mock.db.workout_posts.some((r) => r.club_id === CIRCLE_A && r.deleted_at), "the friends' day post was removed");
   await clearDecks(window, 300);
-  await prPrompt(window, mock, "Seq Deadlift");
+  await prPrompt(window, mock, "Seq Deadlift", true);
   await setChip(CIRCLE_B, false);
   await setChip(CIRCLE_A, true);
   finish(window);

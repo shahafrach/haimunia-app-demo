@@ -118,7 +118,7 @@ await world.step(noa, "noa-settings", "Noa sets what each circle gets", async (s
 }, { primary: ['#circleShareSettings input[data-share-setting="show_weights"]'], contrast: ["#circleShareSettings .s4-row__main"] });
 
 // 7-10. Two lifts, each with a PR shared to ONE circle ----------------------------------------------------------------
-async function fourSets(s, lift, base, pr, id) {
+async function fourSets(s, lift, base, pr, sameDay = false) {
   let prSeen = null;
   for (let i = 0; i < 3; i++) {
     // BL-122: a record needs entries on earlier days, so the three baseline sets go one a day before today.
@@ -131,7 +131,17 @@ async function fourSets(s, lift, base, pr, id) {
     await closeWeekMoment(s, noa, r);
   }
   prSeen = await logSet(s, noa, { ...lift, weight: pr, reps: 5 });
-  s.check(prSeen.moment, `a heavier ${lift.name} set opens the post-workout moment`);
+  if (!sameDay) {
+    s.check(prSeen.moment, `a heavier ${lift.name} set opens the post-workout moment`);
+    return prSeen;
+  }
+  // N4 (daily P2-1): the record sheet opens by itself at most once a day. The day's second record waits in
+  // its toast, and a tap on the toast opens the same post-workout moment.
+  s.check(!prSeen.moment, `the day's second record (${lift.name}) does not open the sheet by itself`);
+  const toast = await noa.waitVisible('#appToastBar [data-action="toast-open-moment"]', 8000);
+  s.check(!!toast, `the ${lift.name} record's toast offers the sheet`);
+  if (toast) await noa.tap('#appToastBar [data-action="toast-open-moment"]');
+  s.check(!!(await noa.waitVisible("#momentOverlay.open", 8000)), `a tap on the toast opens the ${lift.name} post-workout moment`);
   return prSeen;
 }
 
@@ -181,7 +191,7 @@ await world.step(noa, "noa-squat-pr", "She shares that PR with the couple only",
 }, { contrast: [".done-gl", ".cchip"] });
 
 await world.step(noa, "noa-deadlift-sets", "Noa logs four Deadlift sets, the last a PR", async (s) => {
-  await fourSets(s, DEAD, 70, 75);
+  await fourSets(s, DEAD, 70, 75, true); // the day's second record
 }, { primary: ["#bottomBarBtn"] });
 
 let friendsRow = null;
