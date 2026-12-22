@@ -462,6 +462,14 @@ async function dbRemoveDeletion(type, id) {
     tx.onerror = () => reject(tx.error);
   });
 }
+async function dbLoadDeletions() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(DELSTORE, "readonly").objectStore(DELSTORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
 // BL-143: a delete pulled from the server keeps the time it was made, not the time it arrived, so an
 // edit made in between (on another device) still wins as it does on the server.
 async function dbStampDeletion(type, id, deletedAt) {
