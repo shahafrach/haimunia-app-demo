@@ -1157,6 +1157,8 @@ window.haimuniaBindLogOwner = (userId) => oneLogStep(async () => {
   const owner = await readLogOwner();
   if (!owner) return setLogOwner(id);
   if (owner === id) { if (logOwnedByOther) { logOwnedByOther = false; render(); } return; }
+  // This log already went up in full to this account (auth.js HISTORY_SYNCED_KEY): it is theirs.
+  if (localStorage.getItem("haimunia-demo:historySyncedFor") === id) return setLogOwner(id);
   if (await dbGetSetting(PARKED_LOG_PREFIX + id).catch(() => null)) return switchLogTo(id).then(() => logOwnerSettled(false));
   logOwnedByOther = true;
   render();
