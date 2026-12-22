@@ -26,9 +26,9 @@ or adds a comment to it. GitHub notifies the owner. The next green run closes it
 Turnstile guards sign-up and every sign-in on production: password, anonymous and Face ID. Nothing in this check
 weakens that, and nothing turns it off for anyone.
 
-**What was chosen: (a), a narrow server path.** The Edge Function `live-check` accepts only one caller: a request
-with the header `x-live-check-token` equal to `LIVE_CHECK_TOKEN`. The comparison is constant-time. A missing or
-short secret admits nobody, and every other caller gets 401. On the server it uses the service role to:
+**What was chosen: (a), a narrow server path.** The Edge Function `live-check` accepts only one caller: the `live`
+job of `live-check.yml` on `main`, proven by a GitHub Actions OIDC ID token (see "Who may call" below). Every
+other caller gets 401. On the server it uses the service role to:
 
 - create the test member. The auth user gets `app_metadata.live_check = true` and the reserved e-mail
   `zz_livecheck_<6 hex>@members.haimuniya.invalid`, and the profile gets the reserved handle.
@@ -37,11 +37,10 @@ short secret admits nobody, and every other caller gets 401. On the server it us
 - count the member's synced rows, delete the member, and sweep old test members.
 
 Every per-member action refuses any member who lacks **both** marks. Only the service role can write
-`app_metadata`, so no member can mark an account as a test account. The token is checked before the body is read,
-and an unset or short secret answers 401. Calls are capped at 120 a minute, counted in the database
-(`live_check_hit`). At most 5 test members exist at once: the place is taken under an advisory lock
-(`live_check_reserve`) before the user is made. In the workflow, only the check, cleanup and sweep steps get the
-token, and no checkout keeps credentials.
+`app_metadata`, so no member can mark an account as a test account. The caller is checked before the body is read.
+Calls are capped at 120 a minute, counted in the database (`live_check_hit`). At most 5 test members exist at once:
+the place is taken under an advisory lock (`live_check_reserve`) before the user is made. No checkout keeps
+credentials.
 
 **Why not (b), a Turnstile test widget.** Cloudflare's test site keys only pass when the server checks them with
 the matching test *secret*. Production's Supabase holds the real secret. A test widget on production would mean
@@ -51,6 +50,45 @@ Supabase project has one CAPTCHA secret. So (b) cannot be made safe here.
 **Where the CAPTCHA routes are tested instead.** Sign-up and password sign-in through the CAPTCHA run in the e2e
 suite (`scripts/e2e`). There the local stack runs with Cloudflare's always-pass test keys (BL-139). Face ID
 sign-in with the CAPTCHA runs in lab persona N.
+
+## Who may call (BL-152): GitHub OIDC, no secret
+
+Nothing is shared and nothing is set by hand. The `live` job alone has `permissions: id-token: write`.
+`scripts/live-check/lib/target.mjs` asks the runner for an ID token with the audience `box-log-live-check`
+and sends it as `Authorization: Bearer`. GitHub's tokens live about five minutes, so the script asks again when
+one has less than a minute left.
+
+The function (`supabase/functions/_shared/githubOidc.mjs`, Web Crypto only) checks:
+
+- the header: `alg` is exactly `RS256` (never `none` or `HS256`), a `kid`, no `crit`.
+- the signature, against GitHub's keys at `https://token.actions.githubusercontent.com/.well-known/jwks`. The keys
+  are cached. An unknown `kid` refetches them, at most once a minute. The set is refreshed every 6 hours.
+- `iss` is `https://token.actions.githubusercontent.com`, `aud` is `box-log-live-check`.
+- `exp`, `nbf` and `iat`, with 60 seconds of clock skew, and a lifetime of at most an hour.
+- the pinned claims, each present and exactly equal (`LIVE_CHECK_PINNED_CLAIMS` in `_shared/liveCheck.mjs`):
+
+| Claim | Value |
+|---|---|
+| `repository` | `shahafrach/haimunia-app-demo` |
+| `repository_id` | `1346927480` |
+| `repository_owner` | `shahafrach` |
+| `repository_owner_id` | `105151935` |
+| `ref` | `refs/heads/main` |
+| `workflow_ref`, `job_workflow_ref` | `shahafrach/haimunia-app-demo/.github/workflows/live-check.yml@refs/heads/main` |
+| `event_name` | `schedule` or `workflow_dispatch` |
+
+Anything else gets 401 with no detail. So:
+
+- A pull request run gets no token: the PR jobs have no `id-token: write`. A PR that adds it gets a token with
+  `event_name` `pull_request` and a `refs/pull/...` ref, and is refused. A fork gets no token at all.
+- A manual run from another branch carries that branch's `ref` and `workflow_ref`, and is refused.
+- Another repository, or a deleted and recreated one of the same name (other ids), is refused.
+
+GitHub gives the token-request variables to the whole job, not to single steps. So the job's `npm ci` runs with
+`--ignore-scripts`, and a token, even if read, is good only for this audience and for minutes.
+
+`LIVE_CHECK_TOKEN` (header `x-live-check-token`, constant-time) remains for the `pr-local` job's local stack only,
+where the runner makes one for that job. Production holds no such secret, so that path admits nobody there.
 
 ## What it cannot check
 
@@ -90,32 +128,23 @@ A member that cannot be deleted, or anything left after a deletion, fails the ru
 A PR that changes the check runs two jobs:
 
 - `pr-local`: the whole check against a local stack, with the function served locally and a token made on the
-  runner. Then `selftest-local.mjs` checks the guards: no token or a wrong token gets 401, and a member with the
-  reserved e-mail but no flag is refused and left alone by the sweep. Passkeys are off on the local stack, so the
+  runner. Then `selftest-local.mjs` checks the guards: no token, a wrong token, a self-signed OIDC token with the
+  live job's claims, and an `alg: none` token all get 401; a member with the reserved e-mail but no flag is refused
+  and left alone by the sweep. Passkeys are off on the local stack, so the
   two Face ID steps are SKIP there.
 - `pr-readonly`: boot, version, set, WOD, share card and offline against the live site. Every request to Supabase
   is blocked in the browser, so nothing reaches the database, not even an anonymous session. No secret is used.
 
-## Owner set-up (once)
+## Set-up
 
-1. Make a token: on Windows PowerShell,
-   `-join ((1..32) | ForEach-Object { '{0:x2}' -f (Get-Random -Max 256) })`. On Linux or macOS,
-   `openssl rand -hex 32`. Keep it in the clipboard only.
-2. GitHub: repository Settings > Secrets and variables > Actions > New repository secret.
-   Name `LIVE_CHECK_TOKEN`, value: the token.
-3. Supabase dashboard, project `hvwakffluwvegedefoth`: Edge Functions > Secrets > Add new secret.
-   Name `LIVE_CHECK_TOKEN`, the same value.
-4. Merge the PR. The migration applies through the GitHub integration, and `deploy-edge-functions` deploys
-   `live-check`.
-5. Actions > live-check > Run workflow (mode `full`), once, to see it green. After that it runs every morning.
-
-Until both secrets exist, the scheduled run does the read-only steps and leaves a warning. To rotate the token,
-repeat steps 1 to 3.
+None. After the merge, `deploy-edge-functions` deploys `live-check` on its own, and the next scheduled run (03:37
+UTC) is the full check. Actions > live-check > Run workflow (mode `full`) on `main` runs it at once.
 
 ## Files
 
 - `.github/workflows/live-check.yml`: the schedule, cleanup, the issue, and the two PR jobs.
 - `scripts/live-check/run.mjs`: the steps. `cleanup.mjs`, `issue.mjs` and `selftest-local.mjs` are the helpers.
-- `supabase/functions/live-check/index.ts` with `supabase/functions/_shared/liveCheck.mjs`: the server side
-  (unit tests: `test/live-check.test.mjs`).
+- `supabase/functions/live-check/index.ts` with `supabase/functions/_shared/liveCheck.mjs` and
+  `supabase/functions/_shared/githubOidc.mjs`: the server side (unit tests: `test/live-check.test.mjs`,
+  `test/github-oidc.test.mjs`).
 - `supabase/migrations/202612200002_bl142_live_check.sql`, `supabase/tests/0174_bl142_live_check_test.sql`.

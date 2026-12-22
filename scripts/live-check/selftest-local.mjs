@@ -1,10 +1,10 @@
 // The live-check Edge Function's guards, against the LOCAL stack only (pr-local in live-check.yml):
-//   * no token, or a wrong one: 401
+//   * no token, a wrong one, or a forged GitHub OIDC bearer (self-signed, or alg none): 401
 //   * a real member (no flag) cannot be inspected, given a session or deleted: 403
 //   * the sweep deletes a fresh test member when asked to (older_than_minutes 0), and nothing is left
 // Needs E2E_API_URL, E2E_DB_URL, E2E_SERVICE_KEY (the local stack's, loopback only) and LIVE_CHECK_TOKEN (made on the runner).
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { callFunction, functionUrl } from "./lib/target.mjs";
 
 const DB_URL = process.env.E2E_DB_URL || "";
@@ -19,6 +19,20 @@ const status = async (headers, body) => (await fetch(functionUrl("local"), { met
 
 check(await status({}, { action: "sweep" }) === 401, "no token: 401");
 check(await status({ "x-live-check-token": "x".repeat(64) }, { action: "sweep" }) === 401, "a wrong token: 401");
+// BL-152: claims exactly like the real job's, signed by a key that is not GitHub's, and the same with alg none.
+{
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const t = Math.floor(Date.now() / 1000);
+  const wf = "shahafrach/haimunia-app-demo/.github/workflows/live-check.yml@refs/heads/main";
+  const claims = b64({ iss: "https://token.actions.githubusercontent.com", aud: "box-log-live-check", iat: t, nbf: t - 5, exp: t + 300,
+    repository: "shahafrach/haimunia-app-demo", repository_id: "1346927480", repository_owner: "shahafrach", repository_owner_id: "105151935",
+    ref: "refs/heads/main", workflow_ref: wf, job_workflow_ref: wf, event_name: "schedule" });
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const head = b64({ alg: "RS256", typ: "JWT", kid: "forged" });
+  const forged = `${head}.${claims}.${sign("sha256", Buffer.from(`${head}.${claims}`), privateKey).toString("base64url")}`;
+  check(await status({ authorization: `Bearer ${forged}` }, { action: "sweep" }) === 401, "a self-signed OIDC token: 401");
+  check(await status({ authorization: `Bearer ${b64({ alg: "none", typ: "JWT" })}.${claims}.` }, { action: "sweep" }) === 401, "an alg none token: 401");
+}
 
 // A member with the reserved e-mail but WITHOUT the flag, made through the local Auth admin API (a raw auth.users
 // insert is not readable by GoTrue: its token columns would be NULL).

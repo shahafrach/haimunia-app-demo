@@ -1,16 +1,21 @@
 // live-check: the daily live check's test member, server side (BL-142, docs/ops/LIVE_CHECK.md).
 //
-// POST { action, user_id?, older_than_minutes? } with the header x-live-check-token: <LIVE_CHECK_TOKEN>.
-// Only the GitHub Action holds that token (repository secret, and this project's Edge Function secret of the same
-// name). Anyone else gets 401, and so does everyone while the secret is unset. Every rule is in
-// ../_shared/liveCheck.mjs; this file only wires the Supabase clients to it.
+// POST { action, user_id?, older_than_minutes? } with Authorization: Bearer <GitHub Actions OIDC ID token> (BL-152).
+// Only the live job of live-check.yml on main, run by the schedule or by hand, gets a token that passes: the
+// signature is checked against GitHub's keys, and the audience, issuer, times and the pinned repository, ref,
+// workflow and event are checked here (../_shared/githubOidc.mjs, ../_shared/liveCheck.mjs). No secret is set by
+// anyone. Everyone else gets 401 with no detail. The PR job's local stack alone uses x-live-check-token with a
+// LIVE_CHECK_TOKEN made on its runner; production has no such secret, so that path admits nobody there.
 //
-// The gateway's JWT check is off (supabase/config.toml): the caller is a GitHub runner, not a member.
+// The gateway's JWT check is off (supabase/config.toml): the bearer is GitHub's, not a member's, and this function
+// verifies it itself.
 // SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and SUPABASE_ANON_KEY are injected by the runtime. No CORS: a browser
 // never calls this function.
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
-import { handleLiveCheck, isLiveCheckCaller } from "../_shared/liveCheck.mjs";
+import { handleLiveCheck, isAuthorizedLiveCheckCaller, liveCheckOidcVerifier } from "../_shared/liveCheck.mjs";
 
+// One per isolate, so GitHub's keys are fetched once and reused.
+const verifyOidc = liveCheckOidcVerifier();
 const NO_SESSION = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
 
 function randomHex(n: number): string {
@@ -24,10 +29,13 @@ Deno.serve(async (req: Request) => {
     new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   if (req.method !== "POST") return reply(405, { error: "method_not_allowed" });
 
-  // Auth first, before the body is read or any client is made. An unset or short secret admits nobody: 401.
-  const token = Deno.env.get("LIVE_CHECK_TOKEN") || "";
-  const header = req.headers.get("x-live-check-token");
-  if (!isLiveCheckCaller(header, token)) return reply(401, { error: "unauthorized" });
+  // Auth first, before the body is read or any client is made. Anything short of a valid caller: 401, no detail.
+  const authorized = await isAuthorizedLiveCheckCaller({
+    authorization: req.headers.get("authorization"),
+    header: req.headers.get("x-live-check-token"),
+    token: Deno.env.get("LIVE_CHECK_TOKEN") || "",
+  }, verifyOidc);
+  if (!authorized) return reply(401, { error: "unauthorized" });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -114,7 +122,7 @@ Deno.serve(async (req: Request) => {
   };
 
   try {
-    const out = await handleLiveCheck({ authorization: header, token, body }, deps);
+    const out = await handleLiveCheck({ authorized, body }, deps);
     return reply(out.status, out.body);
   } catch (e) {
     // The message only: never a token or a session.

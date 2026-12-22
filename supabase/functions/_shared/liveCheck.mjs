@@ -2,8 +2,9 @@
 //
 // The daily live check (.github/workflows/live-check.yml) drives a real browser against box-log.pages.dev with a
 // throwaway member. CAPTCHA (Turnstile) guards sign-up and every sign-in on production, and it stays that way:
-// this function does not touch the CAPTCHA. It lets ONE caller, the GitHub Action holding LIVE_CHECK_TOKEN, ask
-// the server (service role, never in the browser or the repository) to:
+// this function does not touch the CAPTCHA. It lets ONE caller, the scheduled or dispatched live job of
+// live-check.yml on main, proven by a GitHub Actions OIDC ID token (BL-152, ./githubOidc.mjs), ask the server
+// (service role, never in the browser or the repository) to:
 //
 //   create   a test member: auth user + profile, and a session for the browser (no CAPTCHA route is used: the
 //            session comes from admin generateLink + verify, server side)
@@ -19,6 +20,48 @@
 //
 // Plain JavaScript so node --test exercises it (test/live-check.test.mjs). Nothing here logs a token or a session.
 import { timingSafeEqualStrings } from "./cronAuth.mjs";
+import { createGithubOidcVerifier, createJwksCache, fetchGithubJwks } from "./githubOidc.mjs";
+
+// BL-152: who may call. GitHub signs the live job's ID token; nothing is shared, nothing is set by hand.
+// The workflow asks for exactly this audience (core.getIDToken / ACTIONS_ID_TOKEN_REQUEST_URL &audience=).
+export const LIVE_CHECK_AUDIENCE = "box-log-live-check";
+const REPO = "shahafrach/haimunia-app-demo";
+const WORKFLOW = `${REPO}/.github/workflows/live-check.yml@refs/heads/main`;
+// Every claim must be present and equal. The numeric ids stop a deleted-and-recreated repository of the same name.
+// pull_request is not in the list: a PR run (and a fork, which gets no token at all) is never admitted.
+export const LIVE_CHECK_PINNED_CLAIMS = Object.freeze({
+  repository: REPO,
+  repository_id: "1346927480",
+  repository_owner: "shahafrach",
+  repository_owner_id: "105151935",
+  ref: "refs/heads/main",
+  workflow_ref: WORKFLOW,
+  job_workflow_ref: WORKFLOW,
+  event_name: Object.freeze(["schedule", "workflow_dispatch"]),
+});
+
+/** The production verifier: GitHub's JWKS, cached for the life of the isolate. */
+export function liveCheckOidcVerifier({ fetchJwks = fetchGithubJwks, now } = {}) {
+  return createGithubOidcVerifier({ audience: LIVE_CHECK_AUDIENCE, pins: LIVE_CHECK_PINNED_CLAIMS, keys: createJwksCache({ fetchJwks, now }), now });
+}
+
+/** "Bearer <jwt>" -> "<jwt>", anything else -> "". */
+export function bearerOf(authorization) {
+  const m = /^Bearer ([A-Za-z0-9_.-]{1,8192})$/.exec(typeof authorization === "string" ? authorization : "");
+  return m ? m[1] : "";
+}
+
+/**
+ * The caller is admitted by a valid GitHub OIDC bearer, or (the local stack of the PR job only: production holds
+ * no such secret) by x-live-check-token equal to a LIVE_CHECK_TOKEN of 32 characters or more.
+ * verify(jwt) -> { ok }. Any error is a refusal.
+ */
+export async function isAuthorizedLiveCheckCaller({ authorization, header, token }, verify) {
+  if (isLiveCheckCaller(header, token)) return true;
+  const jwt = bearerOf(authorization);
+  if (!jwt || typeof verify !== "function") return false;
+  try { return (await verify(jwt))?.ok === true; } catch (e) { return false; }
+}
 
 export const LIVE_CHECK_PREFIX = "zz_livecheck_";
 export const LIVE_CHECK_DOMAIN = "members.haimuniya.invalid";
@@ -31,7 +74,7 @@ const EMAIL_RE = /^zz_livecheck_[0-9a-f]{6,10}@members\.haimuniya\.invalid$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const ACTIONS = Object.freeze(["create", "session", "inspect", "delete", "sweep"]);
 
-/** True when the request carries the live-check token (constant-time; an unset or short token admits nobody). */
+/** True when the request carries the local live-check token (constant-time; an unset or short token admits nobody). */
 export function isLiveCheckCaller(header, token) {
   const configured = typeof token === "string" && token.length >= MIN_TOKEN_LENGTH ? token : "";
   const given = typeof header === "string" ? header : "";
@@ -71,10 +114,11 @@ function clampMinutes(v) {
  *   inspect(id)                       -> { strength_entry, wod_entry, reminder_days, profile }
  *   leftovers(id)                     -> { "schema.table.column": n }, only for a registered test member
  *   randomHex(n)                      -> n hex characters
+ * authorized: the result of isAuthorizedLiveCheckCaller, which index.ts runs before the body is read.
  * Returns { status, body }.
  */
-export async function handleLiveCheck({ authorization, token, body }, deps) {
-  if (!isLiveCheckCaller(authorization, token)) return { status: 401, body: { error: "unauthorized" } };
+export async function handleLiveCheck({ authorized, body }, deps) {
+  if (authorized !== true) return { status: 401, body: { error: "unauthorized" } };
   const action = body && typeof body.action === "string" ? body.action : "";
   if (!ACTIONS.includes(action)) return { status: 400, body: { error: "unknown_action" } };
   if (!(await deps.hit(CALLS_PER_MINUTE))) return { status: 429, body: { error: "rate_limited" } };
