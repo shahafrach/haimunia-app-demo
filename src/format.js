@@ -1,7 +1,7 @@
-function estimate1RM(weight, reps) {
-  if (reps <= 1) return weight;
-  return Math.round(weight * (1 + reps / 30) * 10) / 10;
-}
+// The estimated 1RM: one rule for every screen (src/progress.js e1rmOf): Epley,
+// and 0 for a set of more than 10 reps (decisions.md), a hold or no weight.
+function estimate1RM(weight, reps) { return BoxLogProgress.e1rmOf({ weight, reps }); }
+function entryE1rm(e) { return BoxLogProgress.e1rmOf(e); }
 // Matches the box's own shorthand for holds: seconds alone under a minute,
 // M:SS once it crosses one — e.g. 20" for a 20-second hold, 1:15 for longer.
 function formatDuration(totalSeconds) {
@@ -10,20 +10,12 @@ function formatDuration(totalSeconds) {
   const m = Math.floor(s / 60), rem = s % 60;
   return `${m}:${String(rem).padStart(2, "0")}`;
 }
-// Live bug hunt, round 10 (2026-09-11): always omitted the year, so two
-// same-day-of-month entries logged years apart (a real thing at this app's
-// intended multi-year lifespan) rendered as the exact same label - confirmed
-// live, a chart plotting a 3-years-apart 1RM gain showed two identical
-// "11.03" x-axis points with no way to tell the gain happened over years
-// rather than weeks, and the same ambiguity hit History rows and
-// delete-confirmation dialogs. Appends the year, but ONLY when it differs
-// from the current one: the common case (this year's own training log) is
-// unaffected, unambiguous, and no more cluttered than before.
+// Round 10 (2026-09-11): the year shows when it is not this year's. Two cached
+// formatters (P1-4): a new one per call cost 174 ms on a two-year History tap.
+const DATE_FMT = {};
 function fmtDate(iso) {
-  const d = new Date(iso);
-  const opts = { day: "2-digit", month: "2-digit" };
-  if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
-  return d.toLocaleDateString("he-IL", opts);
+  const d = new Date(iso), y = d.getFullYear() !== new Date().getFullYear() ? 1 : 0;
+  return (DATE_FMT[y] ||= new Intl.DateTimeFormat("he-IL", { day: "2-digit", month: "2-digit", year: y ? "numeric" : undefined })).format(d);
 }
 // One number parser for every typed numeric field (audit M8, 2026-11).
 // parseFloat("1.250.5") is 1.25 and parseFloat("٢٠") is NaN, and both used to

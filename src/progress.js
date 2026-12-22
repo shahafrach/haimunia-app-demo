@@ -2,22 +2,20 @@
 "use strict";
 // ---- Progress: the numbers behind the post-workout moment and the Progress tab
 //
-// Pure: arrays in, plain objects out. No DOM, no storage, no clock (callers pass
-// `today`), so test/progress.test.mjs runs it with no browser. app.js draws what
-// this returns.
+// Pure: no DOM, storage or clock (callers pass `today`); test/progress.test.mjs
+// runs it in Node. app.js draws what this returns.
 //
 // The rules it keeps (docs/circles/decisions.md, docs/design/research.md):
 //   * A PR is a real rep-max record: more weight than any earlier set at the
 //     same rep count. A first time at a rep count is not a PR (nothing to beat),
 //     and nothing is a PR before there is history (minPrior sets of that lift).
-//   * An estimated 1RM exists only for sets of 10 reps or fewer, and is always
-//     called an estimate. Above 10 reps the formulas stop being trustworthy.
+//   * An estimated 1RM exists only for sets of 10 reps or fewer (e1rmOf), and
+//     is always called an estimate.
 //   * The week starts on Sunday. Counting weeks met never resets anything and a
 //     missed week is just a neutral empty square.
 //   * A lower result is "flat or lower", never bad: no word or color of failure.
 //
-// Classic <script>, wrapped in an IIFE; publishes window.BoxLogProgress and, for
-// the Node tests, module.exports.
+// Classic <script> in an IIFE: window.BoxLogProgress, and module.exports in Node.
 
 (function () {
   const E1RM_MAX_REPS = 10;
@@ -30,7 +28,7 @@
   /** @param {number} x */
   const round1 = (x) => Math.round(x * 10) / 10;
 
-  /** Epley, the formula the log screen already uses. @param {number} weight @param {number} reps */
+  /** Epley. @param {number} weight @param {number} reps */
   function epley(weight, reps) {
     if (reps <= 1) return weight;
     return Math.round(weight * (1 + reps / 30) * 10) / 10;
@@ -40,6 +38,8 @@
   function e1rmEligible(e) {
     return !!e && e.type !== "duration" && num(e.weight) > 0 && num(e.reps) >= 1 && num(e.reps) <= E1RM_MAX_REPS;
   }
+  /** THE estimated 1RM of a set, for every screen: 0 when not eligible. @param {SetEntry} e */
+  const e1rmOf = (e) => (e1rmEligible(e) ? epley(e.weight, e.reps) : 0);
 
   /** @param {SetEntry} a @param {SetEntry} b */
   function byTime(a, b) {
@@ -109,7 +109,7 @@
     return out;
   }
 
-  // ---- Weeks (Sunday start) ---------------------------------------------------
+  // ---- Weeks (Sunday start)
   /** @param {string} iso */
   function parseDay(iso) {
     const [y, m, d] = String(iso).split("-").map(Number);
@@ -199,7 +199,7 @@
     return { big: String(left), small: left === 1 ? "נשאר" : "נשארו", title: left === 1 ? "נשאר אימון אחד" : `נשארו ${left} אימונים`, sub: `${d} מתוך ${target} אימונים`, met: false, fraction, framing: "left" };
   }
 
-  // ---- Kind numbers (BL-73) ----------------------------------------------------------------
+  // ---- Kind numbers (BL-73)
   /**
    * What is next this week, in one line. Never "0 X", never a percent of the target. On the
    * last day of a week that did not reach the target it says the week starts again on Sunday.
@@ -221,7 +221,7 @@
     return k === 1 ? "שבוע אחד ביעד" : `${k} שבועות ביעד`;
   }
 
-  // ---- The moment -----------------------------------------------------------------
+  // ---- The moment
   /** The heaviest set, ties to more reps. @param {SetEntry[]} sets */
   function topSet(sets) {
     const list = sets.filter((e) => e.type !== "duration" && num(e.reps) > 0);
@@ -283,7 +283,7 @@
     };
   }
 
-  // ---- Benchmarks: Rx and scaled never share a list ------------------------------------
+  // ---- Benchmarks: Rx and scaled never share a list
   /**
    * @param {{effort: unknown}[]} attempts newest or oldest first, kept as given
    * @returns {{rx: any[], scaled: any[]}} Rx+ rides with Rx (it is Rx, and more); scaled stands alone
@@ -294,7 +294,7 @@
     return { rx, scaled };
   }
 
-  // ---- The weekly summary ---------------------------------------------------------------
+  // ---- The weekly summary
   /**
    * What the week (Sunday to today) looked like, from the member's own log. Only good news is reported:
    * a lower estimate or an empty week yields no line, never a deficit word (decisions.md).
@@ -349,7 +349,7 @@
     return out;
   }
 
-  // ---- "הבא בתור" on Home (BL-80) ----------------------------------------------------------
+  // ---- "הבא בתור" on Home (BL-80)
   /**
    * The one most useful next step, or null. At most one card; a key acted on today (either
    * button) does not come back the same day, so nothing nags twice. Order: a PR in a circle
@@ -371,7 +371,7 @@
     return null;
   }
 
-  // ---- Home's living header (BL-70) -------------------------------------------------------
+  // ---- Home's living header (BL-70)
   /**
    * The greeting for the hour on the member's clock. Night runs past midnight to five.
    * @param {number} hour 0..23
@@ -406,7 +406,7 @@
     return { plates, slots: t, left, full: d >= t, line, label };
   }
 
-  // ---- Monthly recap (BL-75) ------------------------------------------------------
+  // ---- Monthly recap (BL-75)
   /** "2026-12-15" -> "2026-11". The month before the one `today` is in. @param {string} today */
   function previousMonth(today) {
     const [y, m] = String(today).split("-").map(Number);
@@ -473,7 +473,7 @@
   const api = {
     previousMonth, shiftMonth, recapCardMonth, monthRecap,
     weekDigest, digestLines,
-    E1RM_MAX_REPS, epley, e1rmEligible, e1rmSeries, percentImprovement, repMaxPrs,
+    E1RM_MAX_REPS, epley, e1rmEligible, e1rmOf, e1rmSeries, percentImprovement, repMaxPrs,
     weekStartOf, addDays, daysInWeek, weeksYear, weeksMetEver, ringCopy, topSet, compareToLast, workoutMoment, splitBenchmarkAttempts,
     weekNextLine, weeksMetLine,
     pickNextUp,

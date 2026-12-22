@@ -222,5 +222,7 @@
   document.addEventListener("touchend", onEnd, { passive: true });
   document.addEventListener("touchcancel", () => { if (gesture && gesture.s) { const s = gesture.s; animate(s, gesture.p, 0, leaveSign(), 200).then(() => s.layer.remove()); } endListen(); gesture = null; }, { passive: true });
 
-  window.BLNav = { push, pop, tab, retap, onPop, depth: () => stack.length, remember, restore };
+  // savedY: where restore() will put the screen now showing, so a render can draw that far first (שיאים, P1-4).
+  const savedY = () => { const k = keyNow(); return (k && scrolls.get(k)) || 0; };
+  window.BLNav = { push, pop, tab, retap, onPop, depth: () => stack.length, remember, restore, savedY };
 })();

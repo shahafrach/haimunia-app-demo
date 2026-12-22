@@ -582,19 +582,7 @@ function setImportMessage(msg) {
 
 // ---------- Derived helpers ----------
 function entriesFor(id, excludeId) { return entries.filter((e) => e.exerciseId === id && e.id !== excludeId); }
-// ONE PASS, for a screen that needs MANY exercises' lists in a row.
-//
-// entriesFor() is a full scan of `entries`, which is right for the Log tab
-// asking about the one movement in front of the member. The History tab asks
-// about every movement they have ever logged, THREE TIMES each - once for
-// bestLiftedSetFor, once for bestEst1RM, once for bestDurationFor - and it
-// re-renders on every keystroke of its own search box. At 60 movements and
-// 2000 entries that is 360,000 comparisons per keystroke to draw a list of
-// collapsed rows.
-//
-// Built per render and thrown away. No cache and no invalidation, so nothing
-// here can ever go stale - the cost of rebuilding it is the one pass the
-// screen was going to make anyway.
+// One pass for a screen that needs many lifts' lists (History: three per row, per keystroke). Built per render.
 function entriesByExercise() {
   const byId = new Map();
   for (const e of entries) {
@@ -659,22 +647,12 @@ function roundToIncrement(kg, inc) {
   return Math.round(Math.round(kg / step) * step * 100) / 100;
 }
 function bestEst1RM(id, excludeId, index) {
-  // Duration entries carry est1RM: 0 (see sanitizeEntry) so they can't win
-  // this max by accident, but they're filtered explicitly anyway so an
-  // exercise logged only as holds correctly reports "no 1RM" (null), not 0.
+  // Holds only: "no 1RM" (null), not 0.
   const list = exerciseEntryList(id, excludeId, index).filter((e) => e.type !== "duration");
-  return list.length ? Math.max(...list.map((e) => e.est1RM)) : null;
+  return list.length ? list.reduce((m, e) => Math.max(m, entryE1rm(e)), 0) : null;
 }
-// The heaviest set actually put on the bar, as opposed to bestEst1RM() just
-// above, which is a formula output nobody has ever lifted. The all-time
-// records list used to headline the estimate — someone whose heaviest real
-// set was 60×5 was told their Back Squat record was "70 kg", while the row
-// they could expand said 1RM — / 5RM 60 right underneath it. A UX audit had
-// three separate reviewers name that as the single thing most likely to
-// make every other number in the app untrustworthy, so the two numbers are
-// now separate functions with separate labels everywhere they appear.
-// Ties go to the higher rep count, then the later session: same load for
-// more reps is the better lift.
+// The heaviest set actually lifted, kept apart from the estimate everywhere (UX audit: an estimate headlined as
+// "the record" made every number untrustworthy). Ties: more reps, then the later session.
 function bestLiftedSetFor(id, excludeId, index) {
   const list = exerciseEntryList(id, excludeId, index).filter((e) => e.type !== "duration");
   if (!list.length) return null;
@@ -684,6 +662,8 @@ function bestLiftedSetFor(id, excludeId, index) {
     return (e.ts || 0) > (best.ts || 0) ? e : best;
   });
 }
+// P2-5: above 10 reps (no estimate) a set is a record only by beating an earlier set of the same reps.
+function repRecordBeats(prev, weight, reps) { return weight > prev && (prev > 0 || reps <= BoxLogProgress.E1RM_MAX_REPS); }
 function repRecordFor(id, repCount, excludeId) {
   const list = entriesFor(id, excludeId).filter((e) => e.reps === repCount);
   return list.length ? Math.max(...list.map((e) => e.weight)) : null;
@@ -725,12 +705,7 @@ const ACHIEVEMENT_PR_CATEGORIES = ["Squat", "Deadlift", "Press", "Olympic", "Pul
 // an accessible first step, then a clean x5 climb - so "gold" always means
 // a comparable order of magnitude more effort than "bronze", not an
 // arbitrary per-category number.
-// Bronze was `need: 1`, which made the rule literally "1 שיא אישי בקבוצת
-// Squat" — so the very first set anyone ever logged in a category minted a
-// medal, because with no history every set beats everything on file. That is
-// the mechanism behind "5 badges in the first ninety seconds". Design spec
-// 5.3.1 moves the first rung to 3, in step with the matching rule in
-// saveSet(): nothing is a personal record until there is something to beat.
+// Bronze needs 3 (spec 5.3.1): with no history every first set beat everything, five badges in ninety seconds.
 const PR_TIERS = [{ tier: "bronze", need: 3 }, { tier: "silver", need: 5 }, { tier: "gold", need: 25 }];
 // Streaks stay on a calendar ladder instead (month / quarter / half-year) -
 // weeks don't take well to a x5 climb, but a shared unit everyone recognizes
@@ -756,22 +731,26 @@ const CAPSTONE_POINTS = 200;
 
 // One rule for every place a PR is counted: nothing is a record until there is something to beat
 // (MIN_ENTRIES_BEFORE_PR entries on EARLIER days, BL-122), and a day holds at most one record per lift.
+// Memoized on the `entries` array (P2-1: it sorted every lift, several times a render). A change assigns a new one.
+let prIdsMemo = { of: null, ids: null }, prCountsMemo = { of: null, movs: -1, counts: null };
 function celebratablePrEntryIds() {
+  if (prIdsMemo.of !== entries) prIdsMemo = { of: entries, ids: scanPrEntryIds() };
+  return prIdsMemo.ids;
+}
+// P2-5: by the estimate of entryE1rm (10 reps or fewer), so a 15-rep set is never a record here.
+function scanPrEntryIds() {
   const ids = new Set();
   const byMovement = bag();
-  // Duration entries carry est1RM: 0 (see sanitizeEntry) — skip them so a
-  // hold-only movement (e.g. a dead hang under Pull) can't register a
-  // phantom 0kg "PR" the first time it's logged.
   for (const e of entries) { if (e.type !== "duration") (byMovement[e.exerciseId] ||= []).push(e); }
   for (const movId of Object.keys(byMovement)) {
     const list = byMovement[movId].sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.ts || 0) - (b.ts || 0));
-    let max = -Infinity, prior = 0;
+    let max = 0, prior = 0;
     for (let i = 0; i < list.length;) {
-      let j = i, top = list[i];
-      while (j < list.length && list[j].date === list[i].date) { if (list[j].est1RM > top.est1RM) top = list[j]; j++; }
-      if (top.est1RM > max) {
-        if (prior >= MIN_ENTRIES_BEFORE_PR) ids.add(top.id);
-        max = top.est1RM;
+      let j = i, top = list[i], topEst = entryE1rm(top);
+      while (j < list.length && list[j].date === list[i].date) { const v = entryE1rm(list[j]); if (v > topEst) { top = list[j]; topEst = v; } j++; }
+      if (topEst > max) {
+        if (prior >= MIN_ENTRIES_BEFORE_PR && max > 0) ids.add(top.id);
+        max = topEst;
       }
       prior += j - i;
       i = j;
@@ -785,6 +764,10 @@ function isFlameworthyEntry(entry, celebratableIds) {
   return entry.type === "duration" ? !!entry.isPR : celebratableIds.has(entry.id);
 }
 function categoryPRCounts() {
+  if (prCountsMemo.of !== entries || prCountsMemo.movs !== customMovements.length) prCountsMemo = { of: entries, movs: customMovements.length, counts: scanCategoryPRCounts() };
+  return prCountsMemo.counts;
+}
+function scanCategoryPRCounts() {
   const counts = bag();
   const celebratable = celebratablePrEntryIds();
   for (const e of entries) {
@@ -825,7 +808,7 @@ function daysSinceBoxStart() {
 function earnedRxWodIds() { return new Set(wodEntries.filter((e) => e.rx).map((e) => e.wodId)); }
 function loggedCategories() {
   const cats = new Set();
-  for (const e of entries) { const m = movementById(e.exerciseId); if (m) cats.add(m.category); }
+  for (const id of new Set(entries.map((e) => e.exerciseId))) { const m = movementById(id); if (m) cats.add(m.category); } // per lift, not per set (P2-1)
   return cats;
 }
 function isWellRounded() {
@@ -833,7 +816,7 @@ function isWellRounded() {
   return ACHIEVEMENT_PR_CATEGORIES.every((c) => cats.has(c));
 }
 
-function allGoldPRsEarned() { return ACHIEVEMENT_PR_CATEGORIES.every((cat) => (categoryPRCounts()[cat] || 0) >= 25); }
+function allGoldPRsEarned() { const c = categoryPRCounts(); return ACHIEVEMENT_PR_CATEGORIES.every((cat) => (c[cat] || 0) >= 25); }
 // UX audit: the welcome dialog asks when you started at the box, and a date
 // typed there used to be sufficient, on its own, to earn every וותק badge
 // whose threshold it cleared — three full-screen celebrations inside the
@@ -1526,9 +1509,8 @@ function donePrFor(entry, model) {
   if (!entry || entry.type === "duration") return null;
   const p = model.prs.find((x) => x.id === entry.id);
   if (!p) return null;
-  const est = Number(entry.est1RM) || estimate1RM(entry.weight, entry.reps);
-  const prev = entriesFor(entry.exerciseId, entry.id).filter((e) => e.type !== "duration" && e.date <= entry.date)
-    .reduce((m, e) => Math.max(m, Number(e.est1RM) || estimate1RM(e.weight, e.reps) || 0), 0);
+  const est = entryE1rm(entry);
+  const prev = entriesFor(entry.exerciseId, entry.id).filter((e) => e.date <= entry.date).reduce((m, e) => Math.max(m, entryE1rm(e)), 0);
   if (prev > 0 && est > prev) return { kind: "e1rm", to: est, from: prev, pct: (est / prev - 1) * 100 };
   return { kind: "rep", to: p.weight, from: p.prev || 0, pct: Number(p.pct) || 0, reps: p.reps };
 }
@@ -1707,14 +1689,15 @@ function flashSaved() {
   btn.classList.add("is-saved");
   label.textContent = "נשמר ✓";
   clearTimeout(savedFlashTimer);
-  savedFlashTimer = setTimeout(() => { btn.classList.remove("is-saved"); render(); }, 1400);
+  // Puts the label back in place, not by a full render (P2-1: 40 ms at 4x with two years of data).
+  savedFlashTimer = setTimeout(() => { btn.classList.remove("is-saved"); if (label.isConnected) label.textContent = original; }, 1400);
   return original;
 }
 /** Another set of the same lift on the same day with an estimate or a weight at least this one's (BL-122). */
 function sameDaySetAtLeast(set, excludeId) {
-  const est = Number(set.est1RM) || estimate1RM(set.weight, set.reps);
+  const est = entryE1rm(set);
   return entries.some((e) => e.id !== excludeId && e.exerciseId === set.exerciseId && e.date === set.date && e.type !== "duration"
-    && ((Number(e.est1RM) || estimate1RM(e.weight, e.reps)) >= est || e.weight >= set.weight));
+    && ((est > 0 && entryE1rm(e) >= est) || e.weight >= set.weight));
 }
 // After a set is saved: the moment for a PR or a met week, otherwise the quiet check.
 function momentAfterSet(entry, isEdit) {
@@ -2371,9 +2354,9 @@ async function saveSet(sanityConfirmed) {
     }
     const prevRepRecord = repRecordFor(selectedId, reps, editId) || 0;
     const prevEst1RM = bestEst1RM(selectedId, editId) || 0;
-    const est = estimate1RM(weight, reps);
-    isPR = weight > prevRepRecord || est > prevEst1RM;
-    prDetail = { repRecordPR: weight > prevRepRecord, est1rmPR: est > prevEst1RM, weight, reps, est, prevRepRecord, prevEst1RM };
+    const est = estimate1RM(weight, reps), repRecordPR = repRecordBeats(prevRepRecord, weight, reps);
+    isPR = repRecordPR || est > prevEst1RM;
+    prDetail = { repRecordPR, est1rmPR: est > prevEst1RM, weight, reps, est, prevRepRecord, prevEst1RM };
     entry = {
       id: existing ? existing.id : uid("set"),
       ts: existing ? existing.ts : Date.now(),
@@ -2406,7 +2389,7 @@ async function saveSet(sanityConfirmed) {
   // a record is not praised or shared again (the counts read celebratablePrEntryIds, one a day too).
   const firstPrToday = logEntryType === "duration"
     ? !entriesFor(selectedId, editId).some((e) => e.date === date && e.isPR && e.type === "duration")
-    : !sameDaySetAtLeast({ exerciseId: selectedId, date, weight, reps, est1RM: estimate1RM(weight, reps) }, editId)
+    : !sameDaySetAtLeast({ exerciseId: selectedId, date, weight, reps }, editId)
       && !entriesFor(selectedId, editId).some((e) => e.date === date && e.isPR && e.type !== "duration");
   const celebratePR = isPR && !existing && firstPrToday && priorForExercise >= MIN_ENTRIES_BEFORE_PR;
   // The community PR event takes only the never-on-an-edit half of the >= 3
@@ -2980,7 +2963,7 @@ let lastToastHtml = "";
 function paintToast() {
   const dock = document.getElementById("appToastDock");
   if (dock) dock.innerHTML = lastToastHtml = renderToastBar();
-  placeToast();
+  schedulePlaceToast();
 }
 // Wave 5.8: the toast never covers a control of the logging card. Its slot is the top (under the status bar and
 // the offline pill); when a control is there, it sits just above the docked bar instead. Again on every scroll.
@@ -2993,9 +2976,11 @@ function placeToast() {
   bar.parentElement.style.setProperty("--toast-top", (cs && cs.display !== "none" && cs.visibility !== "hidden" && +cs.opacity > 0 ? Math.round(nb.getBoundingClientRect().bottom) + 8 : 0) + "px");
   const ctl = document.querySelectorAll("[data-home-composer] :is(button, input), #content .stepper :is(button, input)"); // and the full log's and the WOD's steppers
   const navTop = nav ? nav.getBoundingClientRect().top : innerHeight;
+  // P2-1: the controls' rects read once (moving the toast moves none of them), not again for every fit tried.
+  const rects = [...ctl].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0);
   const hits = () => {
     const t = card.getBoundingClientRect();
-    return [...ctl].some((c) => { const r = c.getBoundingClientRect(), bottom = Math.min(r.bottom, navTop); return r.width > 0 && bottom > r.top && bottom > t.top && r.top < t.bottom && r.right > t.left && r.left < t.right; });
+    return rects.some((r) => { const bottom = Math.min(r.bottom, navTop); return bottom > r.top && bottom > t.top && r.top < t.bottom && r.right > t.left && r.left < t.right; });
   };
   bar.classList.remove("toast-rail--low", "toast-rail--over");
   card.classList.remove(...TOAST_FITS.filter(Boolean));
@@ -3012,7 +2997,14 @@ function placeToast() {
   bar.style.setProperty("--toast-low", Math.max(0, innerHeight - navTop - 4 - card.offsetHeight) + "px"); // offsetHeight: not the pop-in scale
   bar.classList.add("toast-rail--over");
 }
-window.addEventListener("scroll", () => { if (document.getElementById("appToastBar")) requestAnimationFrame(placeToast); }, { passive: true });
+// P2-1: placed in the next frame, once, not inside render() (81 ms of forced layout right after the write).
+let placeToastQueued = false;
+function schedulePlaceToast() {
+  if (placeToastQueued || !document.getElementById("appToastBar")) return;
+  placeToastQueued = true;
+  requestAnimationFrame(() => { placeToastQueued = false; placeToast(); });
+}
+window.addEventListener("scroll", schedulePlaceToast, { passive: true });
 function renderToastBar() {
   if (!pendingToast) return "";
   // Painted into #appToastDock (index.html, inside #bottomNavWrap: z-index 30, under every dialog). WP-B (I-17):
@@ -3062,8 +3054,8 @@ async function startEditEntry(id) {
       entry = fresh;
       // Self-heals the in-memory copy too, so History/Calendar reflect the
       // fresh value even before this edit is saved.
-      const idx = entries.findIndex((e) => e.id === id);
-      if (idx !== -1) entries[idx] = fresh;
+      // A new array, never an in-place write: celebratablePrEntryIds() is memoized on it.
+      entries = entries.map((e) => (e.id === id ? fresh : e));
     }
   } catch (e) { /* offline/storage error - fall back to the in-memory copy above */ }
   selectedId = entry.exerciseId;
@@ -4541,7 +4533,7 @@ function strengthShareCandidate(entry) {
     // member has not chosen to show weights there.
     resultTextNoWeight: setText(Object.assign({}, entry, { weight: 0 })).replace(/ חזרות$/, ""),
     comparisonKey: `movement:${entry.exerciseId}:${duration ? "duration" : "est1rm"}`,
-    scoreValue: duration ? entry.durationSeconds : entry.est1RM, scoreDirection: "higher", occurredOn: entry.date, rx: null };
+    scoreValue: duration ? entry.durationSeconds : entryE1rm(entry), scoreDirection: "higher", occurredOn: entry.date, rx: null };
 }
 function wodShareCandidate(entry) {
   const wod = wodById(entry.wodId);
@@ -5541,6 +5533,8 @@ function renderAccountBackupCard() {
       <button type="button" class="u-mt-12 save-btn" data-action="account-backup-answer">שמירה</button>
     </div>`;
 }
+// The log screen's live estimate: none above 10 reps (P2-5, decisions.md).
+function estLineText() { const v = estimate1RM(weight, reps); return v > 0 ? `${v} ק״ג` : "—"; }
 function renderLogTab() {
   const selected = movementById(selectedId);
   const isDuration = logEntryType === "duration";
@@ -5690,7 +5684,7 @@ function renderLogTab() {
 
     ${isDuration
       ? `<div class="est-line">‹ משך ההחזקה: <b id="durationLineValue">${formatDuration(durationSeconds)}</b></div>`
-      : `<div class="est-line">‹ מקסימום משוער לפי הסט הזה: <b id="estLineValue">${estimate1RM(weight, reps)} ק״ג</b></div>`}
+      : `<div class="est-line">‹ מקסימום משוער לפי הסט הזה: <b id="estLineValue">${estLineText()}</b></div>`}
 
     ${!isDuration && !editingEntryId && !ladderMode ? renderLogSetTools() : ""}
 
@@ -5793,14 +5787,7 @@ function renderHistoryListArea() {
     area.innerHTML = noneHtml;
     return;
   }
-  // No exercise auto-expands - reported directly: the first exercise's
-  // full chart used to render open before any tap, which also meant it
-  // was the FIRST thing on the page even when the member wanted a
-  // completely different exercise's history. Every row starts collapsed;
-  // only the one actually tapped (historyId === m.id, same as every
-  // other row below) ever shows renderDetailCard's chart/RM table.
-  // Built once for the whole list, not three times per row - see
-  // entriesByExercise()'s own comment for the arithmetic.
+  // Every row starts collapsed; one index for the whole list.
   const byExercise = entriesByExercise();
   // BL-104: a lift opens its own page (S4 "pageLift") in place of the list.
   const open = historyId ? active.find((m) => m.id === historyId) : null;
@@ -5808,9 +5795,32 @@ function renderHistoryListArea() {
   const pageHtml = !open ? "" : typeof renderLiftPage === "function" ? window.renderLiftPage(open, byExercise) : (loadSetEntry(), `<div class="empty">טוענים…</div>`);
   // BL-127: on a wide screen the list stays, the open lift marked, and its page opens beside it.
   const side = open && isDesktopLayout() ? document.getElementById("liftPageArea") : null;
-  const listHtml = open && !side ? "" : `<p class="records-note">המספר בצד: ${EST_LABEL}, לפי הסט הכי טוב. העלייה נמדדת מהרישום הראשון.</p><div class="rows records">${active.map((m) => renderRecordRow(m, byExercise, !!open && m.id === open.id)).join("")}</div>`;
+  // Every row that can be on screen or above it gets its grid now (a row with one is over 90 px), so nothing above the
+  // member's place grows later. No scrollY/innerHeight read: with #content just rewritten it clamps the scroll.
+  const y = Math.max(lastScrollY, window.BLNav && window.BLNav.savedY ? window.BLNav.savedY() : 0); // or where the screen is put back
+  const gridsNow = Math.ceil((y + ((window.screen && window.screen.height) || 1000)) / 90);
+  const listHtml = open && !side ? "" : `<p class="records-note">המספר בצד: ${EST_LABEL}, לפי הסט הכי טוב. העלייה נמדדת מהרישום הראשון.</p><div class="rows records">${active.map((m, i) => renderRecordRow(m, byExercise, !!open && m.id === open.id, i < gridsNow)).join("")}</div>`;
   if (side) side.innerHTML = pageHtml;
   area.innerHTML = open && !side ? pageHtml : listHtml;
+  fillRecGrids(byExercise);
+}
+// P1-4: every row's records grid (about 2,100 nodes) made the שיאים tap take 650 ms. The rest follow after the
+// paint, 16 rows a task; the row in view keeps its place (manual scroll anchoring: iOS Safari has none).
+let recGridsJob = 0, lastScrollY = 0;
+window.addEventListener("scroll", () => { lastScrollY = window.scrollY; }, { passive: true });
+function fillRecGrids(byExercise) {
+  const job = ++recGridsJob;
+  const step = () => {
+    const later = job === recGridsJob && recs() ? [...document.querySelectorAll("[data-rec-grid-later]")].slice(0, 16) : [];
+    if (!later.length) return;
+    // At the top of the page nothing above can move: no layout read.
+    const anchor = window.scrollY > 0 ? [...document.querySelectorAll(".rows.records > .li")].find((r) => r.getBoundingClientRect().bottom > 0) : null, top = anchor && anchor.getBoundingClientRect().top;
+    for (const ph of later) ph.outerHTML = recs().liftGridHtml(byExercise.get(ph.dataset.recGridLater) || [], recH());
+    const shift = anchor ? anchor.getBoundingClientRect().top - top : 0;
+    if (Math.abs(shift) >= 1) window.scrollBy(0, shift);
+    setTimeout(step, 0);
+  };
+  requestAnimationFrame(() => setTimeout(step, 0));
 }
 
 // ---- יומן › שיאים (BL-104, brand/s4 records.png, from S2) --------------------------------------
@@ -5820,7 +5830,7 @@ function renderHistoryListArea() {
 const JOURNAL_CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
 function liftEstimates(list) {
   return list.filter((e) => e.type !== "duration").slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.ts || 0) - (b.ts || 0)))
-    .map((e) => ({ e, v: Number(e.est1RM) || estimate1RM(e.weight, e.reps) || 0 }));
+    .map((e) => ({ e, v: entryE1rm(e) })).filter((x) => x.v > 0);
 }
 function sparkSvg(vals) {
   const W = 72, H = 28, mn = Math.min(...vals), mx = Math.max(...vals);
@@ -5834,15 +5844,18 @@ function liftGain(list) {
   const first = ests[0].v, best = Math.max(...ests.map((x) => x.v));
   return { ests, first, best, pct: first > 0 ? (best / first - 1) * 100 : 0, firstDate: ests[0].e.date };
 }
-function renderRecordRow(m, byExercise, current) {
+function renderRecordRow(m, byExercise, current, gridNow = true) {
   const cur = current ? ' aria-current="true"' : "";
   const list = byExercise && byExercise.get ? (byExercise.get(m.id) || entriesFor(m.id)) : entriesFor(m.id);
   const g = liftGain(list);
-  if (!g) {
-    const hold = bestDurationFor(m.id, undefined, byExercise);
-    return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"${cur}><span class="grow"><span class="t"><bdi>${esc(movementHeName(m))}</bdi></span><span class="s">הכי טוב: ${hold ? `<span class="num">${esc(formatDuration(hold))}</span>` : "—"}</span></span>${JOURNAL_CHEV}</button>`;
-  }
   const top = bestLiftedSetFor(m.id, undefined, byExercise);
+  const grid = !recs() || !top ? "" : gridNow ? recs().liftGridHtml(list, recH()) : `<span data-rec-grid-later="${esc(m.id)}"></span>`;
+  if (!g) {
+    // A hold, or only sets of more than 10 reps (no estimate, P2-5): the best set alone.
+    const hold = bestDurationFor(m.id, undefined, byExercise);
+    const best = top ? `<span class="mono">${bidiUnit(setText(top))}</span>` : hold ? `<span class="num">${esc(formatDuration(hold))}</span>` : "—";
+    return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"${cur}><span class="grow"><span class="t"><bdi>${esc(movementHeName(m))}</bdi></span><span class="s">הכי טוב: ${best}</span></span>${JOURNAL_CHEV}${grid}</button>`;
+  }
   const one = g.ests.length === 1;
   const gainHtml = one ? "ראשון" : g.pct > 0.05 ? `<span class="num">${esc(gainPctText(g.pct))}</span>` : "ללא שינוי";
   // Read aloud after the visible words (label in name): the estimate and the gain in full.
@@ -5851,7 +5864,7 @@ function renderRecordRow(m, byExercise, current) {
   const said = `${EST_SHORT} ${estKgText(est > 0 ? est : g.best)} ק״ג${one ? ", רישום ראשון" : g.pct > 0.05 ? `, עלייה של ${Math.round(g.pct)}% מהרישום הראשון` : ""}`;
   return `<button class="li" data-action="select-history" data-id="${esc(m.id)}"${cur}>
     <span class="grow"><span class="t"><bdi>${esc(movementHeName(m))}</bdi></span><span class="s">הכי טוב: ${top ? `<span class="mono">${bidiUnit(setText(top))}</span>` : "—"}</span></span>
-    ${sparkSvg(g.ests.map((x) => x.v))}<span class="end" aria-hidden="true"><span class="num">${esc(estKgText(g.best))}</span><small>${gainHtml}</small></span><span class="sr-only">${esc(said)}</span>${JOURNAL_CHEV}${recs() ? recs().liftGridHtml(list, recH()) : ""}</button>`;
+    ${sparkSvg(g.ests.map((x) => x.v))}<span class="end" aria-hidden="true"><span class="num">${esc(estKgText(g.best))}</span><small>${gainHtml}</small></span><span class="sr-only">${esc(said)}</span>${JOURNAL_CHEV}${grid}</button>`;
 }
 // The lift's page (S4 "pageLift"): the best estimate with the gain since the first entry, the
 function bestPerDay(entries, valueOf) {
@@ -6110,7 +6123,7 @@ function renderDayEntriesListHtml(dayEntries, dayWods) {
 // as a heading ("יום שני · 07.12") and a card of rows. The selected day comes first, with its note.
 function calDayHeading(iso) {
   const d = new Date(iso + "T12:00:00");
-  return `${d.toLocaleDateString("he-IL", { weekday: "long" })} · ${fmtDate(iso)}`;
+  return `${(calDayHeading.f ||= new Intl.DateTimeFormat("he-IL", { weekday: "long" })).format(d)} · ${fmtDate(iso)}`; // one formatter (P1-4)
 }
 function renderCalDetail() {
   const el = document.getElementById("calDetail");
@@ -6487,10 +6500,18 @@ function benchmarkSectionHtml() {
 // The numbers come from src/progress.js; this draws them. Every chart here runs
 // right to left (oldest at the right edge), a PR is a ringed dot with a star and
 // the word "שיא", and a quiet stretch is an empty outline, never a warning.
+// One lift's rep-max PRs, memoized like celebratablePrEntryIds() (P2-1: two full scans a lift a Home render).
+let liftPrsMemo = { of: null };
+function liftRepMaxPrs(id) {
+  if (liftPrsMemo.of !== entries) liftPrsMemo = { of: entries, by: entriesByExercise(), prs: new Map() };
+  const memo = liftPrsMemo;
+  if (!memo.prs.has(id)) memo.prs.set(id, BoxLogProgress.repMaxPrs(memo.by.get(id) || [], { minPrior: MIN_ENTRIES_BEFORE_PR }));
+  return memo.prs.get(id);
+}
 function prItems() {
   const items = [];
   for (const id of recentLiftIds(200)) {
-    const prs = BoxLogProgress.repMaxPrs(entriesFor(id), { minPrior: MIN_ENTRIES_BEFORE_PR });
+    const prs = liftRepMaxPrs(id);
     if (!prs.length) continue;
     const m = movementById(id);
     items.push({ id, name: m ? movementHeName(m) : id, pr: prs[prs.length - 1], count: prs.length });
@@ -6687,7 +6708,7 @@ function homeLiveMark(id) {
   const past = entriesFor(id).filter((e) => e.type !== "duration");
   if (!past.length) return { kind: "none" };
   const rec = repRecordFor(id, reps);
-  if (rec !== null && weight > rec + 1e-9) return { kind: "pr" };
+  if (rec !== null && repRecordBeats(rec, weight - 1e-9, reps)) return { kind: "pr" };
   const best = homeBestEst(id), est = estimate1RM(weight, reps);
   return best > 0 && est > best + 0.01 ? { kind: "est" } : { kind: "none" };
 }
@@ -6695,7 +6716,7 @@ function homeE1rmInner(id) {
   const mark = homeLiveMark(id);
   const est = estimate1RM(weight, reps);
   const tag = mark.kind === "pr" ? ' <span class="tag" data-home-pr-live="1">שיא חדש</span>' : mark.kind === "est" ? " · מעל השיא" : "";
-  return { html: `${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג${tag}`, hit: mark.kind !== "none", mark: mark.kind };
+  return { html: `${EST_SHORT} ${est > 0 ? `<span class="num">${esc(estKgText(est))}</span> ק״ג` : "—"}${tag}`, hit: mark.kind !== "none", mark: mark.kind };
 }
 function homePlatesText(id, w) {
   if (!isBarbellMovement(id) || !(w > 0)) return "";
@@ -6946,7 +6967,7 @@ window.renderPersonalTargetHtml = function () {
 };
 // The best estimated 1RM on file for a lift; a row saved without its estimate is estimated here.
 function homeBestEst(id) {
-  return entriesFor(id).filter((e) => e.type !== "duration").reduce((m, e) => Math.max(m, Number(e.est1RM) || estimate1RM(e.weight, e.reps) || 0), 0);
+  return entriesFor(id).reduce((m, e) => Math.max(m, entryE1rm(e)), 0);
 }
 // WP-DAILY-1: the number is a field (the keypad); ± keeps the small steps.
 function numFieldHtml(attr, k, label, value) {
@@ -6967,7 +6988,7 @@ function homeSetListHtml(list, fresh) {
   if (!list.length) return "";
   const ids = celebratablePrEntryIds();
   return `<ol class="setlist" aria-label="הסטים שנשמרו">${list.map((e, i) => {
-    const est = e.reps <= 10 ? (Number(e.est1RM) || estimate1RM(e.weight, e.reps)) : 0;
+    const est = entryE1rm(e);
     return `<li><button type="button" class="setlist__row${e.id === fresh ? " is-new" : ""}" data-home-set-row="1" data-action="edit-entry" data-id="${esc(e.id)}"><span class="sr-only">עריכה, </span>${e.id === fresh ? '<span class="setlist__tick" aria-hidden="true">✓</span>' : ""}<span class="setlist__n">סט <span class="num">${i + 1}</span></span><span class="setlist__set num">${bidiUnit(setText(e))}</span>${est ? `<span class="setlist__est">${EST_SHORT} <span class="num">${esc(estKgText(est))}</span> ק״ג</span>` : ""}${isFlameworthyEntry(e, ids) ? '<span class="tag">שיא</span>' : ""}</button></li>`;
   }).join("")}</ol>`;
 }
@@ -7080,7 +7101,7 @@ function prCountInMonth(monthPrefix) {
 function monthPrEvents(monthPrefix) {
   const out = [];
   for (const it of prItems()) {
-    for (const p of BoxLogProgress.repMaxPrs(entriesFor(it.id), { minPrior: MIN_ENTRIES_BEFORE_PR })) {
+    for (const p of liftRepMaxPrs(it.id)) {
       if (p.date.startsWith(monthPrefix)) out.push({ id: it.id, date: p.date });
     }
   }
@@ -7398,7 +7419,7 @@ function updateLogQuickUI(field) {
   }
   if (logEntryType === "reps") {
     const estEl = document.getElementById("estLineValue");
-    if (estEl) estEl.textContent = estimate1RM(weight, reps) + ' ק״ג';
+    if (estEl) estEl.textContent = estLineText();
   } else if (field === "durationSeconds") {
     const durEl = document.getElementById("durationLineValue");
     if (durEl) durEl.textContent = formatDuration(durationSeconds);
@@ -7778,7 +7799,7 @@ function render() {
   // Written only when it changed, so the toast's entrance plays once (WP-B).
   const toastHtml = renderToastBar();
   if (toastDock && (lastToastHtml !== toastHtml || !toastDock.firstChild === !!toastHtml)) { toastDock.innerHTML = toastHtml; lastToastHtml = toastHtml; }
-  placeToast();
+  schedulePlaceToast();
   const contentPanel = document.getElementById("content");
   const activeNavItem = getNavItems().find((i) => i.tab === tab);
   if (activeNavItem && document.getElementById(activeNavItem.rowId)) contentPanel.setAttribute("aria-labelledby", activeNavItem.rowId);
@@ -8819,23 +8840,10 @@ function isStandalone() {
 
 // ---- Installed: the document scrolls, as in a browser tab (BL-129, the model of the Home app) ----
 // BL-01 made a fixed #appShell the scroller and locked the document; on iOS 26 that locked document ended 59 pt
-// above the screen's bottom (index.html, "Installed phone"). #appShell is an ordinary block now, so pageScroller()
-// below finds the document. Kept for a stylesheet that makes the shell scroll again.
-function pageScroller() {
-  const shell = document.getElementById("appShell");
-  if (shell) {
-    try { const o = getComputedStyle(shell).overflowY; if (o === "auto" || o === "scroll") return shell; } catch (e) { /* the document */ }
-  }
-  return document.scrollingElement || document.documentElement;
-}
-function pageScrollTop() {
-  const s = pageScroller();
-  return s === document.scrollingElement || s === document.documentElement ? (window.scrollY || 0) : s.scrollTop;
-}
-function pageScrollTo(y) {
-  const s = pageScroller();
-  if (s === document.scrollingElement || s === document.documentElement) window.scrollTo(0, y); else s.scrollTop = y;
-}
+// above the screen's bottom (index.html, "Installed phone"). #appShell is an ordinary block now, so the
+// page scroller is the document. P1-4: no getComputedStyle(#appShell) read, a forced style pass on every restore.
+function pageScrollTop() { return window.scrollY || 0; }
+function pageScrollTo(y) { window.scrollTo(0, y); }
 function keyboardLikelyOpen() {
   const a = document.activeElement;
   return !!a && !!a.matches && a.matches("input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]), textarea, select, [contenteditable=true]");
@@ -9554,7 +9562,7 @@ document.addEventListener("input", (e) => {
   if (action === "step") {
     if (logEntryType === "reps") {
       const estEl = document.getElementById("estLineValue");
-      if (estEl) estEl.textContent = estimate1RM(weight, reps) + ' ק״ג';
+      if (estEl) estEl.textContent = estLineText();
     } else if (field === "durationSeconds") {
       const durEl = document.getElementById("durationLineValue");
       if (durEl) durEl.textContent = formatDuration(durationSeconds);
