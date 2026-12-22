@@ -311,8 +311,9 @@ try {
       await open(C);
       await passWelcome(s, C, "טלפון חדש");
       await clearIncidentals(s, C);
-      await C.tap("#tabCommunityBtn");
-      await C.tap('[data-community-action="show-login"]');
+      // BL-150 (solo first): with no circle the circles tab is hidden; sign-in starts from Me's backup-and-sync pitch.
+      await C.tap("#meAvatarBtn");
+      await C.tap('#meSheet [data-community-action="show-login"]');
       const first = await C.page.waitForFunction(() => (state.user && "in") || (document.querySelector('[data-community-action="passkey-signin"]') && "button") || "", null, { timeout: 45000 })
         .then((h) => h.jsonValue(), () => "");
       if (first === "button") await C.tap('[data-community-action="passkey-signin"]', { timeout: 5000 }).catch(() => s.note("the quiet offer signed in as the button was tapped"));
