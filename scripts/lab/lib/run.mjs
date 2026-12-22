@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { openRowsOf } from "./open.mjs";
+import { stepError } from "./step-error.mjs";
 
 const require = createRequire(import.meta.url);
 const AXE_SOURCE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -48,8 +49,7 @@ export class Run {
     };
     try { await fn(api); } catch (e) {
       rec.ok = false;
-      const lines = String((e && e.message) || e).split("\n");
-      rec.error = lines.slice(0, 2).join(" | ").slice(0, 400);
+      rec.error = stepError(e);
     }
     rec.seconds = Math.round(Date.now() - t0) / 1000;
     this.steps.push(rec);

@@ -4242,6 +4242,8 @@ async function reloadFromDb() {
     measureTypes = sanitizeList(await dbLoadMeasureTypes(), sanitizeMeasureType);
     measureEntries = sanitizeList(await dbLoadMeasurements(), sanitizeMeasurement);
     customWodMovementTags = sanitizeList(await dbLoadWodMovementTags(), sanitizeWodMovementTag);
+    // N5: deleted elsewhere under an open edit sheet: close it for real.
+    if (editSheet && !entries.some((e) => e.id === editSheet.id)) closeEditSheet();
     storageOK = true;
     storageErrMsg = "";
     // BL-115: history that arrives in bulk (a restore, an import, another device's sync) earns its
