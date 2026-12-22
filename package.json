@@ -12,7 +12,7 @@
     "check-vendor-version": "node scripts/check-vendored-supabase-version.mjs",
     "smoke-test-anon-key": "node scripts/smoke-test-anon-key.mjs",
     "setup-hooks": "node scripts/setup-hooks.mjs",
-    "test": "node --test",
+    "test": "node --import ./test/helpers/pin-tz.mjs --test",
     "check-deploy-readiness": "node scripts/check-deploy-readiness.mjs",
     "check:drift": "node scripts/check-migration-drift.mjs",
     "check:versions": "node scripts/check-migration-versions.mjs",

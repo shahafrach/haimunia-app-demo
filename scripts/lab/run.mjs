@@ -11,6 +11,7 @@ import { ARTIFACTS_DIR, BOXLOG_DIR, BOXLOG_PORT, CHROMIUM_PATH, CLUB_DIR, CLUB_P
 import { serveApp } from "./lib/server.mjs";
 import { seed } from "./lib/stack.mjs";
 import { Run } from "./lib/run.mjs";
+import { stepError } from "./lib/step-error.mjs";
 import { DEVICES, SHOT_STYLE_REFUSAL } from "./lib/device.mjs";
 import { PERSONAS as CLUB_PERSONAS } from "./personas.mjs";
 import { PERSONAS as BOXLOG_PERSONAS } from "./personas-boxlog.mjs";
@@ -73,8 +74,8 @@ for (const p of chosen) {
     try {
       expect = (await p.fn({ run, browser, deviceKey, combo, club, old, boxlog, S, uiCheck: i === 0 })) || {};
     } catch (e) {
-      run.steps.push({ name: "the run itself", ok: false, error: String(e.message || e).split("\n")[0].slice(0, 400), checks: [], seconds: 0 });
-      console.log(`FAIL  [${run.id}] the run stopped: ${String(e.message || e).split("\n")[0]}`);
+      run.steps.push({ name: "the run itself", ok: false, error: stepError(e), checks: [], seconds: 0 });
+      console.log(`FAIL  [${run.id}] the run stopped: ${stepError(e)}`);
     }
     for (const c of run.ctxs) { try { await c.ctx.close(); } catch (e) { /* already closed */ } }
     results.push(run.finish(expect));

@@ -218,6 +218,7 @@ test("no 'חזרה טובה' when the feed does not reach last week, or the memb
   const row = (id, day) => ({ post_id: id, author_id: FRIEND, author_name: "דנה", author_emoji: "🦁", post_type: "POST_WORKOUT", title: "x", result_text: null, body: null, metadata: {}, occurred_on: day, published_at: day + "T10:00:00Z", reaction_counts: {}, my_reactions: [], unreacted_pr: false });
   // BL-137: "last week" is the Sunday-first week before this one, so its days are counted from today's weekday.
   // daysAgo(8) was in last week on Monday to Saturday and the Saturday before it on a Sunday.
+  // N5: the local weekday is the Jerusalem weekday, because helpers/pin-tz.mjs puts the run on Israel time.
   const dow = new Date().getDay();
   const lastWeek = daysAgo(dow + 4), beforeLastWeek = daysAgo(dow + 14);
   const mock = createCirclesMock({ week, feed: [row("a", daysAgo(0)), row("b", lastWeek), row("c", beforeLastWeek)] });

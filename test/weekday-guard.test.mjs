@@ -18,7 +18,7 @@ const FILES = [
   ["test/home-screen.test.mjs", "week strip"],
   ["test/kind-numbers.test.mjs", "empty week"],
 ];
-// [TEST_NOW, TZ, what it is]
+// [TEST_NOW, the runner's TZ (helpers/pin-tz.mjs puts the tests on Israel time whatever it is), what it is]
 const DAYS = [
   ["2026-12-13T09:00:00Z", "UTC", "Sunday"],
   ["2026-12-14T09:00:00Z", "UTC", "Monday"],
@@ -28,6 +28,9 @@ const DAYS = [
   ["2026-12-18T09:00:00Z", "UTC", "Friday"],
   ["2026-12-19T09:00:00Z", "UTC", "Saturday"],
   ["2026-12-19T22:30:00Z", "Asia/Jerusalem", "Sunday 00:30 in Israel, Saturday in UTC"],
+  // N5 (P3-11): the CI runner's own zone at the same instant. Before helpers/pin-tz.mjs home-screen's week
+  // strip failed here (the test's "today" was Saturday, the app's week had begun on Sunday in Israel).
+  ["2026-12-19T22:30:00Z", "UTC", "Saturday 22:30 on a UTC runner, Sunday 00:30 in Israel"],
   ["2026-11-01T06:00:00Z", "Asia/Jerusalem", "Sunday the 1st of a month"],
   ["2027-01-02T22:30:00Z", "Asia/Jerusalem", "Sunday 3 Jan 00:30 in Israel, a week across the new year"],
 ];

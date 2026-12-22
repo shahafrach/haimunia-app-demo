@@ -201,8 +201,11 @@ export async function K(E) {
     await tab(page, "days");
     const nav = await page.evaluate(async () => {
       window.scrollTo(0, document.documentElement.scrollHeight);
-      await new Promise((r) => setTimeout(r, 500));
-      const n = document.querySelector(".navbar"), h = document.querySelector("#content > .scene-page h1");
+      // N5: the bar follows the scroll from a rAF-throttled listener (src/large-title.js); a loaded WebKit runner
+      // painted it after a fixed 500 ms wait once (o 0). Wait for the bar itself, up to 3 s, then read it.
+      const bar = () => document.querySelector(".navbar");
+      for (let t0 = Date.now(); Date.now() - t0 < 3000 && !(bar() && +getComputedStyle(bar()).opacity > 0.9);) await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
+      const n = bar(), h = document.querySelector("#content > .scene-page h1");
       const tall = document.documentElement.scrollHeight > innerHeight + 200;
       const out = { tall, o: n ? +getComputedStyle(n).opacity : -1, same: !!n && !!h && n.textContent.trim() === h.textContent.replace(/\s+/g, " ").trim() };
       window.scrollTo(0, 0);
@@ -569,9 +572,11 @@ export async function R(E) {
     if (await stale.count() && await stale.click({ timeout: 3000 }).then(() => true, () => false)) {
       await sleep(500);
       // Save only if the edit sheet actually opened on the stale copy (S4, BL-107).
-      if (await one1.locator("#editSheetOverlay [data-action='save-edit-sheet']").count()) {
-        edit = "edit opened and saved";
-        await one1.locator("#editSheetOverlay [data-action='save-edit-sheet']").first().click();
+      // N5: tab 1's held pull can land while the sheet is open; the delete then closes it (the set is gone), so a
+      // plain click waited 15 s for a button that no longer exists. A sheet that closed under the tap saved nothing.
+      const save = one1.locator("#editSheetOverlay [data-action='save-edit-sheet']").first();
+      if (await save.count()) {
+        edit = await save.click({ timeout: 3000 }).then(() => "edit opened and saved", () => "edit sheet closed by the delete before the save");
         await sleep(800);
       } else edit = "edit refused";
       await clearIncidentals(one1);

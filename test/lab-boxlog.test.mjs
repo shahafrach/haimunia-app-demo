@@ -120,11 +120,12 @@ test("the BOX-LOG personas: K to U, N waits for BL-11, S is the cross-circle rea
   assert.deepEqual(club.filter((k) => keys.includes(k)), []);
 });
 
-test("lab.yml runs BOX-LOG at main as its own jobs beside the club's, and the report merges both", () => {
+test("lab.yml runs BOX-LOG at main (a PR at its head) as its own jobs beside the club's, and the report merges both", () => {
   const yml = fs.readFileSync(path.join(root, ".github/workflows/lab.yml"), "utf8");
   assert.match(yml, /^ {8}browser: \[webkit, chromium\]\n {8}app: \[club, boxlog\]$/m);
   // BL-62: main, unless a run by hand names another ref (workflow_dispatch input boxlog_ref, default main).
-  assert.match(yml, /LAB_BOXLOG_REF: \$\{\{ inputs\.boxlog_ref \|\| 'main' \}\}/);
+  // N5: a pull_request run serves the PR's own head, so the branch's personas judge the branch's app.
+  assert.match(yml, /LAB_BOXLOG_REF: \$\{\{ inputs\.boxlog_ref \|\| github\.event\.pull_request\.head\.sha \|\| 'main' \}\}/);
   assert.match(yml, /boxlog_ref:\n {8}description: [^\n]*\n {8}required: false\n {8}default: main/);
   assert.match(yml, /LAB_BOXLOG_DIR: \$\{\{ github\.workspace \}\}\/_apps\/box-log/);
   assert.match(yml, /if: matrix\.app == 'boxlog'\n {8}with:\n {10}ref: \$\{\{ env\.LAB_BOXLOG_REF \}\}\n {10}path: _apps\/box-log/);
