@@ -7,7 +7,7 @@
 // 2. Device B, a second browser context signed in to the same account, shows A's set and A's
 //    settings (theme, text size) right after sign-in. Body weight never leaves A.
 // 3. A device whose earlier account was deleted server-side (log owner and outbox rows still
-//    name it): the new account's sign-up gets the log.
+//    name it): the new account's sign-up gets the log once the member says it is theirs.
 // The backend is the in-page mock (lib/mockCloud.mjs); nothing here reaches a real project.
 import { chromium } from "playwright";
 import { resolveLocalOnlyTarget } from "./lib/target.mjs";
@@ -163,11 +163,20 @@ let uid = "";
   }, SET);
   await openSignup(page);
   await finishSignup(page, "dev_c");
+  // tech P1-1: a log another id built goes up only after the member says it is theirs.
+  await page.evaluate(() => window.switchAppTab("home"));
+  const ask = '[data-log-owner-question="1"] [data-action="log-owner-mine"]';
+  await page.waitForSelector(ask, { state: "visible", timeout: 8000 });
+  check("deleted account: nothing went up before the answer", !(await records(page)).some((r) => r.record_id === SET.id));
+  await page.click(ask);
   await page.waitForFunction((id) => (window.__mock.db.private_records || []).some((r) => r.record_id === id), SET.id, { timeout: 8000 });
   const me = await page.evaluate(() => window.__mock.getUser().id);
   const rows = await records(page);
   check("deleted account: the log uploaded under the new account", rows.some((r) => r.record_id === SET.id && r.user_id === me));
-  check("deleted account: nothing is left stranded in the outbox", (await page.evaluate(() => window.dbLoadSyncOutbox())).length === 0);
+  // The settings queued with the log may still be on their way up when the set lands.
+  let left = [];
+  for (let k = 0; k < 50 && (left = await page.evaluate(() => window.dbLoadSyncOutbox())).length; k++) await page.waitForTimeout(100);
+  check("deleted account: nothing is left stranded in the outbox", left.length === 0, JSON.stringify(left.map((r) => [r.id, r.userId])));
   check("deleted account: no console errors", errors.length === 0, errors.join(" | "));
   await context.close();
 }

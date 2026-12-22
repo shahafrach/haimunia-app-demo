@@ -50,13 +50,10 @@ export async function sharePrivateRecords(page, server, userId) {
       const op = { mode: "select", filters: [] };
       const api = {
         select() { return api; },
-        order(col) { op.order = col; return api; },
+        order(col) { (op.orders = op.orders || []).push(col); return api; },
         limit(n) { op.limit = n; return api; },
         gt(col, val) { op.filters.push({ op: "gt", col, val }); return api; },
-        or(text) {
-          op.filters.push({ op: "or", any: String(text).split(",").map((p) => { const m = /^([a-z_]+)\.gt\.(.+)$/.exec(p.trim()); return m && { col: m[1], val: m[2].replace(/^"|"$/g, "") }; }).filter(Boolean) });
-          return api;
-        },
+        or(text) { op.filters.push({ op: "or", text: String(text) }); return api; },
         eq() { return api; },
         upsert(payload) { op.mode = "upsert"; op.payload = payload; return api; },
         then(ok, bad) { return window.__prServer(op).then(ok, bad); },

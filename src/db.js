@@ -1,16 +1,7 @@
 // ---------- IndexedDB ----------
-// Deliberately distinct from the real production app's own database name.
-// An earlier sibling app was once served from the same GitHub Pages origin,
-// just a different path, and IndexedDB is scoped per-origin,
-// not per-path — reusing that name meant a real member's local training
-// data and this demo's community/social code shared one database. The
-// hosts are separate now (Cloudflare Pages since 2026-09-16); the name
-// stays distinct so the two can never collide again on any shared origin.
+// A name of its own: an earlier sibling app once shared this origin (history: git log).
 const DB_NAME = "haimunia-demo-db", STORE = "entries", MOVSTORE = "movements", WODSTORE = "wodEntries", CUSTOMWODSTORE = "customWods", BWSTORE = "bodyweight", SETTINGSTORE = "settings", MEASTYPESTORE = "measureTypes", MEASSTORE = "measurements", OUTBOXSTORE = "syncOutbox", WODTAGSTORE = "wodMovementTags",
-      // Launch-readiness audit, RELIABILITY. The community write queue -
-      // deliberately a SECOND store rather than more rows in syncOutbox:
-      // syncOutbox is a last-write-wins mirror of private_records, this one
-      // is an ordered, attempt-counted event queue. See src/outbox.js.
+      // The community write queue, an ordered event queue (src/outbox.js).
       COMMOUTBOXSTORE = "communityOutbox",
       // BL-63: delete wins. One tombstone per locally deleted record, keyed
       // `${recordType}:${id}`, written in the SAME transaction as the delete
@@ -39,11 +30,6 @@ function openDB() {
       if (!db.objectStoreNames.contains(MEASTYPESTORE)) db.createObjectStore(MEASTYPESTORE, { keyPath: "id" });
       if (!db.objectStoreNames.contains(MEASSTORE)) db.createObjectStore(MEASSTORE, { keyPath: "id" });
       if (!db.objectStoreNames.contains(OUTBOXSTORE)) db.createObjectStore(OUTBOXSTORE, { keyPath: "id" });
-      // A user-typed WOD builder movement (e.g. "Sandbag Carry") used to
-      // live only in the in-memory WOD_MOVEMENT_TAGS array, unlike every
-      // other "custom X" feature (movements, WODs), which all write
-      // through to IndexedDB - it vanished on reload, and re-building a
-      // similar WOD meant re-categorizing the same movement from scratch.
       if (!db.objectStoreNames.contains(WODTAGSTORE)) db.createObjectStore(WODTAGSTORE, { keyPath: "name" });
       if (!db.objectStoreNames.contains(COMMOUTBOXSTORE)) db.createObjectStore(COMMOUTBOXSTORE, { keyPath: "id" });
       if (!db.objectStoreNames.contains(DELSTORE)) db.createObjectStore(DELSTORE, { keyPath: "key" });
@@ -60,6 +46,15 @@ function openDB() {
     req.onerror = () => { _dbPromise = null; reject(req.error); };
   });
   return _dbPromise;
+}
+async function dbClearStore(name) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(name, "readwrite");
+    tx.objectStore(name).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
 }
 // Settings live in IndexedDB alongside everything else. userName is the only
 // PII in the app and previously sat in localStorage, which "clear all data"
@@ -99,15 +94,7 @@ async function dbSetSetting(key, value) {
     tx.onerror = () => reject(tx.error);
   });
 }
-async function dbClearSettings() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(SETTINGSTORE, "readwrite");
-    tx.objectStore(SETTINGSTORE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
+function dbClearSettings() { return dbClearStore(SETTINGSTORE); }
 // Live bug hunt, round 9 (2026-09-11): buildBackupPayload() needs every
 // sessionNote:<date> row to include real training notes in a backup - there
 // was no way to read them in bulk, only one date at a time via
@@ -139,15 +126,7 @@ async function dbAddMovement(m) {
     tx.onerror = () => reject(tx.error);
   });
 }
-async function dbClearMovements() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(MOVSTORE, "readwrite");
-    tx.objectStore(MOVSTORE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
+function dbClearMovements() { return dbClearStore(MOVSTORE); }
 async function dbLoadWodMovementTags() {
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -165,15 +144,7 @@ async function dbAddWodMovementTag(t) {
     tx.onerror = () => reject(tx.error);
   });
 }
-async function dbClearWodMovementTags() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(WODTAGSTORE, "readwrite");
-    tx.objectStore(WODTAGSTORE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
+function dbClearWodMovementTags() { return dbClearStore(WODTAGSTORE); }
 async function dbLoadWodEntries() {
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -202,15 +173,7 @@ async function dbDeleteWodEntry(id) {
     tx.onerror = () => reject(tx.error);
   });
 }
-async function dbClearWodEntries() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(WODSTORE, "readwrite");
-    tx.objectStore(WODSTORE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
+function dbClearWodEntries() { return dbClearStore(WODSTORE); }
 async function dbLoadCustomWods() {
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -229,15 +192,7 @@ async function dbAddCustomWod(w) {
     tx.onerror = () => reject(tx.error);
   });
 }
-async function dbClearCustomWods() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(CUSTOMWODSTORE, "readwrite");
-    tx.objectStore(CUSTOMWODSTORE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
+function dbClearCustomWods() { return dbClearStore(CUSTOMWODSTORE); }
 async function dbLoadBodyweight() {
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -266,15 +221,7 @@ async function dbDeleteBodyweight(id) {
     tx.onerror = () => reject(tx.error);
   });
 }
-async function dbClearBodyweight() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(BWSTORE, "readwrite");
-    tx.objectStore(BWSTORE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
+function dbClearBodyweight() { return dbClearStore(BWSTORE); }
 async function dbLoadMeasureTypes() {
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -302,15 +249,7 @@ async function dbDeleteMeasureType(id) {
     tx.onerror = () => reject(tx.error);
   });
 }
-async function dbClearMeasureTypes() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(MEASTYPESTORE, "readwrite");
-    tx.objectStore(MEASTYPESTORE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
+function dbClearMeasureTypes() { return dbClearStore(MEASTYPESTORE); }
 async function dbLoadMeasurements() {
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -338,15 +277,7 @@ async function dbDeleteMeasurement(id) {
     tx.onerror = () => reject(tx.error);
   });
 }
-async function dbClearMeasurements() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(MEASSTORE, "readwrite");
-    tx.objectStore(MEASSTORE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
+function dbClearMeasurements() { return dbClearStore(MEASSTORE); }
 async function dbLoadAll() {
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -375,15 +306,7 @@ async function dbDelete(id) {
     tx.onerror = () => reject(tx.error);
   });
 }
-async function dbClear() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
+function dbClear() { return dbClearStore(STORE); }
 async function dbPutSyncOutboxRow(row) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -410,23 +333,8 @@ async function dbDeleteSyncOutbox(id) {
     tx.onerror = () => reject(tx.error);
   });
 }
-// Live bug hunt, round 9 (2026-09-11): no bulk-clear existed for this store
-// at all - "מחיקת כל הנתונים" never touched it, and every dbPut*/dbAdd*/
-// delete function above unconditionally queues a row here on every save
-// regardless of whether cloud backup is even on, so it fills up for every
-// member. Confirmed live: 9 full-payload rows (every field of the deleted
-// records) survived a real delete-all. Worse, a member who later enables
-// backup risks those leftover rows syncing to the cloud and resurrecting
-// data they already deleted locally.
-async function dbClearSyncOutbox() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(OUTBOXSTORE, "readwrite");
-    tx.objectStore(OUTBOXSTORE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
+// "מחיקת כל הנתונים" clears the outbox too, or deleted records would sync back (history: git log).
+function dbClearSyncOutbox() { return dbClearStore(OUTBOXSTORE); }
 // The community write queue (src/outbox.js). Same three-call shape as the
 // private_records outbox above, against its own store.
 async function dbPutCommunityOutboxRow(row) {
@@ -473,6 +381,55 @@ async function dbDeleteCustomWod(id) {
     dbTombstone(tx, "custom_wod", id);
     tx.oncomplete = () => { queueSyncRecord("custom_wod", { id }, true); resolve(); };
     tx.onerror = () => reject(tx.error);
+  });
+}
+
+// tech P2-3: a page of pulled rows in ONE transaction, with no outbox echo. Each write is
+// { type, id, record } or a delete { type, id, deletedAt } that keeps its tombstone (BL-143).
+const REMOTE_STORES = { movement: MOVSTORE, custom_wod: CUSTOMWODSTORE, strength_entry: STORE, wod_entry: WODSTORE, bodyweight: BWSTORE, measure_type: MEASTYPESTORE, measurement: MEASSTORE };
+async function dbApplyRemoteBatch(writes) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([...new Set(writes.map((w) => REMOTE_STORES[w.type]))].concat(DELSTORE), "readwrite");
+    for (const w of writes) {
+      const store = tx.objectStore(REMOTE_STORES[w.type]);
+      if (w.record) store.put(w.record);
+      else { store.delete(w.id); tx.objectStore(DELSTORE).put({ key: deletionKey(w.type, w.id), type: w.type, id: w.id, deletedAt: isFinite(w.deletedAt) ? w.deletedAt : Date.now() }); }
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error);
+  });
+}
+// tech P1-1: the live log (records, tombstones, the log's settings) moves to the settings row
+// parkAs, and the log parked under restoreFrom, if any, takes its place. One transaction, so a log
+// is never half moved. Outbox rows with no owner are stamped with the parked log's owner.
+const LOG_STORES = [STORE, MOVSTORE, WODSTORE, CUSTOMWODSTORE, BWSTORE, MEASTYPESTORE, MEASSTORE, DELSTORE, WODTAGSTORE];
+async function dbSwapLog(owner, parkAs, restoreFrom, isLogSetting) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(LOG_STORES.concat(SETTINGSTORE, OUTBOXSTORE), "readwrite");
+    const set = tx.objectStore(SETTINGSTORE), box = tx.objectStore(OUTBOXSTORE);
+    const parked = { stores: {}, settings: [] };
+    for (const name of LOG_STORES) {
+      const s = tx.objectStore(name);
+      s.getAll().onsuccess = (e) => { parked.stores[name] = e.target.result; s.clear(); };
+    }
+    box.getAll().onsuccess = (e) => { for (const r of e.target.result) if (!r.userId) box.put({ ...r, userId: owner }); };
+    set.getAll().onsuccess = (e) => {
+      let back = null;
+      for (const row of e.target.result) {
+        if (row.key === restoreFrom) back = row.value;
+        else if (isLogSetting(row.key)) { parked.settings.push(row); set.delete(row.key); }
+      }
+      if (back) {
+        for (const name of LOG_STORES) for (const r of back.stores[name] || []) tx.objectStore(name).put(r);
+        for (const row of back.settings || []) set.put(row);
+        set.delete(restoreFrom);
+      }
+      set.put({ key: parkAs, value: parked });
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error);
   });
 }
 
@@ -535,12 +492,4 @@ async function dbPruneDeletions(now = Date.now()) {
     tx.onerror = () => reject(tx.error);
   });
 }
-async function dbClearDeletions() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(DELSTORE, "readwrite");
-    tx.objectStore(DELSTORE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
+function dbClearDeletions() { return dbClearStore(DELSTORE); }

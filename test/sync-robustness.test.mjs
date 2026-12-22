@@ -16,7 +16,8 @@ const appJs = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
 test("pullPrivateRecords reads a per-user cursor and only queries records newer than it", () => {
   // BL-143: syncCursor2, server time, read against updated_at or created_at (bl143-offline-sync.test.mjs).
   assert.match(cloudJs, /function syncCursorKey\(userId\) \{ return `haimunia-demo:syncCursor2:\$\{userId\}`; \}/);
-  assert.match(cloudJs, /if \(cursor\) query = query\.or\(`updated_at\.gt\.\$\{cursor\},created_at\.gt\.\$\{cursor\}`\);/);
+  // tech P1-2: the cursor filter goes with every page, its value quoted for the logic tree.
+  assert.match(cloudJs, /cursor && `or\(updated_at\.gt\.\$\{pgq\(cursor\)\},created_at\.gt\.\$\{pgq\(cursor\)\}\)`/);
 });
 
 test("the cursor advances to the newest server time seen after a successful pull", () => {
@@ -89,6 +90,8 @@ test("a real second pull only fetches records newer than the cursor left by the 
   await mock.client.auth.signInWithPassword({ email: "dana@members.haimuniya.invalid", password: "CorrectHorse9" });
   await waitFor(() => selectedRows !== null, 3000);
 
-  assert.equal(selectedRows.length, 1, "the second pull must only fetch the one record newer than the cursor, not both");
-  assert.equal(selectedRows[0].record_id, "e2");
+  // Only the sets: this device's own settings upload (seenAchievements) can land before the read.
+  const sets = selectedRows.filter((r) => r.record_type === "strength_entry");
+  assert.equal(sets.length, 1, "the second pull must only fetch the one record newer than the cursor, not both");
+  assert.equal(sets[0].record_id, "e2");
 });

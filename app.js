@@ -1089,47 +1089,57 @@ function communityMilestoneCodes() {
   return codes;
 }
 const COMMUNITY_CLAIMED_KEY = "haimunia-demo:communityClaimedAchievements";
-// WHOSE training log this device holds. The log itself is deliberately
+// WHOSE training log this device holds (tech P1-1). Bound when a session starts:
+//   nobody's yet -> adopted (training first and joining later is the common path);
+//   same id      -> their own device;
+//   another id   -> nothing is pulled into it or uploaded from it. A log this account parked here
+//                   before comes back by itself; otherwise a signed-up member is asked whether the
+//                   log is theirs. No parks it for its owner, and the account starts empty here.
 const LOG_OWNER_KEY = "haimunia-demo:logOwnerUserId";
-let logOwnerUserId = null;
+const PARKED_LOG_PREFIX = "haimunia-demo:parkedLog:";
+let logOwnerUserId; // undefined until read from disk; null is "nobody's yet"
 let logOwnedByOther = false;
-// Called by cloud.js whenever a community identity becomes known, alongside
-// adoptCommunityDisplayName(). Three cases, and the FIRST is the common one:
-//   nothing stored  -> adopt. Training locally and joining the club later is the
-//                      normal path, and that log genuinely is the new member's.
-//   same id         -> their own device. Nothing changes.
-//   different id    -> this log was built by somebody else. Club-facing reads
-//                      go quiet until they are the signed-in member again.
-window.haimuniaBindLogOwner = async function (userId) {
+async function readLogOwner() {
+  if (logOwnerUserId === undefined) {
+    try { logOwnerUserId = (await dbGetSetting(LOG_OWNER_KEY)) || null; } catch (e) { logOwnerUserId = null; }
+  }
+  return logOwnerUserId;
+}
+function setLogOwner(id) {
+  logOwnerUserId = id;
+  logOwnedByOther = false;
+  dbSetSetting(LOG_OWNER_KEY, id).catch(noteStorageError);
+}
+function logOwnerSettled(fresh) {
+  render();
+  window.dispatchEvent(new CustomEvent("haimunia-log-owner", { detail: { fresh: !!fresh } }));
+}
+// One at a time: two session events, or two taps, never move a log twice.
+let logQueue = Promise.resolve();
+function oneLogStep(fn) { logQueue = logQueue.then(fn).catch(noteStorageError); return logQueue; }
+window.haimuniaBindLogOwner = (userId) => oneLogStep(async () => {
   const id = typeof userId === "string" && userId ? userId : null;
   if (!id) return;
-  if (logOwnerUserId === null) {
-    try { logOwnerUserId = (await dbGetSetting(LOG_OWNER_KEY)) || null; } catch (e) { logOwnerUserId = null; }
-  }
-  if (!logOwnerUserId) {
-    logOwnerUserId = id;
-    dbSetSetting(LOG_OWNER_KEY, id).catch(noteStorageError);
-  }
-  const wasOwnedByOther = logOwnedByOther;
-  logOwnedByOther = logOwnerUserId !== id;
-  if (wasOwnedByOther !== logOwnedByOther) render();
-};
-// BL-141. The member said yes to backing this log up to their account (the
-// sign-up step, Me > גיבוי, the sync row): from now on it is theirs. This is
-// the one way a log built under another id (an account since deleted) moves
-// to a new one, and it is always the member's own answer, never a guess.
+  const owner = await readLogOwner();
+  if (!owner) return setLogOwner(id);
+  if (owner === id) { if (logOwnedByOther) { logOwnedByOther = false; render(); } return; }
+  // This log already went up in full to this account (auth.js HISTORY_SYNCED_KEY): it is theirs.
+  if (localStorage.getItem("haimunia-demo:historySyncedFor") === id) return setLogOwner(id);
+  if (await dbGetSetting(PARKED_LOG_PREFIX + id).catch(() => null)) return switchLogTo(id).then(() => logOwnerSettled(false));
+  logOwnedByOther = true;
+  render();
+});
+// The member's own answer: yes (the question, the sign-up step, Me > גיבוי) makes the log theirs.
 window.haimuniaAdoptLogOwner = function (userId) {
   if (typeof userId !== "string" || !userId) return;
-  logOwnerUserId = userId;
-  dbSetSetting(LOG_OWNER_KEY, userId).catch(noteStorageError);
-  if (logOwnedByOther) { logOwnedByOther = false; render(); }
+  const was = logOwnedByOther;
+  setLogOwner(userId);
+  if (was) logOwnerSettled(false);
 };
-// True when the log is this member's, or nobody's yet (read from disk if needed).
+// True when the log is this member's, or nobody's yet.
 window.haimuniaLogOwnerIs = async function (userId) {
-  if (logOwnerUserId === null) {
-    try { logOwnerUserId = (await dbGetSetting(LOG_OWNER_KEY)) || null; } catch (e) { logOwnerUserId = null; }
-  }
-  return !logOwnerUserId || logOwnerUserId === userId;
+  const owner = await readLogOwner();
+  return !owner || owner === userId;
 };
 // The account was deleted: the log belongs to nobody, so the next account adopts it.
 window.haimuniaReleaseLogOwner = function () {
@@ -1137,9 +1147,38 @@ window.haimuniaReleaseLogOwner = function () {
   logOwnedByOther = false;
   dbSetSetting(LOG_OWNER_KEY, null).catch(noteStorageError);
 };
-// Whether the club-facing bridges may speak for this log. Exported so the
-// notice in the club card and the bridges themselves cannot disagree.
 window.haimuniaLogIsOwnedByAnotherMember = function () { return logOwnedByOther; };
+function isLogSetting(key) { return SYNCED_DB_SETTINGS.includes(key) || String(key).startsWith(SESSION_NOTE_PREFIX); }
+// The log moves aside for its owner, and the one parked for id (or none) comes in.
+async function switchLogTo(id) {
+  const from = logOwnerUserId;
+  await dbSwapLog(from, PARKED_LOG_PREFIX + from, PARKED_LOG_PREFIX + id, isLogSetting);
+  setLogOwner(id);
+  await reloadFromDb();
+  await reloadSyncedSettings();
+}
+function logOwnerQuestionOwed() {
+  return logOwnedByOther && typeof window.cloudSignedIn === "function" && window.cloudSignedIn();
+}
+function renderLogOwnerCard() {
+  return `<div class="u-mt-12 card" data-log-owner-question="1">
+      <div class="u-fw-700 u-fs-14 u-c-text u-mb-4">היומן במכשיר הזה שלכם?</div>
+      <div class="u-c-text-muted u-fs-12_5 u-mb-12">יש בו אימונים שנרשמו בחשבון אחר. אם הם לא שלכם, הם נשמרים בצד בשביל מי שרשם אותם, ואתם מתחילים יומן משלכם.</div>
+      <div class="flex wrap items-center gap-10">
+        <button class="u-flex-1-1-auto u-minh-44 chip-btn" data-action="log-owner-mine">כן, שלי</button>
+        <button class="u-flex-1-1-auto u-minh-44 chip-btn" data-action="log-owner-fresh">לא, יומן משלי</button>
+      </div>
+    </div>`;
+}
+function answerLogOwner(mine) {
+  const uid = typeof window.communityMemberId === "function" ? window.communityMemberId() : null;
+  return oneLogStep(async () => {
+    if (!uid || !logOwnedByOther) return;
+    if (mine) return window.haimuniaAdoptLogOwner(uid);
+    await switchLogTo(uid);
+    logOwnerSettled(true);
+  });
+}
 let communityClaimedCodes = new Set();
 async function loadCommunityClaimed() {
   try {
@@ -2540,15 +2579,6 @@ function endLadder() {
   ladderBlockLabel = null;
 }
 
-// Keyed by the same `${recordType}:${id}` shape as the outbox row's own id
-// below, not a single global flag: a bare boolean blocked queueSyncRecord()
-// for EVERY record, not just the one being applied, so a local edit to a
-// different record made while a remote pull was mid-flight (there are
-// several `await`s inside applyRemotePrivateRecord below) was silently
-// dropped from the outbox and never pushed to the cloud - a real, silent
-// backup gap, not just a redundant echo-back of the record that just
-// arrived (which is the one case this guard is actually for).
-const syncApplyingRemote = new Set();
 // Body weight never leaves the device, nor a measure named like it (BL-134).
 function isDeviceOnlyRecord(recordType, record) {
   if (!isBackupRecordType(recordType)) return true;
@@ -2564,7 +2594,6 @@ async function queueSyncRecord(recordType, record, deleted = false) {
   if (!record || !record.id) return;
   if (!isBackupRecordType(recordType)) return;
   if (!deleted && isDeviceOnlyRecord(recordType, record)) return;
-  if (syncApplyingRemote.has(`${recordType}:${record.id}`)) return;
   // userId binds this row to the member who made it. Live bug hunt, fresh
   // round 2 (2026-09-15): without it, flushOutbox() stamped whoever was
   // signed in at DRAIN time, so a write made offline by one member and
@@ -2759,45 +2788,42 @@ function shouldApplyRemote(recordType, recordId, incomingTs) {
   const existingMod = isFinite(existing.updatedAt) ? existing.updatedAt : existing.ts;
   return incomingTs >= existingMod;
 }
-async function applyRemotePrivateRecord(row) {
-  if (!row || !row.record_type || !row.record_id) return;
-  if (!isBackupRecordType(row.record_type)) return;
-  if (row.record_type === "setting" || row.record_type === "session_note") return applyRemoteSetting(row);
+// tech P2-3: a page of pulled rows. The tombstones are read once, and every record is written in
+// one transaction (dbApplyRemoteBatch), not four per row. The caller reloads and renders once.
+async function applyRemotePrivateRecords(rows) {
+  let tombs = new Map();
+  try { tombs = new Map((await dbLoadDeletions()).map((t) => [t.key, t])); } catch (e) { /* none known */ }
+  const writes = [];
+  for (const row of rows) {
+    if (!row || !row.record_type || !row.record_id || !isBackupRecordType(row.record_type)) continue;
+    if (row.record_type === "setting" || row.record_type === "session_note") { await applyRemoteSetting(row); continue; }
+    const w = remoteWrite(row, tombs.get(`${row.record_type}:${row.record_id}`));
+    if (w) writes.push(w);
+  }
+  if (writes.length) await dbApplyRemoteBatch(writes);
+}
+async function applyRemotePrivateRecord(row) { return applyRemotePrivateRecords([row]); }
+// The write one pulled row makes, or null when this device's copy wins.
+function remoteWrite(row, tomb) {
+  const type = row.record_type, id = row.record_id;
   const deleted = !!row.deleted_at;
   const payload = row.payload || {};
-  const clean = row.record_type === "movement" ? sanitizeMovement(payload)
-    : row.record_type === "custom_wod" ? sanitizeCustomWod(payload)
-    : row.record_type === "strength_entry" ? sanitizeEntry(payload)
-    : row.record_type === "wod_entry" ? sanitizeWodEntry(payload)
-    : row.record_type === "bodyweight" ? sanitizeBodyweight(payload)
-    : row.record_type === "measure_type" ? sanitizeMeasureType(payload)
-    : row.record_type === "measurement" ? sanitizeMeasurement(payload) : null;
-  if (!deleted && !clean) return;
+  const clean = type === "movement" ? sanitizeMovement(payload)
+    : type === "custom_wod" ? sanitizeCustomWod(payload)
+    : type === "strength_entry" ? sanitizeEntry(payload)
+    : type === "wod_entry" ? sanitizeWodEntry(payload)
+    : type === "bodyweight" ? sanitizeBodyweight(payload)
+    : type === "measure_type" ? sanitizeMeasureType(payload)
+    : type === "measurement" ? sanitizeMeasurement(payload) : null;
   // BL-143: a delete older than this device's own later edit (still queued) loses, as on the server.
-  if (deleted && !shouldApplyRemote(row.record_type, row.record_id, Date.parse(row.deleted_at))) return;
-  if (!deleted && clean && !shouldApplyRemote(row.record_type, row.record_id, isFinite(clean.updatedAt) ? clean.updatedAt : clean.ts)) return;
-  // BL-63: delete wins. A live copy of a record this device deleted applies
-  // only if its last change is newer than the tombstone. The device-authored
-  // stamp decides when the payload has one; the server's updated_at only for
-  // the types that carry none (movement, custom_wod, measure_type).
-  if (!deleted && clean) {
-    const stamp = recordLastChange(clean);
-    const remoteChange = stamp !== null ? stamp : Date.parse(row.updated_at);
-    if (await deletedLocallySince(row.record_type, row.record_id, remoteChange)) return;
-  }
-  const key = `${row.record_type}:${row.record_id}`;
-  syncApplyingRemote.add(key);
-  try {
-    if (row.record_type === "movement") deleted ? await dbDeleteMovementRecord(row.record_id) : await dbAddMovement(clean);
-    else if (row.record_type === "custom_wod") deleted ? await dbDeleteCustomWod(row.record_id) : await dbAddCustomWod(clean);
-    else if (row.record_type === "strength_entry") deleted ? await dbDelete(row.record_id) : await dbPut(clean);
-    else if (row.record_type === "wod_entry") deleted ? await dbDeleteWodEntry(row.record_id) : await dbPutWodEntry(clean);
-    else if (row.record_type === "bodyweight") deleted ? await dbDeleteBodyweight(row.record_id) : await dbPutBodyweight(clean);
-    else if (row.record_type === "measure_type") deleted ? await dbDeleteMeasureType(row.record_id) : await dbAddMeasureType(clean);
-    else if (row.record_type === "measurement") deleted ? await dbDeleteMeasurement(row.record_id) : await dbPutMeasurement(clean);
-    const at = deleted ? Date.parse(row.deleted_at) : NaN;
-    if (isFinite(at)) await dbStampDeletion(row.record_type, row.record_id, at); // BL-143
-  } finally { syncApplyingRemote.delete(key); }
+  if (deleted) return shouldApplyRemote(type, id, Date.parse(row.deleted_at)) ? { type, id, deletedAt: Date.parse(row.deleted_at) } : null;
+  if (!clean || !shouldApplyRemote(row.record_type, row.record_id, isFinite(clean.updatedAt) ? clean.updatedAt : clean.ts)) return null;
+  // BL-63: delete wins. A live copy of a record this device deleted applies only if its last change
+  // is newer than the tombstone: the device's stamp, or the server's for types that carry none.
+  const stamp = recordLastChange(clean);
+  const change = stamp !== null ? stamp : Date.parse(row.updated_at);
+  if (tomb && isFinite(tomb.deletedAt) && !(isFinite(change) && change > tomb.deletedAt)) return null;
+  return { type, id, record: clean };
 }
 
 function endEntryEditIfActive() {
@@ -5485,16 +5511,17 @@ function renderTourCard() {
 // Not a modal, and it renders below the day's entries: an unanswered
 // question must never be in front of the member's way to log a set.
 function renderBackupConsentCard() {
+  if (logOwnerQuestionOwed()) return renderLogOwnerCard();
   // WP-D (I-13): an account that already syncs has nothing to answer here.
   if (typeof window.cloudSyncActive === "function" && window.cloudSyncActive()) return "";
   if (!shouldShowBackupConsent()) return renderAccountBackupCard();
   return `
     <div class="u-mt-12 card">
       <div class="u-fw-700 u-fs-14 u-c-text u-mb-4">לגבות את האימונים?</div>
-      <div class="u-c-text-muted u-fs-12_5 u-mb-12">הגיבוי פרטי, רק אתם רואים אותו, ומאפשר לשחזר הכול אם מחליפים מכשיר.</div>
-      <div class="flex items-center gap-10">
-        <button class="u-flex-1 u-minh-44 chip-btn" data-action="backup-consent-yes">כן, לגבות</button>
-        <button class="u-flex-1 u-minh-44 chip-btn" data-action="backup-consent-no">לא עכשיו</button>
+      <div class="u-c-text-muted u-fs-12_5 u-mb-12">פרטי, רק אתם רואים אותו. כדי לפתוח אותו גם במכשיר אחר יוצרים חשבון, בלי אימייל.</div>
+      <div class="flex wrap items-center gap-10">
+        <button class="u-flex-1-1-auto u-minh-44 chip-btn" data-action="backup-consent-yes">כן, לגבות</button>
+        <button class="u-flex-1-1-auto u-minh-44 chip-btn" data-action="backup-consent-no">לא עכשיו</button>
       </div>
     </div>`;
 }
@@ -5870,7 +5897,8 @@ function renderJournalHeader(h1Id) {
   const days = new Set(entries.map((e) => e.date).concat(wodEntries.map((w) => w.date))).size;
   // BL-112: by state: no account (the log lives on this phone), signed in, in circles.
   // BL-150: with no circle the line is about the log's sync, never about circles.
-  const synced = typeof window.cloudSyncActive === "function" && window.cloudSyncActive();
+  // daily P1-2: "מסונכרן" only for an account another device can open, never an anonymous backup.
+  const synced = typeof window.cloudBackupReal === "function" && window.cloudBackupReal();
   const where = circles === 0 ? (synced ? "מסונכרן" : "ביומן במכשיר הזה") : circles === 1 ? "במעגל אחד" : `ב-<span class="num">${circles}</span> מעגלים`;
   return `<header class="journal-head"><button type="button" class="journal-head__av" data-action="switch-tab" data-tab="me" aria-label="אני: הפרופיל וההגדרות"><span class="av av--lg">${esc(face)}</span></button>
     <div class="journal-head__text"><h1 id="${h1Id}" class="journal-head__name">${bidiText(name)}</h1><p class="journal-head__sub">${where} · <span class="num">${days}</span> ${days === 1 ? "אימון" : "אימונים"}</p></div>${illSlot("kettlebell", "head")}${illSlot("dumbbell", "head")}</header>`;
@@ -7244,7 +7272,7 @@ function meAppParts() {
   const days = daysSinceLastExport();
   // iOS evicts unvisited IndexedDB after ~7 days; a local export is the only safety net for someone
   // not already covered by automatic cloud backup, so their threshold sits under that window.
-  const cloudCovered = typeof window.cloudSyncActive === "function" && window.cloudSyncActive();
+  const cloudCovered = typeof window.cloudBackupReal === "function" && window.cloudBackupReal();
   const staleThreshold = cloudCovered ? 30 : 5;
   // WP-D (I-23): with the cloud backup on, the file is a spare under מתקדם and needs no reminder.
   const staleBackupNote = hasData && !cloudCovered && (days === null || days >= staleThreshold)
@@ -9298,9 +9326,10 @@ document.addEventListener("click", (e) => {
   else if (action === "backup-consent-yes") {
     setBackupConsent("yes");
     dispatchCommunityAction("backup-enable");
-    showToast("הגיבוי האוטומטי פעיל. אפשר לכבות בכל שלב ב״אני״, בגיבוי.");
+    showToast("הגיבוי פעיל. כדי לראות את היומן בכל מכשיר: יצירת חשבון ב״אני״, בגיבוי.");
     render();
   }
+  else if (action === "log-owner-mine" || action === "log-owner-fresh") answerLogOwner(action === "log-owner-mine");
   else if (action === "account-backup-answer") {
     const sw = document.getElementById("accountBackupSwitch");
     const yes = !sw || sw.checked;
@@ -9625,17 +9654,16 @@ async function init() {
   //    an existing device that is a lie about history, so it is stamped only
   //    for a fresh install; an unknown date is read by installGateOpen() as
   //    "long past day one", which is true of exactly those devices.
-  //  - backupConsent: an existing member has been running under the opt-out
-  //    default for as long as they have used the app. Asking them to consent
-  //    to something already in flight is not consent, it is a quiz — they
-  //    are grandfathered, and Settings remains where they change it.
+  //  - backupConsent: only a device from before the question existed (no
+  //    firstOpenDate: every install since stamps one) is grandfathered. A
+  //    member from yesterday is asked like anyone else (daily P1-1).
   //  - firstLogCelebrated: a member with a log behind them has long since
   //    had their first entry; the arrival card is for arrivals.
   if (firstOpenDate === null && isFreshInstall) {
     firstOpenDate = todayISO();
     dbSetSetting(FIRST_OPEN_DATE_KEY, firstOpenDate).catch(() => {});
   }
-  if (backupConsent === null && !isFreshInstall) setBackupConsent("grandfathered");
+  if (backupConsent === null && !isFreshInstall && firstOpenDate === null) setBackupConsent("grandfathered");
   if (!firstLogCelebrated && !isFreshInstall) {
     firstLogCelebrated = true;
     dbSetSetting(FIRST_LOG_CELEBRATED_KEY, true).catch(() => {});
