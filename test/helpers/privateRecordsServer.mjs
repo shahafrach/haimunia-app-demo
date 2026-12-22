@@ -13,6 +13,8 @@
 // supabase/tests hold the pgTAP proof of the real triggers; this is their stand-in for clients.
 
 // pr_payload_mod_ms(): updatedAt, else ts, else null (unknown, never zero).
+import { parseLogicTree, MAX_ROWS } from "./mockSupabase.mjs";
+
 export function payloadModMs(p) {
   const pick = (v) => (/^[0-9]{1,17}$/.test(String(v ?? "")) ? Number(v) : null);
   const ms = pick(p && p.updatedAt) ?? pick(p && p.ts);
@@ -58,28 +60,20 @@ export function createPrivateRecordsServer(opts = {}) {
     }
     return { data: null, error: null };
   }
-  // select ... where user_id = me [and (updated_at > W or created_at > W)] / [and updated_at > W]
-  // order by <col> asc limit n
+  // select ... where user_id = me [and <logic tree>] order by <cols> asc limit n, at most
+  // max_rows (1,000) rows, as PostgREST answers (tech P1-2).
   function select(userId, q = {}) {
     let out = rows.filter((r) => r.user_id === userId);
     for (const f of q.filters || []) {
       if (f.op === "gt") out = out.filter((r) => ms(r[f.col]) > ms(f.val));
-      if (f.op === "or") out = out.filter((r) => f.any.some((g) => ms(r[g.col]) > ms(g.val)));
+      if (f.op === "or") { const pred = parseLogicTree(f.text); if (pred) out = out.filter((r) => pred.or(r)); }
     }
-    const col = q.order || "updated_at";
-    out = out.slice().sort((a, b) => ms(a[col]) - ms(b[col]));
-    if (q.limit != null) out = out.slice(0, q.limit);
+    const cols = q.orders && q.orders.length ? q.orders : ["updated_at"];
+    out = out.slice().sort((a, b) => { for (const c of cols) if (a[c] !== b[c]) return a[c] > b[c] ? 1 : -1; return 0; });
+    out = out.slice(0, Math.min(q.limit == null ? MAX_ROWS : q.limit, MAX_ROWS));
     return { data: out.map((r) => ({ ...r, payload: JSON.parse(JSON.stringify(r.payload)) })), error: null };
   }
   return { rows, upsert, select, now };
-}
-
-// Parses the PostgREST logic tree supabase-js sends for .or(): "updated_at.gt.X,created_at.gt.Y".
-export function parseOr(text) {
-  return String(text || "").split(",").map((part) => {
-    const m = /^([a-z_]+)\.gt\.(.+)$/.exec(part.trim());
-    return m ? { col: m[1], val: m[2].replace(/^"|"$/g, "") } : null;
-  }).filter(Boolean);
 }
 
 // Points client.from("private_records") of a mock client (jsdom) at the shared server. online()
@@ -102,10 +96,10 @@ export function builder(run) {
   const op = { mode: "select", filters: [] };
   const api = {
     select() { return api; },
-    order(col) { op.order = col; return api; },
+    order(col) { (op.orders = op.orders || []).push(col); return api; },
     limit(n) { op.limit = n; return api; },
     gt(col, val) { op.filters.push({ op: "gt", col, val }); return api; },
-    or(text) { op.filters.push({ op: "or", any: parseOr(text) }); return api; },
+    or(text) { op.filters.push({ op: "or", text }); return api; },
     eq() { return api; },
     upsert(payload) { op.mode = "upsert"; op.payload = payload; return api; },
     then(ok, bad) { return Promise.resolve().then(() => run(op)).then(ok, bad); },

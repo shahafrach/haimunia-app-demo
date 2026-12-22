@@ -44,11 +44,12 @@ test("every client path into private_records is gated by isBackupRecordType", ()
   const bulk = appJs.slice(appJs.indexOf("async function queueAllLocalRecordsForSync"), appJs.indexOf("async function queueAllLocalRecordsForSync") + 700);
   assert.doesNotMatch(bulk, /"bodyweight"/);
   // restore
-  assert.match(appJs, /async function applyRemotePrivateRecord[\s\S]{0,200}if \(!isBackupRecordType\(row\.record_type\)\) return;/);
+  // tech P2-3: the restore applies a page at a time, and skips any row of another type.
+  assert.match(appJs, /async function applyRemotePrivateRecords\(rows\)[\s\S]{0,300}if \(!row \|\| !row\.record_type \|\| !row\.record_id \|\| !isBackupRecordType\(row\.record_type\)\) continue;/);
   // upload: the single upsert is preceded by the guard and drops stale queued rows
   assert.match(cloudJs, /if \(!isBackupRecordType\(row\.recordType\)\) \{ await window\.dbDeleteSyncOutbox\(row\.id\); continue; \}/);
   // pull
-  assert.match(cloudJs, /isBackupRecordType\(row\.record_type\)\) await window\.applyRemotePrivateRecord/);
+  assert.match(cloudJs, /await window\.applyRemotePrivateRecords\(rows\.filter\(\(row\) => isBackupRecordType\(row\.record_type\)\)\)/);
 });
 
 test("the only writers to private_records and the only queue callers are the guarded ones", () => {

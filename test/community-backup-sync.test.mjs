@@ -112,7 +112,8 @@ test("an iOS-specific install banner exists, independent of the Chrome/Android b
 
 test("the stale-local-export reminder threshold tightens for anyone not already covered by automatic cloud sync", () => {
   const fn = appJs.slice(appJs.indexOf("function renderSettingsBody"), appJs.indexOf("function renderSettingsBody") + 1200);
-  assert.match(fn, /window\.cloudSyncActive/);
+  // daily P1-2: an anonymous backup opens only in this browser, so it covers nobody (cloudBackupReal).
+  assert.match(fn, /window\.cloudBackupReal/);
   assert.match(fn, /cloudCovered \? 30 : 5/);
 });
 

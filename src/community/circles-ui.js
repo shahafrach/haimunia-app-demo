@@ -929,7 +929,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const terms = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: "help", title: "כל המונחים", attrs: 'data-community-action="term-glossary-open"' })}</div>`;
     // Who I am in one card; "עריכה" opens the name and emoji in place (BL-106).
     const n = state.circles.list.length;
-    const where = n ? (n === 1 ? "במעגל אחד" : `ב-${n} מעגלים`) : window.cloudSyncActive() ? "מסונכרן" : "";
+    const where = n ? (n === 1 ? "במעגל אחד" : `ב-${n} מעגלים`) : window.cloudBackupReal() ? "מסונכרן" : "";
     const head = `<details class="card me-card" id="communityHead" data-me-edit="1"${state.ui.meEditOpen ? " open" : ""}>
       <summary class="me-card__sum"><span class="me-card__av" aria-hidden="true">${esc(p.emoji || "🙂")}</span><span class="me-card__who"><span class="me-card__name">${bidiText(p.display_name || "")}</span>${where ? `<span class="me-card__sub">${esc(where)}</span>` : ""}</span><span class="me-card__edit">עריכה</span></summary>
       ${profileFormHtml("communityProfile", p, true)}

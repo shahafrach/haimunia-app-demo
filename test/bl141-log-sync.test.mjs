@@ -49,6 +49,12 @@ async function signUp(window, username, { backup = true } = {}) {
   await waitFor(() => !!window.document.getElementById("communityHead") || !!window.document.querySelector('[data-community-action="c-create-open"]'), 3000);
 }
 
+function answerLogOwner(w, action) {
+  const host = w.document.createElement("div");
+  host.innerHTML = w.renderBackupConsentCard();
+  w.document.body.appendChild(host);
+  host.querySelector(`[data-action="${action}"]`).click();
+}
 function uploaded(mock, id) { return (mock.db.private_records || []).find((r) => r.record_id === id); }
 
 // What a member set on A, beyond the log: display, timer, targets, dismissals, notes, tags.
@@ -139,6 +145,10 @@ test("the account was deleted server-side: outbox rows and the log owner still n
   await a.dbSetSetting("haimunia-demo:backupConsent", "yes");
   await a.dbPutSyncOutboxRow({ id: `strength_entry:${SET.id}`, recordType: "strength_entry", recordId: SET.id, payload: SET, deleted: false, queuedAt: Date.now(), userId: "old-deleted-user" });
   await signUp(a, "shahaf2");
+  // tech P1-1: the device cannot tell a deleted account from a second member, so it asks first.
+  await waitFor(() => /data-log-owner-question/.test(a.renderBackupConsentCard()), 3000, 5, "asked whose log this is");
+  assert.equal(uploaded(mock, SET.id), undefined, "nothing went up before the answer");
+  answerLogOwner(a, "log-owner-mine");
   await waitFor(() => !!uploaded(mock, SET.id), 3000, 5, "the set uploaded under the new account");
   assert.equal(uploaded(mock, SET.id).user_id, mock.getUser().id);
   const left = await a.dbLoadSyncOutbox();

@@ -1012,6 +1012,8 @@
         if (!me) break;
         // BL-143: in the order they were made (the store hands them back by key).
         const rows = (await window.dbLoadSyncOutbox()).sort((a, b) => (a.queuedAt || 0) - (b.queuedAt || 0));
+        // tech P1-1: nothing of a log another member built goes up under this account.
+        if (rows.length && !(await window.haimuniaLogOwnerIs(me))) break;
         for (const row of rows) {
           // Body weight never leaves the device. A row queued before it was
           // excluded is discarded here, not uploaded.
@@ -1489,29 +1491,56 @@
     if (window.haimuniaAppReady) return Promise.resolve();
     return new Promise((resolve) => window.addEventListener("haimunia-app-ready", () => resolve(), { once: true }));
   }
+  // tech P1-2: PostgREST answers at most max_rows (1,000) rows a request. A list read pages through
+  // a unique order with a keyset (after the last row's keys), never an offset, so no row is skipped.
+  const PAGE = 1000;
+  const pgq = (v) => '"' + String(v).replace(/[\\"]/g, "\\$&") + '"';
+  async function readPages(build, keys, where, onPage) {
+    for (let last = null; ;) {
+      let q = build();
+      for (const k of keys) q = q.order(k, { ascending: true });
+      const after = last && "or(" + keys.map((k, i) => "and(" + keys.slice(0, i).map((p) => p + ".eq." + pgq(last[p])).concat(k + ".gt." + pgq(last[k])).join(",") + ")").join(",") + ")";
+      const tree = [where, after].filter(Boolean);
+      if (tree.length) q = q.or(tree.length > 1 ? "and(" + tree.join(",") + ")" : tree[0]);
+      const { data, error } = await q.limit(PAGE);
+      if (error) return error;
+      if (data.length && (await onPage(data)) === false) return null;
+      if (data.length < PAGE) return null;
+      last = data[data.length - 1];
+    }
+  }
   async function pullPrivateRecords() {
     if (!client || !state.user) return;
     await appReady();
-    if (!state.user || typeof window.applyRemotePrivateRecord !== "function") return;
-    const cursorKey = syncCursorKey(state.user.id);
-    const cursor = typeof window.dbGetSetting === "function" ? await window.dbGetSetting(cursorKey) : null;
+    const uid = state.user && state.user.id;
+    if (!uid || typeof window.applyRemotePrivateRecords !== "function") return;
+    // tech P1-1: a log another member built never takes in this account's records.
+    if (!(await window.haimuniaLogOwnerIs(uid))) return;
+    const cursorKey = syncCursorKey(uid);
+    const cursor = await window.dbGetSetting(cursorKey);
     const began = Date.now();
-    let query = client.from("private_records").select("record_type,record_id,payload,deleted_at,created_at,updated_at").order("updated_at", { ascending: true }).limit(20000);
-    if (cursor) query = query.or(`updated_at.gt.${cursor},created_at.gt.${cursor}`);
-    let data, error;
-    try { ({ data, error } = await query); } catch (e) { error = e || new Error("pull failed"); }
+    let mark = cursor ? Date.parse(cursor) : 0, got = 0;
+    let error;
+    try {
+      error = await readPages(() => client.from("private_records").select("record_type,record_id,payload,deleted_at,created_at,updated_at"), ["updated_at", "record_type", "record_id"],
+        cursor && `or(updated_at.gt.${pgq(cursor)},created_at.gt.${pgq(cursor)})`, async (rows) => {
+          if (!state.user || state.user.id !== uid) return false;
+          await window.applyRemotePrivateRecords(rows.filter((row) => isBackupRecordType(row.record_type)));
+          got += rows.length;
+          // +1: Date.parse drops the microseconds, and the row itself is behind the cursor, not on it.
+          for (const r of rows) mark = Math.max(mark, (Date.parse(r.created_at) || 0) + 1, Math.min((Date.parse(r.updated_at) || 0) + 1, began));
+        });
+    } catch (e) { error = e || new Error("pull failed"); }
+    if (got) { await window.reloadFromDb(); rerender(); }
     if (error) { if (!isOfflineError(error)) noteSyncResult("pull"); return; }
+    if (!state.user || state.user.id !== uid) return;
     if (state.syncError === "pull") noteSyncResult(null);
     noteSynced();
-    for (const row of data || []) { if (isBackupRecordType(row.record_type)) await window.applyRemotePrivateRecord(row); }
-    let mark = cursor ? Date.parse(cursor) : 0;
-    // +1: Date.parse drops the microseconds, and the row itself is behind the cursor, not on it.
-    for (const r of data || []) mark = Math.max(mark, (Date.parse(r.created_at) || 0) + 1, Math.min((Date.parse(r.updated_at) || 0) + 1, began));
+    // After the last page only: a cursor set mid-pull would pass rows not read yet.
     const newest = mark ? new Date(mark).toISOString() : null;
-    if (newest && newest !== cursor && typeof window.dbSetSetting === "function") await window.dbSetSetting(cursorKey, newest);
-    if ((data || []).length && typeof window.reloadFromDb === "function") { await window.reloadFromDb(); rerender(); }
+    if (newest && newest !== cursor) await window.dbSetSetting(cursorKey, newest);
     // BL-141: this account's settings are on the device now; from here a local change is news.
-    pulledFor = state.user ? state.user.id : null;
+    pulledFor = uid;
     if (typeof window.queueChangedSettings === "function") window.queueChangedSettings();
   }
   let pulledFor = null;
@@ -1550,21 +1579,20 @@
   // Server-only tables come through self_export_account (BL-134), dates and
   // counts only. test/self-export.test.mjs ties every member column in the
   // schema to this list. A failed read is listed, the rest still delivered.
-  const SELF_EXPORT_LIMIT = 20000;
   const SELF_EXPORT_TABLES = Object.freeze([
     { section: "profile", table: "profiles", owner: "id", cols: "id,handle,display_name,emoji,recovery_verified_at,deleted_at,created_at,updated_at" },
-    { section: "private_records", table: "private_records", owner: "user_id", cols: "record_type,record_id,payload,deleted_at,created_at,updated_at" },
+    { section: "private_records", table: "private_records", owner: "user_id", cols: "record_type,record_id,payload,deleted_at,created_at,updated_at", keys: "record_type,record_id" },
     { section: "posts", table: "workout_posts", owner: "author_id", cols: "id,club_id,post_type,source_type,source_record_id,visibility,title,result_text,body,comparison_key,score_value,score_direction,rx,occurred_on,metadata,status,published_at,created_at,updated_at" },
-    { section: "reactions", table: "reactions", owner: "user_id", cols: "post_id,kind,created_at" },
+    { section: "reactions", table: "reactions", owner: "user_id", cols: "post_id,kind,created_at", keys: "post_id,kind" },
     { section: "blocked", table: "blocks", owner: "blocker_id", cols: "blocked_id,created_at" },
     { section: "notifications", table: "notifications", owner: "user_id", cols: "id,circle_id,type,category,title,body,source_type,source_id,deep_link,read_at,created_at" },
-    { section: "notification_preferences", table: "notification_preferences", owner: "user_id", cols: "type,channel,updated_at" },
+    { section: "notification_preferences", table: "notification_preferences", owner: "user_id", cols: "type,channel,updated_at", keys: "type,channel" },
     { section: "notification_batches", table: "notification_batches", owner: "user_id", cols: "category,pending_count,window_started_at,next_flush_at,last_flushed_at,updated_at" },
     { section: "push_subscriptions", table: "push_subscriptions", owner: "user_id", cols: "id,app,created_at,revoked_at" },
     { section: "achievements", table: "member_achievements", owner: "user_id", cols: "id,achievement_id,source_id,unlocked_at,shared_at,visibility,repeatable,verified" },
     { section: "account_deletion_request", table: "account_deletion_requests", owner: "user_id", cols: "requested_at,purge_after" },
     { section: "tagged_as_training_partner", table: "post_training_partners", owner: "tagged_user_id", cols: "post_id,club_id,created_at,confirmed_at" },
-    { section: "training_partners_you_tagged", table: "post_training_partners", owner: "tagged_by", cols: "post_id,club_id,tagged_user_id,created_at,confirmed_at" },
+    { section: "training_partners_you_tagged", table: "post_training_partners", owner: "tagged_by", cols: "post_id,club_id,tagged_user_id,created_at,confirmed_at", keys: "post_id,tagged_user_id" },
     { section: "invite_redemption", table: "invite_redemptions", owner: "user_id", cols: "role,redeemed_at" },
     { section: "circle_memberships", table: "circle_members", owner: "user_id", cols: "club_id,role,joined_at,share_defaults" },
     { section: "circle_targets", table: "circle_targets", owner: "user_id", cols: "club_id,weekly_target,updated_at" },
@@ -1597,7 +1625,9 @@
     const unavailable = [];
     await Promise.all(SELF_EXPORT_TABLES.map(async (spec) => {
       try {
-        const { data, error } = await client.from(spec.table).select(spec.cols).eq(spec.owner, uid).limit(SELF_EXPORT_LIMIT);
+        // tech P1-2: every page, in a unique order (keys, or the first column).
+        const data = [];
+        const error = await readPages(() => client.from(spec.table).select(spec.cols).eq(spec.owner, uid), (spec.keys || spec.cols.split(",")[0]).split(","), "", (page) => { data.push(...page); });
         if (error) { unavailable.push(spec.section); return; }
         sections[spec.section] = pickCols(data, spec.cols);
       } catch (e) { unavailable.push(spec.section); }
@@ -1612,7 +1642,8 @@
     const ownedIds = (sections.circle_memberships || []).filter((m) => m && m.role === "owner").map((m) => m.club_id);
     if (ownedIds.length) {
       try {
-        const { data, error } = await client.from("clubs").select(SELF_EXPORT_OWNED_CIRCLE_COLS).in("id", ownedIds).limit(SELF_EXPORT_LIMIT);
+        const data = [];
+        const error = await readPages(() => client.from("clubs").select(SELF_EXPORT_OWNED_CIRCLE_COLS).in("id", ownedIds), ["id"], "", (page) => { data.push(...page); });
         if (error) unavailable.push("owned_circles");
         else sections.owned_circles = pickCols(data, SELF_EXPORT_OWNED_CIRCLE_COLS);
       } catch (e) { unavailable.push("owned_circles"); }
@@ -1628,7 +1659,6 @@
       // Honest about its own gaps: a read RLS refused (a module switched
       // off, a membership gate) is listed rather than silently absent.
       unavailable: unavailable.sort(),
-      truncated: Object.keys(ordered).filter((k) => Array.isArray(ordered[k]) && ordered[k].length >= SELF_EXPORT_LIMIT),
       data: ordered,
     };
   }
@@ -1705,38 +1735,9 @@
   }
 
   // ---- The five-second undo, for the community's own destructive writes ---
-  //
-  // THE ASYMMETRY THIS CLOSES. Deleting a logged set on the offline side
-  // confirms AND offers an undo (askAppConfirm + offerUndo, app.js): a
-  // confirmation stops the accident, an undo repairs the one that got
-  // through anyway. Deleting a post or a comment — the two deletes that
-  // happen in front of the whole club — confirmed and then went straight to
-  // the server, and the sheets said so in as many words ("הפעולה לא ניתנת
-  // לביטול"). Same app, same finger, two different promises.
-  //
-  // THE WRITE IS HELD, NOT REVERSED, and the schema is what decides that
-  // rather than convenience. A post delete is a hard delete of the
-  // workout_posts row (its comments, reactions and impressions follow by
-  // cascade) and a comment delete is comment_delete()'s soft delete, which
-  // has no client-callable inverse — there is no restore RPC and this branch
-  // adds no migration. Re-inserting either after the fact would mint a new
-  // id and leave every reply, reaction and notification pointing at a row
-  // that no longer exists. So: the row leaves the screen at once, the toast
-  // holds the actual write open for the toast's own window, and "בטלו" means
-  // the write never happens at all. What a member sees is identical to the
-  // log's undo; what reaches Postgres is strictly safer.
-  //
-  // ONE CLOCK, and it is app.js's. showToast()'s onExpire fires when the
-  // toast's window closes without being tapped — timeout, a newer toast
-  // replacing it, or pagehide — so the held write and the toast can never
-  // disagree about when five seconds are up, which two timers eventually
-  // would. `settled` is belt and braces on top of that: onExpire and the
-  // undo are mutually exclusive by construction there, and a double delivery
-  // from anywhere still cannot send the write twice or send it after an undo.
-  //
-  // NO TOAST AVAILABLE (app.js not loaded yet, or a build without it) is not
-  // a reason to drop a delete the member confirmed: commit() runs at once,
-  // which is exactly the behaviour this replaced.
+  // Like the log's own undo: the row leaves the screen at once and the write is HELD for the
+  // toast's window (showToast onExpire is the one clock); "בטלו" means it never happens. No
+  // restore RPC exists, so the write is never reversed after the fact. No toast: commit() now.
   function deferCommunityDelete(opts) {
     opts.remove();
     let settled = false;
@@ -2026,6 +2027,8 @@
     } catch (e) { return false; }
   };
   window.cloudSyncActive = function () { return !!(state.user && state.syncEnabled); };
+  // daily P1-2: a backup another device can open. An anonymous one opens only in this browser.
+  window.cloudBackupReal = function () { return !!(state.user && !state.user.is_anonymous && state.syncEnabled); };
   // BL-150 (solo first): the one gate for circle surfaces outside the circle screens. While the list
   // loads, the device's last list answers, so the tab never blinks away.
   function circlesShown() {
@@ -2074,11 +2077,8 @@
     // waits for an answer. Promising otherwise told a member their data was
     // about to leave the device when it was not, which is the wrong direction
     // for a status line to be wrong in.
-    if (!state.user) {
-      return backupConsentPending()
-        ? "נשמר במכשיר; נשאל אתכם על גיבוי אוטומטי אחרי השמירה הבאה"
-        : "נשמר במכשיר; יגובה אוטומטית ופרטית עם השמירה הבאה";
-    }
+    if (!state.user && backupConsentPending()) return "נשמר במכשיר; נשאל אתכם על גיבוי אוטומטי אחרי השמירה הבאה";
+    if (!state.user || state.user.is_anonymous) return BACKUP_LOCAL_TEXT;
     return state.syncEnabled ? "נשמר במכשיר ומגובה אוטומטית ופרטית לחשבון" : "נשמר במכשיר; סנכרון ענן ממתין לאישורכם";
   };
   // Settings > "נתונים וגיבוי" (window.renderSettingsBody in app.js embeds
@@ -2100,16 +2100,20 @@
   window.cloudBackupStatusLine = function () {
     if (!configured) return "";
     if (backupOptedOut()) return "כבוי";
-    if (!state.user) return backupConsentPending() ? "נשאל אחרי השמירה הבאה" : "מגובה מהשמירה הבאה";
+    if (!state.user && backupConsentPending()) return window.haimuniaBackupQuestionOwed() ? "השאלה מחכה במסך היום" : "נשאל אחרי השמירה הבאה";
+    // daily P1-2: no account, or an anonymous one: the log opens only here, so it is not "מגובה".
+    if (!state.user || state.user.is_anonymous) return "במכשיר הזה בלבד";
     if (!state.syncEnabled) return "עוד לא פעיל";
     if (state.syncError) return "הגיבוי נכשל";
     if (typeof navigator !== "undefined" && navigator.onLine === false) return "ממתין לרשת";
     const ago = syncedAgo();
     return ago ? "מגובה · " + ago : "מגובה";
   };
+  const BACKUP_LOCAL_TEXT = "שמור במכשיר הזה. כדי לשמור בחשבון ולראות בכל מכשיר: יצירת חשבון";
   function backupStatusHtml() {
-    const line = window.cloudBackupStatusLine();
-    return `<div class="s4-rows"><div class="s4-row s4-row--status" data-backup-status-line="1"><span class="s4-row__main"><b>גיבוי לענן</b><span data-backup-status${state.syncError ? ' class="u-c-danger"' : ""}>${esc(line)}</span></span></div></div>`;
+    const local = !state.user || state.user.is_anonymous;
+    const line = local ? BACKUP_LOCAL_TEXT : window.cloudBackupStatusLine();
+    return `<div class="s4-rows"><div class="s4-row s4-row--status" data-backup-status-line="1"><span class="s4-row__main"><b>גיבוי לענן</b><span data-backup-status${state.syncError ? ' class="u-c-danger"' : ""}>${esc(line)}</span></span></div></div>${!state.user && !backupConsentPending() ? '<button class="u-mt-12 save-btn" data-community-action="start-signup">יצירת חשבון</button>' : ""}`;
   }
   /** The switch, for מתקדם when the backup is on (an empty string while it is the page's own row). */
   window.renderBackupSwitchHtml = function () {
@@ -2368,36 +2372,9 @@
     }
     return null;
   }
-  // Same real-user report app.js's own history layer was built for (see its
-  // comment above APP_DIALOGS's registrations: the Android back
-  // gesture/button did nothing to close an open dialog, because this app
-  // never pushed a history entry for one opening). That fix only reaches
-  // APP_DIALOGS - CLOUD_DIALOGS is a wholly separate registry with its own
-  // open/close plumbing, so it had the exact same gap independently: a
-  // member with the composer, a challenge card, the notification centre,
-  // etc. open, and no in-dialog Escape (a phone has none), had to
-  // background or force-close the app to get out.
-  //
-  // app.js catches every transition with a MutationObserver on each
-  // overlay's own `class` attribute, because its overlay elements are
-  // permanent DOM nodes that toggle an "open" class. CLOUD_DIALOGS overlays
-  // are not - render() only emits a dialog's markup at all while its state
-  // flag says open (see cloudDialogEl() above: it queries for the element,
-  // it does not toggle a class on one that is always present) - so there is
-  // no permanent node for a MutationObserver to watch. syncCloudDialogFocus()
-  // is the equivalent hook here: it already runs after every single render
-  // this module can cause (afterRenderCommunity() for the Community tab,
-  // and directly from app.js's render() for every other tab - see that
-  // call's own comment: "the composer and PR/achievement prompts render in
-  // the global cloud overlay and can show on any tab") and already computes
-  // openKey fresh each time, so it sees every open/close transition exactly
-  // once, the same guarantee the observer gives app.js.
-  //
-  // Same reserve-one-back-press contract as app.js: pushState() on open
-  // claims exactly one history entry; closing the dialog any OTHER way (X,
-  // Escape, backdrop) consumes that same entry via history.back() so a
-  // later real back-press is never left pointing at a dead state that takes
-  // two presses to get past.
+  // The Android back gesture closes a CLOUD_DIALOGS dialog too, as app.js does for APP_DIALOGS.
+  // There is no permanent overlay node to observe, so syncCloudDialogFocus() (run after every
+  // render) is the hook. Open pushes one history entry; any other close consumes it with back().
   let cloudDialogHistoryPushed = false;
   let cloudDialogClosingViaHistory = false;
   let cloudDialogWasOpen = false;

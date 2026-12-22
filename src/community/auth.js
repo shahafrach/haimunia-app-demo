@@ -686,19 +686,7 @@
   // already has a session, backup-only or otherwise.
   function maybeAutoStartBackup() {
     if (!client || state.user || backupOptedOut()) return;
-    // First-run sequence (c4cd505), S5. Backup consent is asked AFTER the
-    // member's first saved entry, because asking before they have used the
-    // app is asking about nothing. But this fires ON that same first write -
-    // so without this line an anonymous account already exists by the time
-    // the card appears, and "לא עכשיו" would be answering a question the app
-    // had already answered for them. The screen would be making a promise
-    // the code breaks, which is the exact defect class the audit kept
-    // finding (see the account-security screen in a42f9d1).
-    //
-    // Deliberately a pending-consent CHECK rather than app.js writing this
-    // file's own backupOptOut key: "not asked yet" and "asked and declined"
-    // are different states, and collapsing them would make a member who has
-    // not seen the card indistinguishable from one who said no.
+    // S5: no anonymous account before the member answers the backup question (history: git log).
     if (typeof window.haimuniaBackupConsentPending === "function" && window.haimuniaBackupConsentPending()) return;
     ensureAnonymousSession();
   }
@@ -985,11 +973,13 @@
     if (historyUploading) return historyUploading;
     const uid = state.user.id;
     historyUploading = (async () => {
-      // The member has said this log is theirs, for this account.
-      if (typeof window.haimuniaAdoptLogOwner === "function") window.haimuniaAdoptLogOwner(uid);
       localStorage.removeItem(BACKUP_OPTOUT_KEY);
       state.syncEnabled = true;
       localStorage.setItem("haimunia-demo:cloudSyncEnabled", "1");
+      // tech P1-1: another member's log goes up only after this member says it is theirs (the
+      // question in app.js); the yes given here waits for that answer.
+      if (!(await window.haimuniaLogOwnerIs(uid))) { historyUploadOwed = true; return null; }
+      if (typeof window.haimuniaAdoptLogOwner === "function") window.haimuniaAdoptLogOwner(uid);
       await window.queueAllLocalRecordsForSync();
       const res = await flushOutbox();
       if (res && !res.failed && state.user && state.user.id === uid) localStorage.setItem(HISTORY_SYNCED_KEY, uid);
@@ -1002,6 +992,13 @@
   // under another account is left alone until its member says yes.
   // Set by a yes given before any session existed (Me > גיבוי, the S5 card).
   let historyUploadOwed = false;
+  // The log changed hands (app.js): this account's records come in, and an owed upload goes.
+  window.addEventListener("haimunia-log-owner", async (e) => {
+    if (!state.user) return;
+    if (e.detail && e.detail.fresh) await window.dbSetSetting(syncCursorKey(state.user.id), null);
+    await pullPrivateRecords();
+    maybeUploadHistory();
+  });
   async function maybeUploadHistory() {
     if (!state.user || !state.syncEnabled || backupOptedOut()) return;
     if (historyUploadOwed) { historyUploadOwed = false; uploadHistoryNow(); return; }
