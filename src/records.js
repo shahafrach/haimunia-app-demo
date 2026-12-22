@@ -77,7 +77,8 @@
 
   // ---- HTML ------------------------------------------------------------------------
   const kgv = (h, v) => h.bidiUnit(`${h.kg(v)} ק״ג`);
-  const vol = (kg) => Math.round(kg).toLocaleString("en-US");
+  const NF = new Intl.NumberFormat("en-US"); // one formatter, not one per call (P1-4)
+  const vol = (kg) => NF.format(Math.round(kg));
   function cell(h, label, rec, value) {
     return `<span class="rec-cell"${rec ? "" : ' data-empty="1"'}><small>${label}</small><b class="num">${rec ? value : "—"}</b><small class="num">${rec ? h.esc(h.fmtDate(rec.date)) : ""}</small></span>`;
   }
