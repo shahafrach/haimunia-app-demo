@@ -3,8 +3,11 @@
 //   live   https://box-log.pages.dev and the Supabase project named in cloud-config.js (the shipped file).
 //   local  the repository served by scripts/e2e/lib/server.mjs (config override, local stack), for the PR test.
 //
-// LIVE_CHECK_TOKEN is read from the environment only (a GitHub secret in CI). It is sent as a header and never
-// printed, written to a file or put in a URL.
+// The credential (BL-152), never printed, written to a file or put in a URL:
+//   live   a GitHub Actions OIDC ID token, audience box-log-live-check, asked for fresh from the runner
+//          (ACTIONS_ID_TOKEN_REQUEST_URL / _TOKEN, present only in a job with id-token: write) and sent as the
+//          bearer. GitHub's tokens live minutes, so one is reused until a minute before it expires.
+//   local  LIVE_CHECK_TOKEN, made on the PR runner for its local stack, sent as x-live-check-token.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,11 +37,41 @@ export function functionUrl(target) {
   return shippedConfig().url + "/functions/v1/live-check";
 }
 
+export const LIVE_CHECK_AUDIENCE = "box-log-live-check";
+
+/** True when this process can call the function at all (an OIDC-capable job, or the local token). */
+export function hasCredential(env = process.env) {
+  return !!env.LIVE_CHECK_TOKEN || !!(env.ACTIONS_ID_TOKEN_REQUEST_URL && env.ACTIONS_ID_TOKEN_REQUEST_TOKEN);
+}
+
+let cachedOidc = null;
+/** A GitHub OIDC ID token for the live-check audience, reused until 60 s before its exp. */
+export async function oidcToken({ env = process.env, fetchImpl = fetch, now = () => Date.now() } = {}) {
+  if (cachedOidc && cachedOidc.exp * 1000 - 60000 > now()) return cachedOidc.value;
+  const url = env.ACTIONS_ID_TOKEN_REQUEST_URL || "";
+  const req = env.ACTIONS_ID_TOKEN_REQUEST_TOKEN || "";
+  if (!url || !req) throw new Error("no OIDC token: the job needs permissions id-token: write");
+  const u = new URL(url);
+  u.searchParams.set("audience", LIVE_CHECK_AUDIENCE);
+  const res = await fetchImpl(u.toString(), { headers: { authorization: `bearer ${req}`, accept: "application/json" } });
+  if (!res.ok) throw new Error(`OIDC token request: HTTP ${res.status}`);
+  const value = String((await res.json()).value || "");
+  let exp = 0;
+  try { exp = Number(JSON.parse(Buffer.from(value.split(".")[1], "base64url").toString("utf8")).exp) || 0; } catch (e) { /* not cached */ }
+  cachedOidc = { value, exp };
+  return value;
+}
+
+/** The headers that prove the caller: the local token when set, otherwise the OIDC bearer. */
+export async function authHeaders(env = process.env) {
+  if (env.LIVE_CHECK_TOKEN) return { "x-live-check-token": env.LIVE_CHECK_TOKEN };
+  if (hasCredential(env)) return { authorization: `Bearer ${await oidcToken({ env })}` };
+  throw new Error("no credential: neither an OIDC-capable job nor LIVE_CHECK_TOKEN");
+}
+
 /** POST one action. Returns the parsed body; throws with the status and the error code (never the token). */
 export async function callFunction(target, body, { timeoutMs = 45000 } = {}) {
-  const token = process.env.LIVE_CHECK_TOKEN || "";
-  if (!token) throw new Error("LIVE_CHECK_TOKEN is not set");
-  const headers = { "content-type": "application/json", "x-live-check-token": token };
+  const headers = { "content-type": "application/json", ...(await authHeaders()) };
   // The gateway wants a key even with verify_jwt off on some versions; the publishable one is public.
   const key = target === "local" ? process.env.E2E_ANON_KEY : shippedConfig().key;
   if (key) headers.apikey = key;

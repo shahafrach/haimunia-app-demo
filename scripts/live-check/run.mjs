@@ -1,7 +1,7 @@
 // The daily live check (BL-142). docs/ops/LIVE_CHECK.md says what it covers, what it cannot, and why.
 //
 //   node run.mjs --target live  --mode full        every morning (.github/workflows/live-check.yml)
-//   node run.mjs --target live  --mode read-only   PRs and runs without LIVE_CHECK_TOKEN: nothing reaches Supabase
+//   node run.mjs --target live  --mode read-only   PRs, and by hand: nothing reaches Supabase
 //   node run.mjs --target local --mode full        PRs, against a local stack (E2E_API_URL, E2E_ANON_KEY)
 //
 // One throwaway member (zz_livecheck_<hex>, flagged by the service role) is created by the live-check Edge

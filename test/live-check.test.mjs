@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert";
 import fs from "node:fs";
-import { handleLiveCheck, isLiveCheckCaller, isTestMember, newUsername, MAX_TEST_MEMBERS, CALLS_PER_MINUTE } from "../supabase/functions/_shared/liveCheck.mjs";
+import { handleLiveCheck, isAuthorizedLiveCheckCaller, isLiveCheckCaller, isTestMember, newUsername, MAX_TEST_MEMBERS, CALLS_PER_MINUTE } from "../supabase/functions/_shared/liveCheck.mjs";
 import { failureBody, ISSUE_TITLE } from "../scripts/live-check/issue.mjs";
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -31,13 +31,14 @@ function deps(users = [], calls = []) {
     leftovers: async (id) => { calls.push(["leftovers", id]); return {}; },
   };
 }
-const call = (body, d, header = TOKEN) => handleLiveCheck({ authorization: header, token: TOKEN, body }, d);
+const call = async (body, d, header = TOKEN) => handleLiveCheck({ authorized: await isAuthorizedLiveCheckCaller({ header, token: TOKEN }, null), body }, d);
 
 test("only the live-check token is admitted, compared in constant time; an unset or short secret admits nobody", async () => {
   assert.equal(isLiveCheckCaller(TOKEN, TOKEN), true);
   for (const h of [null, "", TOKEN + "x", TOKEN.slice(1), "Bearer " + TOKEN]) assert.equal(isLiveCheckCaller(h, TOKEN), false);
   for (const t of [undefined, "", "short"]) assert.equal(isLiveCheckCaller(t || "", t), false);
   assert.equal((await call({ action: "sweep" }, deps(), "wrong")).status, 401);
+  for (const a of [undefined, false, "true", 1, {}]) assert.equal((await handleLiveCheck({ authorized: a, body: { action: "sweep" } }, deps())).status, 401, "only authorized === true");
   const src = read("supabase/functions/_shared/liveCheck.mjs").replace(/\/\/.*$/gm, "");
   assert.doesNotMatch(src, /console\.|===\s*(configured|token|given|header)\b|(given|configured)\s*===/, "no plain comparison, nothing logged");
 });
@@ -128,8 +129,10 @@ test("the Edge Function is wired: config.toml, deploy list, packaging", () => {
   assert.match(read(".github/workflows/deploy-edge-functions.yml"), /options: \[all,[^\]]*\blive-check\b/);
   const index = read("supabase/functions/live-check/index.ts");
   assert.match(index, /handleLiveCheck/);
-  assert.ok(index.indexOf("isLiveCheckCaller(header, token)") < index.indexOf("req.json()") && index.indexOf("isLiveCheckCaller(header, token)") < index.indexOf("createClient(supabaseUrl"), "auth before the body and before any client");
-  assert.match(index, /LIVE_CHECK_TOKEN/);
+  const auth = index.indexOf("await isAuthorizedLiveCheckCaller(");
+  assert.ok(auth > 0 && auth < index.indexOf("req.json()") && auth < index.indexOf("createClient(supabaseUrl"), "auth before the body and before any client");
+  assert.match(index, /const verifyOidc = liveCheckOidcVerifier\(\);/, "one verifier per isolate, so GitHub's keys are cached");
+  assert.match(index, /authorization: req\.headers\.get\("authorization"\)/);
   assert.match(index, /rpc\("delete_my_account"\)/, "the product's own deletion path");
   assert.doesNotMatch(index, /Access-Control-Allow-Origin|console\./i, "no CORS (no browser calls it), no logging");
 });
@@ -163,8 +166,14 @@ test("the workflow: daily, issues only on the live job, cleanup always, no secre
   assert.match(yml, /if: success\(\)[\s\S]*node issue\.mjs pass/);
   assert.match(yml, /!scripts\/live-check\/artifacts\/member\.json/, "the member file is not uploaded");
   assert.doesNotMatch(yml, /echo[^\n]*\$\{?LIVE_CHECK_TOKEN/, "the token is never echoed");
-  assert.doesNotMatch(yml.split("steps:")[0] + yml.split("live:")[1].split("steps:")[0], /LIVE_CHECK_TOKEN: \$\{\{ secrets/, "no job-level token");
-  assert.equal((yml.match(/LIVE_CHECK_TOKEN: \$\{\{ secrets\.LIVE_CHECK_TOKEN \}\}/g) || []).length, 3, "only the check, the cleanup and the sweep get it");
+  // BL-152: no secret at all; OIDC on the live job only.
+  assert.doesNotMatch(yml, /secrets\./, "no repository secret anywhere in the check");
+  assert.equal((yml.match(/id-token: write/g) || []).length, 3, "id-token: write appears in the live job's permissions (and the header comment) only");
+  const jobs = (name, next) => yml.split(`\n  ${name}:\n`)[1].split(next ? `\n  ${next}:\n` : "\0")[0];
+  assert.match(jobs("live", "pr-readonly"), /\n {6}id-token: write\n/, "the live job may ask for an ID token");
+  assert.doesNotMatch(jobs("pr-readonly", "pr-local") + jobs("pr-local"), /^\s+id-token:/m, "the PR jobs may not");
+  assert.doesNotMatch(yml.split("\njobs:\n")[0], /^\s+id-token:/m, "not at the workflow level");
+  assert.match(jobs("live", "pr-readonly"), /run: npm ci --ignore-scripts\n/, "the job with id-token runs no package scripts at install");
   assert.equal((yml.match(/actions\/checkout@/g) || []).length, (yml.match(/persist-credentials: false/g) || []).length, "no checkout keeps credentials");
   assert.match(yml, /pr-readonly:[\s\S]*--mode read-only/);
   assert.doesNotMatch(yml.split("pr-readonly:")[1].split("pr-local:")[0], /secrets\./, "the PR jobs use no repository secret");

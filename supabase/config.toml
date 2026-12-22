@@ -143,8 +143,8 @@ verify_jwt = false
 verify_jwt = false
 
 # The daily live check (BL-142, docs/ops/LIVE_CHECK.md). The caller is a GitHub runner, not a member, so there is no
-# session to check. The function admits only the LIVE_CHECK_TOKEN header (constant-time, 401 otherwise) and acts
-# only on flagged test members (_shared/liveCheck.mjs).
+# member session to check. The function verifies the bearer itself: a GitHub Actions OIDC ID token of the live job on
+# main (BL-152, _shared/githubOidc.mjs), 401 otherwise; it acts only on flagged test members (_shared/liveCheck.mjs).
 [functions.live-check]
 verify_jwt = false
 

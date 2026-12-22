@@ -5,15 +5,15 @@
 //
 // Both go through the live-check Edge Function, which refuses anyone who is not a flagged test member. Exit 1 when
 // something could not be deleted or something is left, so the workflow fails and the issue opens.
-import { callFunction, readMember } from "./lib/target.mjs";
+import { callFunction, hasCredential, readMember } from "./lib/target.mjs";
 
 const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : dflt; };
 const TARGET = arg("--target", "live");
 const SWEEP = process.argv.includes("--sweep");
 const MINUTES = Number(arg("--older-than-minutes", "60"));
 
-if (!process.env.LIVE_CHECK_TOKEN) {
-  console.log("LIVE_CHECK_TOKEN is not set: no member was made, nothing to clean.");
+if (!hasCredential()) {
+  console.log("no credential (no OIDC token in this job, no LIVE_CHECK_TOKEN): no member was made, nothing to clean.");
   process.exit(0);
 }
 

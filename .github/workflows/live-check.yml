@@ -1,5 +1,5 @@
 # The daily live check (BL-142): a real browser against the LIVE site, box-log.pages.dev, and its Supabase project.
-# docs/ops/LIVE_CHECK.md: what each step checks, what it cannot check and why, and the owner's set-up.
+# docs/ops/LIVE_CHECK.md: what each step checks, what it cannot check and why. There is no owner set-up.
 #
 #   live        every morning (03:37 UTC) and on demand. A throwaway test member (zz_livecheck_<hex>, flagged by the
 #               service role) logs a set, a WOD and a setting; a second browser sees them synced; Face ID is turned
@@ -7,7 +7,7 @@
 #               app reloads offline from the service worker; the site's APP_VERSION matches main. Then the member is
 #               deleted and live_check_leftovers proves nothing is left.
 #   pr-local    on a PR that changes the check: the same script against a local stack, with the live-check function
-#               served locally and a token made on the runner for this job only.
+#               served locally and a token made on the runner for this job only (the local stack's only credential).
 #   pr-readonly on a PR that changes the check: the read-only steps against the live site. Every request to
 #               Supabase is blocked in the browser, so nothing is written; no secret is used.
 #
@@ -21,8 +21,11 @@
 # Cleanup runs whatever happened: the script deletes its member in a finally block, the workflow deletes it again,
 # then sweeps every test member older than an hour.
 #
-# One secret: LIVE_CHECK_TOKEN (the same value as the Edge Function secret of the same name). Without it the live
-# job runs the read-only steps and says so in a warning.
+# No secret (BL-152). The live job alone has id-token: write; run.mjs and cleanup.mjs ask GitHub for an OIDC ID token
+# with the audience box-log-live-check and send it as the bearer. The Edge Function checks GitHub's signature and
+# pins the repository, its owner and their ids, refs/heads/main, this file on main, and the event (schedule or
+# workflow_dispatch). A pull_request run never has id-token: write, a fork gets no token, and a dispatch from another
+# branch carries that branch's ref: each of them gets 401.
 name: live-check
 on:
   schedule:
@@ -41,6 +44,7 @@ on:
       - 'scripts/live-check/**'
       - 'supabase/functions/live-check/**'
       - 'supabase/functions/_shared/liveCheck.mjs'
+      - 'supabase/functions/_shared/githubOidc.mjs'
       - 'supabase/migrations/202612200002_bl142_live_check.sql'
       - '.github/workflows/live-check.yml'
 permissions:
@@ -56,8 +60,9 @@ jobs:
     permissions:
       contents: read
       issues: write
-    # LIVE_CHECK_TOKEN is given to the three steps that call the function (the check, the cleanup, the sweep) and to
-    # nothing else: not npm ci, not the Playwright install, not the issue step.
+      # The only job with it. GitHub gives the token-request variables to the whole job, not per step, so the install
+      # runs no package scripts; and a token is good only for the live-check audience, for minutes.
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,7 +73,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: scripts/live-check/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
         working-directory: scripts/live-check
       - run: npx playwright install --with-deps chromium
         working-directory: scripts/live-check
@@ -76,14 +81,9 @@ jobs:
       - name: the live check
         working-directory: scripts/live-check
         env:
-          LIVE_CHECK_TOKEN: ${{ secrets.LIVE_CHECK_TOKEN }}
           REQUESTED_MODE: ${{ inputs.mode }}
         run: |
           MODE="${REQUESTED_MODE:-full}"
-          if [ -z "$LIVE_CHECK_TOKEN" ] && [ "$MODE" = "full" ]; then
-            echo "::warning::LIVE_CHECK_TOKEN is not set: read-only steps only (docs/ops/LIVE_CHECK.md, owner set-up)."
-            MODE=read-only
-          fi
           set +e
           node run.mjs --target live --mode "$MODE" 2>&1 | tee "$RUNNER_TEMP/run.log"
           rc=${PIPESTATUS[0]}
@@ -93,15 +93,11 @@ jobs:
       - name: delete this run's test member again
         if: always()
         working-directory: scripts/live-check
-        env:
-          LIVE_CHECK_TOKEN: ${{ secrets.LIVE_CHECK_TOKEN }}
         run: node cleanup.mjs --target live
 
       - name: sweep test members older than an hour
         if: always()
         working-directory: scripts/live-check
-        env:
-          LIVE_CHECK_TOKEN: ${{ secrets.LIVE_CHECK_TOKEN }}
         run: node cleanup.mjs --target live --sweep
 
       - name: summary
