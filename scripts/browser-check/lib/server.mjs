@@ -40,6 +40,9 @@ export async function startStaticServer(root, opts = {}) {
     try {
       let urlPath = decodeURIComponent(req.url.split("?")[0]);
       if (urlPath === "/") urlPath = "/index.html";
+      // opts.delay(path) -> ms: a stalled network (lie-fi), for offline-sw.mjs.
+      const wait = opts.delay ? opts.delay(urlPath) : 0;
+      if (wait) await new Promise((r) => setTimeout(r, wait));
       const filePath = path.join(resolvedRoot, urlPath);
       if (!filePath.startsWith(resolvedRoot)) { res.writeHead(403); res.end(); return; }
       const st = await stat(filePath);
