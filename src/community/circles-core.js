@@ -29,7 +29,6 @@
   // 32 random bytes, hex. The server stores only its hash; the client holds the
   // raw token once, in memory, from the moment the page opens until join_circle.
   const CIRCLES_TOKEN_RE = /^[0-9a-f]{64}$/;
-  const CIRCLES_TOKEN_ANYWHERE_RE = /[0-9a-f]{64}/i;
   // BL-12a (202612080001): every invite also has an 8-character code, the club's (Q-37): 31 characters that
   // cannot be confused (2-9, A-Z without 0, O, 1, I, L). join_circle takes the token or the code, so a code is
   // passed on exactly as a token is. The short link is "#j=<code>". Same rule as join_code_normalize (SQL).

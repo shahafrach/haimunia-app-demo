@@ -200,7 +200,6 @@
     await joinCircleWithToken(token);
   }
   function inviteFlowPending() { return !!((state.circles.join.token || sharingInAppHeld()) && !inCircles()); }
-  function discardPendingInvite() { state.circles.join.token = ""; state.circles.join.error = ""; rerender(); }
 
   // ---- Creating and running a circle ----------------------------------------
   async function createCircle(form) {
@@ -1037,7 +1036,6 @@
   }
 
   // ---- Sheets ---------------------------------------------------------------------------
-  function openSheet(sheet) { state.circles.sheet = sheet; rerender(); }
   function closeSheet() { state.circles.sheet = null; rerender(); }
   function setSection(name) {
     state.circles.section = name;

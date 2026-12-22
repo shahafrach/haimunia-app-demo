@@ -24,8 +24,11 @@ const src = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
 // rounding rule is pinned at source, and the arithmetic it implies is checked
 // against the same rule.
 test("percentage weights are rounded to a step a barbell can actually hold", () => {
-  assert.match(src, /function roundToPlate\(kg\) \{ return Math\.round\(kg \/ 2\.5\) \* 2\.5; \}/,
+  // N2: the dead roundToPlate() was removed; roundToIncrement() is the rounding the panel uses,
+  // with 2.5 kg as its fallback step.
+  assert.match(src, /const step = PCT_INCREMENTS\.includes\(inc\) \? inc : 2\.5;/,
     "2.5 kg is the smallest real jump - 1.25 kg a side. An unrounded 77.3 is a number nobody can load.");
+  assert.match(src, /roundToIncrement\(est \* pct \/ 100, pctIncrement\)/, "the panel rounds every load");
   const roundToPlate = (kg) => Math.round(kg / 2.5) * 2.5;
   for (const est of [42.5, 60, 82.5, 100, 137.5]) {
     for (const pct of [95, 90, 85, 80, 75, 70, 65, 60]) {
@@ -38,7 +41,7 @@ test("percentage weights are rounded to a step a barbell can actually hold", () 
 test("the panel names its basis and never presents the estimate as a tested max", () => {
   assert.match(src, /לפי הסטים שרשמתם, לא ממקסימום שנבדק/,
     "a member has to be able to tell an estimate from a measurement before loading a bar to it");
-  assert.match(src, /const PCT_STEPS = \[95, 90, 85, 80, 75, 70, 65, 60\];/,
+  assert.match(src, /const STRENGTH_PCT_CHIPS = \[95, 90, 85, 80, 75, 70, 65, 60, 55, 50\];/,
     "descending, so the heaviest - the one being planned around - is read first");
 });
 

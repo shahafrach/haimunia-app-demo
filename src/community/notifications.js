@@ -18,14 +18,6 @@
 // apart rather than merged, so the drift is visible instead of being settled
 // by whichever script happens to load last.
 
-  // The notification bell and its unread badge, mounted on the Community
-  // screen's header.
-  const BELL_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6.5-2 6.5h16S18 14 18 9Z"/><path d="M10.4 19a2 2 0 0 0 3.2 0"/></svg>';
-  function renderNotificationBell() {
-    const unread = state.notif.unreadLoaded ? (Number(state.notif.unread) || 0) : 0;
-    return `<button class="u-position-relative chip-btn" data-community-action="feed-notifications" aria-label="התראות${unread ? (unread === 1 ? ", התראה אחת חדשה" : `, ${unread} חדשות`) : ""}" aria-haspopup="dialog">${BELL_ICON}${unread ? `<span class="tab-badge" aria-hidden="true">${unread}</span>` : ""}</button>`;
-  }
-
   // ==== notifications ===================================================
   //
   // The client renders and marks read. Every notification row is created

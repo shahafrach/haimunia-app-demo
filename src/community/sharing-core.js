@@ -1,26 +1,14 @@
 // @ts-check
 "use strict";
-// ---- Sharing pipeline: the pure half ---------------------------------------
-//
-// What reaches a share card, and when each share offer appears, as functions of
-// their arguments only: no session, no DOM, no storage, no network. That is what
-// lets test/sharing-pipeline.test.mjs run it with no browser, and what makes
-// "an absolute weight is on the card only if the member chose to show it" a
-// property of one function (prCardData) instead of a habit of its callers.
-//
-//   * prCardData / weekCardData  - the exact object handed to
-//     boxlogShareCards.renderPrCard / renderWeekCard. Nothing else is passed.
-//   * detectInAppBrowser         - WhatsApp, Instagram and Facebook WebViews,
-//     where storage and home-screen install do not persist.
-//   * installOffer               - which "add to home screen" help applies.
-//   * inviteShareText            - the Hebrew message that travels with a link.
-//   * snapshot helpers and lastWeekOffer - the Sunday offer. circle_week answers
-//     only for the CURRENT week, so last week's card is drawn from the last
-//     snapshot of that week this device saw.
-//
-// Published on window.SharingCore, like src/community/circles-core.js, and
-// loaded after it: the week helpers read window.CirclesCore from inside
-// function bodies only.
+// ---- Sharing pipeline: the pure half ----
+// Functions of their arguments only (no session, DOM, storage or network), so
+// test/sharing-pipeline.test.mjs runs them without a browser, and "a weight is on the card only if
+// the member chose it" is a property of prCardData alone.
+//   prCardData / weekCardData: the exact object handed to boxlogShareCards.render*Card.
+//   detectInAppBrowser: WhatsApp, Instagram and Facebook WebViews (no lasting storage or install).
+//   installOffer, inviteShareText, and the snapshot helpers with lastWeekOffer (circle_week answers
+//   only for the current week, so last week's card comes from this device's last snapshot).
+// window.SharingCore, loaded after circles-core.js and reading CirclesCore inside bodies only.
 
   /** @type {any} */
   const sharingRoot = typeof window !== "undefined" ? window : globalThis;

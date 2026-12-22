@@ -639,8 +639,6 @@ function recentEntriesFor(id, days = 14, cap = 5) {
   return entriesFor(id).filter((e) => e.date >= cutoff).slice(0, cap);
 }
 // PERCENTAGE WORK OFF THE ESTIMATE.
-const PCT_STEPS = [95, 90, 85, 80, 75, 70, 65, 60];
-function roundToPlate(kg) { return Math.round(kg / 2.5) * 2.5; }
 function formatPlateKg(kg) { return Number.isInteger(kg) ? String(kg) : kg.toFixed(1); }
 
 // ---- The percentage CHIPS, gated on club_features.strength_percentages ---- (history: git log)
@@ -755,25 +753,6 @@ const TIER_POINTS = { bronze: 10, silver: 25, gold: 75 };
 const MILESTONE_POINTS = 25;
 const RX_POINTS = 15;
 const CAPSTONE_POINTS = 200;
-// Named like the box's own progression, not borrowed esports tiers - and
-// deliberately a different vocabulary than bronze/silver/gold so "you're
-// Gold level" (badge tier) and "you're at מתקדם" (overall level) never read
-// as the same claim. Thresholds step up non-linearly (Peloton: 0-99 / 100-
-// 1999 / 2000-14999), scaled to this app's much smaller point pool.
-const ATHLETE_LEVELS = [
-  { min: 0, name: "מתחיל" },
-  { min: 50, name: "מתמיד" },
-  { min: 200, name: "מנוסה" },
-  { min: 500, name: "מתקדם" },
-  { min: 900, name: brandChampionTitle() },
-];
-function athleteLevel(score) {
-  let level = ATHLETE_LEVELS[0];
-  for (const l of ATHLETE_LEVELS) { if (score >= l.min) level = l; }
-  const idx = ATHLETE_LEVELS.indexOf(level);
-  const next = ATHLETE_LEVELS[idx + 1] || null;
-  return { name: level.name, min: level.min, next };
-}
 
 // One rule for every place a PR is counted: nothing is a record until there is something to beat
 // (MIN_ENTRIES_BEFORE_PR entries on EARLIER days, BL-122), and a day holds at most one record per lift.
@@ -1530,8 +1509,6 @@ function buildMomentModel(date, extra) {
   if (model.wodPr && model.level === 0) model.level = 1;
   return model;
 }
-const MOMENT_STAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z"/></svg>';
-function momentSet(w, r) { return `<span class="num">${bidiUnit(setText({ weight: w, reps: r, sets: 1 }))}</span>`; }
 // ---- The done screen (BL-103, brand/s4 flow.png frames 4 and 5) -----------------------------
 // A calm sheet: the check draws, what was saved, and on a record the estimated 1RM counting up
 // from the old best with the gain; the week line when the target is met; which circles will see
@@ -3910,7 +3887,6 @@ function setPctIncrement(inc) {
 // them synchronously before first paint, they are not training data, and
 // "clear all data" leaves them alone. src/theme.js owns keys, values and stamping; this file
 // holds the state and draws the controls (theme, transparency, and the BL-132 style).
-const THEME_KEY = BoxLogTheme.KEYS.theme;
 let themePref = BoxLogTheme.DEFAULTS.theme;
 let transparencyPref = BoxLogTheme.DEFAULTS.transparency;
 let stylePref = BoxLogTheme.DEFAULTS.style;
@@ -3918,7 +3894,6 @@ function loadThemePref() {
   const stored = BoxLogTheme.read(localStorage);
   themePref = stored.theme; transparencyPref = stored.transparency; stylePref = stored.style;
 }
-function resolvedTheme() { return BoxLogTheme.resolveTheme(themePref); }
 function syncThemeColorMeta() { BoxLogTheme.syncChromeColor(document); }
 function applyThemePref() {
   BoxLogTheme.apply(document, { theme: themePref, transparency: transparencyPref, style: stylePref });
@@ -4015,8 +3990,6 @@ function renderAppearanceSection(scope) {
     </div>${themeNote}
   </div>`;
 }
-// Kept for the callers that drew the old three-state row.
-function renderThemeRow() { return renderAppearanceSection(); }
 
 const LAST_EXPORT_KEY = "haimunia-demo:lastExportAt";
 let lastExportAt = null;
@@ -4696,8 +4669,6 @@ function setTextScalePref(pref) {
   const field = document.getElementById("textScaleField");
   if (field) field.outerHTML = renderTextScaleRow();
 }
-// Same migration as renderThemeRow() above, same reasoning.
-//
 // Two steps, not the three design spec 4.3 asks for. `xlarge` was REMOVED
 // from this control after direct member feedback that it was too big, and
 // test/text-scale.test.mjs plus scripts/browser-check/text-scale.mjs both
@@ -7625,7 +7596,6 @@ function findFieldByIdentity(key) {
 let lastTabBarHtml = null;
 let lastSideRailHtml = null;
 let lastNavMenuHtml = null;
-let lastSettingsHtml = null;
 function render() {
   let content;
   // WHICH TOP-LEVEL TAB IS ON SCREEN, published for cloud.js (2026-09-15). (history: git log)

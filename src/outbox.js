@@ -1,89 +1,33 @@
-// Launch-readiness audit, RELIABILITY: the community write outbox.
-//
-// THE GAP THIS CLOSES. README.md has always advertised "an IndexedDB outbox
-// retries writes after connectivity returns", and that was true - for
-// private_records only, the offline training log's own sync channel
-// (flushOutbox() in cloud.js). Not one community write went through it: a
-// post, comment, cheer, RSVP or coach progress entry made with no
-// connection simply failed, showed an error, and was gone. The member
-// retyped it or lost it. That is the gap RELIABILITY_AUDIT.md recorded, and
-// this file is the queue that closes it.
-//
-// WHY A SEPARATE QUEUE from the private_records one. They have genuinely
-// different semantics and merging them would make both worse:
-//   * private_records is a LAST-WRITE-WINS mirror of local state, keyed
-//     (user, record_type, record_id). Re-sending it is free, order does not
-//     matter, and a superseded row can be dropped.
-//   * a community write is an EVENT. Sending it twice creates two posts,
-//     order matters (a comment must not precede its post), and a permanent
-//     failure has to be shown to the member rather than silently retried.
-// So this queue is FIFO, attempt-counted, backed off, and surfaces its own
-// failures; the private_records one stays exactly as it is.
-//
-// TRANSPORT-AGNOSTIC ON PURPOSE. This file never imports the Supabase
-// client and never names an RPC. cloud.js registers one handler per action
-// via registerHandler(); the queue only knows how to persist, order, retry
-// and report. That is what makes it testable in jsdom with no network, and
-// it is why the whole engine can be exercised without a backend.
-//
-// EVERY QUEUED OP CARRIES AN IDEMPOTENCY KEY, generated once at enqueue and
-// persisted with the row. That key is what makes retry safe: the server
-// side (202609060014) returns the original result for a repeated key
-// instead of writing again. A key generated per ATTEMPT would defeat the
-// entire mechanism, so it is written once, at enqueue, and never
-// regenerated - including across a browser restart, because it lives in
-// IndexedDB with the row.
+// The community write outbox (launch-readiness audit, RELIABILITY): a post, comment or reaction
+// made offline is queued instead of lost.
+// A separate queue from private_records (flushOutbox() in cloud.js, last-write-wins, free to
+// resend): a community write is an EVENT, so this one is FIFO (a comment never precedes its post),
+// attempt-counted, backed off, and shows its failures.
+// Transport-agnostic: cloud.js registers one handler per action; this file persists, orders,
+// retries and reports, so it runs in jsdom with no network.
+// Every row carries an idempotency key minted once at enqueue and stored with it (across
+// restarts); the server (202609060014) answers a repeated key with the original result.
 (function () {
   "use strict";
 
-  // Five attempts with exponential backoff: ~1s, 2s, 4s, 8s, 16s. After
-  // that the row is `failed` and waits for the member, rather than
-  // retrying forever against something that is clearly not going to work.
+  // Five attempts, backoff ~1, 2, 4, 8, 16 s; then `failed`, waiting for the member.
   var MAX_ATTEMPTS = 5;
   var BASE_DELAY_MS = 1000;
   var MAX_DELAY_MS = 60000;
 
-  // ---- SILENT ROWS -------------------------------------------------------
-  //
-  // A silent row is a measurement, not a member's action. Analytics is the
-  // only caller (cloud.js registers the `analytics_event` handler), and it
-  // arrives here because an offline event was being DROPPED outright - the
-  // insert rejected, analyticsTrack() swallowed it, and the row was gone. A
-  // member who trains in a basement with no signal was invisible in every
-  // number this app computes.
-  //
-  // It rides this queue's persistence, ordering and reconnect drain, and
-  // opts out of the three behaviours that exist for member WRITES and would
-  // be wrong for telemetry:
-  //
-  //   1. IT NEVER BECOMES `failed`, so it never reaches the member-visible
-  //      outbox surface. src/analytics.js's contract is that a failed
-  //      analytics write is invisible and a dropped row is acceptable; a
-  //      telemetry row sitting in a member's "these did not send" list with
-  //      a Retry button next to it would be a bug in both directions.
-  //      A silent row that exhausts its attempts, or hits a permanent
-  //      error, is deleted.
-  //   2. IT NEVER STOPS THE DRAIN. The FIFO stop-on-first-not-ready rule
-  //      exists so a comment cannot land before its post. Analytics has no
-  //      such causal chain, and a backed-off telemetry row that held up a
-  //      real post would turn a measurement into an outage.
-  //   3. IT IS CAPPED. post_impression fires once per card per feed
-  //      session, so browsing a cached feed offline can mint rows by the
-  //      hundred. Oldest-first trimming keeps the queue bounded, which is
-  //      the same trade fitProps() already makes for oversized props:
-  //      losing some telemetry beats an unbounded IndexedDB queue on
-  //      somebody's phone.
+  // ---- SILENT ROWS ----
+  // A silent row is analytics (the `analytics_event` handler), queued so an offline measurement is
+  // not dropped. Unlike a member's write it:
+  //   1. never becomes `failed` or reaches the member's outbox list; out of attempts or on a
+  //      permanent error it is deleted;
+  //   2. never stops the drain (only causal member writes need FIFO stop-on-first);
+  //   3. is capped, oldest first (post_impression can mint hundreds offline).
   var SILENT_MAX = 200;
 
-  // Errors that will never succeed on retry, so the row goes straight to
-  // `failed` without burning five attempts and ~30 seconds first. Matched
-  // against the server's own message text, which this repo's RPCs raise as
-  // stable, documented strings (see docs/community/contracts.md).
+  // Never succeed on retry: straight to `failed`. Matched against the RPCs' stable messages
+  // (docs/community/contracts.md).
   var PERMANENT_ERROR_RE = /not authorized|posting_restricted|recovery method required|at most|needs text or at least one photo|too many|invalid|not found|not an active participant/i;
-  // Auth expiry is neither transient-and-retryable-right-now nor permanent:
-  // the op is fine, the session is not. These pause the queue instead of
-  // consuming an attempt, so a member whose token lapsed mid-queue does not
-  // burn their retry budget before they have had a chance to sign back in.
+  // Auth expiry pauses the queue without spending an attempt: the op is fine, the session is not.
   var AUTH_ERROR_RE = /jwt|token|session|expired|refresh/i;
 
   var handlers = {};
