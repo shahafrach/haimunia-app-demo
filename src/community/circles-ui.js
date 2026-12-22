@@ -440,7 +440,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       : dkSplit(homeWeekStripHtml(sum) + (typeof window.renderPersonalTargetHtml === "function" ? window.renderPersonalTargetHtml() : "") + composer + fullLog, sum.hasData ? homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum) : homeTourHtml() + homeFirstRunHtml() + homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum), "home");
     return circleScene("home", "היום", (signedIn ? pendingTagsHtml() : "") + own, homeIntroHtml());
   }
-  function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }
 
   // ---- מעגלים (BL-105): one circle at a time; the name switches, the gear manages, the week leads ----
   const C4_ICONS = {
@@ -482,7 +481,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const out = [];
     for (let i = 0; i < 7; i++) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + i);
-      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const iso = localISODate(d);
       out.push({ date: iso, trained: false, today: iso === today, future: iso > today });
     }
     return out;
@@ -638,7 +637,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const thisStart = week[0].date;
     const d0 = new Date(thisStart + "T12:00:00");
     const p = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - 7, 12);
-    const lastStart = `${p.getFullYear()}-${String(p.getMonth() + 1).padStart(2, "0")}-${String(p.getDate()).padStart(2, "0")}`;
+    const lastStart = localISODate(p);
     const f = state.circles.feed[c.id];
     const rows = ((f && f.rows) || []).filter((r) => r.post_type === "POST_WORKOUT" || r.post_type === "POST_PR");
     const dayOf = (r) => String(r.occurred_on || r.published_at || "").slice(0, 10);

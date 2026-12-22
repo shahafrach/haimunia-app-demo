@@ -60,7 +60,7 @@ test("every chip, at every increment the member can choose, is a weight that can
     const rendered = chips(window);
     assert.equal(rendered.length, 10, "50 to 95 in steps of 5 is ten chips");
     assert.deepEqual(rendered.map((b) => Number(b.dataset.pct)), [95, 90, 85, 80, 75, 70, 65, 60, 55, 50],
-      "descending, for the reason PCT_STEPS is descending - the heaviest is the one being planned around");
+      "descending: the heaviest is the one being planned around");
 
     for (const chip of rendered) {
       const loadKg = Number(chip.dataset.kg);

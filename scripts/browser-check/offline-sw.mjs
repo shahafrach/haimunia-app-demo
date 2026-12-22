@@ -7,7 +7,9 @@
 //   2. a cold start (a new tab, as an app opened in airplane mode) opens to Home with the local
 //      log and the "אין חיבור" pill, and so does a shortcut URL (?tab=add);
 //   3. every tab of the app renders, with no page error;
-//   4. privacy.html and terms.html open, styled, with their fonts.
+//   4. privacy.html and terms.html open, styled, with their fonts;
+//   5. lie-fi (tech P1-3): online, but every request stalls 20 s. A cold start still shows the app
+//      within a few seconds, from the cached shell (it took 20.7 s with no timeout).
 // The backend is the in-page mock (lib/mockCloud.mjs) with no member signed in; nothing reaches a
 // real project.
 import { chromium } from "playwright";
@@ -32,7 +34,8 @@ for (const kind of [/\.woff2$/, /assets\/ill\/.+\.svg$/, /icon-.+\.png$/, /priva
   check(`the precache list holds ${kind.source}`, ASSETS.some((a) => kind.test(a)));
 }
 
-const { url, close } = await startStaticServer(projectRoot);
+let stallMs = 0;
+const { url, close } = await startStaticServer(projectRoot, { delay: () => stallMs });
 console.log(`Target: ${url} (local static server, real service worker, mocked backend)`);
 const browser = await chromium.launch();
 try {
@@ -107,6 +110,21 @@ try {
   }
   check("offline: no page error anywhere", pageErrors.length === 0, pageErrors.join(" | "));
   await ctx.setOffline(false);
+
+  // 5. Lie-fi: online, every request to the origin stalls 20 s.
+  stallMs = 20000;
+  const slow = await ctx.newPage();
+  await installMockCloud(slow);
+  const t0 = Date.now();
+  slow.goto(url, { waitUntil: "commit", timeout: 60000 }).catch(() => {});
+  const shown = await slow.waitForSelector("#app", { state: "visible", timeout: 30000 }).then(() => true, () => false);
+  const ms = Date.now() - t0;
+  console.log(`lie-fi cold start: #app visible after ${ms} ms`);
+  check("lie-fi: the app opens from the cached shell within 6 s, not after the 20 s stall", shown && ms < 6000, `${ms} ms`);
+  await dismissWelcomeModal(slow).catch(() => {});
+  check("lie-fi: Home shows the local log", /77\.5/.test(await slow.locator("#content").innerText().catch(() => "")));
+  stallMs = 0;
+  await slow.close();
   await ctx.close();
 } catch (e) {
   check("scenario ran", false, e && e.message);

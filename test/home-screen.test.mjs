@@ -142,6 +142,6 @@ test("the full log of the same lift is still one tap from Home", async () => {
 test("Home never renders the Circle gate", () => {
   const src = readFileSync(new URL("../src/community/circles-ui.js", import.meta.url), "utf8");
   const a = src.indexOf("function renderHomeScreen()");
-  const home = src.slice(src.indexOf("// ---- S4 Home"), src.indexOf("function ICONS_CHEVRON()")).split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
+  const home = src.slice(src.indexOf("// ---- S4 Home"), src.indexOf("// ---- מעגלים (BL-105)")).split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
   assert.ok(a > 0 && home.length > 100 && !home.includes("renderCircleGate"), "no Home function calls renderCircleGate");
 });

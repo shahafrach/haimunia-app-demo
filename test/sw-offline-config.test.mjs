@@ -33,7 +33,7 @@ function boot(fetchImpl) {
     addEventListener(type, fn) { listeners[type] = fn; },
     registration: {}, clients: { claim: async () => {} }, skipWaiting: async () => {},
   };
-  const ctx = vm.createContext({ self, caches, fetch: fetchImpl, Response, Request, URL, console, setTimeout, Promise });
+  const ctx = vm.createContext({ self, caches, fetch: fetchImpl, Response, Request, URL, console, setTimeout, clearTimeout, Promise });
   vm.runInContext(source, ctx);
   async function get(path) {
     let responded = null;
@@ -111,7 +111,7 @@ test("offline, the privacy page opens by either name, not the app shell", async 
   };
   const listeners = {};
   const self = { location: new URL(ORIGIN + "/sw.js"), addEventListener(t, fn) { listeners[t] = fn; }, registration: {}, clients: { claim: async () => {} }, skipWaiting: async () => {} };
-  vm.runInContext(source, vm.createContext({ self, caches, fetch: async () => { throw new TypeError("Failed to fetch"); }, Response, Request, URL, console, setTimeout, Promise }));
+  vm.runInContext(source, vm.createContext({ self, caches, fetch: async () => { throw new TypeError("Failed to fetch"); }, Response, Request, URL, console, setTimeout, clearTimeout, Promise }));
   for (const path of ["/privacy", "/privacy.html"]) {
     let responded = null;
     listeners.fetch({ request: { url: ORIGIN + path, mode: "navigate", method: "GET", headers: new Headers() }, respondWith(p) { responded = Promise.resolve(p); }, waitUntil() {}, preloadResponse: Promise.resolve(undefined) });
@@ -119,4 +119,48 @@ test("offline, the privacy page opens by either name, not the app shell", async 
     assert.equal(res.redirected, false, `${path}: a navigation cannot take a redirected response`);
     assert.equal(await res.text(), PAGE, `${path}: the privacy page, not the app shell`);
   }
+});
+
+// Tech P1-3 (lie-fi): navigation and cloud-config.js were network-first with no timeout, so on a
+// network that stalls (gym Wi-Fi) the installed app showed a blank screen for as long as it stalled
+// (20.7 s measured). Now a network that has not answered within a short wait yields to the cache.
+// The timer here fires at once and records its delay, so the test is fast and still checks the wait.
+function bootStalled({ network }) {
+  const delays = [];
+  const fakeTimeout = (fn, ms, ...a) => { delays.push(ms); return setTimeout(fn, 20, ...a); };
+  const cacheMap = new Map([[ORIGIN + "/index.html", () => new Response("<cached shell>", { status: 200 })], [ORIGIN + "/cloud-config.js", () => new Response(GOOD, { status: 200 })]]);
+  const caches = {
+    async open() {
+      return { async match(key) { const k = typeof key === "string" ? new URL(key, ORIGIN + "/").href : key.url; const f = cacheMap.get(k); return f ? f() : undefined; }, async put() {} };
+    },
+    async keys() { return []; }, async delete() { return true; }, async match() { return undefined; },
+  };
+  const listeners = {};
+  const self = { location: new URL(ORIGIN + "/sw.js"), addEventListener(t, fn) { listeners[t] = fn; }, registration: {}, clients: { claim: async () => {} }, skipWaiting: async () => {} };
+  vm.runInContext(source, vm.createContext({ self, caches, fetch: network, Response, Request, URL, console, setTimeout: fakeTimeout, clearTimeout() {}, Promise }));
+  async function get(path, mode) {
+    let responded = null;
+    listeners.fetch({ request: { url: ORIGIN + path, mode, method: "GET", headers: new Headers() }, respondWith(p) { responded = Promise.resolve(p); }, waitUntil() {}, preloadResponse: Promise.resolve(undefined) });
+    const res = await Promise.race([responded, new Promise((r) => setTimeout(r, 2000, null))]);
+    assert.ok(res, `${path}: the worker answered while the network still stalled`);
+    return res;
+  }
+  return { get, delays };
+}
+const stall = () => new Promise(() => {});
+
+test("lie-fi: a stalled navigation gets the cached shell after a short wait (2 to 3 s)", async () => {
+  const sw = bootStalled({ network: stall });
+  assert.equal(await (await sw.get("/", "navigate")).text(), "<cached shell>");
+  assert.ok(sw.delays.some((ms) => ms >= 2000 && ms <= 3000), `waits ${sw.delays}`);
+});
+
+test("lie-fi: a stalled cloud-config.js gets the last good copy", async () => {
+  const sw = bootStalled({ network: stall });
+  assert.equal(await (await sw.get("/cloud-config.js", "no-cors")).text(), GOOD);
+});
+
+test("lie-fi: a network that answers still wins over the cache (navigation stays network-first)", async () => {
+  const sw = bootStalled({ network: async () => new Response("<fresh shell>", { status: 200 }) });
+  assert.equal(await (await sw.get("/", "navigate")).text(), "<fresh shell>");
 });

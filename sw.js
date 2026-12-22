@@ -159,6 +159,11 @@ self.addEventListener("install", (e) => {
             .catch((err) => console.warn("[sw] precache miss:", url, err))
         )
       );
+      // Tech P1-3: the config is cached at install too, so the first cold start on a stalled
+      // network already has a last good copy to fall back to.
+      await fetch(CONFIG_KEY, { cache: "no-store" })
+        .then((res) => res.ok && !res.redirected && caches.open(CONFIG_CACHE).then((c) => c.put(CONFIG_KEY, res)))
+        .catch(() => {});
     })
   );
   // No skipWaiting() here on purpose. The page shows an update banner and the
@@ -305,6 +310,18 @@ self.addEventListener("notificationclick", (e) => {
 // worker's own location (works at any deploy base path, same as ASSETS'
 // own "./"-relative entries already assumed) and compared for an exact
 // pathname match instead.
+// The first of the network's answer and NET_WAIT ms; null on a timeout or a network error. Once a
+// request has timed out, the next 10 s do not wait again: the same cold start's config request
+// goes straight to the cache instead of adding a second NET_WAIT.
+const NET_WAIT = 2500;
+let stalledAt = -1e5;
+function withTimeout(p) {
+  let t;
+  const wait = Date.now() - stalledAt < 1e4 ? 0 : NET_WAIT;
+  const timer = new Promise((r) => { t = setTimeout(() => { stalledAt = Date.now(); r(null); }, wait); });
+  return Promise.race([p.catch(() => null), timer]).finally(() => clearTimeout(t));
+}
+
 function isPrecached(url) {
   return ASSETS.some((a) => new URL(a, self.location).pathname === url.pathname);
 }
@@ -332,17 +349,19 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname.endsWith("/cloud-config.js")) {
     e.respondWith(
       (async () => {
-        try {
-          const res = await fetch(req, { cache: "no-store" });
+        const net = fetch(req, { cache: "no-store" }).then((res) => {
           if (res && res.ok && !res.redirected) {
             const copy = res.clone();
             e.waitUntil(caches.open(CONFIG_CACHE).then((c) => c.put(CONFIG_KEY, copy)).catch(() => {}));
           }
           return res;
-        } catch (err) {
-          const cached = await caches.open(CONFIG_CACHE).then((c) => c.match(CONFIG_KEY)).catch(() => null);
-          return cached || new Response("window.HAIMUNIA_CONFIG={};", { headers: { "Content-Type": "application/javascript" } });
-        }
+        });
+        e.waitUntil(net.catch(() => {}));
+        // Lie-fi (tech P1-3): a stalled network falls back to the last good copy after NET_WAIT.
+        const res = await withTimeout(net);
+        if (res) return res;
+        const cached = await caches.open(CONFIG_CACHE).then((c) => c.match(CONFIG_KEY)).catch(() => null);
+        return cached || (await net.catch(() => null)) || new Response("window.HAIMUNIA_CONFIG={};", { headers: { "Content-Type": "application/javascript" } });
       })()
     );
     return;
@@ -354,25 +373,26 @@ self.addEventListener("fetch", (e) => {
   if (req.mode === "navigate") {
     e.respondWith(
       (async () => {
-        try {
-          const preload = await e.preloadResponse;
-          if (preload) return preload;
-          return await fetch(req);
-        } catch (err) {
-          const cache = await caches.open(CACHE);
-          // BL-134 (audit A-11): Cloudflare Pages answers /privacy.html with a redirect to /privacy,
-          // so offline the page is asked for by either name and its precached copy is a redirected
-          // response, which a navigation refuses. Both names are tried, and the copy is re-wrapped.
-          const url = new URL(req.url);
-          const pretty = /\/[^/.]+$/.test(url.pathname) ? new URL(url.pathname + ".html", url).href : null;
-          const hit =
-            (await cache.match(req, { ignoreSearch: true })) ||
-            (pretty && (await cache.match(pretty, { ignoreSearch: true }))) ||
-            (await cache.match("./index.html")) ||
-            (await cache.match("./"));
-          if (hit && hit.redirected) return new Response(hit.body, { status: hit.status, statusText: hit.statusText, headers: hit.headers });
-          return hit || new Response("offline", { status: 503, headers: { "Content-Type": "text/plain" } });
-        }
+        const net = Promise.resolve(e.preloadResponse).then((p) => p || fetch(req));
+        e.waitUntil(net.catch(() => {}));
+        // Lie-fi (tech P1-3): network first, but a network that has not answered within NET_WAIT
+        // no longer holds a blank screen; the cached shell answers. Updates are unaffected: they
+        // come from registration.update() reading sw.js, not from this handler.
+        const res = await withTimeout(net);
+        if (res) return res;
+        const cache = await caches.open(CACHE);
+        // BL-134 (audit A-11): Cloudflare Pages answers /privacy.html with a redirect to /privacy,
+        // so offline the page is asked for by either name and its precached copy is a redirected
+        // response, which a navigation refuses. Both names are tried, and the copy is re-wrapped.
+        const url = new URL(req.url);
+        const pretty = /\/[^/.]+$/.test(url.pathname) ? new URL(url.pathname + ".html", url).href : null;
+        const hit =
+          (await cache.match(req, { ignoreSearch: true })) ||
+          (pretty && (await cache.match(pretty, { ignoreSearch: true }))) ||
+          (await cache.match("./index.html")) ||
+          (await cache.match("./"));
+        if (hit && hit.redirected) return new Response(hit.body, { status: hit.status, statusText: hit.statusText, headers: hit.headers });
+        return hit || (await net.catch(() => null)) || new Response("offline", { status: 503, headers: { "Content-Type": "text/plain" } });
       })()
     );
     return;
