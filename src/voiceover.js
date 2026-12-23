@@ -61,10 +61,11 @@
   const pending = new Map();
   /** @type {Map<string, string>} a place -> the words waiting to be said */
   const pendingVal = new Map();
-  /** The words of a status node, without its buttons (a toast's "בטלו" is a control, not news). @param {Element} el */
+  /** The words of a status node, without its buttons (a toast's "בטלו" is a control, not news). A record's toast
+   *  text is itself a button (a tap opens the record, N4): its words are the news. @param {Element} el */
   function wordsOf(el) {
     const copy = /** @type {Element} */ (el.cloneNode(true));
-    copy.querySelectorAll("button, [aria-hidden='true']").forEach((b) => b.remove());
+    copy.querySelectorAll("button:not(.toast-card__text), [aria-hidden='true']").forEach((b) => b.remove());
     return (copy.textContent || "").replace(/\s+/g, " ").trim();
   }
   /** Says a status node once its words have held still (a counting number says only where it lands). Its
@@ -79,7 +80,10 @@
     clearTimeout(pending.get(key));
     pending.set(key, window.setTimeout(() => {
       pending.delete(key); pendingVal.delete(key);
-      if (!el.isConnected || silent(el) || !text || slots.get(key) === value) return;
+      // A render that redrew the node with the same words (Home's in-card toast) left the new one waiting on
+      // this timer: say it from the node now in its place.
+      const now = el.isConnected ? el : key[0] === "#" ? document.getElementById(key.slice(1)) : null;
+      if (!now || silent(now) || !text || slots.get(key) === value) return;
       slots.set(key, value);
       announce(text);
     }, 350));

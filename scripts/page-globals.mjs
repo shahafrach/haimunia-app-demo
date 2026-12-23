@@ -8,4 +8,6 @@ export const PAGE_GLOBALS = [
   // BL-142, scripts/live-check: the session, the WOD save path and the reminder setting the live check drives.
   "APP_VERSION", "allWods", "client", "loadReminderPrefs", "saveReminder", "saveWod", "wodById",
   "wodEntries", "wodMinutes", "wodRx",
+  // N3, big-log-speed: seeds two years of sets from the built-in movements.
+  "MOVEMENTS",
 ];

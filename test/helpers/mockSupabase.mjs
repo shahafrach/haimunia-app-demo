@@ -10,6 +10,54 @@
 // undetected (see community-sync-ordering.test.mjs for the source-text
 // version of that same guard; test/community-live-*.test.mjs are the
 // executing versions this file makes possible).
+// supabase/config.toml [api] max_rows.
+export const MAX_ROWS = 1000;
+// "or(a.gt.1,and(b.eq.\"x,y\",c.lt.2))" -> { or(row), and(row) } over the list's items.
+export function parseLogicTree(text) {
+  let i = 0;
+  function list(end) {
+    const items = [];
+    while (i < text.length && text[i] !== end) {
+      const at = i;
+      items.push(item());
+      if (text[i] === "," || i === at) i++;
+    }
+    i++;
+    return items;
+  }
+  function value() {
+    if (text[i] !== '"') { const m = /^[^,)]*/.exec(text.slice(i))[0]; i += m.length; return m; }
+    let out = "";
+    for (i++; i < text.length && text[i] !== '"'; i++) out += text[i] === "\\" ? text[++i] : text[i];
+    i++;
+    return out;
+  }
+  function item() {
+    const logic = /^(or|and)\(/.exec(text.slice(i));
+    if (logic) {
+      i += logic[0].length;
+      const kids = list(")");
+      if (kids.some((k) => !k)) return null;
+      return logic[1] === "or" ? (r) => kids.some((k) => k(r)) : (r) => kids.every((k) => k(r));
+    }
+    const head = /^([a-z_]+)\.(eq|gt|gte|lt|lte)\./.exec(text.slice(i));
+    if (!head) { value(); return null; }
+    i += head[0].length;
+    const v = value();
+    const [, col, op] = head;
+    return (r) => {
+      const x = r[col];
+      if (x === null || x === undefined) return false;
+      const y = typeof x === "number" ? Number(v) : v;
+      return op === "eq" ? x === y : op === "gt" ? x > y : op === "gte" ? x >= y : op === "lt" ? x < y : x <= y;
+    };
+  }
+  i = 0;
+  const top = list("\u0000");
+  if (!top.length || top.some((k) => !k)) return null;
+  return { or: (r) => top.some((k) => k(r)) };
+}
+
 export function createMockSupabase(seedTables = {}, mockOpts = {}) {
   const db = {};
   for (const [table, rows] of Object.entries(seedTables)) db[table] = rows;
@@ -242,13 +290,15 @@ export function createMockSupabase(seedTables = {}, mockOpts = {}) {
       gte(col, val) { filters.push((r) => r[col] >= val); return api; },
       lte(col, val) { filters.push((r) => r[col] <= val); return api; },
       in(col, vals) { const set = new Set(vals || []); filters.push((r) => set.has(r[col])); return api; },
-      // BL-143: "a.gt.x,b.gt.y" (the private_records pull) filters; any other tree stays a no-op.
+      // A PostgREST logic tree: "a.gt.x,b.eq.\"y\"", nested or(...) / and(...) (the private_records
+      // pull and every paged read's keyset). eq, gt, gte, lt, lte; any other tree stays a no-op.
       or(text) {
-        const parts = String(text || "").split(",").map((p) => /^([a-z_]+)\.gt\.(.+)$/.exec(p.trim()));
-        if (parts.length && parts.every(Boolean)) filters.push((r) => parts.some((m) => r[m[1]] != null && r[m[1]] > m[2].replace(/^"|"$/g, "")));
+        const pred = parseLogicTree(String(text || ""));
+        if (pred) filters.push((r) => pred.or(r));
         return api;
       },
-      order(col, opts) { api._orderCol = col; api._orderAsc = !opts || opts.ascending !== false; return api; },
+      // Every call adds a sort key, as postgrest-js does (it appends to the order parameter).
+      order(col, opts) { (api._order = api._order || []).push([col, !opts || opts.ascending !== false]); return api; },
       // COMM-231. Was a no-op until the members directory needed a real
       // page-size cap on a direct .from("profiles") read to test against
       // (rather than an RPC, which every other paginated surface here
@@ -326,8 +376,17 @@ export function createMockSupabase(seedTables = {}, mockOpts = {}) {
           return { error: null };
         }
         let matched = rows(table).filter((r) => filters.every((f) => f(r)));
-        if (api._orderCol) matched = matched.slice().sort((a, b) => (a[api._orderCol] > b[api._orderCol] ? 1 : -1) * (api._orderAsc ? 1 : -1));
+        if (api._order) {
+          matched = matched.slice().sort((a, b) => {
+            for (const [col, asc] of api._order) if (a[col] !== b[col]) return (a[col] > b[col] ? 1 : -1) * (asc ? 1 : -1);
+            // A full tie keeps the order this mock always gave one sort key (tests rely on it).
+            return api._order[0][1] ? -1 : 1;
+          });
+        }
         if (api._limit != null) matched = matched.slice(0, api._limit);
+        // tech P1-2: PostgREST answers at most max_rows rows (supabase/config.toml: 1000), whatever
+        // limit() asked for. A read that needs more has to page.
+        matched = matched.slice(0, MAX_ROWS);
         return { data: matched, error: null };
       },
       then(onFulfilled, onRejected) { return Promise.resolve(api._resolve()).then(onFulfilled, onRejected); },

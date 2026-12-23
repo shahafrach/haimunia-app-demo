@@ -145,3 +145,24 @@ test("tombstones older than 90 days are pruned", async () => {
   assert.equal(await w.dbPruneDeletions(t + 91 * day), 1, "gone after 90");
   assert.equal(await w.dbGetDeletion("strength_entry", "old-set"), null);
 });
+
+// N5 (lab persona R, "click timeout" in step 2): tab 1 has the edit sheet open on the set when tab 2's delete reaches
+// it through a reload from the shared IndexedDB (its pull, cloud.js). The sheet has nothing left to show, so it drew
+// nothing, but its state stayed open: the page kept its scroll lock and the dialog registry still said "a dialog is
+// open", so the back gesture and Escape went to a sheet nobody could see. A reload that drops the entry closes it.
+test("the edit sheet is open in tab 1 when tab 2's delete arrives: the sheet closes for real, no scroll lock is left", async () => {
+  const { one, two, mov, entry } = await twoTabsWithOneSet();
+  // The first set's celebration and whatever follows it: close them, so the edit sheet is the only dialog.
+  for (let i = 0; i < 5 && one.currentAppDialog(); i++) one.currentAppDialog().close();
+  assert.equal(one.currentAppDialog() && one.currentAppDialog().overlayId, undefined, "nothing open before the edit");
+  one.openEditSheet(entry.id);
+  assert.ok(one.document.getElementById("editSheetOverlay"), "tab 1 shows the edit sheet");
+  assert.equal(one.document.body.style.overflow, "hidden", "the page under the sheet is locked");
+  await two.deleteEntry(entry.id);
+  await one.reloadFromDb();
+  one.render();
+  assert.equal(one.entriesFor(mov.id).length, 0, "tab 1 no longer has the set");
+  assert.equal(one.document.getElementById("editSheetOverlay"), null, "no edit sheet on the screen");
+  const left = one.currentAppDialog(); assert.equal(left, null, "no dialog is left open behind the screen: " + (left && left.overlayId));
+  assert.equal(one.document.body.style.overflow, "", "the page scrolls again");
+});

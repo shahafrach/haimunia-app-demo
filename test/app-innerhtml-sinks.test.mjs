@@ -174,8 +174,12 @@ test("the sink count is pinned, so a new sink is a deliberate decision", () => {
   // 40 -> 41 (BL-75): the calendar's link to a past month's recap (#calRecapLink): a month built from
   // two numbers and MONTH_NAMES, both through esc().
   // 41 -> 42 (BL-27): the toast dock (#appToastDock, renderToastBar: esc'd message and fixed action labels).
-  assert.equal(count, 42,
-    `app.js has ${count} innerHTML/outerHTML sinks, expected 42. If you added one, verify its interpolations are escaped and update this number; if you removed one, just update it.`);
+  // 42 -> 43 (N4): the WOD builder's "last time" line (#wodBuilderNameLast, wodLastHtml: esc'd date and id,
+  // bidiUnit'd result, fixed labels).
+  // 43 -> 44 (N3): History's deferred lift grids (fillRecGrids, [data-rec-grid-later]): the same
+  // records.js liftGridHtml markup the page already renders inline (formatted numbers and dates, esc'd text).
+  assert.equal(count, 44,
+    `app.js has ${count} innerHTML/outerHTML sinks, expected 44. If you added one, verify its interpolations are escaped and update this number; if you removed one, just update it.`);
 });
 
 test("esc() is a single shared definition, so there is one escaping rule and not several", () => {

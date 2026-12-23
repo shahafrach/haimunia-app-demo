@@ -107,12 +107,15 @@ test("navigator.storage.persist() is requested at boot, best-effort", () => {
 test("an iOS-specific install banner exists, independent of the Chrome/Android beforeinstallprompt banner", () => {
   assert.match(appJs, /function isIOSDevice\(\)/);
   assert.match(appJs, /function maybeShowIOSInstallBanner\(\)/);
-  assert.match(appJs, /if \(!isIOSDevice\(\) \|\| isStandalone\(\)\) return;/);
+  // N4 (daily P2-7): the gate moved into iosHintDue(), which returns false instead of bailing out.
+  assert.match(appJs, /if \(!isIOSDevice\(\) \|\| isStandalone\(\)\) return(?: false)?;/);
+  assert.match(appJs, /function maybeShowIOSInstallBanner\(\) \{[^]*?iosHintDue\(\)/);
 });
 
 test("the stale-local-export reminder threshold tightens for anyone not already covered by automatic cloud sync", () => {
   const fn = appJs.slice(appJs.indexOf("function renderSettingsBody"), appJs.indexOf("function renderSettingsBody") + 1200);
-  assert.match(fn, /window\.cloudSyncActive/);
+  // daily P1-2: an anonymous backup opens only in this browser, so it covers nobody (cloudBackupReal).
+  assert.match(fn, /window\.cloudBackupReal/);
   assert.match(fn, /cloudCovered \? 30 : 5/);
 });
 

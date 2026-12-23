@@ -72,7 +72,7 @@ function liftSessionsHtml(list) {
   const days = [...byDay.keys()].sort();
   // BL-115: "שיא" only on a set that beat the best before it (the same rule as the day rows).
   const celebratableIds = celebratablePrEntryIds();
-  const estOf = (e) => Number(e.est1RM) || estimate1RM(e.weight, e.reps) || 0;
+  const estOf = entryE1rm;
   let prevBest = 0;
   const rows = days.map((d) => {
     const day = byDay.get(d).slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
@@ -81,21 +81,21 @@ function liftSessionsHtml(list) {
     const best = lifts.length ? lifts.reduce((b, e) => (estOf(e) > estOf(b) ? e : b)) : null;
     const bestEst = best ? estOf(best) : 0;
     let trend = "";
-    if (best && prevBest > 0) {
+    if (bestEst > 0 && prevBest > 0) {
       const diff = Math.round((bestEst - prevBest) * 2) / 2;
       trend = diff > 0 ? `<span class="sess-row__trend is-up" aria-label="${esc(`עלייה של ${halfKg(diff)} ק״ג ב${EST_LABEL}`)}">▲ <span class="num">${esc(halfKg(diff))}</span></span>`
         : diff < 0 ? `<span class="sess-row__trend" aria-label="${esc(`ירידה של ${halfKg(-diff)} ק״ג ב${EST_LABEL}`)}">▼ <span class="num">${esc(halfKg(-diff))}</span></span>`
         : `<span class="sess-row__trend" aria-label="ללא שינוי">=</span>`;
     }
-    if (best) prevBest = bestEst;
+    if (bestEst > 0) prevBest = bestEst;
     const expanded = [];
     for (const e of lifts) for (let k = 0; k < Math.max(1, Math.min(20, Number(e.sets) || 1)); k++) expanded.push({ weight: Number(e.weight) || 0, reps: Number(e.reps) || 1 });
     const n = expanded.length + holds.reduce((k, e) => k + Math.max(1, Number(e.sets) || 1), 0);
     const pr = day.some((e) => isFlameworthyEntry(e, celebratableIds));
     const line = expanded.length ? sessionWeightsHtml(expanded, -1) : `<span class="num">${bidiUnit(holds.map((e) => setText(e)).join(" · "))}</span>`;
-    const sets = day.map((e) => `<button class="row" data-action="edit-entry" data-id="${esc(e.id)}"><span class="row__main"><b><span class="num">${bidiUnit(setText(e))}</span>${isFlameworthyEntry(e, celebratableIds) ? ' <span class="tag">שיא</span>' : ""}</b>${e.type !== "duration" && e.weight > 0 ? `<span>${EST_SHORT} <span class="num">${esc(estKgText(estOf(e)))}</span></span>` : ""}</span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("");
+    const sets = day.map((e) => `<button class="row" data-action="edit-entry" data-id="${esc(e.id)}"><span class="row__main"><b><span class="num">${bidiUnit(setText(e))}</span>${isFlameworthyEntry(e, celebratableIds) ? ' <span class="tag">שיא</span>' : ""}</b>${estOf(e) > 0 ? `<span>${EST_SHORT} <span class="num">${esc(estKgText(estOf(e)))}</span></span>` : ""}</span><span class="chev" aria-hidden="true">${ICONS.chevronsLeft}</span></button>`).join("");
     return `<details class="sess-row" data-lift-session="${esc(d)}"><summary><span class="sess-row__head"><b class="num">${esc(fmtDate(d))}</b><span><span class="num">${n}</span> ${n === 1 ? "סט" : "סטים"}</span>${pr ? '<span class="tag">שיא</span>' : ""}${trend}</span>
-      <span class="sess-row__line">${line}</span>${best ? `<span class="sess-row__best">הכי טוב: <span class="num">${bidiUnit(setText({ ...best, sets: 1 }))}</span> · ${EST_SHORT} <span class="num">${esc(estKgText(bestEst))}</span></span>` : ""}</summary>
+      <span class="sess-row__line">${line}</span>${best ? `<span class="sess-row__best">הכי טוב: <span class="num">${bidiUnit(setText({ ...best, sets: 1 }))}</span>${bestEst > 0 ? ` · ${EST_SHORT} <span class="num">${esc(estKgText(bestEst))}</span>` : ""}</span>` : ""}</summary>
       <div class="rows">${sets}</div></details>`;
   }).reverse();
   return `<p class="day-h">אימונים, לפי יום</p><div class="sess-rows">${rows.join("")}</div>`;
@@ -143,9 +143,9 @@ function renderRepMaxRow(m, list) {
 // training day on or before a month ago and a year ago (each with its date). Same estimate and rounding as
 // the card above it; drawn in the rep-max cells so every app style dresses it the same way.
 function liftThenNowHtml(list) {
-  const days = bestPerDay(list.filter((e) => e.type !== "duration"), (e) => Number(e.est1RM) || estimate1RM(e.weight, e.reps));
+  const est = entryE1rm;
+  const days = bestPerDay(list.filter((e) => est(e) > 0), est);
   if (days.length < 2) return "";
-  const est = (e) => Number(e.est1RM) || estimate1RM(e.weight, e.reps);
   const last = days[days.length - 1];
   const at = (n) => { const cut = localISODateDaysAgo(n); let hit = null; for (const d of days) if (d.date <= cut && d !== last) hit = d; return hit; };
   const cells = [["לפני שנה", at(365)], ["לפני חודש", at(30)]].filter((c) => c[1]);
@@ -160,12 +160,12 @@ function renderLiftPage(m, byExercise) {
   const g = liftGain(list);
   const back = `<div class="phead"><button type="button" class="icon-round" data-action="select-history" data-id="${esc(m.id)}" aria-label="חזרה לשיאים">${HOME_ICONS.back}</button><h2 class="phead__title"><bdi>${esc(movementHeName(m))}</bdi></h2></div>`;
   let summary = "";
-  let lead = "";
+  // BL-120: lead with what was lifted: the heaviest set, then the best per rep count, then the estimate (none
+  // for a lift logged only above 10 reps, P2-5).
+  const top = bestLiftedSetFor(m.id);
+  const lead = top ? `<div class="card lift-top" data-lift-top="1"><p class="eyebrow">הסט הכי כבד</p><p class="lift-top__big mono">${bidiUnit(setText(top))}</p><p class="lift-card__since">${esc(fmtDate(top.date))}</p></div>` : "";
   if (g) {
-    const days = bestPerDay(list.filter((e) => e.type !== "duration"), (e) => e.est1RM).map((e) => ({ date: fmtDate(e.date), v: estKgText(Number(e.est1RM) || estimate1RM(e.weight, e.reps)) }));
-    // BL-120: lead with what was lifted: the heaviest set, then the best per rep count, then the estimate.
-    const top = bestLiftedSetFor(m.id);
-    lead = top ? `<div class="card lift-top" data-lift-top="1"><p class="eyebrow">הסט הכי כבד</p><p class="lift-top__big mono">${bidiUnit(setText(top))}</p><p class="lift-card__since">${esc(fmtDate(top.date))}</p></div>` : "";
+    const days = bestPerDay(list.filter((e) => entryE1rm(e) > 0), entryE1rm).map((e) => ({ date: fmtDate(e.date), v: estKgText(entryE1rm(e)) }));
     summary = `<div class="card lift-card"><p class="eyebrow">${EST_LABEL}</p><p class="lift-card__big mono">${bidiUnit(`${estKgText(g.best)} ק״ג`)}</p>
     <p class="lift-card__since">${g.ests.length > 1 && g.pct > 0.05 ? `<span class="tag"><span class="num">${esc(gainPctText(g.pct))}</span></span> ` : ""}מאז ${esc(fmtDate(g.firstDate))}</p>${renderLiftChart(days.map((d) => ({ date: d.date, v: Number(d.v) })), "ק״ג")}</div>`;
   } else {
@@ -193,8 +193,14 @@ async function saveEditSheet() {
   if (es.type === "duration") durationSeconds = es.durationSeconds;
   logDate = e.date; logDateExplicitlyChosen = true; editingEntryId = e.id;
   editSheet = null;
+  // N4 (daily P2-2): the card's next set came from this row; after a fix it comes from the fixed row
+  // (unless the member already changed the card's numbers by hand).
+  const card = homeComposer, cardSets = card.step === "num" && card.ex === e.exerciseId ? homeSetEntries(card) : [];
+  let follows = cardSets.length > 0 && cardSets[cardSets.length - 1].id === e.id;
+  if (follows) { homeApplyPlan(); follows = weight === keep.weight && reps === keep.reps && sets === keep.sets; weight = es.weight; reps = es.reps; sets = es.sets; }
   try { await saveSet(); }
   finally {
+    if (follows && !appConfirmDialog) { homeApplyPlan(); keep.weight = weight; keep.reps = reps; keep.sets = sets; }
     // A save stopped by the unusual-weight question finishes from that question, with this state.
     if (!appConfirmDialog) {
       selectedId = keep.selectedId; movementExplicitlyChosen = keep.movementExplicitlyChosen; logEntryType = keep.logEntryType;

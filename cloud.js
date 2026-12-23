@@ -458,34 +458,9 @@
   }
 
   function rerender() { if (typeof window.render === "function") window.render(); }
-  // COALESCED RERENDER, for data that ARRIVES rather than data the member
-  // just changed.
-  //
-  // rerender() rebuilds the whole tab with one innerHTML write. That is a
-  // measured, deliberate architecture (COMM-366's spike: ~4.9 ms, kept on
-  // purpose) and it is fine ONCE. It is not fine N times in a row, and three
-  // loaders here are per-item: ensureReactionsLoaded() fires one
-  // loadReactionsFor() per rendered post card, and resolveAvatarUrl() /
-  // resolvePhotoUrl() fire one signed-URL request per distinct image. Each
-  // response independently called rerender(), so every card that came back
-  // rebuilt the entire tab again.
-  //
-  // MEASURED, not assumed (scripts/browser-check/feed-rerender-storm.mjs):
-  // one scroll to the bottom of a 30-post feed cost 11 full rebuilds, 8 of
-  // them from loadReactionsFor alone. Every one of those 8 threw away and
-  // rebuilt the DOM the previous one had just built, and each is a point
-  // where focus, caret and scroll have to be restored by hand.
-  //
-  // requestAnimationFrame is the right window: responses that land in the
-  // same frame paint once, and a frame is exactly the granularity the screen
-  // can show anyway. jsdom provides rAF under pretendToBeVisual (which
-  // test/helpers/boot.mjs sets), and the setTimeout fallback keeps this
-  // working anywhere it does not.
-  //
-  // NOT used for anything the member did. A tap, a toggle, a submit still
-  // calls rerender() synchronously: those need the DOM to reflect the action
-  // before the handler returns, and deferring them by a frame would be a
-  // visible lag on the one path where responsiveness is the whole point.
+  // COALESCED RERENDER, for data that ARRIVES (one rerender() per reaction or signed URL cost 11
+  // full rebuilds per feed scroll, feed-rerender-storm.mjs). Responses in one animation frame paint
+  // once. Never for what the member did: a tap still calls rerender() synchronously.
   let rerenderScheduled = false;
   function scheduleRerender() {
     if (rerenderScheduled) return;
@@ -494,29 +469,10 @@
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(flush);
     else setTimeout(flush, 0);
   }
-  // WHERE A CONFIRMATION APPEARS DECIDES WHETHER IT IS SEEN.
-  //
-  // state.ui.message is this app's single notice channel - 66 success
-  // confirmations route through it ("הפוסט פורסם", "ההזמנה נוצרה",
-  // "הפריט הוצמד"...). It rendered as a static line directly under the
-  // sub-tab bar, at the very top of the document. Every control that raises
-  // one of those messages is somewhere else: the invite panels, the
-  // moderation queue, a post's own action row - all reached by scrolling well
-  // past that line. So the confirmation painted off-screen, above where the
-  // member or coach was actually looking. Feedback that exists and cannot be
-  // seen is, to the person tapping, no feedback: reported as "I don't know if
-  // I copied the text".
-  //
-  // Two faults, both fixed here:
-  //   POSITION - anchored to the VIEWPORT now, just above the fixed bottom
-  //     bar, so it appears where the eye already is whatever the scroll.
-  //     role="status" is kept, so it is announced and not merely drawn.
-  //   STALENESS - it was cleared in exactly three places, so a confirmation
-  //     could survive later navigation and be read as the answer to something
-  //     else entirely. It now clears itself.
-  //
-  // Per-control feedback (markCopied) still wins wherever the answer is about
-  // one button among several; this channel is for everything else.
+  // state.ui.message, the one notice channel: anchored to the viewport above the bottom bar (a
+  // line at the top of the page painted off-screen), role="status", and it clears itself so it is
+  // never read as the answer to something later. Per-control feedback (markCopied) wins where it
+  // applies.
   let messageTimer = null;
   function setMessage(message) {
     state.ui.message = message || "";
@@ -529,13 +485,6 @@
       }, 6000);
     }
     rerender();
-  }
-  // Cleared by markCopied() so a "הועתק ✓" from one control cannot linger
-  // on screen after another copy, or after a panel is closed and reopened.
-  let copyResetTimer = null;
-  function participantsLabel(n) {
-    const count = Number(n) || 0;
-    return count === 1 ? "משתתף אחד" : `${count} משתתפים`;
   }
   // Live bug hunt (2026-09-11): admin/coach surfaces (invite lists, member
   // rows, ghost invites, the directory profile sheet) printed a raw ISO
@@ -551,36 +500,9 @@
     if (!m) return s;
     return `${Number(m[3])}.${Number(m[2])}.${Number(m[1])}`;
   }
-  function todayIso() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  }
-  // A REJECTED SUBMIT MUST NOT EMPTY THE FORM.
-  //
-  // Live bug hunt, fresh round 2 (2026-09-15) - HIGH, reproduced live on all
-  // three forms of the join path. This calls rerender(), which replaces
-  // #content's innerHTML wholesale, and these inputs are written as plain
-  // HTML with no value= bound back to state. So a password one character
-  // short of ten wiped the USERNAME too; a taken username wiped the password
-  // and its confirmation; a mistyped login password wiped the username on
-  // every attempt; an invalid club handle wiped a perfectly good display name
-  // and bio.
-  //
-  // Every member creates an account through this path exactly once, on a
-  // phone, in an RTL app with LTR credential fields, and there is no
-  // self-service password reset to fall back on. Being made to retype
-  // everything because one rule was missed is the kind of friction that ends
-  // a signup.
-  //
-  // Restored from the DOM rather than by binding every input to state: the
-  // invite-code field already does the state-binding version
-  // (state.ui.inviteCodeDraft) and it takes a dedicated state key, a render
-  // site and an input handler per field. This is one place, works for every
-  // form, and cannot drift out of sync with what the member actually typed.
-  //
-  // ONLY ON REJECTION. Clearing errors after a SUCCESSFUL submit calls this
-  // too, and a form that refilled itself on success would be worse than the
-  // bug - so the snapshot is restored only when there is an error to show.
+  // A REJECTED SUBMIT MUST NOT EMPTY THE FORM. rerender() replaces the form, so a short password
+  // also wiped the username. The typed values are read from the DOM and restored, only when there
+  // is an error to show (a form that refilled after success would be worse).
   function captureFormValues(form) {
     const out = {};
     if (!form || !form.elements) return out;
@@ -652,26 +574,10 @@
   // human typed, and there the failure is far worse than a misplaced "@". A
   var bidiText = window.BoxLogSafe.bidiText;
   const bidiHtml = window.BoxLogSafe.bidiHtml;
-  // bidiUnit is the third: a MEASUREMENT (a number plus a Hebrew unit or a
-  // Hebrew count word) whose base direction is stated RTL rather than
-  // inferred. Every `.mono` readout in this file and in src/community/*.js
-  // that puts a Hebrew word next to a number needs it - `.mono` declares
-  // `direction:ltr`, which is right for a bare number and wrong the moment a
-  // Hebrew word joins it (a challenge's "5 / 3 שבועות", a post's
-  // "40% מהיעד הושלמו"). See the "CONTAINER level" section in
-  // safe-helpers.js.
-  //
-  // The example that used to stand here was the feed's own streak chip, and
-  // it is no longer an example of anything: streakDaysHtml() puts only the
-  // digits inside `.mono`, so that row needs no isolation at all.
-  // test/community-feed-polish.test.mjs scans this whole file for the old
-  // phrasing and fails on it, comment or code - correctly, because a stale
-  // example in a comment is how the old shape gets copied back in.
-  // `var`, like bidiText directly above and for the identical reason: app.js
-  // binds the same helper at ITS top level, and these two classic scripts
-  // share one global lexical environment. `var` + `var` binding the identical
-  // frozen function is legal; a `const` on either side is a redeclaration
-  // SyntaxError that takes the whole app down at parse time.
+  // bidiUnit: a measurement (number plus Hebrew unit or count word) with a stated RTL base, for
+  // every `.mono` readout that puts a Hebrew word by a number (see safe-helpers.js, CONTAINER).
+  // `var`, as above: app.js binds the same frozen function at its top level, and a `const` on
+  // either side is a redeclaration SyntaxError at parse time.
   var bidiUnit = window.BoxLogSafe.bidiUnit;
   var bidiUnitHtml = window.BoxLogSafe.bidiUnitHtml;
 
@@ -707,23 +613,10 @@
   for (const t of TERM_GLOSSARY) TERM_BY_ID[t.id] = t;
   function termById(id) { return TERM_BY_ID[String(id || "")] || null; }
 
-  // ---- Tier 2's off-switches -----------------------------------------------
-  // Two of them, and they are different things on purpose (spec 3.5).
-  //
-  //   AUTO-RETIRE is the one that matters. After a member has opened three
-  //   term sheets they have demonstrated they know how this works, so the
-  //   circles stop being PAINTED app-wide. The terms stay tappable and the
-  //   glossary stays reachable - nothing is taken away, the visual noise just
-  //   stops. This costs an expert three grey circles, once, ever.
-  //
-  //   THE EXPLICIT SWITCH is the escape hatch for the member the counter gets
-  //   wrong in either direction: an expert who wants them gone on day one,
-  //   and a returning beginner who wants them back after the counter retired
-  //   them. Default on, and it overrides the counter both ways.
-  //
-  // localStorage-backed rather than state-backed for the same reason
-  // BACKUP_OPTOUT_KEY is: this is a per-device preference that must survive a
-  // sign-out, and nothing else in the app needs to react to it changing.
+  // ---- Tier 2's off-switches (spec 3.5) ----
+  // AUTO-RETIRE: after three term sheets the `?` marks stop being painted (terms stay tappable).
+  // THE SWITCH (default on) overrides the counter both ways. Per-device localStorage, like
+  // BACKUP_OPTOUT_KEY: it survives sign-out.
   const TERM_OPENS_KEY = "haimunia-demo:termSheetOpens";
   const TERM_MARKS_KEY = "haimunia-demo:termMarks";
   const TERM_RETIRE_AFTER = 3;
@@ -764,43 +657,11 @@
     if (!t || !termMarksVisible() || !termMarkBudgetAllows(id)) return "";
     return `<button type="button" class="term-mark" data-community-action="term-open" data-term="${esc(t.id)}" aria-label="${esc("מה זה " + t.term + "?")}">?</button>`;
   }
-  // Tier 1. The permanent gloss under a control's label. Hardcoded copy, but
-  // it still goes through bidiText: several glosses are pure Hebrew today and
-  // a future one will not be, and this is exactly the class of line - Hebrew
-  // beside a Latin term - that e013bed was written for.
-  function termSub(id) {
-    const t = termById(id);
-    return t ? `<span class="term-sub">${bidiText(t.gloss)}</span>` : "";
-  }
-  // A term rendered inside content, with its marker: the term's own
-  // typography is untouched (spec 3.3 - an expert must see exactly what they
-  // see today plus a small grey circle), so this is deliberately NOT a
-  // wrapper that styles anything.
-  function termWithMark(id, text) {
-    const t = termById(id);
-    const label = text == null ? (t ? t.term : "") : text;
-    return `<bdi>${esc(label)}</bdi>${termMark(id)}`;
-  }
 
-  // ---- The two vocabularies a workout post actually prints -----------------
-  //
-  // SCORE TYPE. app.js stores one of WOD_SCORE_TYPES (src/constants.js:333)
-  // and the feed card printed it RAW - a member reading somebody's post saw
-  // the literal lowercase string `amrap`, which is not a word in either
-  // language. So this is two fixes in one line: a display form, and a `?` on
-  // the two entries that are genuinely opaque.
-  //
-  // `load` and `time` get Hebrew labels and NO marker, on purpose. Once the
-  // label reads `משקל מקסימלי` there is nothing left to explain, and spending
-  // one of the four per-screen markers on a self-explanatory Hebrew phrase is
-  // exactly the noise that makes a member stop reading them. Markers are for
-  // AMRAP and EMOM, which stay in Latin because that is what is written on
-  // the whiteboard at the box.
-  // Keyed by the STORAGE enum and by the display spellings that reach the
-  // same field from the server: a POST_WORKOUT's metadata.score_type is free
-  // text on the wire and real rows carry "For Time" as well as "time". Both
-  // spellings must land on the same gloss, or the marker would appear for
-  // one member's post and not for the identical workout posted by another.
+  // ---- The two vocabularies a workout post prints ----
+  // SCORE TYPE: the card printed the raw enum (`amrap`). Hebrew labels for `load` and `time` with
+  // no marker; AMRAP and EMOM stay Latin (the whiteboard's words) and get the `?`. Keyed by the
+  // enum and by the server spellings ("For Time" and "time"), so one workout gets one gloss.
   const SCORE_TYPE_DISPLAY = Object.freeze({
     time: { label: "זמן", term: "fortime" },
     "for time": { label: "זמן", term: "fortime" },
@@ -1012,6 +873,8 @@
         if (!me) break;
         // BL-143: in the order they were made (the store hands them back by key).
         const rows = (await window.dbLoadSyncOutbox()).sort((a, b) => (a.queuedAt || 0) - (b.queuedAt || 0));
+        // tech P1-1: nothing of a log another member built goes up under this account.
+        if (rows.length && !(await window.haimuniaLogOwnerIs(me))) break;
         for (const row of rows) {
           // Body weight never leaves the device. A row queued before it was
           // excluded is discarded here, not uploaded.
@@ -1489,29 +1352,56 @@
     if (window.haimuniaAppReady) return Promise.resolve();
     return new Promise((resolve) => window.addEventListener("haimunia-app-ready", () => resolve(), { once: true }));
   }
+  // tech P1-2: PostgREST answers at most max_rows (1,000) rows a request. A list read pages through
+  // a unique order with a keyset (after the last row's keys), never an offset, so no row is skipped.
+  const PAGE = 1000;
+  const pgq = (v) => '"' + String(v).replace(/[\\"]/g, "\\$&") + '"';
+  async function readPages(build, keys, where, onPage) {
+    for (let last = null; ;) {
+      let q = build();
+      for (const k of keys) q = q.order(k, { ascending: true });
+      const after = last && "or(" + keys.map((k, i) => "and(" + keys.slice(0, i).map((p) => p + ".eq." + pgq(last[p])).concat(k + ".gt." + pgq(last[k])).join(",") + ")").join(",") + ")";
+      const tree = [where, after].filter(Boolean);
+      if (tree.length) q = q.or(tree.length > 1 ? "and(" + tree.join(",") + ")" : tree[0]);
+      const { data, error } = await q.limit(PAGE);
+      if (error) return error;
+      if (data.length && (await onPage(data)) === false) return null;
+      if (data.length < PAGE) return null;
+      last = data[data.length - 1];
+    }
+  }
   async function pullPrivateRecords() {
     if (!client || !state.user) return;
     await appReady();
-    if (!state.user || typeof window.applyRemotePrivateRecord !== "function") return;
-    const cursorKey = syncCursorKey(state.user.id);
-    const cursor = typeof window.dbGetSetting === "function" ? await window.dbGetSetting(cursorKey) : null;
+    const uid = state.user && state.user.id;
+    if (!uid || typeof window.applyRemotePrivateRecords !== "function") return;
+    // tech P1-1: a log another member built never takes in this account's records.
+    if (!(await window.haimuniaLogOwnerIs(uid))) return;
+    const cursorKey = syncCursorKey(uid);
+    const cursor = await window.dbGetSetting(cursorKey);
     const began = Date.now();
-    let query = client.from("private_records").select("record_type,record_id,payload,deleted_at,created_at,updated_at").order("updated_at", { ascending: true }).limit(20000);
-    if (cursor) query = query.or(`updated_at.gt.${cursor},created_at.gt.${cursor}`);
-    let data, error;
-    try { ({ data, error } = await query); } catch (e) { error = e || new Error("pull failed"); }
+    let mark = cursor ? Date.parse(cursor) : 0, got = 0;
+    let error;
+    try {
+      error = await readPages(() => client.from("private_records").select("record_type,record_id,payload,deleted_at,created_at,updated_at"), ["updated_at", "record_type", "record_id"],
+        cursor && `or(updated_at.gt.${pgq(cursor)},created_at.gt.${pgq(cursor)})`, async (rows) => {
+          if (!state.user || state.user.id !== uid) return false;
+          await window.applyRemotePrivateRecords(rows.filter((row) => isBackupRecordType(row.record_type)));
+          got += rows.length;
+          // +1: Date.parse drops the microseconds, and the row itself is behind the cursor, not on it.
+          for (const r of rows) mark = Math.max(mark, (Date.parse(r.created_at) || 0) + 1, Math.min((Date.parse(r.updated_at) || 0) + 1, began));
+        });
+    } catch (e) { error = e || new Error("pull failed"); }
+    if (got) { await window.reloadFromDb(); rerender(); }
     if (error) { if (!isOfflineError(error)) noteSyncResult("pull"); return; }
+    if (!state.user || state.user.id !== uid) return;
     if (state.syncError === "pull") noteSyncResult(null);
     noteSynced();
-    for (const row of data || []) { if (isBackupRecordType(row.record_type)) await window.applyRemotePrivateRecord(row); }
-    let mark = cursor ? Date.parse(cursor) : 0;
-    // +1: Date.parse drops the microseconds, and the row itself is behind the cursor, not on it.
-    for (const r of data || []) mark = Math.max(mark, (Date.parse(r.created_at) || 0) + 1, Math.min((Date.parse(r.updated_at) || 0) + 1, began));
+    // After the last page only: a cursor set mid-pull would pass rows not read yet.
     const newest = mark ? new Date(mark).toISOString() : null;
-    if (newest && newest !== cursor && typeof window.dbSetSetting === "function") await window.dbSetSetting(cursorKey, newest);
-    if ((data || []).length && typeof window.reloadFromDb === "function") { await window.reloadFromDb(); rerender(); }
+    if (newest && newest !== cursor) await window.dbSetSetting(cursorKey, newest);
     // BL-141: this account's settings are on the device now; from here a local change is news.
-    pulledFor = state.user ? state.user.id : null;
+    pulledFor = uid;
     if (typeof window.queueChangedSettings === "function") window.queueChangedSettings();
   }
   let pulledFor = null;
@@ -1550,21 +1440,20 @@
   // Server-only tables come through self_export_account (BL-134), dates and
   // counts only. test/self-export.test.mjs ties every member column in the
   // schema to this list. A failed read is listed, the rest still delivered.
-  const SELF_EXPORT_LIMIT = 20000;
   const SELF_EXPORT_TABLES = Object.freeze([
     { section: "profile", table: "profiles", owner: "id", cols: "id,handle,display_name,emoji,recovery_verified_at,deleted_at,created_at,updated_at" },
-    { section: "private_records", table: "private_records", owner: "user_id", cols: "record_type,record_id,payload,deleted_at,created_at,updated_at" },
+    { section: "private_records", table: "private_records", owner: "user_id", cols: "record_type,record_id,payload,deleted_at,created_at,updated_at", keys: "record_type,record_id" },
     { section: "posts", table: "workout_posts", owner: "author_id", cols: "id,club_id,post_type,source_type,source_record_id,visibility,title,result_text,body,comparison_key,score_value,score_direction,rx,occurred_on,metadata,status,published_at,created_at,updated_at" },
-    { section: "reactions", table: "reactions", owner: "user_id", cols: "post_id,kind,created_at" },
+    { section: "reactions", table: "reactions", owner: "user_id", cols: "post_id,kind,created_at", keys: "post_id,kind" },
     { section: "blocked", table: "blocks", owner: "blocker_id", cols: "blocked_id,created_at" },
     { section: "notifications", table: "notifications", owner: "user_id", cols: "id,circle_id,type,category,title,body,source_type,source_id,deep_link,read_at,created_at" },
-    { section: "notification_preferences", table: "notification_preferences", owner: "user_id", cols: "type,channel,updated_at" },
+    { section: "notification_preferences", table: "notification_preferences", owner: "user_id", cols: "type,channel,updated_at", keys: "type,channel" },
     { section: "notification_batches", table: "notification_batches", owner: "user_id", cols: "category,pending_count,window_started_at,next_flush_at,last_flushed_at,updated_at" },
     { section: "push_subscriptions", table: "push_subscriptions", owner: "user_id", cols: "id,app,created_at,revoked_at" },
     { section: "achievements", table: "member_achievements", owner: "user_id", cols: "id,achievement_id,source_id,unlocked_at,shared_at,visibility,repeatable,verified" },
     { section: "account_deletion_request", table: "account_deletion_requests", owner: "user_id", cols: "requested_at,purge_after" },
     { section: "tagged_as_training_partner", table: "post_training_partners", owner: "tagged_user_id", cols: "post_id,club_id,created_at,confirmed_at" },
-    { section: "training_partners_you_tagged", table: "post_training_partners", owner: "tagged_by", cols: "post_id,club_id,tagged_user_id,created_at,confirmed_at" },
+    { section: "training_partners_you_tagged", table: "post_training_partners", owner: "tagged_by", cols: "post_id,club_id,tagged_user_id,created_at,confirmed_at", keys: "post_id,tagged_user_id" },
     { section: "invite_redemption", table: "invite_redemptions", owner: "user_id", cols: "role,redeemed_at" },
     { section: "circle_memberships", table: "circle_members", owner: "user_id", cols: "club_id,role,joined_at,share_defaults" },
     { section: "circle_targets", table: "circle_targets", owner: "user_id", cols: "club_id,weekly_target,updated_at" },
@@ -1597,7 +1486,9 @@
     const unavailable = [];
     await Promise.all(SELF_EXPORT_TABLES.map(async (spec) => {
       try {
-        const { data, error } = await client.from(spec.table).select(spec.cols).eq(spec.owner, uid).limit(SELF_EXPORT_LIMIT);
+        // tech P1-2: every page, in a unique order (keys, or the first column).
+        const data = [];
+        const error = await readPages(() => client.from(spec.table).select(spec.cols).eq(spec.owner, uid), (spec.keys || spec.cols.split(",")[0]).split(","), "", (page) => { data.push(...page); });
         if (error) { unavailable.push(spec.section); return; }
         sections[spec.section] = pickCols(data, spec.cols);
       } catch (e) { unavailable.push(spec.section); }
@@ -1612,7 +1503,8 @@
     const ownedIds = (sections.circle_memberships || []).filter((m) => m && m.role === "owner").map((m) => m.club_id);
     if (ownedIds.length) {
       try {
-        const { data, error } = await client.from("clubs").select(SELF_EXPORT_OWNED_CIRCLE_COLS).in("id", ownedIds).limit(SELF_EXPORT_LIMIT);
+        const data = [];
+        const error = await readPages(() => client.from("clubs").select(SELF_EXPORT_OWNED_CIRCLE_COLS).in("id", ownedIds), ["id"], "", (page) => { data.push(...page); });
         if (error) unavailable.push("owned_circles");
         else sections.owned_circles = pickCols(data, SELF_EXPORT_OWNED_CIRCLE_COLS);
       } catch (e) { unavailable.push("owned_circles"); }
@@ -1628,7 +1520,6 @@
       // Honest about its own gaps: a read RLS refused (a module switched
       // off, a membership gate) is listed rather than silently absent.
       unavailable: unavailable.sort(),
-      truncated: Object.keys(ordered).filter((k) => Array.isArray(ordered[k]) && ordered[k].length >= SELF_EXPORT_LIMIT),
       data: ordered,
     };
   }
@@ -1705,38 +1596,9 @@
   }
 
   // ---- The five-second undo, for the community's own destructive writes ---
-  //
-  // THE ASYMMETRY THIS CLOSES. Deleting a logged set on the offline side
-  // confirms AND offers an undo (askAppConfirm + offerUndo, app.js): a
-  // confirmation stops the accident, an undo repairs the one that got
-  // through anyway. Deleting a post or a comment — the two deletes that
-  // happen in front of the whole club — confirmed and then went straight to
-  // the server, and the sheets said so in as many words ("הפעולה לא ניתנת
-  // לביטול"). Same app, same finger, two different promises.
-  //
-  // THE WRITE IS HELD, NOT REVERSED, and the schema is what decides that
-  // rather than convenience. A post delete is a hard delete of the
-  // workout_posts row (its comments, reactions and impressions follow by
-  // cascade) and a comment delete is comment_delete()'s soft delete, which
-  // has no client-callable inverse — there is no restore RPC and this branch
-  // adds no migration. Re-inserting either after the fact would mint a new
-  // id and leave every reply, reaction and notification pointing at a row
-  // that no longer exists. So: the row leaves the screen at once, the toast
-  // holds the actual write open for the toast's own window, and "בטלו" means
-  // the write never happens at all. What a member sees is identical to the
-  // log's undo; what reaches Postgres is strictly safer.
-  //
-  // ONE CLOCK, and it is app.js's. showToast()'s onExpire fires when the
-  // toast's window closes without being tapped — timeout, a newer toast
-  // replacing it, or pagehide — so the held write and the toast can never
-  // disagree about when five seconds are up, which two timers eventually
-  // would. `settled` is belt and braces on top of that: onExpire and the
-  // undo are mutually exclusive by construction there, and a double delivery
-  // from anywhere still cannot send the write twice or send it after an undo.
-  //
-  // NO TOAST AVAILABLE (app.js not loaded yet, or a build without it) is not
-  // a reason to drop a delete the member confirmed: commit() runs at once,
-  // which is exactly the behaviour this replaced.
+  // Like the log's own undo: the row leaves the screen at once and the write is HELD for the
+  // toast's window (showToast onExpire is the one clock); "בטלו" means it never happens. No
+  // restore RPC exists, so the write is never reversed after the fact. No toast: commit() now.
   function deferCommunityDelete(opts) {
     opts.remove();
     let settled = false;
@@ -1800,23 +1662,10 @@
 
 
 
-  // Composed cloud overlay: the confirm sheet plus every posts-cluster dialog,
-  // rendered by app.js after every tab so a PR prompt or an open composer is
-  // not tied to the Community tab being active.
-  // COMM-234 QA sweep: renderConfirmSheet() used to be concatenated FIRST
-  // here, which put it EARLIER in DOM order than every other overlay this
-  // function renders. All of them share the same .modal-overlay class and
-  // the same fixed z-index:50 (index.html), so two open at once stack by
-  // DOM order, not by which one is logically "on top" - a later sibling
-  // paints over an earlier one. askConfirm() is meant to be a modal-on-modal
-  // confirmation nested inside whatever triggered it (leave-challenge fires
-  // it while challengeView is still open, event-cancel while eventView is
-  // still open, composer-discard while the post composer is still open,
-  // etc.), so it has to render LAST, not first - a real Chromium browser
-  // check caught this (jsdom's programmatic .click() has no hit-testing, so
-  // every existing node test clicked straight through the invisible overlap
-  // and never noticed a real user cannot reach the confirm button at all in
-  // this state). See scripts/browser-check/community-challenge-lifecycle.mjs.
+  // The cloud overlay: every posts-cluster dialog plus the confirm sheet, rendered by app.js after
+  // every tab. renderConfirmSheet() is concatenated LAST (COMM-234): overlays share one z-index and
+  // stack by DOM order, and askConfirm() is a modal on top of whatever raised it
+  // (community-challenge-lifecycle.mjs).
   function renderConfirmDialog() {
     // FIRST, so everything that can stack ON the board paints after it: the
     // term sheet (the board is full of `?`-marked terms - Rx, Scaled, For
@@ -1831,48 +1680,17 @@
       + renderSharingSheet()
       + renderConfirmSheet();
   }
-  // THE CLOSE BUTTON EVERY SHEET IN THIS APP USES, defined once.
-  //
-  // Real-phone report: "the terms sheet has a large boxed close button unlike
-  // every other sheet". Both halves are right. .chip-btn is a pill - a 44px
-  // min-height, a real border, a filled background, sized for "RSVP" or
-  // "לעוקבים" - and a bare "✕" glyph inside it reads as a button that does
-  // something, not as the dismiss affordance. Every app.js dialog
-  // (#notificationsOverlay, #settingsOverlay, #supportOverlay, the
-  // exercise picker) closes with .icon-btn and the 20x20 stroked X below,
-  // and that is what a member arriving at the glossary from the workouts
-  // library has just been looking at.
-  //
-  // WHICH WAY THE DRIFT GOES, because it is a real question here. This file
-  // and src/community/*.js had SIX copies of the chip-btn form and zero of
-  // the standard one, so the term sheet was not the odd one out within
-  // cloud.js - it was consistent with five siblings and all six were
-  // inconsistent with the app around them. Fixing only the reported one
-  // would have left five, so all six call this, and this is the only
-  // definition. Listed in the PR.
+  // THE CLOSE BUTTON EVERY SHEET USES, defined once: .icon-btn with the stroked X, as app.js's
+  // dialogs have (six chip-btn copies here were replaced by this).
   function sheetCloseBtnHtml(action) {
     return `<button class="u-c-text-muted icon-btn" data-community-action="${esc(action)}" aria-label="סגירה">`
       + `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>`
       + `</button>`;
   }
   // ==========================================================================
-  // Design spec section 3, TIER 3 — the term sheet.
-  //
-  // A BOTTOM SHEET, NOT A FULL-SCREEN MODAL, and that is the whole design.
-  // The member asked what a word on the screen means; covering the screen
-  // that word is on answers the question in the one place they cannot check
-  // it against. .modal-sheet anchored to the bottom (the .modal-overlay
-  // default) is the same component the exercise picker already uses, so this
-  // adds a vocabulary, not a component.
-  //
-  // Two pages, one dialog: the term itself, and the full glossary behind
-  // "כל המונחים". state.ui.termGlossaryOpen is a boolean rather than a second
-  // registry entry precisely so both pages share one focus trap, one Escape
-  // binding and one backdrop click — a second dialog would have had to
-  // duplicate all three and would have been a second thing to get wrong.
-  //
-  // Dismiss by tap-outside, ✕, or Esc — all three come free from
-  // CLOUD_DIALOGS. There is no confirm button: nothing here is a decision.
+  // Design spec section 3, TIER 3: the term sheet. A bottom sheet, not a full-screen modal, so the
+  // word stays visible. Two pages (the term, "כל המונחים") in one dialog, so one focus trap, Escape
+  // and backdrop. Dismissed by tap-outside, ✕ or Esc (CLOUD_DIALOGS); nothing here is a decision.
   function renderTermGlossaryPage() {
     const items = TERM_GLOSSARY.map((t) => `<div class="term-glossary-item">
       <div class="u-fw-800 u-fs-15 u-c-text"><bdi>${esc(t.term)}</bdi></div>
@@ -1939,11 +1757,6 @@
     rerender();
     if (state.posts.held.length) loadTrainingPartners(state.posts.held.map((r) => r && r.id)).then(() => rerender());
   };
-  function renderHeldPosts() {
-    const items = Array.isArray(state.posts.held) ? state.posts.held : [];
-    if (!items.length) return "";
-    return `<div class="log-list" id="communityHeldPosts">${items.map((post) => (post && post.post_type ? renderPostCard(post) : "")).join("")}</div>`;
-  }
 
   function outboxActionLabel(action) {
     return {
@@ -2026,6 +1839,8 @@
     } catch (e) { return false; }
   };
   window.cloudSyncActive = function () { return !!(state.user && state.syncEnabled); };
+  // daily P1-2: a backup another device can open. An anonymous one opens only in this browser.
+  window.cloudBackupReal = function () { return !!(state.user && !state.user.is_anonymous && state.syncEnabled); };
   // BL-150 (solo first): the one gate for circle surfaces outside the circle screens. While the list
   // loads, the device's last list answers, so the tab never blinks away.
   function circlesShown() {
@@ -2074,11 +1889,8 @@
     // waits for an answer. Promising otherwise told a member their data was
     // about to leave the device when it was not, which is the wrong direction
     // for a status line to be wrong in.
-    if (!state.user) {
-      return backupConsentPending()
-        ? "נשמר במכשיר; נשאל אתכם על גיבוי אוטומטי אחרי השמירה הבאה"
-        : "נשמר במכשיר; יגובה אוטומטית ופרטית עם השמירה הבאה";
-    }
+    if (!state.user && backupConsentPending()) return "נשמר במכשיר; נשאל אתכם על גיבוי אוטומטי אחרי השמירה הבאה";
+    if (!state.user || state.user.is_anonymous) return BACKUP_LOCAL_TEXT;
     return state.syncEnabled ? "נשמר במכשיר ומגובה אוטומטית ופרטית לחשבון" : "נשמר במכשיר; סנכרון ענן ממתין לאישורכם";
   };
   // Settings > "נתונים וגיבוי" (window.renderSettingsBody in app.js embeds
@@ -2100,16 +1912,20 @@
   window.cloudBackupStatusLine = function () {
     if (!configured) return "";
     if (backupOptedOut()) return "כבוי";
-    if (!state.user) return backupConsentPending() ? "נשאל אחרי השמירה הבאה" : "מגובה מהשמירה הבאה";
+    if (!state.user && backupConsentPending()) return window.haimuniaBackupQuestionOwed() ? "השאלה מחכה במסך היום" : "נשאל אחרי השמירה הבאה";
+    // daily P1-2: no account, or an anonymous one: the log opens only here, so it is not "מגובה".
+    if (!state.user || state.user.is_anonymous) return "במכשיר הזה בלבד";
     if (!state.syncEnabled) return "עוד לא פעיל";
     if (state.syncError) return "הגיבוי נכשל";
     if (typeof navigator !== "undefined" && navigator.onLine === false) return "ממתין לרשת";
     const ago = syncedAgo();
     return ago ? "מגובה · " + ago : "מגובה";
   };
+  const BACKUP_LOCAL_TEXT = "שמור במכשיר הזה. כדי לשמור בחשבון ולראות בכל מכשיר: יצירת חשבון";
   function backupStatusHtml() {
-    const line = window.cloudBackupStatusLine();
-    return `<div class="s4-rows"><div class="s4-row s4-row--status" data-backup-status-line="1"><span class="s4-row__main"><b>גיבוי לענן</b><span data-backup-status${state.syncError ? ' class="u-c-danger"' : ""}>${esc(line)}</span></span></div></div>`;
+    const local = !state.user || state.user.is_anonymous;
+    const line = local ? BACKUP_LOCAL_TEXT : window.cloudBackupStatusLine();
+    return `<div class="s4-rows"><div class="s4-row s4-row--status" data-backup-status-line="1"><span class="s4-row__main"><b>גיבוי לענן</b><span data-backup-status${state.syncError ? ' class="u-c-danger"' : ""}>${esc(line)}</span></span></div></div>${!state.user && !backupConsentPending() ? '<button class="u-mt-12 save-btn" data-community-action="start-signup">יצירת חשבון</button>' : ""}`;
   }
   /** The switch, for מתקדם when the backup is on (an empty string while it is the page's own row). */
   window.renderBackupSwitchHtml = function () {
@@ -2192,55 +2008,19 @@
   // BL-118: deleting the cloud copy sits with the page's other delete, in the
   // same destructive style (app.js, "מחיקת נתונים").
   window.renderBackupDeleteHtml = function () { return configured ? backupDeleteHtml() : ""; };
-  // ---- Shared Phase 1 dialog focus + keyboard management (COMM-190) -----
-  // Every Phase 1 overlay dialog behaves the same way: focus moves in on
-  // open, Tab / Shift+Tab cycle within it, Escape and a backdrop click both
-  // close it, and focus returns to whatever opened it. Per-dialog Escape
-  // wiring lives in the document keydown handler; this block owns focus-in,
-  // the Tab trap, the backdrop, and focus restoration. Registry order is the
-  // stacking order used when more than one state flag is set at once. It
-  // matches the Escape handler's precedence: a sheet stacked over another
-  // dialog is the one that closes and the one that traps Tab.
-  //
-  // COMM-365. `key` is the DOM key (the data-cloud-dialog attribute value on
-  // the overlay, and the key cloudDialogOpeners is keyed by) and is unchanged
-  // by the state namespacing - it is markup, not a state path. `isOpen` is how
-  // this registry now reads the flag: before namespacing it could do
-  // state[key], which only worked because every dialog flag happened to be a
-  // top-level sibling. A getter per entry keeps the registry the single place
-  // that knows where a dialog's flag lives, so a dialog whose state moves
-  // domains needs a change here and nowhere else.
+  // ---- Dialog focus and keyboard (COMM-190) ----
+  // Focus in on open, Tab trapped, Escape and backdrop close, focus back to the opener. Registry
+  // order is the stacking order: currentCloudDialog() returns the FIRST open match, so a dialog
+  // that can be covered by others comes after them. `key` is the data-cloud-dialog value;
+  // `isOpen` is the one place that knows where the flag lives (COMM-365).
   const CLOUD_DIALOGS = [
-    // Launch-readiness audit, A3. Must stay FIRST: askConfirm() is a
-    // modal-on-modal confirmation that renders LAST, on top of whatever
-    // triggered it (cloud.js:~10895's z-order fix is the mouse-side half of
-    // this same fact) - currentCloudDialog() returns the first array match
-    // whose isOpen() AND DOM element both exist, not the topmost dialog, so
-    // when the confirm sheet is stacked on another open dialog it has to be
-    // checked before that dialog or the Tab trap locks focus in the
-    // (visually covered, non-interactive) dialog underneath and Escape
-    // closes the wrong one. Before this entry existed, the confirm sheet
-    // carried no data-cloud-dialog attribute at all and was invisible to
-    // this registry, the Tab trap and the Escape chain - reachable by mouse
-    // only, gating ~19 destructive actions including delete-account.
+    // FIRST (audit A3): the confirm sheet sits on top of whatever raised it.
     { key: "confirmSheet", isOpen: () => state.ui.confirmDialog, close: function () { closeConfirm(); } },
     // SECOND, for the same reason the confirm sheet is first: the install steps
     // and the Sunday week-card offer open over the circles screens, so they are
     // matched before the sheets underneath them.
     { key: "sharingSheet", isOpen: () => state.circles.sharingSheet, close: function () { closeSharingSheet(); } },
-    // Design spec section 3, tier 3. THIRD, and for the same stacking reason
-    // the two entries above it are first and second: a `?` marker can be
-    // rendered inside the challenge, event, recap or profile overlay's own
-    // content, so the term sheet opens ON TOP of those and has to be matched
-    // before them or the Tab trap locks focus into the covered dialog
-    // underneath and Escape closes the wrong one.
-    //
-    // It stays BELOW confirmSheet and sharingSheet, and that ordering is not
-    // arbitrary either: neither of those two can contain a term marker (one
-    // is a title + message + two buttons, the other is install steps or a
-    // card offer), so nothing can ever stack on top of the term sheet, while
-    // both of them can still stack on top of it. Moving it above either would
-    // reintroduce exactly the A3 defect this registry order exists to prevent.
+    // THIRD: a `?` inside another overlay opens on top of it; nothing can contain a term above it.
     { key: "termSheet", isOpen: () => state.ui.termSheet, close: function () { closeTermSheet(); } },
     { key: "notifCenter", isOpen: () => state.notif.center, close: function () { closeNotifCenter(); } },
     { key: "achUnlock", isOpen: () => state.achievements.unlock, close: function () { dismissAchievementUnlock(); } },
@@ -2254,31 +2034,8 @@
     // a time. Below the confirm sheet, which a leave or a removal stacks on top
     // of; nothing stacks on top of a circle sheet but that and the term sheet.
     { key: "circleSheet", isOpen: () => state.circles.sheet, close: function () { closeSheet(); } },
-    // 202609080002, the club WOD board. LAST, which is the mirror image of
-    // its FIRST position in renderConfirmDialog()'s DOM order and follows the
-    // same rule the three entries at the top of this list follow: this
-    // registry returns the first array match, not the topmost dialog, so a
-    // dialog that can have others stacked on top of it must be checked
-    // AFTER them. Two can cover this one today - the confirm sheet (a coach
-    // cancelling the session) and the term sheet (a `?` marker inside the
-    // board's own score-type and Rx labels) - and NONE can ever be covered BY
-    // it, since the board is only ever opened from the feed or the club-home
-    // strip. Last is therefore the only position that cannot mis-trap focus,
-    // and it stays correct if the rows later gain a tap that opens the
-    // profile overlay: they already carry data-club-wod-user, the same
-    // row-identity marker leaderboardRowHtml uses.
-    //
-    // WHY A DIALOG AT ALL, since this pin is a review trigger and not a
-    // formality: the board is opened from a feed card and from the club-home
-    // strip, exactly as challengeView and eventView are, and it has to sit
-    // over the feed rather than replace it - a member taps a card, reads who
-    // trained, attaches, and is back in the feed. The alternative considered
-    // was a sixth sub-tab, which would have made "today's board" a
-    // destination the member navigates TO, when the whole premise of the
-    // feature is that it arrives in the feed they are already reading.
-    // The "who reacted" list. LAST, beside the board, and for the identical
-    // reason: it is only ever opened from a feed card, so nothing can be
-    // covered BY it, while the confirm and term sheets can both cover it.
+    // LAST: opened only from a feed card, so nothing is covered by it, and the confirm and term
+    // sheets can cover it.
     { key: "reactors", isOpen: () => state.engagement.reactorsFor, close: function () { closeReactors(); } },
   ];
   const cloudDialogOpeners = {};
@@ -2291,26 +2048,8 @@
   // every syncCloudDialogFocus() call so a stale earlier click is never
   // mistaken for the one that just opened a dialog.
   let cloudDialogClickCandidate = null;
-  // WHERE THE MEMBER'S FOCUS WAS INSIDE THE OPEN DIALOG, by position in its
-  // own focusable order.
-  //
-  // Live bug hunt, fresh round 1 (2026-09-15). Surfaced by correcting a stale
-  // test fixture, which let the club panel load analytics it had never loaded
-  // in tests before - and a loader resolving while a modal is open triggers a
-  // rerender that REBUILDS the dialog's DOM. The node holding focus stops
-  // existing, document.activeElement falls back to <body>, and
-  // syncCloudDialogFocus's "focus is no longer inside" branch does the only
-  // thing it could: sends it to the first control.
-  //
-  // For anyone using a keyboard or a screen reader that is a real defect, not
-  // a cosmetic one: you tab down to "confirm", an unrelated background load
-  // lands, and you are silently back at the top of the sheet with the button
-  // you were about to press no longer under you. It is invisible to a mouse
-  // user, which is why it survived ten rounds of hunting.
-  //
-  // Tracked by INDEX rather than by element identity, because identity is
-  // exactly what the rerender destroys. focusin rather than a pre-render hook,
-  // so nothing has to remember to record it - the browser tells us.
+  // Where focus was inside the open dialog, by INDEX (a background rerender rebuilds the dialog and
+  // identity is lost; focus jumped back to the first control). Recorded on focusin.
   let cloudDialogFocusIndex = -1;
   document.addEventListener("focusin", function (e) {
     const key = currentCloudDialog();
@@ -2368,36 +2107,9 @@
     }
     return null;
   }
-  // Same real-user report app.js's own history layer was built for (see its
-  // comment above APP_DIALOGS's registrations: the Android back
-  // gesture/button did nothing to close an open dialog, because this app
-  // never pushed a history entry for one opening). That fix only reaches
-  // APP_DIALOGS - CLOUD_DIALOGS is a wholly separate registry with its own
-  // open/close plumbing, so it had the exact same gap independently: a
-  // member with the composer, a challenge card, the notification centre,
-  // etc. open, and no in-dialog Escape (a phone has none), had to
-  // background or force-close the app to get out.
-  //
-  // app.js catches every transition with a MutationObserver on each
-  // overlay's own `class` attribute, because its overlay elements are
-  // permanent DOM nodes that toggle an "open" class. CLOUD_DIALOGS overlays
-  // are not - render() only emits a dialog's markup at all while its state
-  // flag says open (see cloudDialogEl() above: it queries for the element,
-  // it does not toggle a class on one that is always present) - so there is
-  // no permanent node for a MutationObserver to watch. syncCloudDialogFocus()
-  // is the equivalent hook here: it already runs after every single render
-  // this module can cause (afterRenderCommunity() for the Community tab,
-  // and directly from app.js's render() for every other tab - see that
-  // call's own comment: "the composer and PR/achievement prompts render in
-  // the global cloud overlay and can show on any tab") and already computes
-  // openKey fresh each time, so it sees every open/close transition exactly
-  // once, the same guarantee the observer gives app.js.
-  //
-  // Same reserve-one-back-press contract as app.js: pushState() on open
-  // claims exactly one history entry; closing the dialog any OTHER way (X,
-  // Escape, backdrop) consumes that same entry via history.back() so a
-  // later real back-press is never left pointing at a dead state that takes
-  // two presses to get past.
+  // The Android back gesture closes a CLOUD_DIALOGS dialog too, as app.js does for APP_DIALOGS.
+  // There is no permanent overlay node to observe, so syncCloudDialogFocus() (run after every
+  // render) is the hook. Open pushes one history entry; any other close consumes it with back().
   let cloudDialogHistoryPushed = false;
   let cloudDialogClosingViaHistory = false;
   let cloudDialogWasOpen = false;
@@ -2423,16 +2135,8 @@
     if (spec) { cloudDialogClosingViaHistory = true; spec.close(); cloudDialogClosingViaHistory = false; }
   });
 
-  // Run after every community render. Moves focus into a dialog the first
-  // time it appears and hands focus back to the opener once the last dialog
-  // is gone. While the same dialog stays open across a re-render, focus is
-  // left exactly where it is - so typing in a field that patches the DOM
-  // directly instead of re-rendering is never disturbed - unless the
-  // control that held it was itself removed by that re-render (e.g. an
-  // "add a note" button swapped for a textarea), which would otherwise
-  // silently drop focus to <body> and defeat the trap; that case falls
-  // back to the dialog's first control rather than leaving the user
-  // outside it.
+  // After every render: focus into a newly opened dialog, back to the opener when the last one
+  // closes, and left alone otherwise, unless its control was removed (then the first control).
   function syncCloudDialogFocus() {
     const openKey = currentCloudDialog();
     syncCloudDialogHistoryState(openKey);
@@ -2468,27 +2172,8 @@
       return;
     }
     const active = document.activeElement;
-    // A NESTED DIALOG JUST CLOSED, and its parent is still open.
-    //
-    // Live bug hunt, fresh round 4 (2026-09-15) - HIGH. The opener-restore
-    // path above only runs when openKey becomes NULL, i.e. when everything
-    // closed. Close a dialog that was opened from inside another - the share
-    // sheet on top of the PR celebration, say - and openKey becomes the
-    // PARENT's key instead, so this fell through to the "a dialog is freshly
-    // opening" branch below. The parent is already registered in
-    // cloudDialogOpeners, so that branch skipped re-registering and simply
-    // focused the parent's FIRST control.
-    //
-    // Which is not a cosmetic miss. On both surfaces where this stacking
-    // exists the first control is the PUBLISH action: dismissing the share
-    // sheet put focus on "שיתוף למועדון", so a keyboard or screen-reader user
-    // who pressed Enter out of reflex published their PR to the club feed
-    // without ever choosing to. Invisible to a mouse user, which is why it
-    // survived every prior round.
-    //
-    // Restoring the CLOSED dialog's own opener is what the member expects and
-    // what the all-closed branch above already does; this is the same rule
-    // applied one level in.
+    // A nested dialog closed and its parent is open: focus goes back to the closed dialog's opener,
+    // not the parent's first control (which was "שיתוף למועדון": Enter published a PR).
     if (cloudOpenDialogKey && openKey !== cloudOpenDialogKey
         && (openKey in cloudDialogOpeners) && !cloudDialogEl(cloudOpenDialogKey)) {
       const closed = cloudOpenDialogKey;

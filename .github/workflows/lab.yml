@@ -16,7 +16,7 @@
 #   scripts/lab/merge.mjs       one HTML report (failures first, screenshots), the job summary, the exit code
 #
 # The club app is shahafrach/haimunia-club at main; the old app is haimuniya/haimunia-app at main. Both public.
-# BOX-LOG is this repository at main (LAB_BOXLOG_REF). Club and BOX-LOG are separate jobs (matrix.app), each with its
+# BOX-LOG is this repository at main, or at the PR's head on a pull_request run (LAB_BOXLOG_REF). Club and BOX-LOG are separate jobs (matrix.app), each with its
 # own local stack, so each stays inside its time limit; one report job merges all four.
 # CAPTCHA: ON for BOX-LOG, as on production (BL-139: Cloudflare's test keys, scripts/lab/lib/device.mjs answers the
 # widget script, Auth verifies the token); off for the club app, which is served without a site key. Passkeys: the lab's copy of config.toml turns
@@ -34,8 +34,8 @@ on:
     paths:
       - 'scripts/lab/**'
       - '.github/workflows/lab.yml'
-  # BL-62: a run by hand may serve BOX-LOG from another ref (a PR's branch) to test an app fix; nightly and
-  # pull_request runs keep main.
+  # BL-62: a run by hand may serve BOX-LOG from another ref (a PR's branch) to test an app fix; nightly runs keep
+  # main, and a pull_request run serves the PR's head (N5).
   workflow_dispatch:
     inputs:
       boxlog_ref:
@@ -64,7 +64,10 @@ jobs:
       # branch, and back to main before this workflow is merged.
       LAB_CLUB_REF: main
       LAB_OLD_REF: main
-      LAB_BOXLOG_REF: ${{ inputs.boxlog_ref || 'main' }}
+      # N5 (P3-12): a pull_request run serves the PR's own head. It used to serve main beside the branch's personas,
+      # so a PR that changed the app and its personas together was red on pull_request and green on a run by hand
+      # with boxlog_ref set to the branch, on the same commit (5 of the 6 "flaky" SHAs of 2026-12-20/21).
+      LAB_BOXLOG_REF: ${{ inputs.boxlog_ref || github.event.pull_request.head.sha || 'main' }}
       LAB_CLUB_DIR: ${{ github.workspace }}/_apps/haimunia-club
       LAB_OLD_DIR: ${{ github.workspace }}/_apps/haimunia-app
       LAB_BOXLOG_DIR: ${{ github.workspace }}/_apps/box-log
@@ -85,7 +88,7 @@ jobs:
           ref: ${{ env.LAB_OLD_REF }}
           path: _apps/haimunia-app
           persist-credentials: false
-      # BL-40: BOX-LOG as it is on main, served beside (not instead of) this branch's lab.
+      # BL-40: BOX-LOG as it is on main (a PR: its head, N5), served beside (not instead of) this branch's lab.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: matrix.app == 'boxlog'
         with:

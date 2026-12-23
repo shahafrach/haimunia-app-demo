@@ -58,6 +58,9 @@ test("existing account, updated app, first open: asked once, uploads everything"
   const mock = createMockSupabase();
   mock.setUser({ id: "u-owner", is_anonymous: false, email: "owner@members.haimuniya.invalid" });
   const w = await bootCommunity(mock, { indexedDB: idb, localStorage: { "haimunia-demo:backupOptOut": "1", "haimunia-demo:theme": "dark" } });
+  // tech P1-1: a log another id built is first claimed by the member's own answer.
+  await waitFor(() => /data-log-owner-question/.test(w.renderBackupConsentCard()), 4000, 5, "asked whose log this is");
+  { const q = w.document.createElement("div"); q.innerHTML = w.renderBackupConsentCard(); w.document.body.appendChild(q); q.querySelector('[data-action="log-owner-mine"]').click(); }
   await waitFor(() => /data-account-backup="1"/.test(w.renderBackupConsentCard()), 4000, 5, "the question is asked");
   assert.equal((mock.db.private_records || []).filter((r) => r.user_id === "u-owner").length, 0, "nothing went up before the answer");
   const host = w.document.createElement("div");

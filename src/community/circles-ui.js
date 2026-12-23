@@ -440,7 +440,6 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
       : dkSplit(homeWeekStripHtml(sum) + (typeof window.renderPersonalTargetHtml === "function" ? window.renderPersonalTargetHtml() : "") + composer + fullLog, sum.hasData ? homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum) : homeTourHtml() + homeFirstRunHtml() + homeTodayHtml() + homeConsentHtml() + homeNextCardHtml(sum), "home");
     return circleScene("home", "היום", (signedIn ? pendingTagsHtml() : "") + own, homeIntroHtml());
   }
-  function ICONS_CHEVRON() { return typeof ICONS !== "undefined" && ICONS.chevron ? ICONS.chevron : "›"; }
 
   // ---- מעגלים (BL-105): one circle at a time; the name switches, the gear manages, the week leads ----
   const C4_ICONS = {
@@ -482,7 +481,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const out = [];
     for (let i = 0; i < 7; i++) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + i);
-      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const iso = localISODate(d);
       out.push({ date: iso, trained: false, today: iso === today, future: iso > today });
     }
     return out;
@@ -638,7 +637,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const thisStart = week[0].date;
     const d0 = new Date(thisStart + "T12:00:00");
     const p = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - 7, 12);
-    const lastStart = `${p.getFullYear()}-${String(p.getMonth() + 1).padStart(2, "0")}-${String(p.getDate()).padStart(2, "0")}`;
+    const lastStart = localISODate(p);
     const f = state.circles.feed[c.id];
     const rows = ((f && f.rows) || []).filter((r) => r.post_type === "POST_WORKOUT" || r.post_type === "POST_PR");
     const dayOf = (r) => String(r.occurred_on || r.published_at || "").slice(0, 10);
@@ -929,7 +928,7 @@ ${uiToastHtml()}${renderOutboxBanner()}${inner}</div></section>`;
     const terms = `<div class="s4-rows s4-rows--gap">${s4Row({ icon: "help", title: "כל המונחים", attrs: 'data-community-action="term-glossary-open"' })}</div>`;
     // Who I am in one card; "עריכה" opens the name and emoji in place (BL-106).
     const n = state.circles.list.length;
-    const where = n ? (n === 1 ? "במעגל אחד" : `ב-${n} מעגלים`) : window.cloudSyncActive() ? "מסונכרן" : "";
+    const where = n ? (n === 1 ? "במעגל אחד" : `ב-${n} מעגלים`) : window.cloudBackupReal() ? "מסונכרן" : "";
     const head = `<details class="card me-card" id="communityHead" data-me-edit="1"${state.ui.meEditOpen ? " open" : ""}>
       <summary class="me-card__sum"><span class="me-card__av" aria-hidden="true">${esc(p.emoji || "🙂")}</span><span class="me-card__who"><span class="me-card__name">${bidiText(p.display_name || "")}</span>${where ? `<span class="me-card__sub">${esc(where)}</span>` : ""}</span><span class="me-card__edit">עריכה</span></summary>
       ${profileFormHtml("communityProfile", p, true)}

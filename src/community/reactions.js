@@ -1,20 +1,10 @@
 "use strict";
-// ---- Community: reactions -------------------------------------------------
-//
-// Exactly three kinds, stored as `fist_bump`, `fire` and `clap`, and a member
-// may hold all three on a post (docs/circles/decisions.md, Sharing). No text
-// comments, no mentions. The fist bump was stored as `cheer` until
-// 202610250005; nothing in the client reads that kind any more.
-//
-// Where the numbers come from: circle_feed returns, per post, the count of each
-// kind (reaction_counts) and the kinds the caller holds (my_reactions), so a
-// feed page needs no second query. state.engagement.reactions[postId] holds
-// { counts, mine, list, loaded }. The toggle itself (reactToPost) is in
-// circles.js beside the other circle writes; this file is the "who reacted"
-// sheet and the state shape.
-//
-// Classic <script>, no IIFE, loaded before cloud.js; it reads state, client,
-// rerender and friends from the shared scope, from inside function bodies only.
+// ---- Community: reactions ----
+// Three kinds, `fist_bump` (was `cheer` until 202610250005), `fire` and `clap`; a member may hold
+// all three on a post (decisions.md, Sharing). circle_feed returns reaction_counts and
+// my_reactions per post; state.engagement.reactions[postId] = { counts, mine, list, loaded }.
+// The toggle (reactToPost) is in circles.js; this file is the "who reacted" sheet. A classic
+// script before cloud.js, reading the shared scope inside function bodies only.
 
   // Who reacted to one post, loaded when the sheet opens. The kind filter is
   // the three kinds and nothing else.
