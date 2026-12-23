@@ -1140,7 +1140,7 @@
   .confirm-sheet__btns .chip-btn{ width:100%; min-height:52px; border-radius:16px; font-weight:700; font-size:1rem; }
   .confirm-sheet__btns .chip-btn.primary{ min-height:56px; border-radius:18px; font-family:var(--font-display); font-weight:600; font-size:1.125rem; }
   .toast-rail{ display:flex; justify-content:center; padding:0 16px; pointer-events:none; }
-  /* I-17; Wave 5.8 placeToast: --low over the docked bar when a card control is at the top. */
+  /* I-17; placeToast: --low over the docked bar */
   #appToastDock{ position:fixed; z-index:1; inset-block:max(calc(env(safe-area-inset-top,0px) + 8px), var(--toast-top, 0px)) auto; }
   :root[data-vv] #appToastDock{ position:absolute; inset-block:auto 100%; }
   .toast-rail.toast-rail--low{ --toast-low:var(--tabbar-h); position:fixed; inset-inline:0; bottom:var(--toast-low); }
@@ -1155,7 +1155,7 @@
   .toast-card__act:focus-visible{ outline-color:var(--color-bg); }
   .composer>.toast-rail{ padding:0; margin-bottom:8px; }
   .composer .toast-card{ flex:1; max-width:none; box-shadow:none; animation:none; }
-  button.toast-card__text{ text-align:start; }
+  button.toast-card__text{ text-align:start; min-height:44px; } /* a target (N4) */
   #welcomeOverlay{ align-items:stretch; padding:0; }
   .welcome-mark{ margin:0 0 16px; }
   #welcomeOverlay .scene-page__title{ font-family:var(--font-display); font-weight:600; }
@@ -1642,6 +1642,7 @@
 .u-ps-20:not(#_):not(#_){ padding-inline-start:20px; }
 .u-pt-10:not(#_):not(#_){ padding-top:10px; }
 .u-pt-8:not(#_):not(#_){ padding-top:8px; }
+.u-pair:not(#_):not(#_){ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8em),1fr)); gap:10px; }
 .u-position-absolute:not(#_):not(#_){ position:absolute; }
 .u-position-fixed:not(#_):not(#_){ position:fixed; }
 .u-position-relative:not(#_):not(#_){ position:relative; }

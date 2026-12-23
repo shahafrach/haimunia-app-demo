@@ -1164,9 +1164,9 @@ function renderLogOwnerCard() {
   return `<div class="u-mt-12 card" data-log-owner-question="1">
       <div class="u-fw-700 u-fs-14 u-c-text u-mb-4">היומן במכשיר הזה שלכם?</div>
       <div class="u-c-text-muted u-fs-12_5 u-mb-12">יש בו אימונים שנרשמו בחשבון אחר. אם הם לא שלכם, הם נשמרים בצד בשביל מי שרשם אותם, ואתם מתחילים יומן משלכם.</div>
-      <div class="flex wrap items-center gap-10">
-        <button class="u-flex-1-1-auto u-minh-44 chip-btn" data-action="log-owner-mine">כן, שלי</button>
-        <button class="u-flex-1-1-auto u-minh-44 chip-btn" data-action="log-owner-fresh">לא, יומן משלי</button>
+      <div class="u-pair">
+        <button class="u-minh-44 chip-btn" data-action="log-owner-mine">כן, שלי</button>
+        <button class="u-minh-44 chip-btn" data-action="log-owner-fresh">לא, יומן משלי</button>
       </div>
     </div>`;
 }
@@ -5519,9 +5519,9 @@ function renderBackupConsentCard() {
     <div class="u-mt-12 card">
       <div class="u-fw-700 u-fs-14 u-c-text u-mb-4">לגבות את האימונים?</div>
       <div class="u-c-text-muted u-fs-12_5 u-mb-12">פרטי, רק אתם רואים אותו. כדי לפתוח אותו גם במכשיר אחר יוצרים חשבון, בלי אימייל.</div>
-      <div class="flex wrap items-center gap-10">
-        <button class="u-flex-1-1-auto u-minh-44 chip-btn" data-action="backup-consent-yes">כן, לגבות</button>
-        <button class="u-flex-1-1-auto u-minh-44 chip-btn" data-action="backup-consent-no">לא עכשיו</button>
+      <div class="u-pair">
+        <button class="u-minh-44 chip-btn" data-action="backup-consent-yes">כן, לגבות</button>
+        <button class="u-minh-44 chip-btn" data-action="backup-consent-no">לא עכשיו</button>
       </div>
     </div>`;
 }

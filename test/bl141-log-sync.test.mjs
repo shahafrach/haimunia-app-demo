@@ -151,7 +151,10 @@ test("the account was deleted server-side: outbox rows and the log owner still n
   answerLogOwner(a, "log-owner-mine");
   await waitFor(() => !!uploaded(mock, SET.id), 3000, 5, "the set uploaded under the new account");
   assert.equal(uploaded(mock, SET.id).user_id, mock.getUser().id);
-  const left = await a.dbLoadSyncOutbox();
+  // The row leaves the outbox after the upsert resolves, a beat after the server holds the set: wait for it,
+  // so a slow runner does not read the outbox in between (CI, wave 5.10).
+  let left = await a.dbLoadSyncOutbox();
+  for (const t0 = Date.now(); left.length && Date.now() - t0 < 3000;) { await new Promise((r) => setTimeout(r, 10)); left = await a.dbLoadSyncOutbox(); }
   assert.equal(left.length, 0, "no row is left stranded under the deleted account");
   assert.equal(await a.haimuniaLogOwnerIs(mock.getUser().id), true, "the log now belongs to the new account");
 });

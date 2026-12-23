@@ -192,6 +192,19 @@ said = await page.evaluate(() => window.__said.slice());
 check("a record is announced (שיא), once, where the number lands", said.filter((s) => /שיא חדש/.test(s)).length === 1, said.join(" | "));
 check("a toast is said without its buttons", !said.some((s) => /בטלו/.test(s)), said.join(" | "));
 
+// N4: a record that does not open its sheet has a toast whose text is a button (a tap opens the record).
+// Its words are the news and are said; its בטלו is still a control and is not. Same markup as renderToastBar.
+await page.evaluate(() => {
+  window.__said.length = 0;
+  const n = document.createElement("div");
+  n.setAttribute("role", "status"); n.setAttribute("data-vo-probe", "");
+  n.innerHTML = '<div class="toast-card"><button type="button" class="toast-card__text" data-action="toast-open-moment">שיא חדש בבדיקה</button><button class="toast-card__act">בטלו</button></div>';
+  document.body.appendChild(n);
+});
+await sleep(900);
+said = await page.evaluate(() => { document.querySelector("[data-vo-probe]")?.remove(); return window.__said.slice(); });
+check("a record toast whose text is a button is said, without בטלו", said.some((s) => /שיא חדש בבדיקה/.test(s)) && !said.some((s) => /בטלו/.test(s)), said.join(" | "));
+
 check("sheets and announcements: no console errors", errors.length === 0, errors.join(" | ").slice(0, 200));
 await browser.close();
 await target.close();
