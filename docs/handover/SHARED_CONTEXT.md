@@ -20,7 +20,7 @@ Live: https://box-log.pages.dev
 Repo: `shahafrach/haimunia-app-demo` — public
 Supabase: `box-log`, ref `hvwakffluwvegedefoth` (free tier)
 
-**v5.9.0** (a personal log first: circles only for who joins one, calmer Hebrew, steady sheets, QA fixes) · 241 migrations · 75 pgTAP files (CI) · 77 browser checks · 3 e2e user tests ·
+**v5.10.0** (sync you can trust on shared and new phones, opens on a weak connection, faster with a long history, fewer interruptions) · 241 migrations · 75 pgTAP files (CI) · 77 browser checks · 3 e2e user tests ·
 current JS test count in `docs/PROJECT_STATUS.md`
 
 ## Read these first

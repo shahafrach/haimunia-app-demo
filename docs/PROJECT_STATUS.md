@@ -6,7 +6,7 @@ This file holds the state, and it is the one a session should distrust first: if
 a number here disagrees with the repository, the repository is right and this
 file is stale. Say so in your PR.
 
-**Last reconciled: 2026-12-21, in the 5.9.0 release (#336), on `claude/release-5.9.0`.** Earlier: 2026-12-21 in the 5.8.0 release, 2026-12-21 in the 5.7.0 release, 2026-12-20 in the 5.6.4 release, 2026-12-20 in the 5.6.3 release, 2026-12-20 in the 5.6.2 release, 2026-12-20 in the 5.6.1 release, 2026-12-16 in the 5.6.0 release (wave G), 2026-12-16 in the 5.5.0 release (BL-132), 2026-12-16 in the 5.4.0 release (wave F), 2026-12-15 in the 5.3.0 release (waves D and E), 2026-12-10 in the 5.2.0 release (BL-10R), 2026-12-08 in the 5.1.0 release (BL-09), 2026-10-29 in the 5.0.0 consolidation, then 5.0.1 (2026-10-30), 5.0.2 (2026-11-01) and 5.0.3 (2026-11-07). The work plan is `QUEUE.md` on branch `coord-boxlog`, copied to `docs/boxlog/QUEUE.md` at this release. Everything before 2026-10-25 (the gym app, project
+**Last reconciled: 2026-12-23, in the 5.10.0 release (#346), on `claude/release-5.10.0`.** Earlier: 2026-12-21 in the 5.9.0 release, 2026-12-21 in the 5.8.0 release, 2026-12-21 in the 5.7.0 release, 2026-12-20 in the 5.6.4 release, 2026-12-20 in the 5.6.3 release, 2026-12-20 in the 5.6.2 release, 2026-12-20 in the 5.6.1 release, 2026-12-16 in the 5.6.0 release (wave G), 2026-12-16 in the 5.5.0 release (BL-132), 2026-12-16 in the 5.4.0 release (wave F), 2026-12-15 in the 5.3.0 release (waves D and E), 2026-12-10 in the 5.2.0 release (BL-10R), 2026-12-08 in the 5.1.0 release (BL-09), 2026-10-29 in the 5.0.0 consolidation, then 5.0.1 (2026-10-30), 5.0.2 (2026-11-01) and 5.0.3 (2026-11-07). The work plan is `QUEUE.md` on branch `coord-boxlog`, copied to `docs/boxlog/QUEUE.md` at this release. Everything before 2026-10-25 (the gym app, project
 `jajmlyrjlkhclgphbfbb`, 70 tables) is history; git keeps the old version of this file.
 
 ---
@@ -15,7 +15,7 @@ file is stale. Say so in your PR.
 
 | | |
 |---|---|
-| App version | **5.9.0** (`APP_VERSION` in app.js, mirrored to `SW_VERSION` in sw.js by `npm run sync-version`) |
+| App version | **5.10.0** (`APP_VERSION` in app.js, mirrored to `SW_VERSION` in sw.js by `npm run sync-version`) |
 | Migrations | **241** files in `supabase/migrations/`, latest `202612200002_bl142_live_check`. Applied to production by the Supabase GitHub integration on each merge to `main`; `check:drift` not run here |
 | pgTAP suites | **75** files in `supabase/tests/`, run by CI in `migration-check`; not run in this session (no Docker) |
 | JS tests | **1983 tests, 1983 pass, 0 fail** (`npm test` in two halves, 1146 + 837, 2026-12-21, on `claude/wave-58` (#330); two failures in the first run were fixed and pass, and `community-gate-order` failed once under load and passes alone; this release changes only the version and these docs) |

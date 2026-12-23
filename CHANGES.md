@@ -1,3 +1,13 @@
+## 5.10.0: night improvements: sync you can trust, faster, fewer interruptions — 2026-12-23
+
+App version **5.9.0 → 5.10.0**. Branches: #346 (wave 5.10: #342 N2, #341 N5, #344 N3, #343 N4, #345 N1), and this release. No migration.
+
+- **Sync and backup (N1, #345):** two members signing in on the same phone never mix logs: the device asks once whose log it is, keeps the other member's log aside for them and uploads nothing under the wrong account. A new phone restores the whole log, past the server's 1,000-row page limit, about four times faster. Nothing leaves the device before the member says yes to backup, and the app no longer says "מגובה" when no other device could open the backup.
+- **Weak connection (N2, #342):** the installed app opens from its saved copy after 2.5 s instead of waiting on a stalled network (about 3.8 s instead of 20 s or more). Updates still arrive.
+- **Speed with a long history (N3, #344):** with two years of data the records view opens about 2.5 times faster and saving a set from Home blocks the screen about 3.5 times less. An estimated 1RM counts only sets of 10 reps or fewer, everywhere.
+- **Fewer interruptions (N4, #343):** the full record sheet opens only for a record that matters, at most once a day; other records stay as "שיא חדש" on the card. The save message sits inside the card and never covers a control. Fixing a set updates the card. A WOD started from Home returns Home. A partner is asked once. "+ סופרסט" from the card. The screen stays on during a session. A WOD name used before shows its last result. The iPhone install hint sits at the end of Home, rarely.
+- **Reliability (N5, #341, and #346):** tests run on Israel time on every runner. The lab tests each pull request's own build. An edit sheet closes properly when another device deletes its set. VoiceOver hears every save again.
+
 ## 5.9.0: a personal log first, calmer Hebrew, steady sheets — 2026-12-21
 
 App version **5.8.0 → 5.9.0**. Branches: #336 (wave 5.9: #333 BL-151, #334 BL-150, #332 BL-145, #335 BL-149), and this release. No migration.
