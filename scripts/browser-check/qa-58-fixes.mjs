@@ -19,10 +19,12 @@ function check(label, ok, detail = "") {
   if (!ok) failed = true;
 }
 const ME = "11111111-1111-4111-8111-111111111111", A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+// Weekly target 7: the seed (today, 2 and 5 days ago) is one week on a Friday or Saturday, and a met target of 3
+// opened the celebration sheet over the toast under test (red on Saturday 2026-12-26).
 const seedTables = () => ({
   profiles: [{ id: ME, handle: "member_me", display_name: "שחף", emoji: "💪", recovery_verified_at: new Date().toISOString() }],
   circle_members: [{ club_id: A, user_id: ME, role: "owner", joined_at: "2026-10-01T00:00:00Z", share_defaults: {}, clubs: { id: A, name: "החבר'ה", type: "friends", emoji: "🔥", mode: "together", benchmark_enabled: false, invite_policy: "owner", welcome_line: "", benchmark: null, benchmark_month: null, created_by: ME } }],
-  member_targets: [{ user_id: ME, paused_until: null }], circle_targets: [{ club_id: A, user_id: ME, weekly_target: 3 }],
+  member_targets: [{ user_id: ME, paused_until: null }], circle_targets: [{ club_id: A, user_id: ME, weekly_target: 7 }],
   post_training_partners: [], workout_posts: [], benchmark_results: [], blocks: [], reactions: [], notifications: [], notification_preferences: [], analytics_events: [], invite_redemptions: [],
 });
 function mockRpcs() {
