@@ -443,10 +443,11 @@ export function waitFor(check, timeoutMs = 2000, intervalMs = 5, label = "") {
   const start = Date.now();
   let polls = 0;
   return new Promise((resolve, reject) => {
-    (function poll() {
+    (async function poll() {
       let result;
       polls += 1;
-      try { result = check(); } catch (e) { return reject(e); }
+      // An async check is awaited: a bare promise is truthy, so it used to pass on the first poll.
+      try { result = check(); if (result && typeof result.then === "function") result = await result; } catch (e) { return reject(e); }
       if (result) return resolve(result);
       if (Date.now() - start > budget) {
         const elapsed = Date.now() - start;
