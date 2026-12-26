@@ -16,10 +16,10 @@ Two-worker engagement under one PT lead.
   `https://box-log.pages.dev` and its backend was planned but **not run**, by
   the owner's decision, because it required creating accounts and writing test
   rows against the live project. The authorization layer (top priority) was
-  instead confirmed statically from the actual `pg_policies` definitions and
-  function bodies, which is authoritative for "can circle A reach circle B".
-  Items marked below as *live-confirmable* are the ones a blackbox pass would
-  reproduce against the REST API.
+  instead checked statically from `pg_policies` and the function bodies.
+  Reading one policy on its own misled the first version: RLS also applies to
+  the tables a policy reads, and limits can sit in triggers. The re-check also
+  uses the pgTAP suite, which runs the policies as real members.
 
 Layers audited: recon/surface, secrets/config, auth, authorization/RLS
 (priority), API/edge functions, injection/client, dependencies, infra.
@@ -34,45 +34,37 @@ Layers audited: recon/surface, secrets/config, auth, authorization/RLS
 - `anon` holds **zero** table grants. Every circle-scoped table carries a
   RESTRICTIVE `aal2_required` policy plus a membership/self predicate.
 
-Overall posture is strong and heavily pre-audited. One genuine cross-tenant
-gap (W-01). The rest are hardening and defense-in-depth.
+Overall posture is strong and heavily pre-audited. No cross-tenant gap was
+found. The first version of this report claimed one (W-01) and a missing rate
+limit (W-03). Both were re-checked on 2026-12-26 and are false positives; the
+evidence is under each finding.
 
 ---
 
 ## Findings
 
-### W-01 — Profiles readable across circles (full userbase enumeration)
+### W-01 — Profiles readable across circles: FALSE POSITIVE
 
 - **Layer:** Authorization & RLS
-- **Severity:** Medium
-- **Affected:** table `public.profiles`, SELECT policy
-  `profiles_read_authenticated` (role `authenticated`)
-- **Reproduction (live-confirmable):** as any authenticated member, even one
-  in a single circle, call
-  `GET /rest/v1/profiles?select=id,handle,display_name,emoji`. It returns a row
-  for **every** user who belongs to **any** circle, not only users who share a
-  circle with the caller.
-- **Evidence:** policy `USING` clause is
-  `(id = auth.uid()) OR (deleted_at IS NULL AND EXISTS(SELECT 1 FROM circle_members m WHERE m.user_id = profiles.id) AND NOT <blocked>)`.
-  The `EXISTS` only checks the target belongs to *some* circle; there is no
-  shared-circle predicate. Exposed columns: `id, handle, display_name, emoji,
-  created_at, updated_at`. No email, phone, or health columns exist, so the
-  leak is limited to display identity.
-- **Why it matters:** contradicts the product's circle-isolation model and the
-  username-secrecy control the project itself calls "half a takeover". It is
-  not account takeover on its own (the username self-reset path is disabled,
-  returns 410), but it is a real cross-tenant privacy and enumeration break on
-  a circle table.
-- **Remediation:** gate the non-self branch on a shared-circle requirement.
-  Reuse `public.can_view_profile_field(profiles.id, 'display_name')`, which
-  already encodes the correct shared-circle-and-not-blocked logic, or inline
-  the same `circle_members mine JOIN circle_members theirs ON theirs.club_id =
-  mine.club_id` check.
-- **Sibling drift:** this is the signature defect. The correct twin
-  `can_view_profile_field()` DOES require a shared circle. Other
-  profile-exposing paths (`circle_members_read` gated on `my_circles()`,
-  `post_training_partners_read`, feed renderers) are correctly scoped. Only the
-  `profiles` SELECT policy missed the check.
+- **Status:** withdrawn on re-check, 2026-12-26. No change needed.
+- **Original claim:** `profiles_read_authenticated` only checks that the target
+  belongs to *some* circle, so any member can list every user.
+- **Why it is wrong:** the policy's `EXISTS (SELECT 1 FROM circle_members m
+  WHERE m.user_id = profiles.id)` runs as the caller, so RLS on
+  `circle_members` applies inside it. `circle_members_read` is
+  `club_id IN (SELECT my_circles())`: the caller sees only membership rows of
+  their own circles. The `EXISTS` is therefore true only for someone who shares
+  a circle with the caller.
+- **Evidence, production catalog (read-only):** RLS is enabled on both tables,
+  `circle_members_read` is the only permissive SELECT policy on
+  `circle_members`, and `authenticated` has neither BYPASSRLS nor superuser.
+- **Evidence, tests:** `supabase/tests/0138_circle_leaks_test.sql` (a member of
+  circle A reads zero profiles of circle B, and does read a circle-mate's) and
+  `supabase/tests/0003_profile_privacy_and_recovery_test.sql` (a person in no
+  circle sees only their own profile). Both ran green in CI on this branch:
+  75 files, 2132 tests, PASS.
+- **Note:** the protection depends on the `circle_members` policy. The two
+  tests above fail if that policy is ever widened.
 
 ### W-02 — Leaked-password protection disabled with a length-only policy
 
@@ -91,28 +83,21 @@ gap (W-01). The rest are hardening and defense-in-depth.
   require; noted.)
 - **Sibling drift:** none (single project-level setting).
 
-### W-03 — Unbounded analytics/usage inserts (no DB-side rate limit)
+### W-03 — Unbounded analytics/usage inserts: FALSE POSITIVE
 
 - **Layer:** API & write-path abuse
-- **Severity:** Low
-- **Affected:** `analytics_events` policy `analytics_events_insert_signed_in`
-  (CHECK `auth.uid() IS NOT NULL`); `training_log_usage` policy
-  `training_log_usage_insert_anon` (role `anon`, CHECK `true`)
-- **Reproduction (live-confirmable):** an authenticated client can
-  `POST /rest/v1/analytics_events` repeatedly with arbitrary payloads; no
-  `check_rate_limit` is applied at the policy or trigger level.
-  `training_log_usage` accepts anon inserts with `CHECK (true)`.
-- **Evidence:** the two CHECK clauses above. Unlike the RPC write-paths
-  (`post_create`, `pr_share`, etc., which all call `check_rate_limit`), these
-  direct-insert tables have none.
-- **Why it matters:** storage/quota flooding on the free plan, not a data
-  leak. Both tables are insert-only (no SELECT policy, so unreadable via API),
-  and documented purge/keying bounds impact.
-- **Remediation:** add a lightweight per-user or per-IP insert cap (a trigger
-  calling `check_rate_limit`), or confirm a per-device/day unique constraint on
-  `training_log_usage`; keep purge jobs running.
-- **Sibling drift:** both direct-insert telemetry tables share the pattern; the
-  RPC write-paths already rate-limit and are unaffected.
+- **Status:** withdrawn on re-check, 2026-12-26. No change needed.
+- **Original claim:** `analytics_events` and `training_log_usage` accept direct
+  inserts with no DB-side limit. Only the policies' CHECK clauses were read;
+  the limits are in BEFORE INSERT triggers.
+- **Evidence, production catalog (read-only):**
+  - `analytics_events_guard_rate_limit_trigger` calls
+    `check_rate_limit('analytics_event', 500, 10)`: 500 events per user per 10
+    minutes. `analytics_events_props_size` rejects props over 4 KB.
+  - `training_log_usage_before_insert` stops at 2,000 rows a day in total, and
+    the primary key `(day, device_id, event, screen)` allows one row per
+    device, event and screen a day. The table has fixed value lists.
+  - Both tables are purged by daily cron jobs.
 
 ### W-04 — Reviewed and accepted (informational, no change required)
 
@@ -198,19 +183,14 @@ gap (W-01). The rest are hardening and defense-in-depth.
 |----------|-------|
 | Critical | 0 |
 | High | 0 |
-| Medium | 1 |
-| Low | 3 (one informational) |
+| Medium | 0 |
+| Low | 2 (one informational) |
+| Withdrawn (false positive) | 2 (W-01, W-03) |
 
-Top 3 fixes:
+Open item:
 
-1. **W-01** — Add a shared-circle predicate to the `profiles` SELECT policy
-   (reuse `can_view_profile_field`). This is the only cross-tenant gap and the
-   only Medium.
-2. **W-02** — Enable HaveIBeenPwned leaked-password protection in Auth
-   settings.
-3. **W-03** — Add a per-user/per-IP insert cap (or confirm the per-device/day
-   unique key) on `analytics_events` and `training_log_usage`.
+- **W-02** — leaked-password check. Accepted: it needs a paid Supabase plan,
+  which the owner declined.
 
-Live black-box validation of these findings against `box-log.pages.dev` was
-not performed (owner decision); W-01 and W-03 are marked live-confirmable and
-would reproduce against the REST API.
+Live black-box validation against `box-log.pages.dev` was not performed (owner
+decision).
